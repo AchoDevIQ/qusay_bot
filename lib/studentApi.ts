@@ -54,6 +54,8 @@ export async function sendStudentsPdf(chat: number, fifth: boolean) {
 const view = async (s: Row, admin = false) => ({
   // رمز ولي الأمر يشوفه صاحب البوت بس
   gcode: admin ? await (await import("./guardianPin.ts")).issuedCode(s.user_id) : "",
+  // ✈️ مفتوحله «ولي أمري مسافر»؟ (مخفي عن الكل إلا اللي يفتحه صاحب البوت)
+  travel: admin ? await (await import("./guardianLock.ts")).travelAllowed(s.user_id) : false,
   id: s.user_id, username: s.username ?? "", name: s.name, curr: s.curr, grade: s.grade, gov: s.gov, side: s.side ?? "", area: s.area,
   phone1: s.phone1, phone2: s.phone2, exam: s.exam ?? "", gender: s.gender ?? "", guardian: !!await guardianOf(s.user_id), pilot: await (await import("./appLink.ts")).isPilot(s.user_id), sos: (await (await import("./studentVis.ts")).sosIds()).includes(s.user_id), door: !!await one("door_links", { user_id: s.user_id }), app: !!await one("app_links", { uid: s.user_id }), pin: !!await one("guardian_pins", { user_id: s.user_id }) && !!await (await import("./guardianPin.ts")).issuedCode(s.user_id), gw: await guardianOf(s.user_id) ? await guardianState(s.user_id) : null, wa: whatsappOf(s.phone2), device: await deviceOf(s.user_id), stop: stopView(await activeStop(s.user_id)), centerId: s.center_id ?? 0, center: await centerName(s.center_id), created: s.created, updated: s.updated ?? "",
 });
@@ -432,6 +434,13 @@ ${msg.replace("✅ ", "")}. افتح امتحاناتي وشوف المواعي�
     const link = await (await import("./guardianPush.ts")).deviceLink(id);
     gdev = { id, link, qr: await QRCode.toDataURL(link, { margin: 2, width: 360 }) };
     notice = "📲 هذا رابط ولي الأمر لتلفونه. دزه إله، لو خليه يصوّر الكيو آر";
+  } else if (a === "travelAllow") {
+    need(await isAdmin(uid), "لصاحب البوت بس", 403);
+    const g = await import("./guardianLock.ts");
+    const on = !await g.travelAllowed(id);
+    await kvSet(g.travelAllowedKey(id), on ? "1" : "");
+    await logActivity(id, on ? "✈️ الإدارة فتحتله «ولي أمري مسافر»" : "✈️ الإدارة سدّت عنه «ولي أمري مسافر»");
+    notice = on ? "✈️ انفتحله زر «ولي أمري مسافر» بامتحاناتي" : "✈️ انسد عنه زر «ولي أمري مسافر»";
   } else if (a === "resetPin") {
     const { resetPin } = await import("./guardianPin.ts");
     await resetPin(id);

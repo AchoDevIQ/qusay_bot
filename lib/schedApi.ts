@@ -253,7 +253,7 @@ async function guardWaitOf(uid: number) {
   const { pendingSeen } = await import("./guardianWatch.ts");
   const { guardianOf } = await import("./access.ts");
   if (!await guardianOf(uid)) return null;
-  return { pending: await pendingSeen(uid), old: await g.oldUnseen(uid), travel: await g.travelUntil(uid) };
+  return { pending: await pendingSeen(uid), old: await g.oldUnseen(uid), travel: await g.travelUntil(uid), canTravel: await g.travelAllowed(uid) };
 }
 // ---------- 🐢 الجدول البطيء (طلب الأستاذ 2026-11-18): طالب الخامس يحط تاريخ ووقت كل امتحان بإيده.
 // بالترتيب، من باچر وطالع، مو بعطلة ولا بيوم ما يمتحنون بيه، ضمن الأوقات (الإلكتروني ساعات الإدارة، الحضوري أوقات مركزه)،
@@ -1277,6 +1277,7 @@ export async function myExamAction(body: Row) {
   // «📨 عندي عذر» انشال (قرار الأستاذ 2026-11-20): الطالب الصادق يراسل الإدارة بنفسه، وهي تفتحله من ملفه
   need(a !== "askException", "تواصل ويا الإدارة إذا عندك عذر");
   if (a === "askTravel") {
+    need(await (await import("./guardianLock.ts")).travelAllowed(id), "تواصل ويا الإدارة");
     await (await import("./guardianLock.ts")).askTravel(id);
     return { ...await studentInfo(id), notice: "✈️ وصل طلبك للإدارة" };
   }

@@ -59,6 +59,9 @@ export async function needStudyOpen(sid: number) { need(!await studyLocked(sid),
 export async function needSeenPaper(sid: number, itemId: unknown) { need(!await paperWaits(sid, Number(itemId)), PAPER_WAIT, 423); }
 export async function needNoOld(sid: number) { need(!await oldUnseen(sid), OLD_WAIT, 423); }
 
+// ✈️ الزر مخفي عن كل الطلاب (طلبه 2026-11-29: «هواي طلاب يستخدموها»): صاحب البوت يفتحه لطالب معين من ملفه
+export const travelAllowedKey = (sid: number) => `travel_allowed_${sid}`;
+export const travelAllowed = async (sid: number) => (await kvGet(travelAllowedKey(sid))) === "1";
 /** الطالب يگول ولي أمره مسافر: يوصل خبر لصاحب البوت ويا أزرار التأجيل */
 export async function askTravel(sid: number) {
   const st = await one("students", { user_id: sid });
