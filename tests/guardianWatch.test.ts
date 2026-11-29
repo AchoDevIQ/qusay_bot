@@ -103,7 +103,7 @@ test("الدرجة الجديدة تنتظر لحد ما ولي الأمر يد�
   const got = calls.filter((c) => String(c.p.chat_id) === "501" && c.method === "sendMessage");
   assert.equal(got.length, 1);
   assert.match(got[0].p.text, /64/);
-  assert.equal(got[0].p.reply_markup.inline_keyboard[0][0].text, "✅ استلمت الدرجة");
+  assert.equal(got[0].p.reply_markup.inline_keyboard[0][0].text, "📩 اضغط هنا لاستلام الدرجة");
   assert.equal(got[0].p.reply_markup.inline_keyboard[0][0].callback_data, `gs:${b}`);
   const st = await gw.guardianState(91);
   assert.equal(st.held, 0);

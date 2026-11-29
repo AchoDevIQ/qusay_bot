@@ -241,6 +241,14 @@ export type GradeCard = { name: string; exam: string; center: string; total: num
 export function gradeCardHtml(c: GradeCard, css = fontsCss()) {
   const color = c.total >= 90 ? "#4ade80" : c.total >= 50 ? "#F9C445" : "#ff7a6b";
   const row = (icon: string, k: string, v: string) => `<tr><td class="k"><span>${icon}</span>${k}</td><td class="v">${esc(v)}</td></tr>`;
+  // رموز مرسومة بدل الإيموجي (طلبه 2026-11-29: طلعت مربعات فارغة، لأن الخادم ما بيه خط الإيموجي)
+  const svg = (d: string) => `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#F9C445" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-7px">${d}</svg>`;
+  const I = {
+    user: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>'),
+    exam: svg('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>'),
+    center: svg('<path d="M3 21h18M5 21V10l7-5 7 5v11"/><path d="M10 21v-5h4v5"/>'),
+    clock: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+  };
   return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>
 ${css}
 *{box-sizing:border-box}html,body{margin:0;width:760px;background:#101929;color:#F4F1E8;font-family:${FONT_STACK}}
@@ -259,7 +267,7 @@ td.k{width:36%;color:#9fb0c9;white-space:nowrap}td.k span{display:inline-block;w
 </style></head><body>
 <div class="top">${logoTag()}<h1>قصي العميري</h1><p>نتيجة الامتحان</p></div>
 <div class="gradew">${c.sticker ? `<img class="stk" src="${c.sticker}">` : ""}<div class="grade"><b>${c.total}</b><span>من 100</span></div></div>
-<table>${row("👤", "الطالب", c.name)}${row("📝", "الامتحان", c.exam)}${row("🏫", "المركز", c.center)}${row("🕐", "وقت الامتحان", c.at)}</table>
+<table>${row(I.user, "الطالب", c.name)}${row(I.exam, "الامتحان", c.exam)}${row(I.center, "المركز", c.center)}${row(I.clock, "وقت الامتحان", c.at)}</table>
 ${c.quote ? `<p class="q">${esc(c.quote)}</p>` : ""}
 </body></html>`;
 }

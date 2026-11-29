@@ -41,8 +41,9 @@ export async function guardianState(sid: number) {
 }
 
 /** زر الاستلام: بعرض الرسالة كلها، وبكلام واضح (تليگرام ما يسمح بزر أكبر) */
-export const seenButton = (itemId: number): Kb => [[{ text: "✅ استلمت الدرجة", callback_data: `gs:${itemId}` }]];
-export const SEEN_CAPTION = "👇 دوسوا «✅ استلمت الدرجة» حتى نعرف وصلتكم، وتنفتحلكم الدرجة الجاية.";
+// طلبه 2026-11-29: الدرجة مخفية بصفحة ولي الأمر لحد ما يدوس «اضغط هنا لاستلام الدرجة»، وبعدها تنفتح صورتها
+export const seenButton = (itemId: number): Kb => [[{ text: "📩 اضغط هنا لاستلام الدرجة", callback_data: `gs:${itemId}` }]];
+export const SEEN_CAPTION = "👇 اضغط على الزر حتى تستلم الدرجة وتنفتحلك.";
 
 /** درجة وصلت (أو انرسلت) لولي الأمر: إذا الرسالة فشلت لأنه حاظر البوت، يعتبر بلوك */
 export async function guardianSent(sid: number, gid: number, itemId: number) {

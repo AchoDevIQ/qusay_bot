@@ -11,7 +11,7 @@ import { isAppKey, verifyHomeToken } from "./webAuth.ts";
 
 function studentOf(token: unknown, app: unknown) {
   const uid = verifyHomeToken(token);
-  need(uid !== null, "هذا الرابط قديم. سد الصفحة وافتحها من جديد", 401);
+  need(uid !== null, "افتح رابط ولي الأمر اللي وصلك مرة وحدة، وبعدها ضيفه للشاشة الرئيسية من جديد", 401);
   need(isAppKey(uid!, app), "هاي الصفحة تنفتح من التطبيق بس", 403);
   return uid!;
 }

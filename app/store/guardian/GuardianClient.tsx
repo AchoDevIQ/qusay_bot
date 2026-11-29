@@ -30,6 +30,15 @@ export default function GuardianClient() {
     return { token: new URLSearchParams(location.search).get("t") ?? sessionStorage.getItem("qm_t") ?? "", app: appKey() };
   };
   const [link, setLink] = useState<{ link: string; qr: string } | null>(null);
+  // 📲 أيقونة الشاشة الرئيسية تفتح برابطه هو (طلبه 2026-11-29: «من دست يقول الرابط قديم»): ملف التطبيق بيه رابطه
+  useEffect(() => {
+    let d = "";
+    try { d = new URLSearchParams(location.search).get("d") ?? localStorage.getItem("qm_gd") ?? ""; } catch { /* بلا ذاكرة */ }
+    if (!d) return;
+    let el = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+    if (!el) { el = document.createElement("link"); el.rel = "manifest"; document.head.appendChild(el); }
+    el.href = `/api/guardian/manifest?d=${encodeURIComponent(d)}`;
+  }, []);
 
   async function call(body: Record<string, unknown>) {
     setBusy(true); setError("");
@@ -127,16 +136,22 @@ export default function GuardianClient() {
         <div className="chatlist">
           {!msgs.length && <div className="empty">ماكو درجات بعد. كل درجة جديدة تطلع هنا.</div>}
           {/* الجديد فوگ (طلبه 2026-11-29): الدرجة اللي بعده ما استلمها تطلع أول شي، بلا ما ينزل */}
-          {[...msgs].reverse().map((m) => (
+          {[...msgs].reverse().map((m) => {
+            // 📩 درجة بعده ما استلمها: الصورة والكتابة مخفية، بس زر الاستلام. يدوسه وتنفتحله (طلبه 2026-11-29)
+            const locked = !!m.media.length && !!m.kb?.some((row) => row.some((b) => b.callback_data?.startsWith("gs:") && b.callback_data !== "gs:done"));
+            return (
             <div key={m.id} className={"chatrow " + (m.dir === "in" ? "in" : "out")}>
               <div className="bubble">
+                {locked ? <div className="txt" style={{ fontWeight: 800, fontSize: 17 }}>📩 وصلت درجة جديدة</div> : <>
                 {m.media.map((x, k) => x.t === "photo" ? <img key={k} src={fileUrl(m, k)} alt="" /> : null)}
                 {m.text && (m.html ? <div className="txt" dangerouslySetInnerHTML={{ __html: safeHtml(m.text) }} /> : <div className="txt">{m.text}</div>)}
+                </>}
                 <small>{m.at.slice(0, 16)}</small>
               </div>
               {m.kb && <div className="inkb">{m.kb.map((row, i) => <div key={i} className="inrow">{row.map((b, j) => <button type="button" key={j} disabled={busy || !b.callback_data} onClick={() => void call({ action: "cb", gtoken: g, mid: m.mid, data: b.callback_data, after: last.current }).then((r) => r && merge(r))}>{b.text}</button>)}</div>)}</div>}
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
       {toast && <div className="chattoast">{toast}</div>}
