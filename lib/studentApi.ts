@@ -179,7 +179,7 @@ export async function studentAction(body: Row) {
   const id = Number(body.id);
   let notice = "";
   let tryCode: { k: number; img: string } | undefined;
-  let gdev: { id: number; link: string; qr: string } | undefined;
+  let gdev: { id: number; link: string; qr: string; pin?: string } | undefined;
   let tryCodes: { k: number; kind: string; img: string }[] | undefined;
   if (a === "save") {
     const old = await student(id);
@@ -261,6 +261,30 @@ ${msg.replace("✅ ", "")}. افتح امتحاناتي وشوف المواعي�
     need(await isAdmin(uid), "هذا لصاحب البوت بس", 403);
     if (a === "makeTests") { const n = await makeTests(); need(n, "ماكو نسخة إجبارية جاهزة بيها صور أسئلة"); notice = `🧪 انضافوا ${TEST_STUDENTS} طلاب تجربة، و${n} ورقة تنتظر التصحيح`; }
     else { await deleteTests(); notice = "🗑 انمسحوا طلاب التجربة وأوراقهم"; }
+  } else if (a === "testGuardian") {
+    // 👨‍👧 ولي أمر لطالب تجربة بدوسة (طلبه 2026-11-29): 3 درجات تجربة إذا ما عنده، رمز جديد، وأول درجة توصل،
+    // ورابط ولي الأمر لتلفونه. حتى يشوف صفحة ولي الأمر وشكل الدرجات
+    need(await isAdmin(uid), "لصاحب البوت بس", 403);
+    const sid = Number(body.sid);
+    need(sid < 0 && await student(sid), "اختار طالب تجربة");
+    const { insert } = await import("./db.ts");
+    let ids = (await find("sched_items", { user_id: sid })).filter((i) => i.graded_at && i.total !== null && i.total !== undefined).map((i) => Number(i.id));
+    if (!ids.length) {
+      const exams = (await find("bank_exams", {}, { order: ["pos", "ord"] })).filter((e) => e.chapter).slice(0, 3);
+      const marks = [92, 78, 100];
+      for (let i = 0; i < exams.length; i++) {
+        const v = (await find("bank_versions", { exam_id: exams[i].id }))[0];
+        const day = `2026-11-${String(20 + i * 3).padStart(2, "0")}`;
+        ids.push(Number(await insert("sched_items", { user_id: sid, exam_id: exams[i].id, at: `${day} 16:00`, status: "done", version_id: v?.id ?? null, started_at: `${day} 16:02`, submitted_at: `${day} 17:10`, total: marks[i], graded_at: `${day} 20:00`, notified: "test" })));
+      }
+    }
+    const { issuePin } = await import("./guardianPin.ts");
+    const pin = await issuePin(sid);
+    await kvSet(`guardian_watch_${sid}`, JSON.stringify({ unseen: [], held: ids, lastSeen: null, blockedAt: null, alerted: false }));
+    await (await import("./gradeApi.ts")).releaseHeld(sid);
+    const link = await (await import("./guardianPush.ts")).deviceLink(sid);
+    gdev = { id: sid, link, qr: await QRCode.toDataURL(link, { margin: 2, width: 360 }), pin };
+    notice = `👨‍👧 ولي أمر جاهز: رمزه ${pin}، و${ids.length} درجات تنتظره. صوّر الكيو آر بتلفونك`;
   } else if (a === "addTest") {
     need(await isAdmin(uid), "هذا لصاحب البوت بس", 403);
     const curr = body.curr === "إنجليزي" ? "إنجليزي" : "عربي";

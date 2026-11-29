@@ -13,7 +13,7 @@ type TestStudent = { id: number; name: string; curr?: string; papers: number; gr
 type TestVersion = { id: number; exam: number; slug: string; title: string; chapter: string; model: string; qs: { n: number; max: number }[] };
 type Paper = { id: number; title: string; chapter: string; model: string; optional: boolean; submitted: string; graded: string; total: number | null; grader: string; ai: boolean; marks: { n: number; max: number; mark: number | null; skip?: boolean }[]; objections: { open: number; ok: number; no: number }; pages: string[]; gradedPages: boolean };
 type StudentFile = { id: number; canEdit: boolean; fileToken: string; papers: Paper[]; orders: { id: number; created: string; state: string; cancelled: boolean; total: number; items: string[] }[]; spent: number; absences: { id: number; title: string; chapter: string; at: string }[]; attended: { id: number; title: string; at: string }[]; stops: { id: number; chapter: string; score: number; max: number; absent: number; reason: string; created: string; lifted: string }[]; questions: { id: number; status: string; created: string }[]; lectures?: { title: string; subject: string; times: number; percent: number; last: string }[]; crashes?: { at: string; model: string; os: string; ver: string; screen: string; error: string }[]; log: { what: string; created: string }[]; average: number | null; retDisc?: { on: boolean; pct: number; year: string; lastYear: string; last: string[]; now: string[] } };
-type Data = { gdev?: { id: number; link: string; qr: string }; doorLink?: string; doorFor?: number; canMsg?: boolean; file?: StudentFile; papers?: { id: number; list: Paper[]; fileToken: string }; tests?: TestStudent[] | null; testVersions?: TestVersion[] | null; stats: Record<string, number>; results: S[]; found: number; limit: number; govs: string[]; areas: Area[]; notice: string; tryCode?: { k: number; img: string }; tryCodes?: { k: number; kind: string; img: string }[]; log?: { id: number; rows: { what: string; created: string }[] }; sched?: { id: number; view?: string; way: string; inPerson?: boolean; items: { id: number; title: string; at: string; state: string; status?: string; retake?: boolean; optional?: boolean; away?: boolean; ipad?: boolean }[]; perDay: number; general: number; times?: { picks: Record<string, string>; days: { d: number; name: string; times: { t: string; label: string; full?: boolean }[] }[] } | null; hol?: { from: string; to: string } | null; holReq?: { from: string; to: string } | null }; testAccts?: S[] };
+type Data = { gdev?: { id: number; link: string; qr: string; pin?: string }; doorLink?: string; doorFor?: number; canMsg?: boolean; file?: StudentFile; papers?: { id: number; list: Paper[]; fileToken: string }; tests?: TestStudent[] | null; testVersions?: TestVersion[] | null; stats: Record<string, number>; results: S[]; found: number; limit: number; govs: string[]; areas: Area[]; notice: string; tryCode?: { k: number; img: string }; tryCodes?: { k: number; kind: string; img: string }[]; log?: { id: number; rows: { what: string; created: string }[] }; sched?: { id: number; view?: string; way: string; inPerson?: boolean; items: { id: number; title: string; at: string; state: string; status?: string; retake?: boolean; optional?: boolean; away?: boolean; ipad?: boolean }[]; perDay: number; general: number; times?: { picks: Record<string, string>; days: { d: number; name: string; times: { t: string; label: string; full?: boolean }[] }[] } | null; hol?: { from: string; to: string } | null; holReq?: { from: string; to: string } | null }; testAccts?: S[] };
 type Call = (b: Record<string, unknown>) => Promise<Data | null>;
 
 const GRADE_OPTS = [{ v: "السادس العلمي", label: "السادس" }, { v: "الخامس العلمي", label: "الخامس" }];
@@ -123,7 +123,7 @@ export default function StudentsClient() {
                     {data.testAccts.map((x) => <tr key={x.id} className="exrow" onClick={() => void openFile(x)}><td><b>{x.name}</b><small className="pdmode">{x.phone1}</small></td><td className="p">📂 ملفه</td></tr>)}
                   </tbody></table>
                 </>}
-                {data.tests && <TestStudents tests={data.tests} chapters={[...new Set((data.testVersions ?? []).map((v) => v.chapter).filter(Boolean))]} busy={busy} act={act} />}
+                {data.tests && <TestStudents gdev={data.gdev} tests={data.tests} chapters={[...new Set((data.testVersions ?? []).map((v) => v.chapter).filter(Boolean))]} busy={busy} act={act} />}
                 {data.tests && data.testVersions && <InPersonTry areas={data.areas} versions={data.testVersions} busy={busy} act={act} code={data.tryCode} codes={data.tryCodes} />}
                 {data.tests && !!data.tests.length && data.testVersions && <TryExam tests={data.tests} versions={data.testVersions} busy={busy} act={act} />}
                 {data.tests && !!data.tests.length && data.testVersions && <TestPaper tests={data.tests} versions={data.testVersions} busy={busy} upload={(f) => call(f)} />}
@@ -536,7 +536,7 @@ function SchedPanel({ sched, id, busy, call }: { sched: NonNullable<Data["sched"
 }
 
 /** طلاب تجربة لصاحب البوت: أوراقهم تنتظر بالتصحيح مثل أي طالب، ويفتح صفحتهم كأنه هو حتى يشوف الدرجة ويعترض */
-function TestStudents({ tests, chapters, busy, act }: { tests: TestStudent[]; chapters: string[]; busy: boolean; act: (b: Record<string, unknown>) => unknown }) {
+function TestStudents({ tests, chapters, busy, act, gdev }: { tests: TestStudent[]; chapters: string[]; busy: boolean; act: (b: Record<string, unknown>) => unknown; gdev?: Data["gdev"] }) {
   // يبدي على آخر طالب تجربة انضاف، ومن تزيد واحد جديد ينتقل عليه
   const newest = tests[tests.length - 1]?.id ?? 0;
   const [sid, setSid] = useState(newest);
@@ -551,6 +551,16 @@ function TestStudents({ tests, chapters, busy, act }: { tests: TestStudent[]; ch
           <div key={t.id} className="atrow">
             <span><b>{t.name}</b> <small className="pdmode">منهج {t.curr ?? "عربي"} · {t.papers} ورقة · انصححت {t.graded}{t.chapters?.length ? ` · 📚 ${t.chapters.join("، ")}` : ""}</small></span>
             <a className="exbtn" style={{ textDecoration: "none" }} href={t.link}>👁 افتح امتحاناته كطالب</a>
+            {/* 👨‍👧 ولي أمر تجربة بدوسة (طلبه 2026-11-29) */}
+            <button type="button" className="exbtn" disabled={busy} onClick={() => void act({ action: "testGuardian", sid: t.id })}>👨‍👧 ولي أمره ويا درجات</button>
+            {gdev?.id === t.id && (
+              <div className="card expad" style={{ textAlign: "center", width: "100%" }}>
+                <div className="exlabel">👨‍👧 رمز ولي الأمر: <b dir="ltr" style={{ fontSize: 22, letterSpacing: 4 }}>{gdev.pin}</b></div>
+                <img src={gdev.qr} alt="رابط ولي الأمر" style={{ width: 220, background: "#fff", borderRadius: 12 }} />
+                <div className="exhint">صوّر الكيو آر بكاميرة تلفونك (كأنك ولي الأمر) ← ينفتح الرابط ← اكتب الرمز ← تطلع الدرجات.</div>
+                <button type="button" className="exbtn" onClick={() => void navigator.clipboard?.writeText(gdev.link)}>📋 انسخ الرابط</button>
+              </div>
+            )}
             <button type="button" className="exbtn" disabled={busy} onClick={() => void act({ action: "testCurr", sid: t.id, curr: t.curr === "إنجليزي" ? "عربي" : "إنجليزي" })}>🔁 خليه {t.curr === "إنجليزي" ? "عربي" : "إنجليزي"}</button>
           </div>
         ))}
