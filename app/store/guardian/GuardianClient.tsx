@@ -86,6 +86,8 @@ export default function GuardianClient() {
       <header style={{ padding: "16px 14px" }}><h1 style={{ fontSize: 24 }}>👨‍👧 ولي الأمر</h1>{state?.name && <p>درجات {state.name.split(" ").slice(0, 2).join(" ")}</p>}</header>
       {!state && !error && <div className="empty">جاري التحميل...</div>}
       {error && <div className="chaterr">⚠️ {error}</div>}
+      {/* 📋 احتياط (طلبه 2026-11-29): الأيقونة انفتحت بلا رابطه، يلصقه مرة وحدة وينحفظ */}
+      {error && !state && <PasteLink />}
       {/* الرمز ينطيه الأستاذ لولي الأمر بس (قراره 2026-11-22): الطالب ما يگدر يحط رمز من هنا */}
       {state && !state.hasPin && (
         <div className="wrap"><div className="card"><div className="form">
@@ -156,5 +158,26 @@ export default function GuardianClient() {
       )}
       {toast && <div className="chattoast">{toast}</div>}
     </div>
+  );
+}
+
+/** يلصق رابط ولي الأمر (اللي بيه d=...) وتنفتح الصفحة بيه، وينحفظ بالتلفون */
+function PasteLink() {
+  const [v, setV] = useState("");
+  const [bad, setBad] = useState(false);
+  const go = () => {
+    const m = /[?&]d=([^&\s]+)/.exec(v.trim());
+    if (!m) { setBad(true); return; }
+    const d = decodeURIComponent(m[1]);
+    try { localStorage.setItem("qm_gd", d); } catch { /* بلا ذاكرة */ }
+    location.href = `/store/guardian?d=${encodeURIComponent(d)}`;
+  };
+  return (
+    <div className="wrap"><div className="card"><div className="form">
+      <div className="exhint">الصق هنا رابط ولي الأمر اللي وصلك (لو صوّر الكيو آر وانسخ الرابط)، مرة وحدة بس:</div>
+      <input dir="ltr" value={v} onChange={(e) => { setV(e.target.value); setBad(false); }} placeholder="https://..." />
+      {bad && <div className="exhint exbad">هذا مو رابط ولي الأمر. الرابط الصحيح بيه «guardian?d=»</div>}
+      <button type="button" className="btn" disabled={!v.trim()} onClick={go}>🔓 افتح بالرابط</button>
+    </div></div></div>
   );
 }
