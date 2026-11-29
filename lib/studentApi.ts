@@ -285,6 +285,28 @@ ${msg.replace("✅ ", "")}. افتح امتحاناتي وشوف المواعي�
     const link = await (await import("./guardianPush.ts")).deviceLink(sid);
     gdev = { id: sid, link, qr: await QRCode.toDataURL(link, { margin: 2, width: 360 }), pin };
     notice = `👨‍👧 ولي أمر جاهز: رمزه ${pin}، و${ids.length} درجات تنتظره. صوّر الكيو آر بتلفونك`;
+  } else if (a === "testGrade") {
+    // 📝 درجة جديدة لولي أمر طالب التجربة (طلبه 2026-11-29: «شلون يجيني إشعار؟»): نفس طريق الدرجة الحقيقية،
+    // فتوصل لصفحته مخفية ويوصله إشعار على تلفونه إذا مفعّل الإشعارات
+    need(await isAdmin(uid), "لصاحب البوت بس", 403);
+    const sid = Number(body.sid);
+    need(sid < 0 && await student(sid), "اختار طالب تجربة");
+    need(await guardianOf(sid), "هذا الطالب ما إله ولي أمر بعد. دوس «👨‍👧 ولي أمره ويا درجات» أول");
+    const { insert } = await import("./db.ts");
+    const used = new Set((await find("sched_items", { user_id: sid })).map((i) => Number(i.exam_id)));
+    const exams = (await find("bank_exams", {}, { order: ["pos", "ord"] })).filter((e) => e.chapter);
+    const e = exams.find((x) => !used.has(Number(x.id))) ?? exams[0];
+    need(e, "ماكو امتحانات");
+    const v = (await find("bank_versions", { exam_id: e!.id }))[0];
+    const { stamp } = await import("./util.ts");
+    const now = stamp(), total = 70 + Math.floor(Math.random() * 31);
+    const id = Number(await insert("sched_items", { user_id: sid, exam_id: e!.id, at: now, status: "done", version_id: v?.id ?? null, started_at: now, submitted_at: now, total, graded_at: now, notified: "test" }));
+    const wk = `guardian_watch_${sid}`;
+    let w: Row = {};
+    try { w = JSON.parse((await kvGet(wk)) ?? "{}"); } catch { w = {}; }
+    await kvSet(wk, JSON.stringify({ unseen: [], held: [id, ...(Array.isArray(w.held) ? w.held : [])], lastSeen: w.lastSeen ?? null, blockedAt: null, alerted: false }));
+    await (await import("./gradeApi.ts")).releaseHeld(sid);
+    notice = `📝 وصلت درجة جديدة (${total}) لولي الأمر. إذا مفعّل الإشعارات بتلفونه، يوصله إشعار هسه`;
   } else if (a === "addTest") {
     need(await isAdmin(uid), "هذا لصاحب البوت بس", 403);
     const curr = body.curr === "إنجليزي" ? "إنجليزي" : "عربي";

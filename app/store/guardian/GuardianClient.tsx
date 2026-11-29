@@ -144,7 +144,8 @@ export default function GuardianClient() {
               <div className="bubble">
                 {locked ? <div className="txt" style={{ fontWeight: 800, fontSize: 17 }}>📩 وصلت درجة جديدة</div> : <>
                 {m.media.map((x, k) => x.t === "photo" ? <img key={k} src={fileUrl(m, k)} alt="" /> : null)}
-                {m.text && (m.html ? <div className="txt" dangerouslySetInnerHTML={{ __html: safeHtml(m.text) }} /> : <div className="txt">{m.text}</div>)}
+                {/* بعد الاستلام عبارة «اضغط على الزر…» تختفي (طلبه 2026-11-29) */}
+                {m.text && !/^👇 (اضغط على الزر|دوسوا «✅ استلمت)/.test(m.text.replace(/<[^>]*>/g, "").trim()) && (m.html ? <div className="txt" dangerouslySetInnerHTML={{ __html: safeHtml(m.text) }} /> : <div className="txt">{m.text}</div>)}
                 </>}
                 <small>{m.at.slice(0, 16)}</small>
               </div>

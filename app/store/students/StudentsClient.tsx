@@ -553,6 +553,8 @@ function TestStudents({ tests, chapters, busy, act, gdev }: { tests: TestStudent
             <a className="exbtn" style={{ textDecoration: "none" }} href={t.link}>👁 افتح امتحاناته كطالب</a>
             {/* 👨‍👧 ولي أمر تجربة بدوسة (طلبه 2026-11-29) */}
             <button type="button" className="exbtn" disabled={busy} onClick={() => void act({ action: "testGuardian", sid: t.id })}>👨‍👧 ولي أمره ويا درجات</button>
+            {/* 📝 درجة وحدة جديدة توصل لولي أمره، حتى يجرب الإشعار بتلفونه (طلبه 2026-11-29) */}
+            <button type="button" className="exbtn" disabled={busy} onClick={() => void act({ action: "testGrade", sid: t.id })}>📝 درجة جديدة لولي أمره</button>
             {gdev?.id === t.id && (
               <div className="card expad" style={{ textAlign: "center", width: "100%" }}>
                 <div className="exlabel">👨‍👧 رمز ولي الأمر: <b dir="ltr" style={{ fontSize: 22, letterSpacing: 4 }}>{gdev.pin}</b></div>
