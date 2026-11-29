@@ -127,9 +127,9 @@ test("📝 الراصد: صفحته عليها اسم الطالب بالهدر�
   await files().write("notes/r1/p1.jpg", await page("#26282c"), "image/jpeg");
   await files().write("notes/r1/s1.jpg", await page("#ffffff"), "image/jpeg");
   const mine = await loadImage(await notePage(homeToken(10), r.id, 1, "android", dev(10)));
-  // 📘 الحل النموذجي مخفي من البداية (شنو يشوف الطالب): الصفحة تنقفل، وزر الحلول ما يطلع
-  await assert.rejects(notePage(homeToken(10), r.id, 1, "android", dev(10), true), (e: any) => e.status === 403);
-  assert.equal((await act(10, "list")).books.find((b: any) => b.id === r.id).sol, false);
+  // 📘 الراصد مستثنى (طلبه 2026-11-29): زر «الحل النموذجي» يبقى ظاهر حتى لو الحلول مخفية للباقي
+  assert.equal((await act(10, "list")).books.find((b: any) => b.id === r.id).sol, true);
+  await notePage(homeToken(10), r.id, 1, "android", dev(10), true);
   // يفتحه للكل: يرجع يطلع
   const { kvSet } = await import("../lib/db.ts");
   const { visRules } = await import("../lib/studentVis.ts");
