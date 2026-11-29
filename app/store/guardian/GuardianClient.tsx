@@ -66,6 +66,8 @@ export default function GuardianClient() {
     return () => clearInterval(iv);
   }, [g]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const [pushed, setPushed] = useState(false);
+  useEffect(() => { try { if (typeof Notification !== "undefined" && Notification.permission === "granted") setPushed(true); } catch { /* */ } }, []);
   async function enablePush() {
     try {
       if (!("serviceWorker" in navigator) || !("PushManager" in window) || !state?.vapid) { setError("تلفونك ما يدعم الإشعارات هنا. بالآيفون ضيف الصفحة للشاشة الرئيسية أول"); return; }
@@ -74,7 +76,7 @@ export default function GuardianClient() {
       const key = Uint8Array.from(atob(state.vapid.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (state.vapid.length % 4)) % 4)), (c) => c.charCodeAt(0));
       const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }));
       const r = await call({ action: "pushSub", gtoken: g, sub: sub.toJSON() });
-      if (r) setNotice(r.notice);
+      if (r) { setNotice(r.notice); setPushed(true); }
     } catch { setError("ما گدرنا نفعّل الإشعارات، جرب مرة ثانية"); }
   }
   const fileUrl = (m: Msg, k: number) => `/api/guardian/file?g=${encodeURIComponent(g)}&m=${m.id}&k=${k}`;
@@ -121,12 +123,8 @@ export default function GuardianClient() {
           )}
         </div></div></div>
       )}
-      {g && !face && state?.own && (
-        <div className="wrap"><div className="card"><div className="form">
-          <div className="exhint">🔔 فعّل الإشعارات حتى يوصلك إشعار بكل درجة. بالآيفون: أول شي دوس «مشاركة» ← «إضافة للشاشة الرئيسية»، وافتحها من هناك.</div>
-          <button type="button" className="btn" disabled={busy} onClick={() => void enablePush()}>🔔 فعّل الإشعارات</button>
-        </div></div></div>
-      )}
+      {/* 📲 تلفون ولي الأمر: خطوة وحدة بسيطة حسب تلفونه (طلبه 2026-11-29: «بسّطها، بيهم ما يعرفون») */}
+      {g && !face && state?.own && <OwnPhone busy={busy} pushed={pushed} enablePush={() => void enablePush()} />}
       {/* 📸 الوجه انشال (طلبه 2026-11-29: «الطالب يخلي صورة أبوه ويضحك علينا»): الرمز السري بس */}
       {FACE_SET && g && !face && state && !state.hasFace && !state.own && (
         <div className="wrap"><div className="card"><div className="form">
@@ -178,6 +176,50 @@ function PasteLink() {
       <input dir="ltr" value={v} onChange={(e) => { setV(e.target.value); setBad(false); }} placeholder="https://..." />
       {bad && <div className="exhint exbad">هذا مو رابط ولي الأمر. الرابط الصحيح بيه «guardian?d=»</div>}
       <button type="button" className="btn" disabled={!v.trim()} onClick={go}>🔓 افتح بالرابط</button>
+    </div></div></div>
+  );
+}
+
+/** 📲 ولي الأمر على تلفونه: إذا بعده بالمتصفح، خطوة وحدة يحطها على الشاشة. ومن يفتح من الأيقونة: زر الإشعارات بس */
+function OwnPhone({ busy, pushed, enablePush }: { busy: boolean; pushed: boolean; enablePush: () => void }) {
+  const [env, setEnv] = useState<{ standalone: boolean; ios: boolean } | null>(null);
+  const [install, setInstall] = useState<(Event & { prompt: () => Promise<void> }) | null>(null);
+  useEffect(() => {
+    const nav = navigator as Navigator & { standalone?: boolean };
+    setEnv({ standalone: !!nav.standalone || matchMedia("(display-mode: standalone)").matches, ios: /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1) });
+    const on = (e: Event) => { e.preventDefault(); setInstall(e as Event & { prompt: () => Promise<void> }); };
+    window.addEventListener("beforeinstallprompt", on);
+    return () => window.removeEventListener("beforeinstallprompt", on);
+  }, []);
+  if (!env) return null;
+  const big = { fontSize: 18, lineHeight: 1.9 } as const;
+  if (!env.standalone) return (
+    <div className="wrap"><div className="card"><div className="form">
+      <div className="exlabel" style={{ fontSize: 19 }}>📲 خلي درجات ابنك على شاشة تلفونك</div>
+      {!env.ios && install ? (
+        <button type="button" className="btn" onClick={() => void install.prompt()}>📲 ضيفها لشاشة تلفوني</button>
+      ) : env.ios ? (
+        <ol style={big}>
+          <li>اضغط <b>☰</b> تحت (لو زر المشاركة <b>⬆️</b>).</li>
+          <li>اضغط <b>«مشاركة»</b>.</li>
+          <li>انزل شوية واضغط <b>«إضافة إلى الشاشة الرئيسية»</b> ← <b>«إضافة»</b>.</li>
+          <li>اطلع لشاشة تلفونك، وافتح أيقونة <b>«درجات ابني»</b>.</li>
+        </ol>
+      ) : (
+        <ol style={big}>
+          <li>اضغط <b>⋮</b> فوگ.</li>
+          <li>اضغط <b>«إضافة إلى الشاشة الرئيسية»</b> لو <b>«تثبيت التطبيق»</b>.</li>
+          <li>افتح أيقونة <b>«درجات ابني»</b> من شاشة تلفونك.</li>
+        </ol>
+      )}
+    </div></div></div>
+  );
+  if (pushed) return null;
+  return (
+    <div className="wrap"><div className="card"><div className="form">
+      <div className="exlabel" style={{ fontSize: 19 }}>🔔 خطوة أخيرة: حتى يوصلك إشعار بكل درجة</div>
+      <button type="button" className="btn" disabled={busy} onClick={enablePush}>🔔 فعّل الإشعارات</button>
+      <div className="exhint">إذا سألك التلفون، اضغط «سماح».</div>
     </div></div></div>
   );
 }
