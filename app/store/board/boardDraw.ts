@@ -1,5 +1,5 @@
 // 📝 رسم السبورة على الـ canvas: الإطار والخشب، الخلفية، الكتابة والتظليل والنص
-import { FRAME, HEAD_H, H, NOTEBOOK, SLOGAN, curveOf, type Grid, frameOf, headOf, insetOf, isLight, woodPixels, wrapWidth, type Item, type TextItem, topOf, areaOf } from "../../../lib/board/engine.ts";
+import { FRAME, HEAD_H, H, NOTEBOOK, SLOGAN, curveOf, woodHeadOf, type Grid, frameOf, headOf, insetOf, isLight, woodPixels, wrapWidth, type Item, type TextItem, topOf, areaOf } from "../../../lib/board/engine.ts";
 
 // خط التطبيق نفسه (نفس الخط اللي يختاره من «✍️ الخط»)، مو الخط الرسمي
 export const FONT = `QAppEn, QAppAr, Cairo, Tahoma, Arial, sans-serif`;
@@ -26,6 +26,30 @@ export function woodTiles(id: string) {
   woodCache.set(id, out);
   return out;
 }
+// 🧽 ملمس الطباشير: صورة 512 تتكرر بلا حدود، بغبار طباشير وغيوم مسح خفيفة. نفس الشكل كل مرة (عشوائي ثابت)
+const chalkCache = new Map<boolean, HTMLCanvasElement>();
+function chalkTex(light: boolean) {
+  const hit = chalkCache.get(light);
+  if (hit) return hit;
+  const S = 512, c = document.createElement("canvas"); c.width = S; c.height = S;
+  const x = c.getContext("2d")!;
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const ink = light ? "0,0,0" : "255,255,255";
+  // آثار مسح: غيوم خفيفة كبيرة
+  for (let i = 0; i < 16; i++) {
+    const cx = rnd() * S, cy = rnd() * S, r = 50 + rnd() * 140;
+    for (const [dx, dy] of [[0, 0], [S, 0], [-S, 0], [0, S], [0, -S]]) {
+      const g = x.createRadialGradient(cx + dx, cy + dy, 0, cx + dx, cy + dy, r);
+      g.addColorStop(0, `rgba(${ink},${light ? 0.03 : 0.045})`); g.addColorStop(1, `rgba(${ink},0)`);
+      x.fillStyle = g; x.fillRect(cx + dx - r, cy + dy - r, r * 2, r * 2);
+    }
+  }
+  // غبار ناعم
+  for (let i = 0; i < 9000; i++) { x.fillStyle = `rgba(${ink},${0.03 + rnd() * 0.07})`; x.fillRect(rnd() * S, rnd() * S, 1 + (rnd() < 0.1 ? 1 : 0), 1); }
+  chalkCache.set(light, c);
+  return c;
+}
 /** ✨ لمسات شخصية على البطن: ورق (مربعات/نقاط/أسطر) ولوگوه خفيف بالنص */
 function paintLook(ctx: CanvasRenderingContext2D, W: number, board: string, frameId: string, logo: HTMLImageElement | null, look: Look, head: boolean) {
   if (!look.grid && !look.wm) return;
@@ -34,7 +58,11 @@ function paintLook(ctx: CanvasRenderingContext2D, W: number, board: string, fram
   ctx.save();
   ctx.beginPath(); ctx.rect(A.x, top, A.w, A.y + A.h - top); ctx.clip();
   const ink = light ? "rgba(20,31,51," : "rgba(255,255,255,";
-  if (look.grid === "sq") {
+  if (look.grid === "chalk") {
+    const pat = ctx.createPattern(chalkTex(light), "repeat")!;
+    pat.setTransform(new DOMMatrix().translate(A.x, top));
+    ctx.fillStyle = pat; ctx.fillRect(A.x, top, A.w, A.y + A.h - top);
+  } else if (look.grid === "sq") {
     ctx.strokeStyle = `${ink}.09)`; ctx.lineWidth = 1;
     ctx.beginPath();
     for (let x = A.x + 40; x < A.x + A.w; x += 40) { ctx.moveTo(x, top); ctx.lineTo(x, A.y + A.h); }
@@ -150,6 +178,8 @@ function plate(ctx: CanvasRenderingContext2D, W: number, F: number, logo: HTMLIm
 /** الإطارات المزخرفة: ثلاث جهات (يمين ويسار وجوه) بلا خشب. الفوك مفتوح للهيدر */
 /** لون الإطار النحيف «بلون الهيدر»: لون شريط الهيدر نفسه */
 function headBg(hd: string) {
+  const wh = woodHeadOf(hd);
+  if (wh) return frameOf(wh.wood).wood?.[1] ?? "#3B2415";
   const nb = NOTEBOOK.find((n) => n.id === hd) ?? curveOf(hd)?.col;
   return nb ? nb.bg : hd === "gold" ? "gold" : hd === "modern" ? "modern" : "#141F33";
 }
@@ -437,6 +467,8 @@ export function drawHeader(ctx: CanvasRenderingContext2D, W: number, F: number, 
   ctx.beginPath(); ctx.rect(x0, y, w, h + 30); ctx.clip();
   const nb = NOTEBOOK.find((n) => n.id === id);
   if (nb) { notebookHead(ctx, x0, x1, y, h, nb, logo); ctx.restore(); return; }
+  const wh = woodHeadOf(id);
+  if (wh) { woodHead(ctx, x0, x1, y, h, wh.wood, wh.font); ctx.restore(); return; }
   const cv = curveOf(id);
   if (cv) { ctx.restore(); ctx.save(); ctx.beginPath(); ctx.rect(x0, y, w, h + 40); ctx.clip(); curvedHead(ctx, x0, x1, y, h, cv.shape, cv.col, logo); ctx.restore(); return; }
   switch (id) {
@@ -530,6 +562,31 @@ export function drawHeader(ctx: CanvasRenderingContext2D, W: number, F: number, 
     }
   }
   ctx.restore();
+}
+/** 🪵 لوحة خشب واسمه بس بخط خطاط (طلبه 2026-11-29: مثل تصميم كانفا اللي عجبه، بلا «رياضيات السادس» وبخط أحلى) */
+function woodHead(ctx: CanvasRenderingContext2D, x0: number, x1: number, y: number, h: number, wood: string, font: { id: string; css: string; w: number }) {
+  const w = x1 - x0, tiles = woodTiles(wood), light = frameOf(wood).light;
+  if (tiles) {
+    const pat = ctx.createPattern(tiles.h, "repeat")!;
+    pat.setTransform(new DOMMatrix().translate(x0, y).scale(h / 96, h / 96));
+    ctx.fillStyle = pat; ctx.fillRect(x0, y, w, h);
+  }
+  // حافة اللوحة: لمعة فوك وظل جوه، وظل خفيف على السبورة تحتها
+  const g = ctx.createLinearGradient(0, y, 0, y + h);
+  g.addColorStop(0, "rgba(255,255,255,.3)"); g.addColorStop(0.1, "rgba(255,255,255,0)"); g.addColorStop(0.82, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,.5)");
+  ctx.fillStyle = g; ctx.fillRect(x0, y, w, h);
+  ctx.fillStyle = "rgba(0,0,0,.45)"; ctx.fillRect(x0, y + h - 2, w, 2);
+  const sh = ctx.createLinearGradient(0, y + h, 0, y + h + 14);
+  sh.addColorStop(0, "rgba(0,0,0,.4)"); sh.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = sh; ctx.fillRect(x0, y + h, w, 14);
+  // الاسم بالنص، لون طباشير كريمي على الخشب الغامق وبني غامق على الفاتح. «بلا اسم»: اللوحة فارغة
+  if (font.id === "blank") return;
+  ctx.font = `${font.w} ${Math.round(h * (font.id === "ruqaa" ? 0.62 : 0.56))}px ${font.css}, ${FONT}`;
+  ctx.direction = "rtl"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.shadowColor = light ? "rgba(255,240,210,.55)" : "rgba(0,0,0,.6)"; ctx.shadowOffsetY = light ? 1 : 2; ctx.shadowBlur = light ? 1 : 4;
+  ctx.fillStyle = light ? "#3B2508" : "#F4ECD8";
+  ctx.fillText("قصي العميري", (x0 + x1) / 2, y + h / 2 + (font.id === "ruqaa" ? 6 : font.id === "naskh" ? 4 : 2));
+  ctx.shadowColor = "transparent";
 }
 /** 📓 هيدر الدفتر: اللوگو بمربع ذهبي و«قصي العميري» يسار، خط ذهبي مايل، والشعار يمين. نفس ارتفاع باقي الهيدرات حتى البطن يبقى كبير */
 function notebookHead(ctx: CanvasRenderingContext2D, x0: number, x1: number, y: number, h: number, c: { bg: string; bg2: string }, logo: HTMLImageElement | null) {

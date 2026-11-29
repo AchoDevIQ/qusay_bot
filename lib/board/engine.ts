@@ -14,8 +14,9 @@ export type Item = InkStroke | TextItem | ImageItem;
 export type Page = { items: Item[]; bg?: string | null };
 /** wm: لوگوه خفيف بخلفية البطن، grid: ورق (مربعات/نقاط/أسطر)، foot: سطر تحت كل صفحة (رقمها وعنوان الشرح) */
 export type Lesson = { v: 1; w: number; board: string; frame: string; head?: string; pages: Page[]; title?: string; wm?: 1; grid?: Grid; foot?: 1 };
-export type Grid = "sq" | "dots" | "lines";
-export const GRIDS: { id: "" | Grid; t: string }[] = [{ id: "", t: "بلا" }, { id: "sq", t: "مربعات" }, { id: "dots", t: "نقاط" }, { id: "lines", t: "أسطر" }];
+export type Grid = "sq" | "dots" | "lines" | "chalk";
+// 🧽 ملمس طباشير (طلبه 2026-11-29 من تصميم كانفا اللي عجبه): السبورة تبين مثل سبورة طباشير حقيقية
+export const GRIDS: { id: "" | Grid; t: string }[] = [{ id: "", t: "بلا" }, { id: "chalk", t: "🧽 ملمس طباشير" }, { id: "sq", t: "مربعات" }, { id: "dots", t: "نقاط" }, { id: "lines", t: "أسطر" }];
 
 // ---------- 📓 هيدرات الدفتر: نفس الشكل، لون الشريط يتغير
 export const NOTEBOOK: { id: string; t: string; bg: string; bg2: string }[] = [
@@ -47,6 +48,26 @@ export const curveOf = (id?: string) => {
   return shape && col ? { shape: shape.id, col } : null;
 };
 
+// ---------- 🪵 هيدر لوحة الخشب: id = wd-<الخشب>-<الخط>
+const WOOD_HEADS = ["walnut", "classic", "mahogany", "oak", "teak", "cherry", "ebony", "pine"];
+const WOOD_NAMES: Record<string, string> = { walnut: "جوز غامق", classic: "خشب كلاسيكي", mahogany: "ماهوجني", oak: "بلوط فاتح", teak: "ساج ذهبي", cherry: "كرز", ebony: "أبنوس", pine: "صنوبر" };
+/** خطوط اسمه بالهيدر الخشبي (من خطوط Google المحملة بالصفحة) */
+export const NAME_FONTS: { id: string; t: string; css: string; w: number }[] = [
+  { id: "ruqaa", t: "رقعة", css: `"Aref Ruqaa"`, w: 700 },
+  { id: "kufi", t: "كوفي", css: `"Reem Kufi"`, w: 700 },
+  { id: "naskh", t: "نسخ", css: `"Amiri"`, w: 700 },
+  { id: "rakkas", t: "فني عريض", css: `"Rakkas"`, w: 400 },
+  { id: "app", t: "خط التطبيق", css: `QAppAr, Cairo`, w: 800 },
+  // بلا اسم (طلبه 2026-11-29: «سوي لي ما أكو عليها اسمي»): لوحة الخشب فارغة
+  { id: "blank", t: "بلا اسم", css: `QAppAr, Cairo`, w: 400 },
+];
+export const woodHeadOf = (id?: string) => {
+  const m = /^wd-([a-z]+)-([a-z]+)$/.exec(String(id ?? ""));
+  if (!m || !WOOD_HEADS.includes(m[1])) return null;
+  const font = NAME_FONTS.find((f) => f.id === m[2]);
+  return font ? { wood: m[1], font } : null;
+};
+
 // ---------- 🏷 الهيدرات: شريط فوك السبورة باسمه واللوگو (طلبه 2026-11-25، يختار من 10)
 export const HEADS: { id: string; t: string }[] = [
   { id: "none", t: "بدون هيدر" },
@@ -64,9 +85,11 @@ export const HEADS: { id: string; t: string }[] = [
   ...NOTEBOOK.map((n) => ({ id: n.id, t: `📓 ${n.t}` })),
   // 🌙 مقوسة (طلبه 2026-11-25: «مو بس عدلة، شوية مقوسة»): نفس المحتوى، الحافة التحتانية مقوسة. لونها يتبدل من صف الألوان
   ...CURVES.map((c) => ({ id: `cv-${c.id}-navy`, t: `🌙 ${c.t}` })),
+  // 🪵 لوحة خشب واسمه بس بخط خطاط (طلبه 2026-11-29 من تصميم كانفا اللي عجبه). الخط يتبدل من صف الخطوط
+  ...WOOD_HEADS.map((w) => ({ id: `wd-${w}-ruqaa`, t: `🪵 لوحة ${WOOD_NAMES[w]}` })),
 ];
 export const HEAD_H = 76;
-export const headOf = (id?: string) => (HEADS.some((h) => h.id === id) || curveOf(id) ? String(id) : "none");
+export const headOf = (id?: string) => (HEADS.some((h) => h.id === id) || curveOf(id) || woodHeadOf(id) ? String(id) : "none");
 
 // ---------- الألوان
 export const QUICK = ["#FFFFFF", "#FFE600", "#FF3B30", "#2F9BFF", "#34C759", "#000000"];
@@ -97,6 +120,8 @@ export const BOARDS: { c: string; t: string }[] = [
   { c: "#4F5B66", t: "رصاصي" }, { c: "#36454F", t: "فحمي" }, { c: "#F8F8F4", t: "سبورة بيضة" }, { c: "#FFFFFF", t: "أبيض ناصع" }, { c: "#F4EEDC", t: "عاجي" },
   { c: "#FFF8E7", t: "كريمي" }, { c: "#F3E9D2", t: "ورق قديم" }, { c: "#EAF4EA", t: "أخضر فاتح" }, { c: "#E8F1FA", t: "أزرق فاتح" }, { c: "#FDF0F3", t: "وردي فاتح" },
   { c: "#F2ECFA", t: "بنفسجي فاتح" }, { c: "#FFF6D6", t: "أصفر فاتح" }, { c: "#E9ECEF", t: "رصاصي فاتح" }, { c: "#DDE6D5", t: "ميرمية" }, { c: "#E5DCCB", t: "بيج" },
+  // 🧽 ألوان سبورة الطباشير (طلبه 2026-11-29)
+  { c: "#2A2C2E", t: "سبورة فحمية" }, { c: "#1C2530", t: "سبورة كحلية" }, { c: "#202B26", t: "سبورة خضراء غامقة" }, { c: "#33302C", t: "سبورة حجرية" },
 ];
 /** deco: إطار مزخرف بدل الخشب (طلبه 2026-11-25): ثلاث جهات بس (يمين ويسار وجوه)، الفوك يبقى للهيدر مالته
  *  حتى ما يصير طبقتين فوك وتقل مساحة الكتابة. شريط بلون وخطوط ذهبية (أو فضية أو ذهبي وردي).
@@ -140,6 +165,12 @@ export const FRAMES: Frame[] = [
   { id: "r-pearls", t: "🪢 لؤلؤ", deco: { bar: "board", style: "beads", line: "silver" }, light: false, w: 20, slim: true },
   { id: "r-chain", t: "🪢 سلسلة ذهبية", deco: { bar: "board", style: "chain" }, light: false, w: 22, slim: true },
   { id: "r-chain-navy", t: "🪢 سلسلة على كحلي", deco: { bar: "head", style: "chain" }, light: false, w: 24, slim: true },
+  // 🪵 خشب نحيف (طلبه 2026-11-29): نفس الخشب بعرض أقل، يمشي ويا هيدر لوحة الخشب
+  { id: "wn-walnut", t: "🪵 جوز غامق نحيف", wood: ["#7A5236", "#3B2415", 0.5], light: false, w: 20 },
+  { id: "wn-classic", t: "🪵 خشب كلاسيكي نحيف", wood: ["#B07A45", "#6A4020", 0.55], light: false, w: 20 },
+  { id: "wn-mahogany", t: "🪵 ماهوجني نحيف", wood: ["#A3532F", "#561F10", 0.6], light: false, w: 20 },
+  { id: "wn-oak", t: "🪵 بلوط فاتح نحيف", wood: ["#D9B07A", "#A8763F", 0.55], light: true, w: 20 },
+  { id: "wn-ebony", t: "🪵 أبنوس نحيف", wood: ["#4A3A30", "#120D0A", 0.65], light: false, w: 20 },
   { id: "oak", t: "بلوط فاتح", wood: ["#D9B07A", "#A8763F", 0.55], light: true },
   { id: "walnut", t: "جوز غامق", wood: ["#7A5236", "#3B2415", 0.5], light: false },
   { id: "mahogany", t: "ماهوجني", wood: ["#A3532F", "#561F10", 0.6], light: false },

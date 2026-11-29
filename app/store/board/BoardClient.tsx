@@ -6,7 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import Splash, { Outro } from "./Splash";
 import { plot } from "../../../lib/board/plot.ts";
 import { BOXES, STAMPS, makeBox, makeCover, makeStamp, type BoxKind } from "./makers";
-import { SLOGAN, CURVES, GRIDS, NOTEBOOK, curveOf, type Grid, BOARDS, DEFAULT_BOARD, DEFAULT_FRAME, ERASERS, FRAMES, H, HEADS, QUICK, SHAPES, SOLIDS, WIDTHS, cleanLesson, emptyLesson, eraseAlong, headOf, hitItem, hlWidth, inRect, areaOf, isLight, isPalm, itemBox, moved, palette, scaled, shapeStrokes, unionBox, type Box, type InkStroke, type Item, type Lesson } from "../../../lib/board/engine.ts";
+import { SLOGAN, CURVES, GRIDS, NOTEBOOK, NAME_FONTS, woodHeadOf, curveOf, type Grid, BOARDS, DEFAULT_BOARD, DEFAULT_FRAME, ERASERS, FRAMES, H, HEADS, QUICK, SHAPES, SOLIDS, WIDTHS, cleanLesson, emptyLesson, eraseAlong, headOf, hitItem, hlWidth, inRect, areaOf, isLight, isPalm, itemBox, moved, palette, scaled, shapeStrokes, unionBox, type Box, type InkStroke, type Item, type Lesson } from "../../../lib/board/engine.ts";
 import { pageToken } from "../adminPage";
 import { deviceId, deviceNow, platformNow } from "../shared";
 import { pdfClient } from "../pdfClient";
@@ -172,6 +172,10 @@ export default function BoardClient() {
     const x = ctxOf(frameC.current);
     if (x) paintFrame(x, geo.current.W, lesson.current.board, lesson.current.frame, logo.current, lesson.current.head, lesson.current);
   }, []);
+  // ✍️ خطوط اسمه (رقعة، كوفي...): الـ canvas ما ينتظرها، فمن تخلص تحميل نرسم الهيدر من جديد
+  useEffect(() => {
+    void Promise.all(NAME_FONTS.map((f) => document.fonts.load(`${f.w} 40px ${f.css}`, "قصي العميري").catch(() => undefined))).then(() => redrawFrame());
+  }, [redrawFrame]);
   const redrawInk = useCallback(() => {
     const x = ctxOf(inkC.current);
     if (!x) return;
@@ -900,8 +904,10 @@ export default function BoardClient() {
     if (!isLight(c) && color.toUpperCase() === "#000000") setColor("#FFFFFF");
     redrawFrame();
   };
-  const headOn = (id: string) => (id.startsWith("cv-") ? set.head.startsWith(id.replace(/-[a-z]+$/, "-")) : set.head === id);
-  const pickHead = (id: string) => setHead(id.startsWith("cv-") ? id.replace(/-[a-z]+$/, `-${curveOf(set.head)?.col.id.slice(3) ?? "navy"}`) : id);
+  const headOn = (id: string) => (id.startsWith("cv-") || id.startsWith("wd-") ? set.head.startsWith(id.replace(/-[a-z]+$/, "-")) : set.head === id);
+  // 🪵 لوحة الخشب: يبقى نفس خط الاسم اللي اختاره من يبدل الخشب
+  const pickHead = (id: string) => setHead(id.startsWith("cv-") ? id.replace(/-[a-z]+$/, `-${curveOf(set.head)?.col.id.slice(3) ?? "navy"}`) : id.startsWith("wd-") ? id.replace(/-[a-z]+$/, `-${woodHeadOf(set.head)?.font.id ?? "ruqaa"}`) : id);
+  const pickNameFont = (f: string) => setHead(`wd-${woodHeadOf(set.head)?.wood ?? "walnut"}-${f}`);
   const pickCurveColor = (col: string) => setHead(`cv-${curveOf(set.head)?.shape ?? CURVES[0].id}-${col}`);
   const setHead = (h: string) => { lesson.current.head = h; setSet((s) => ({ ...s, head: h })); markDirty(); redrawFrame(); };
   const setFrame = (f: string) => { lesson.current.frame = f; setSet((s) => ({ ...s, frame: f })); markDirty(); redrawFrame(); redrawInk(); };
@@ -1023,6 +1029,10 @@ export default function BoardClient() {
               <label className="qb-sw qb-custom" title="لون ثاني">🎨<input type="color" value={set.board} onChange={(e) => setBoard(e.target.value.toUpperCase())} /></label></div>
             <div className="qb-ptitle">الهيدر (اسمك واللوگو فوك)</div>
             <div className="qb-heads">{HEADS.map((h) => <button key={h.id} type="button" className={headOn(h.id) ? "on" : ""} onClick={() => pickHead(h.id)}>{heads[h.id] ? <img src={heads[h.id]} alt="" /> : <span className="qb-noprev" />}<span>{h.t}</span></button>)}</div>
+            {woodHeadOf(set.head) && <>
+              <div className="qb-ptitle">✍️ خط اسمك على لوحة الخشب</div>
+              <div className="qb-row qb-wrap">{NAME_FONTS.map((f) => <button key={f.id} type="button" className={`qb-chip${woodHeadOf(set.head)?.font.id === f.id ? " on" : ""}`} style={{ fontFamily: `${f.css}, sans-serif`, fontSize: 20 }} onClick={() => pickNameFont(f.id)}>{f.id === "blank" ? "🪵" : "قصي العميري"} <small style={{ fontFamily: "QAppAr, Cairo, sans-serif", fontSize: 12 }}>({f.t})</small></button>)}</div>
+            </>}
             <div className="qb-ptitle">🌙 لون الهيدر المقوس</div>
             <div className="qb-row qb-wrap">{NOTEBOOK.map((n) => <button key={n.id} type="button" title={n.t} aria-label={n.t} className={`qb-sw${curveOf(set.head)?.col.id === n.id ? " on" : ""}`} style={{ background: `linear-gradient(${n.bg2},${n.bg})` }} onClick={() => pickCurveColor(n.id.slice(3))} />)}</div>
             <div className="qb-ptitle">✨ لمسات شخصية</div>
@@ -1374,6 +1384,6 @@ const CSS = `
 function applyLook(l: Lesson, s: { wm?: boolean; grid?: string; foot?: boolean }): Lesson {
   if (s.wm) l.wm = 1; else delete l.wm;
   if (s.foot) l.foot = 1; else delete l.foot;
-  if (s.grid === "sq" || s.grid === "dots" || s.grid === "lines") l.grid = s.grid as Grid; else delete l.grid;
+  if (GRIDS.some((g) => g.id && g.id === s.grid)) l.grid = s.grid as Grid; else delete l.grid;
   return l;
 }

@@ -24,7 +24,7 @@ await initDb();
 
 test("📝 الألوان: 98 لون، والأشكال والمجسمات كخطوط والمخفي متقطع", () => {
   assert.equal(E.palette().length, 98);
-  assert.equal(E.FRAMES.length, 48, "4 نحيفة + 10 حبال + 21 مزخرفة + 13 القديمة");
+  assert.equal(E.FRAMES.length, 53, "4 نحيفة + 10 حبال + 21 مزخرفة + 13 القديمة + 5 خشب نحيف");
   assert.ok(E.BOARDS.length >= 40, "ألوان بطن السبورة هواية");
   assert.equal(E.topOf("d-navy"), 0, "المزخرف بلا ضلع فوك: الفوك للهيدر");
   assert.equal(E.topOf("oak"), E.FRAME);
@@ -134,7 +134,7 @@ test("✋ التحريك: دوسة تختار، مربع يختار، والحر
   const big: any = E.scaled(img, 400, 400, 2);
   assert.deepEqual([big.w, big.h, big.x, big.y], [400, 200, 400, 400]);
   assert.ok(E.eraseAlong(items, [500, 450], [500, 450], 80).items.includes(img), "الممحاة ما تشيل الصورة");
-  assert.equal(E.HEADS.filter((h) => h.id !== "none").length, 26, "10 + 10 دفتر + 6 مقوسة");
+  assert.equal(E.HEADS.filter((h) => h.id !== "none").length, 34, "10 + 10 دفتر + 6 مقوسة + 8 لوحة خشب");
   assert.equal(E.HEADS.filter((h) => h.id.startsWith("nb-")).length, 10, "هيدرات الدفتر عشرة");
   assert.equal(E.headOf("nb-wine"), "nb-wine");
   // 🌙 المقوسة: الشكل × لون الدفتر، والغلط يرجع بلا هيدر
@@ -142,6 +142,16 @@ test("✋ التحريك: دوسة تختار، مربع يختار، والحر
   assert.equal(E.headOf("cv-wave-wine"), "cv-wave-wine");
   assert.equal(E.headOf("cv-wave-pink"), "none");
   assert.deepEqual(E.curveOf("cv-medal-navy")?.shape, "medal");
+  // 🪵 لوحة الخشب: الخشب × خط الاسم، والغلط يرجع بلا هيدر (طلبه 2026-11-29)
+  assert.equal(E.HEADS.filter((h) => h.id.startsWith("wd-")).length, 8);
+  assert.equal(E.headOf("wd-walnut-kufi"), "wd-walnut-kufi");
+  assert.equal(E.headOf("wd-walnut-comic"), "none");
+  assert.equal(E.headOf("wd-plastic-ruqaa"), "none");
+  assert.equal(E.woodHeadOf("wd-oak-naskh")?.font.t, "نسخ");
+  assert.equal(E.headOf("wd-walnut-blank"), "wd-walnut-blank", "لوحة خشب بلا اسم");
+  // 🧽 ملمس الطباشير ينحفظ بالشرح
+  assert.equal(E.cleanLesson({ ...E.emptyLesson(1920), grid: "chalk", head: "wd-mahogany-rakkas", frame: "wn-mahogany" })!.grid, "chalk");
+  assert.equal(E.cleanLesson({ ...E.emptyLesson(1920), head: "wd-mahogany-rakkas", frame: "wn-mahogany" })!.frame, "wn-mahogany");
   // ✨ اللمسات الشخصية تنحفظ بالشرح، والغريب ينشال
   const look = E.cleanLesson({ ...E.emptyLesson(1920), wm: 1, foot: 1, grid: "dots", head: "cv-pill-black" })!;
   assert.deepEqual([look.wm, look.foot, look.grid, look.head], [1, 1, "dots", "cv-pill-black"]);
