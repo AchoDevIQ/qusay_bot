@@ -10,7 +10,8 @@ import { need } from "./webApi.ts";
 
 export const GUARD_BASE = 500_000_000_000_000;
 export const pinGuardian = (sid: number) => GUARD_BASE + sid;
-export const isPinGuardian = (gid: number) => gid >= GUARD_BASE;
+// طلاب التجربة أرقامهم سالبة، فولي أمرهم شوية تحت GUARD_BASE (طلع 2026-11-29: إشعاراته ما چانت توصل)
+export const isPinGuardian = (gid: number) => gid >= GUARD_BASE - 1_000_000 && gid < 600_000_000_000_000;
 const MAX_FAILS = 5, LOCK_MIN = 30;
 
 const hashPin = (pin: string, salt = randomBytes(16).toString("hex")) => `${salt}:${scryptSync(pin, salt, 32).toString("hex")}`;

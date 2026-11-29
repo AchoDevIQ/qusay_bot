@@ -5,7 +5,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { find, insert, one, remove, type Row } from "./db.ts";
 import { TOKEN } from "./config.ts";
 import { siteBase } from "./keyboards.ts";
-import { GUARD_BASE } from "./guardianPin.ts";
+import { GUARD_BASE, isPinGuardian } from "./guardianPin.ts";
 import { stamp } from "./util.ts";
 import { need } from "./webApi.ts";
 
@@ -39,7 +39,7 @@ export const vapidPublic = () => process.env.VAPID_PUBLIC_KEY ?? "";
 
 /** رسالة جديدة لصفحة ولي الأمر: إشعار لكل تلفون مفعّل عنده. الاشتراك اللي انتهى (410/404) ينشال */
 export async function notifyGuardian(gid: number, text: string) {
-  if (gid < GUARD_BASE || !process.env.VAPID_PRIVATE_KEY || !vapidPublic()) return 0;
+  if (!isPinGuardian(gid) || !process.env.VAPID_PRIVATE_KEY || !vapidPublic()) return 0;
   const sid = gid - GUARD_BASE;
   const subs = await find("guardian_push", { user_id: sid });
   if (!subs.length) return 0;
