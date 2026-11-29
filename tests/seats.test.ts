@@ -70,6 +70,8 @@ test("الطالب يغير وقت يومه بنفسه إذا امتحانه ا�
   const soon = new Date(Date.now() + 5 * 3_600_000).toISOString();
   const at = `${soon.slice(0, 10)} ${soon.slice(11, 13)}:00`;
   const day = at.slice(0, 10), W = weekdayOf(day);
+  // يوم الأحد (6) نفسه يوم الامتحانات فوگ، فالوقتين يتصادمون بنفس اليوم: هذا الفحص بس بباقي الأيام (الاختبار فشل الأحد 2026-11-29)
+  if (W === 6) return;
   await schedAdminAction({ action: "saveSlots", center: 0, slots: [{ d: 6, t: "16:00" }, { d: 6, t: "18:00" }, { d: W, t: at.slice(11, 16) }, { d: W, t: "23:59" }], initData: admin });
   await schedAdminAction({ action: "saveDates", center: 0, rows: [{ exam: e1, date: day, versions: {} }, { exam: e2, date: sun2, versions: {} }], initData: admin });
   await update("schedules", { user_id: 203 }, { picks: JSON.stringify({ "6": "16:00", [String(W)]: at.slice(11, 16) }) });
