@@ -164,7 +164,7 @@ export default function MyExamsClient() {
         {info?.guardWait && (info.guardWait.pending.length > 0 || info.guardWait.old) && (
           <div className="card"><div className="hmlink">
             <div>✍️ <b>ولي أمرك بعده ما استلم {info.guardWait.pending.length > 1 ? `${info.guardWait.pending.length} درجات` : "درجتك"}.</b> الدرجة والورقة المصححة والاعتراض ينفتحن ورا ما يدوس «✅ استلمت». {info.guardWait.old ? "ولأن مرت 3 أيام، المتجر والتصويت والمنافسة مقفولين هسه. الدراسة والامتحانات مفتوحة دايماً." : "إذا مرت 3 أيام وما استلم، المتجر والتصويت والمنافسة ينقفلن."}</div>
-            {info.guardWait.travel ? <div className="exhint">✈️ القفل مأجّل لحد {info.guardWait.travel}</div> : <button type="button" className="btn ghost" disabled={busy} onClick={() => void call({ action: "askTravel" })}>✈️ ولي أمري مسافر</button>}
+            {info.guardWait.travel ? <div className="exhint">✈️ القفل مأجّل: {info.guardWait.travel}</div> : <button type="button" className="btn ghost" disabled={busy} onClick={() => void call({ action: "askTravel" })}>✈️ ولي أمري مسافر</button>}
           </div></div>
         )}
         {info?.needsChoice && !info.basics && <Choice info={info} busy={busy} call={call} />}

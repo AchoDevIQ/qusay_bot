@@ -157,8 +157,10 @@ async function onCallback(q: Row) {
     }
   } else if (d.startsWith("gtr:")) {
     // صاحب البوت يقرر طلب «ولي أمري مسافر»
-    const [, sid, days] = d.split(":");
-    note = await isAdmin(uid) ? await (await import("./guardianLock.ts")).decideTravel(Number(sid), Number(days)) : "ما عندك صلاحية";
+    // e3 = أجّل 3 امتحانات. الأزرار القديمة (7 أو 14 يوم) تصير 3 أو 4 امتحانات
+    const [, sid, v] = d.split(":");
+    const n = v.startsWith("e") ? Number(v.slice(1)) : Number(v) >= 14 ? 4 : Number(v) > 0 ? 3 : 0;
+    note = await isAdmin(uid) ? await (await import("./guardianLock.ts")).decideTravel(Number(sid), n) : "ما عندك صلاحية";
     if (mid && await isAdmin(uid)) await api("editMessageReplyMarkup", { chat_id: chat, message_id: mid, reply_markup: { inline_keyboard: [[{ text: note, callback_data: "gs:done" }]] } });
   } else if (d.startsWith("a:")) {
     note = await allowed(uid, d) ? await onAdminCb(chat, uid, mid, d) : "ما عندك صلاحية";

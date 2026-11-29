@@ -42,8 +42,22 @@ test("ولي أمر ما استلم: الورقة تنتظر، وبعد 3 أيا
 test("مسافر: صاحب البوت يأجّل، فالقفل يروح لحد التاريخ", async () => {
   await kvSet(`guardian_watch_${SID}`, JSON.stringify({ unseen: [a], held: [] }));
   assert.equal(await oldUnseen(SID), true);
-  await decideTravel(SID, 7);
+  await decideTravel(SID, 3);
   assert.equal(await oldUnseen(SID), false);
   await decideTravel(SID, 0);
   assert.equal(await oldUnseen(SID), true);
+});
+
+test("✈️ تأجيل بعدد الامتحانات: 3 درجات + 3 تأجيل ← ينقفل من 6، ومن يستلم كلشي التأجيل ينتهي", async () => {
+  const { studyLocked } = await import("../lib/guardianLock.ts");
+  await kvSet(`guardian_watch_${SID}`, JSON.stringify({ unseen: [a, 9001, 9002], held: [] }));
+  assert.equal(await studyLocked(SID), true, "3 بلا تأجيل: مقفول");
+  await decideTravel(SID, 3);
+  assert.equal(await studyLocked(SID), false, "تأجّل 3");
+  await kvSet(`guardian_watch_${SID}`, JSON.stringify({ unseen: [a, 9001, 9002, 9003, 9004, 9005], held: [] }));
+  assert.equal(await studyLocked(SID), true, "وصلت 6: مقفول");
+  await kvSet(`guardian_watch_${SID}`, JSON.stringify({ unseen: [], held: [] }));
+  assert.equal(await studyLocked(SID), false);
+  await kvSet(`guardian_watch_${SID}`, JSON.stringify({ unseen: [a, 9001, 9002], held: [] }));
+  assert.equal(await studyLocked(SID), true, "استلم كلشي فالتأجيل انتهى: 3 تقفل من جديد");
 });
