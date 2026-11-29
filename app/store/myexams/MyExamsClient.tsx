@@ -17,7 +17,7 @@ type Item = { id: number; status?: string; exam?: number; skippable?: boolean; o
 type PlacePreview = { items: { title: string; at: string; locked: boolean }[]; waiting: number };
 type Preview = { items: { title: string; at: string; skip?: boolean }[]; days: number; maxPerDay: number; perWeek: number };
 type Info = {
-  slowOk?: boolean; basics?: Basics | null; viewOnly?: boolean; appLink: string; attendCode: string; ipad?: boolean | null; inPerson: boolean; place: string; mode: string | null; needsChoice: boolean; repick: boolean; optional: { exam: number; title: string; chapter: string; minutes: number }[]; picks: Record<string, string> | null; late: { title: string; at: string }[]; catchup?: boolean; catchHours?: number[];
+  slowOk?: boolean; basics?: Basics | null; viewOnly?: boolean; appLink: string; attendCode: string; myCode?: string; ipad?: boolean | null; inPerson: boolean; place: string; mode: string | null; needsChoice: boolean; repick: boolean; optional: { exam: number; title: string; chapter: string; minutes: number }[]; picks: Record<string, string> | null; late: { title: string; at: string }[]; catchup?: boolean; catchHours?: number[];
   catchPlan?: CatchPlan | null; early?: EarlyInfo | null; guardWait?: { pending: number[]; old: boolean; travel: string } | null; days: { d: number; name: string; times: { t: string; label: string; full?: boolean }[] }[]; placePreview?: PlacePreview;
   name: string; remaining: number; canDrop?: { exam: number; title: string }[]; toPlan?: { exam: number; title: string; chapter: string; skip: boolean }[]; perWeekMax?: number; pace?: Pace; needsBuild: boolean; schedule: { start: string; end: string; weekdays: number[]; hour: number; times: Record<string, string[]> | null; hol?: { from: string; to: string } | null } | null; items: Item[]; holidays: Hol[]; midHol?: { from: string; to: string; reason: string } | null; gap: number;
   today: string; minStart: string; window: number; perDay: number; week: { i: number; name: string }[]; hours: number[]; offDays?: number[]; holiday: { start: string; days: number } | null; holReq?: { from: string; to: string; at: string } | null;
@@ -178,6 +178,7 @@ export default function MyExamsClient() {
         {info && !info.needsChoice && !info.needsBuild && !info.items.length && <div className="empty">{info.mode === "general" ? "مواعيدك لسه ما نزلت." : "ماكو امتحانات بعد لفصولك."}</div>}
         {info?.notice && <div className="card warn exerr">{info.notice}</div>}
         {info?.attendCode && <AttendCode code={info.attendCode} ipad={!!info.ipad} />}
+        {info && !info.attendCode && info.myCode && <AttendCode code={info.myCode} mine />}
         {/* 📖 شرح الآيباد محفوظ للطالب (طلبه 2026-11-28): لكل اللي يمتحن بالآيباد، لو عنده امتحان بالآيباد */}
         {info && (info.ipad || info.items.some((i) => i.ipad)) && <div className="card expad"><IpadGuideButton className="btn" /></div>}
         {info && info.ipad !== null && info.ipad !== undefined && <IpadChoice on={info.ipad} busy={busy} call={call} />}
@@ -830,15 +831,17 @@ function IpadChoice({ on, busy, call }: { on: boolean; busy: boolean; call: (b: 
   );
 }
 
-function AttendCode({ code, ipad = false }: { code: string; ipad?: boolean }) {
+function AttendCode({ code, ipad = false, mine = false }: { code: string; ipad?: boolean; mine?: boolean }) {
   const [src, setSrc] = useState("");
   useEffect(() => { void QRCode.toDataURL(code, { margin: 1, width: 360, errorCorrectionLevel: "M" }).then(setSrc); }, [code]);
   return (
     <div className="card">
-      <h2>🎫 كود الحضور</h2>
+      <h2>{mine ? "🪪 كودي" : "🎫 كود الحضور"}</h2>
       <div className="expad atcode">
         {src && <img src={src} alt="كود الحضور" />}
+        {mine ? <div className="exhint">طلّع هذا الكود للمكتبة من تشتري ملزمة لو أي شي: يقرونه بالكاميرا ويختارونك بلا ما يكتبون اسمك. سوّيله سكرين شوت حتى يكون عندك حتى بدون انترنت.</div> : <>
         <div className="exhint">{ipad ? "طلّع هذا الكود للمساعد بالمركز قبل الامتحان. من ينسجل حضورك تنفتح أسئلتك بالآيباد وحدها." : "طلّع هذا الكود للمساعد بالمركز قبل الامتحان. ينسجل حضورك وتنطبع ورقتك باسمك."} سوّيله سكرين شوت حتى يكون عندك حتى بدون انترنت.</div>
+        <div className="exhint">ونفس الكود تطلّعه للمكتبة من تشتري، فيختارونك بيه.</div></>}
       </div>
     </div>
   );

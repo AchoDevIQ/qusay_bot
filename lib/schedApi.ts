@@ -818,6 +818,8 @@ async function studentInfo(uid: number) {
     appLink: await boughtLectures(uid) ? await appLink() : "",
     // كود الحضور: المساعد يقراه بالمركز
     attendCode: place.inPerson ? studentCode(uid) : "",
+    // 🪪 كودي (طلبه 2026-11-29): كل طالب، حتى الإلكتروني، يطلّعه للمكتبة من يشتري فيختارونه بيه
+    myCode: studentCode(uid),
     // الحضوري يختار يمتحن بالآيباد (إذا مركزه ما مفتوحله يصور)
     ipad: place.inPerson && !await photosAllowed(uid) ? await ipadExam(uid) : null,
     // 🐢 الجدول البطيء لطلاب الخامس: يحط تاريخ ووقت كل امتحان بإيده

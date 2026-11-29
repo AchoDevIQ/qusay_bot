@@ -4,6 +4,7 @@ import { useState } from "react";
 import { RET_DISC_LABEL, lineTotal, partsLine, type MoneyParts, type PriceLine } from "../../../lib/orderRules.ts";
 import { AdminHeader, MoneyBreakdown, PriceReport, StatusBar, pageAuth, useAdminApi } from "../adminPage";
 import { deviceApp } from "../../../lib/deviceApp.ts";
+import QrScan from "../QrScan";
 
 type Sale = { id: number; time: string; name: string; total: number; seller: string; items: string };
 type St = { id: number; name: string; phone: string; gov: string; rd?: [number, number][] };
@@ -118,6 +119,15 @@ function Sell({ data, busy, call }: { data: Data; busy: boolean; call: Call }) {
   const [st, setSt] = useState<St | null>(null);
   const [cart, setCart] = useState<Record<number, number>>({});
   const [sold, setSold] = useState<{ id: number; name: string } | null>(null);
+  // 📷 كود الطالب (طلبه 2026-11-29): بدل ما يكتب اسمه أو رقمه، يقرا كوده من التطبيق ويختاره مباشرة
+  const [scan, setScan] = useState(false);
+  const [codeMsg, setCodeMsg] = useState("");
+  const byCode = async (raw: string) => {
+    setScan(false); setCodeMsg("");
+    const r = await call({ action: "list", q: raw });
+    const one = r?.results?.[0];
+    if (one) { setSt(one); setCart({}); } else if (r) setCodeMsg("⚠️ هذا الكود مو لطالب مسجل. خلي الطالب يفتح «🪪 كودي» من تطبيقه، لو ابحث باسمه");
+  };
   // أزرار الأقسام فوگ (طلبه 2026-11-26): يدوس القسم ويطلع بس منتجاته، بلا ما ينزل ويصعد
   const [tab, setTab] = useState(data.catalog[0]?.name ?? "");
   const shownCats = data.catalog.filter((c) => c.name === tab);
@@ -144,6 +154,10 @@ function Sell({ data, busy, call }: { data: Data; busy: boolean; call: Call }) {
   if (!st) {
     return (
       <>
+        {scan ? <QrScan onCode={(raw) => void byCode(raw)} onClose={() => setScan(false)} />
+          : <button type="button" className="btn agbtn" disabled={busy} onClick={() => { setCodeMsg(""); setScan(true); }}>📷 اقرا كود الطالب</button>}
+        {codeMsg && <div className="exhint exbad">{codeMsg}</div>}
+        <div className="exhint">لو ابحث باسمه أو رقم هاتفه:</div>
         <form className="exadd adsearch" onSubmit={(e) => { e.preventDefault(); void call({ action: "list", q }); }}>
           <input placeholder="🔍 اسم الطالب أو رقم هاتفه" value={q} onChange={(e) => setQ(e.target.value)} />
           <button type="submit" className="exbtn" disabled={busy || !q.trim()}>بحث</button>

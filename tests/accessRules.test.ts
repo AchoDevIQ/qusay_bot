@@ -228,6 +228,12 @@ test("المكتبة تشوف بيعها بس وتطبع وصلها، وبيعه
   assert.equal((await one("activity", { user_id: 16 }))!.what.includes("مكتبة النور"), true);
   const other: any = await salesAction({ action: "list", initData: sign(31) });
   assert.deepEqual(other.sales, []);
+  // 📷 كود الطالب بالكاميرا يختاره مباشرة، والكود المزور ما يطلع شي (طلبه 2026-11-29)
+  const { studentCode } = await import("../lib/inPerson.ts");
+  const byCode: any = await salesAction({ action: "list", q: studentCode(16), initData: sign(31) });
+  assert.deepEqual(byCode.results.map((r: any) => r.id), [16]);
+  const fake: any = await salesAction({ action: "list", q: "QS:16.000000000000", initData: sign(31) });
+  assert.deepEqual(fake.results, []);
   await assert.rejects(salesAction({ action: "receipt", id: sold.soldId, kind: "paper", initData: sign(31) }), /غير موجودة/);
   for (const kind of ["paper", "framed"]) {
     calls.length = 0;
