@@ -21,7 +21,9 @@ async function testStudent() {
 export async function fullTestAction(body: Row) {
   const uid = await authed(body?.initData, "owner");
   const a = String(body.action ?? "");
-  const out = async (notice = "") => ({ marks: await readMarks(), student: await testStudent(), notice });
+  // 🧪 طلاب التجربة اللي سواهم (طلبه 2026-11-29: «شلون أسوي طالب تجربة فوق الصفحة؟»): يختار واحد بدوسة، لو يسوي جديد
+  const tests = async () => (await find("students")).filter((s) => Number(s.user_id) < 0).map((s) => ({ uid: Number(s.user_id), name: String(s.name ?? "") })).sort((a, b) => b.uid - a.uid);
+  const out = async (notice = "") => ({ marks: await readMarks(), student: await testStudent(), tests: await tests(), notice });
   if (a === "list") return out();
   if (a === "setStudent") {
     const phone = String(body.phone ?? "").replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/\D/g, "");
@@ -30,6 +32,17 @@ export async function fullTestAction(body: Row) {
     need(st, "ما لگيت طالب بهذا الرقم. سجّله أول بالتطبيق");
     await kvSet(STUDENT, String(st!.user_id));
     return out(`✅ طالب التجربة: ${st!.name}`);
+  }
+  if (a === "newStudent") {
+    const k = await (await import("./gradeApi.ts")).addTestStudent();
+    await kvSet(STUDENT, String(-k));
+    return out(`✅ سويت «طالب تجربة ${k}» وصار هو طالب التجربة`);
+  }
+  if (a === "pickStudent") {
+    const id = Number(body.uid);
+    need(id < 0 && (await tests()).some((t) => t.uid === id), "اختار طالب تجربة من القائمة");
+    await kvSet(STUDENT, String(id));
+    return out("✅ صار هو طالب التجربة");
   }
   if (a === "open") {
     const page = String(body.page ?? "");

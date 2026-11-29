@@ -6,7 +6,7 @@ import { JOURNEY, WHO, jKey, type JSection, type JStep } from "../../../lib/full
 import { AdminHeader, StatusBar, useAdminApi } from "../adminPage";
 
 type Mark = { state: "ok" | "bad"; rev: number; note?: string; at: string };
-type Data = { marks: Record<string, Mark>; student: { uid: number; name: string; phone: string } | null; notice?: string };
+type Data = { marks: Record<string, Mark>; student: { uid: number; name: string; phone: string } | null; tests?: { uid: number; name: string }[]; notice?: string };
 const OPEN = { student: "👁 افتح كطالب", panel: "⚙️ افتح باللوحة", library: "🏪 افتح كمكتبة" } as const;
 const stateOf = (st: JStep, m?: Mark) => (!m ? "todo" : m.state === "ok" ? (m.rev >= (st.rev ?? 1) ? "ok" : "changed") : "bad");
 
@@ -41,7 +41,13 @@ export default function FullTestClient() {
           <div className="exline adtop">
             <input className="exnum" style={{ width: 170 }} inputMode="numeric" value={phone} onChange={(e) => setPhone(e.target.value)} />
             <button type="button" className="exbtn" disabled={busy} onClick={() => void call({ action: "setStudent", phone })}>اختاره</button>
-            <span>{data?.student ? `✅ ${data.student.name} (${data.student.phone})` : "بعدك ما اخترت"}</span>
+            <span>{data?.student ? `✅ ${data.student.name}${data.student.phone ? ` (${data.student.phone})` : ""}` : "بعدك ما اخترت"}</span>
+          </div>
+          {/* 🧪 أسهل: طالب تجربة بدوسة (طلبه 2026-11-29) */}
+          <div className="exhint adtop">لو بدون رقم: دوس على طالب تجربة، لو سوي واحد جديد:</div>
+          <div className="exline">
+            {(data?.tests ?? []).map((t) => <button key={t.uid} type="button" className={data?.student?.uid === t.uid ? "btn" : "exbtn"} disabled={busy} onClick={() => void call({ action: "pickStudent", uid: t.uid })}>{t.name}</button>)}
+            <button type="button" className="exbtn" disabled={busy} onClick={() => void call({ action: "newStudent" })}>🧪 سوي طالب تجربة جديد واختاره</button>
           </div>
         </div>
         <div className="exline"><button type="button" className={showDone ? "btn" : "exbtn"} onClick={() => setShowDone((x) => !x)}>{showDone ? "اخفي اللي خلصت" : "اعرض اللي خلصت"}</button></div>
