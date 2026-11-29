@@ -44,6 +44,23 @@ const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(
 
 // ---------- كود الطالب: رقمه وتوقيع قصير، حتى محد يسوي كود لطالب غيره
 export const studentCode = (uid: number) => `QS:${uid}.${hmac("QMathAttend", String(uid)).slice(0, 12)}`;
+// 🪪 كيو آر واحد للطالب (طلبه 2026-11-29): كيو آر «بطاقة الطالب» مال التطبيق (رقمه بقاعدة التطبيق)، لو كيو آرنا القديم «QS:...»
+import { APP_ID, isStudentQr } from "./studentQr.ts";
+export { isStudentQr };
+/** رقم الطالب عندنا من الكيو آر: بطاقة التطبيق (تنربط من يفتح التطبيق) لو كيو آرنا. غيره null */
+export async function studentFromQr(raw: unknown): Promise<number | null> {
+  const t = String(raw ?? "").trim();
+  const q = verifyStudentCode(t);
+  if (q !== null) return q;
+  if (!APP_ID.test(t)) return null;
+  const l = (await find("app_links")).find((r) => String(r.app_id ?? "").toLowerCase() === t.toLowerCase());
+  return l ? Number(l.uid) : null;
+}
+/** الكيو آر اللي يطلّعه الطالب: نفس بطاقة التطبيق إذا مربوط بالتطبيق، وإلا كيو آرنا */
+export async function qrOf(uid: number): Promise<string> {
+  const l = (await find("app_links", { uid })).find((r) => r.app_id);
+  return l ? String(l.app_id) : studentCode(uid);
+}
 export function verifyStudentCode(raw: unknown): number | null {
   const t = String(raw ?? "").trim();
   const m = /^QS:(-?\d+)\.([0-9a-f]{12})$/.exec(t);
@@ -138,10 +155,10 @@ export async function stationAction(body: Row) {
   };
   if (body.action === "scan") {
     const raw = String(body.code ?? "").trim();
-    let sid = /^\d+$/.test(raw) ? Number(raw) : verifyStudentCode(raw);
+    let sid = /^\d+$/.test(raw) ? Number(raw) : await studentFromQr(raw);
     // رقم طالب تجربة («11» = طالب حضوري تجريبي 11): لكل من يجرب المحطة، مو بس صاحب البوت (طلبه 2026-11-28)
     if (sid && sid > 0 && !await student(sid) && await student(-sid)) sid = -sid;
-    need(sid, "هذا مو كود طالب");
+    need(sid, "هذا مو كيو آر طالب، لو الطالب بعده ما فتح التطبيق");
     // من مركز برا مراكز المساعد: ما ينرفض، يطلع كارت استثناء (طلبه 2026-11-28: الاستثناء لغير وقته لو غير مركزه، بس لازم مشتري الفصل)
     const card = await markAttendance(sid!, uid!, false, await awayFromLabelCenters(uid!, sid!));
     return { card, exc: card.late ? await can(uid!, EXC_PERM) : undefined, job: card.print === "label" && !card.late && !card.printed ? await jobOf(card) : null };
@@ -435,8 +452,8 @@ export async function attendAction(body: Row) {
   if (a === "cam") {
     // تصوير ورقة طالب بالكاميرا: ينسجل حضوره (إذا بعده) وتطلع أسئلة نسخته
     const raw = String(body.code ?? "").trim();
-    const sid = /^\d+$/.test(raw) ? Number(raw) : verifyStudentCode(raw);
-    need(sid, "هذا مو كود طالب");
+    const sid = /^\d+$/.test(raw) ? Number(raw) : await studentFromQr(raw);
+    need(sid, "هذا مو كيو آر طالب، لو الطالب بعده ما فتح التطبيق");
     // إذا ورقته انرسلت اليوم وبعدها ما انصححت: تنفتح حتى يضيف صفحة نساها
     const sent = (await find("sched_items", { user_id: sid! })).find((i) => i.status === "done" && !i.graded_at && i.version_id && String(i.at).startsWith(todayStr()));
     // ورقته انمسحت حتى تنرفع من جديد (حتى لو مو اليوم): تنفتح نفس الورقة
@@ -449,10 +466,10 @@ export async function attendAction(body: Row) {
   }
   if (a === "scan") {
     const raw = String(body.code ?? "").trim();
-    let sid = /^\d+$/.test(raw) ? Number(raw) : verifyStudentCode(raw);
+    let sid = /^\d+$/.test(raw) ? Number(raw) : await studentFromQr(raw);
     // طالب التجربة رقمه سالب، وصاحب البوت يكتبه بدون ناقص
     if (sid && sid > 0 && !await student(sid) && await student(-sid)) sid = -sid;
-    need(sid, "هذا مو كود طالب");
+    need(sid, "هذا مو كيو آر طالب، لو الطالب بعده ما فتح التطبيق");
     const card = await markAttendance(sid!, uid);
     const queued = card.print === "label" && !card.late && !card.printed && await stationActive(uid);
     if (queued) await enqueue(uid, card.item);

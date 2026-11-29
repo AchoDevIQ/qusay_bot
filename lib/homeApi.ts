@@ -90,7 +90,7 @@ export async function homeAction(body: Row) {
       // من التطبيق: ولي الأمر يربط برمزه على هذا التلفون (صفحة «👨‍👧 ولي الأمر»)، مو برابط تليگرام
       appGuard: fromApp,
       // 🪪 كودي (طلبه 2026-11-29): زر صغير بالرئيسية يفتح كوده كبير للمكتبة (ولطالب الحضوري نفسه كود الحضور)
-      code: (await import("./inPerson.ts")).studentCode(id),
+      code: await (await import("./inPerson.ts")).qrOf(id),
       // «عبد» وحدها ما تصير نداء: عبد الله تبقى كلمتين
       name: String(s.name).split(" ").slice(0, String(s.name).startsWith("عبد ") ? 2 : 1).join(" "), exams: await hasExamMenu(id) || (await scheduleChapters(id)).length > 0, ask: await canAsk(id), myq: !!await one("questions", { user_id: id }), notes: await hasBooks(id), board: true, vote: (await openFor(id)).length,
       link: needLink ? await guardianLink(id) : null,

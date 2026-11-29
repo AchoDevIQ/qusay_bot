@@ -3,10 +3,11 @@
 // أول كود يبدي بـ QS: يرجع مرة وحدة وتنسد الكاميرا. يستعملها البيع بالمكتبة (طلبه 2026-11-29)
 import jsQR from "jsqr";
 import { useEffect, useRef, useState } from "react";
+import { isStudentQr } from "../../lib/studentQr.ts";
 
 type Det = { detect(s: CanvasImageSource): Promise<{ rawValue: string }[]> };
 
-export default function QrScan({ onCode, onClose, prefix = "QS:" }: { onCode: (raw: string) => void; onClose: () => void; prefix?: string }) {
+export default function QrScan({ onCode, onClose }: { onCode: (raw: string) => void; onClose: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const [err, setErr] = useState("");
   useEffect(() => {
@@ -24,7 +25,7 @@ export default function QrScan({ onCode, onClose, prefix = "QS:" }: { onCode: (r
         try { det = BD ? new BD({ formats: ["qr_code"] }) : null; } catch { det = null; }
         let reading = false;
         const hit = (raw: string | undefined) => {
-          if (!raw || done || !raw.startsWith(prefix)) return;
+          if (!raw || done || !isStudentQr(raw)) return;
           done = true;
           try { navigator.vibrate?.(80); } catch { /* ما يهتز */ }
           onCode(raw);
@@ -37,7 +38,7 @@ export default function QrScan({ onCode, onClose, prefix = "QS:" }: { onCode: (r
           g.drawImage(v, 0, 0, canvas.width, canvas.height);
           if (det) {
             reading = true;
-            void det.detect(canvas).then((codes) => hit(codes.map((c) => c.rawValue).find((x) => x?.startsWith(prefix)))).catch(() => { det = null; }).finally(() => { reading = false; });
+            void det.detect(canvas).then((codes) => hit(codes.map((c) => c.rawValue).find((x) => isStudentQr(x)))).catch(() => { det = null; }).finally(() => { reading = false; });
             return;
           }
           const d = g.getImageData(0, 0, canvas.width, canvas.height);
@@ -51,8 +52,8 @@ export default function QrScan({ onCode, onClose, prefix = "QS:" }: { onCode: (r
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="card">
-      <h2>📷 وجه الكاميرا على كود الطالب</h2>
-      <div className="exhint">الطالب يطلّع كوده من التطبيق: «الرئيسية» ← «🪪 كودي» فوگ (لو الصورة اللي حافظها بالاستوديو).</div>
+      <h2>📷 وجه الكاميرا على كيو آر الطالب</h2>
+      <div className="exhint">الطالب يطلّع الكيو آر مالته من التطبيق: «الرئيسية» ← «🪪 الكيو آر مالتي»، لو «بطاقة الطالب»، لو صورته بالاستوديو.</div>
       {err ? <div className="exhint exbad">⚠️ {err}</div> : <video ref={video} playsInline muted style={{ width: "100%", borderRadius: 12, background: "#000", marginTop: 8 }} />}
       <button type="button" className="exbtn adtop" onClick={onClose}>✖ سد الكاميرا</button>
     </div>

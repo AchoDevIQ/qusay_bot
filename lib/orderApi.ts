@@ -256,7 +256,7 @@ async function salesData(uid: number, off: Row | null, rawDay: unknown, q: unkno
     days: [...days.values()].sort((a, b) => (a.day < b.day ? 1 : -1)).slice(0, 31),
     // rd: خصم طالب العام لكل طالب ([رقم المنتج، سعر أول نسخة])، والسيرفر يحسبه من جديد بالبيع
     // 📷 كود الطالب «QS:...» من الكاميرا: الطالب نفسه بس، والكود الغلط ما يطلع شي
-    results: s ? await Promise.all((s.startsWith("QS:") ? await (async () => { const id = (await import("./inPerson.ts")).verifyStudentCode(s); return id === null ? [] : await find("students", { user_id: id }); })() : await searchStudents(s)).map(async (x) => ({ id: x.user_id, name: x.name, phone: x.phone1, gov: off ? "" : x.gov, rd: (await import("./returnDisc.ts")).discPairs(await (await import("./returnDisc.ts")).discountsFor(Number(x.user_id))) }))) : [],
+    results: s ? await Promise.all(((await import("./inPerson.ts")).isStudentQr(s) ? await (async () => { const id = await (await import("./inPerson.ts")).studentFromQr(s); return id === null ? [] : await find("students", { user_id: id }); })() : await searchStudents(s)).map(async (x) => ({ id: x.user_id, name: x.name, phone: x.phone1, gov: off ? "" : x.gov, rd: (await import("./returnDisc.ts")).discPairs(await (await import("./returnDisc.ts")).discountsFor(Number(x.user_id))) }))) : [],
     catalog: await Promise.all((await cats()).map(async (c) => ({ name: c.name, items: (await products(c.id)).map((p) => ({ id: p.id, name: p.name, price: p.price })) }))),
   };
 }

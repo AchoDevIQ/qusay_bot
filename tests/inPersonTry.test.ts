@@ -96,7 +96,7 @@ test("المحطة: قراءة الكود تسجل الحضور وترجع ال�
   const saved = Buffer.from(((await attendAction({ station, action: "reprint", item: first.card.item })) as any).job.b64, "base64").toString("latin1");
   assert.match(saved, /BITMAP 16,20,56,52,0,/);
   await attendAction({ station, action: "pos", dx: 0, dy: 0 });
-  await assert.rejects(attendAction({ station, action: "scan", code: "QS:5.abc" }), /مو كود طالب/);
+  await assert.rejects(attendAction({ station, action: "scan", code: "QS:5.abc" }), /مو كيو آر طالب/);
 });
 
 test("الجاي بغير وقته: ما ينسجل، واستثناء يدخله ويطبع، ورفض ما يغير شي، والاستثناء يحتاج صلاحية", async () => {
@@ -416,4 +416,18 @@ test("⏩ طالب التسريع: امتحانين بنفس اليوم، الق
   const b = await markAttendance(-k, 2, true);
   assert.notEqual(a.item, b.item, "الثانية امتحان ثاني");
   assert.equal(b.already, false);
+});
+
+test("🪪 كيو آر بطاقة التطبيق: الجهاز يعرف الطالب برقمه بقاعدة التطبيق، والرئيسية تطلّع نفس الكيو آر", async () => {
+  const { put } = await import("../lib/db.ts");
+  const { studentFromQr, qrOf, studentCode } = await import("../lib/inPerson.ts");
+  const { addTestStudent } = await import("../lib/gradeApi.ts");
+  const k = await addTestStudent();
+  const appId = "0b5f2c1e-1234-4abc-9def-001122334455";
+  assert.equal(await qrOf(-k), studentCode(-k), "بلا تطبيق: كيو آرنا");
+  await put("app_links", { fu: "fu-test-qr", uid: -k, env: "prod", chapters: "[]", created: "1", updated: "1", app_id: appId });
+  assert.equal(await studentFromQr(appId.toUpperCase()), -k);
+  assert.equal(await studentFromQr(studentCode(-k)), -k, "الكيو آر القديم بعده يشتغل");
+  assert.equal(await studentFromQr("0b5f2c1e-0000-4abc-9def-001122334455"), null);
+  assert.equal(await qrOf(-k), appId, "مربوط بالتطبيق: نفس كيو آر بطاقته");
 });

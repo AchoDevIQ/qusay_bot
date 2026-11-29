@@ -53,7 +53,7 @@ test("كود الطالب موقع، وكود مزور مرفوض", () => {
 test("الحضور: بس اللي عنده صلاحية، والطالب الإلكتروني أو اللي ما عنده امتحان اليوم مرفوض", async () => {
   await assert.rejects(at(41, "list"), (e: any) => e.status === 403);
   await assert.rejects(at(40, "scan", { code: ip.studentCode(81) }), /إلكتروني/);
-  await assert.rejects(at(40, "scan", { code: "QS:80.000000000000" }), /مو كود طالب/);
+  await assert.rejects(at(40, "scan", { code: "QS:80.000000000000" }), /مو كيو آر طالب/);
   const r = await at(40, "scan", { code: ip.studentCode(80) });
   assert.equal(r.card.name, "حضوري أول");
   assert.equal(r.card.already, false);

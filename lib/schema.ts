@@ -47,7 +47,8 @@ export const SCHEMA: Record<string, Table> = {
   // 🚪 الطلاب اللي طلعوا برا صفحة الامتحان وهم يمتحنون: سطر لكل امتحان (طلبه 2026-11-28: صفحة بالتطبيق بدل التليگرام)
   exam_leaves: { key: "item_id", cols: { ...nulls("user_id", "name", "exam", "first_at", "last_at", "ipad", "center", "done_at", "done_by"), n: 0, away_secs: 0, msgs: 0 } },
   // طالب التطبيق: حسابه بالتطبيق (fu) ورقمه بالبوت. chapters: الفصول اللي شاريها بالتطبيق (نص JSON)، تتحدث كل دخول
-  app_links: { key: "fu", cols: nulls("uid", "env", "chapters", "created", "updated") },
+  // app_id: رقم الطالب بقاعدة التطبيق، نفسه اللي بكيو آر «بطاقة الطالب» مال التطبيق (طلبه 2026-11-29)
+  app_links: { key: "fu", cols: nulls("uid", "env", "chapters", "created", "updated", "app_id") },
   // رسائل محادثة البوت لطالب التطبيق (out من البوت، in منه). tg: رقم الرسالة بتليگرام، أو رقمها هنا لطالب التطبيق بس
   app_msgs: { key: "id", auto: true, cols: nulls("uid", "dir", "text", "html", "kb", "media", "tg", "created", "edited", "del") },
   // رمز ولي الأمر على تطبيق ابنه (بدل تليگرام): الرمز مشفر، والمحاولات الغلط تقفله نص ساعة

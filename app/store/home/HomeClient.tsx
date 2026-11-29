@@ -112,7 +112,7 @@ export default function HomeClient() {
         <img src="/logo.png" alt="" />
         <h1>قصي العميري</h1>
         {data?.name && <p>أهلاً بك يا {data.name}</p>}
-        {data?.code && <button type="button" className="hm-code" onClick={() => setShowCode(true)}>🪪 كودي</button>}
+        {data?.code && <button type="button" className="hm-code" onClick={() => setShowCode(true)}>🪪 الكيو آر مالتي</button>}
       </header>
       {showCode && data?.code && <MyCode code={data.code} name={data.name} onClose={() => setShowCode(false)} />}
       <div className="wrap">
@@ -162,21 +162,21 @@ function MyCode({ code, name, onClose }: { code: string; name: string; onClose: 
   async function save() {
     try {
       const blob = await (await fetch(src)).blob();
-      const file = new File([blob], "كودي.png", { type: "image/png" });
+      const file = new File([blob], "الكيو-آر.png", { type: "image/png" });
       const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
       // الآيفون: نافذة المشاركة ← «حفظ الصورة». غيره: ينزل الملف
-      if (nav.canShare?.({ files: [file] })) { await nav.share({ files: [file], title: "كودي" }); return; }
-      const a = document.createElement("a"); a.href = src; a.download = "كودي.png"; a.click();
-      setMsg("✅ نزل الكود. إذا ما لگيته بالاستوديو، سوّيله سكرين شوت");
+      if (nav.canShare?.({ files: [file] })) { await nav.share({ files: [file], title: "الكيو آر مالتي" }); return; }
+      const a = document.createElement("a"); a.href = src; a.download = "الكيو-آر.png"; a.click();
+      setMsg("✅ نزل الكيو آر. إذا ما لگيته بالاستوديو، سوّيله سكرين شوت");
     } catch { setMsg("سوّيله سكرين شوت، حتى يكون عندك بلا نت"); }
   }
   return (
     <div className="hm-codebox" onClick={onClose}>
       <div className="card" onClick={(e) => e.stopPropagation()}>
-        <h2>🪪 كودي</h2>
+        <h2>🪪 الكيو آر مالتي</h2>
         {name && <div className="who">{name}</div>}
-        {src ? <img src={src} alt="كودي" style={{ width: "min(80vw, 420px)", height: "auto", display: "block", margin: "8px auto", background: "#fff", borderRadius: 12 }} /> : <div className="empty">جاري التجهيز...</div>}
-        <div className="exhint">طلّعه للمكتبة من تشتري، يقرونه ويختارونك بلا ما يكتبون اسمك. وطالب الحضوري نفس الكود يطلّعه بالمركز.</div>
+        {src ? <img src={src} alt="الكيو آر مالتي" style={{ width: "min(80vw, 420px)", height: "auto", display: "block", margin: "8px auto", background: "#fff", borderRadius: 12 }} /> : <div className="empty">جاري التجهيز...</div>}
+        <div className="exhint">طلّعه للمكتبة من تشتري، يقرونه ويختارونك بلا ما يكتبون اسمك. وطالب الحضوري نفس الكيو آر يطلّعه بالمركز لجهاز الحضور. ونفسه اللي بـ«بطاقة الطالب» بالتطبيق.</div>
         <div className="exhint">حتى يكون عندك بلا نت: احفظه بالاستوديو.</div>
         <button type="button" className="btn agbtn adtop" disabled={!src} onClick={() => void save()}>⬇️ احفظه بالاستوديو</button>
         {msg && <div className="exhint">{msg}</div>}

@@ -112,6 +112,7 @@ async function init() {
     CREATE TABLE IF NOT EXISTS company_settlements(id INTEGER PRIMARY KEY AUTOINCREMENT, from_id INTEGER, to_id INTEGER, n INTEGER, gross INTEGER, fees INTEGER, net INTEGER, created TEXT);
   `);
   await addColumn("orders", "curr", "TEXT");
+  await addColumn("app_links", "app_id", "TEXT");
   await addColumn("schedules", "hol", "TEXT");
   await addColumn("bank_questions", "q_text", "TEXT");
   await addColumn("note_books", "kind", "TEXT");

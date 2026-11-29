@@ -4,6 +4,7 @@
 import jsQR from "jsqr";
 import { useEffect, useRef, useState } from "react";
 import { deviceApp } from "../../../lib/deviceApp.ts";
+import { isStudentQr } from "../../../lib/studentQr.ts";
 
 const SERVICES = ["000018f0-0000-1000-8000-00805f9b34fb", "e7810a71-73ae-499d-8c15-faa9aef0c3f2"];
 const MM = 8;   // 8 نقاط بالملم
@@ -233,7 +234,7 @@ export default function StationClient() {
 
   /** كود صحيح لطالب: ينطبع فوراً أول مرة. نفس الكود ما ينقرا مرة ثانية خلال 8 ثواني */
   function found(raw: string) {
-    if (!raw.startsWith("QS:")) return;
+    if (!isStudentQr(raw)) return;
     const now = Date.now();
     // نفس الكود مرة ثانية خلال 8 ثواني: ما ينطبع مرتين، ويگله بدل ما يسكت
     // نفس الكود والكاميرا بعدها عليه: ما ينطبع مرتين، ونتيجته تبقى مكتوبة. ما دام الكاميرا عليه ما ينقرا مرة ثانية،
@@ -304,12 +305,12 @@ export default function StationClient() {
       let code = "";
       try {
         const BD = (window as unknown as { BarcodeDetector?: new (o: { formats: string[] }) => { detect(s: CanvasImageSource): Promise<{ rawValue: string }[]> } }).BarcodeDetector;
-        if (BD) code = (await new BD({ formats: ["qr_code"] }).detect(canvas)).map((c) => c.rawValue).find((x) => x.startsWith("QS:")) ?? "";
+        if (BD) code = (await new BD({ formats: ["qr_code"] }).detect(canvas)).map((c) => c.rawValue).find((x) => isStudentQr(x)) ?? "";
       } catch { /* القديم */ }
       if (!code) { const d = g.getImageData(0, 0, canvas.width, canvas.height); code = jsQR(d.data, d.width, d.height, { inversionAttempts: "attemptBoth" })?.data ?? ""; }
       const r = { data: code };
-      if (r?.data?.startsWith("QS:")) { seen.current = { code: "", at: 0 }; found(r.data); }
-      else setStatus("⚠️ ما انقرا الكود. قرب الكاميرا وصور مرة ثانية");
+      if (r?.data && isStudentQr(r.data)) { seen.current = { code: "", at: 0 }; found(r.data); }
+      else setStatus("⚠️ ما انقرا الكيو آر. قرب الكاميرا وصور مرة ثانية");
     } catch (e) { setStatus(`⚠️ ${why(e)}`); }
   }
   const mm = (dots: number) => dots / MM;
@@ -350,10 +351,10 @@ export default function StationClient() {
       </div>
       {ready && (
         <div className="card expad">
-          <div className="exlabel">📷 وجه الكاميرا على كود الطالب</div>
+          <div className="exlabel">📷 وجه الكاميرا على كيو آر الطالب</div>
           {camera ? <video ref={video} playsInline muted style={{ width: "100%", borderRadius: 12, background: "#000" }} /> : <button type="button" className="btn agbtn adtop" onClick={() => setCamera(true)}>📷 افتح الكاميرا</button>}
           {camErr && <div className="exhint exbad">⚠️ الكاميرا الحية ما انفتحت: {camErr}</div>}
-          <label className="exbtn adtop">📸 صور الكود صورة<input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void photo(f); }} /></label>
+          <label className="exbtn adtop">📸 صور الكيو آر صورة<input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void photo(f); }} /></label>
           <div className="atrow adtop">
             <input className="exinput" inputMode="numeric" dir="ltr" aria-label="رقم الطالب" placeholder="رقم الطالب" value={num} onChange={(e) => setNum(e.target.value.replace(/\D/g, ""))} />
             <button type="button" className="exbtn" disabled={!num} onClick={() => { void handle(num); setNum(""); }}>سجل واطبع</button>

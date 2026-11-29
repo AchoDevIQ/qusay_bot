@@ -126,7 +126,7 @@ function Sell({ data, busy, call }: { data: Data; busy: boolean; call: Call }) {
     setScan(false); setCodeMsg("");
     const r = await call({ action: "list", q: raw });
     const one = r?.results?.[0];
-    if (one) { setSt(one); setCart({}); } else if (r) setCodeMsg("⚠️ هذا الكود مو لطالب مسجل. خلي الطالب يفتح «🪪 كودي» من رئيسية تطبيقه، لو ابحث باسمه");
+    if (one) { setSt(one); setCart({}); } else if (r) setCodeMsg("⚠️ هذا الكيو آر مو لطالب مسجل عدنا. خلي الطالب يفتح «🪪 الكيو آر مالتي» من رئيسية تطبيقه، لو ابحث باسمه");
   };
   // أزرار الأقسام فوگ (طلبه 2026-11-26): يدوس القسم ويطلع بس منتجاته، بلا ما ينزل ويصعد
   const [tab, setTab] = useState(data.catalog[0]?.name ?? "");
@@ -155,7 +155,7 @@ function Sell({ data, busy, call }: { data: Data; busy: boolean; call: Call }) {
     return (
       <>
         {scan ? <QrScan onCode={(raw) => void byCode(raw)} onClose={() => setScan(false)} />
-          : <button type="button" className="btn agbtn" disabled={busy} onClick={() => { setCodeMsg(""); setScan(true); }}>📷 اقرا كود الطالب</button>}
+          : <button type="button" className="btn agbtn" disabled={busy} onClick={() => { setCodeMsg(""); setScan(true); }}>📷 اقرا كيو آر الطالب</button>}
         {codeMsg && <div className="exhint exbad">{codeMsg}</div>}
         <div className="exhint">لو ابحث باسمه أو رقم هاتفه:</div>
         <form className="exadd adsearch" onSubmit={(e) => { e.preventDefault(); void call({ action: "list", q }); }}>

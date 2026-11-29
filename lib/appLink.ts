@@ -76,7 +76,7 @@ async function accessDoc(env: AppEnv, idToken: string, fu: string): Promise<Row>
 }
 const strings = (f: Row | undefined): string[] => ((f?.arrayValue?.values ?? []) as Row[]).map((v) => String(v.stringValue ?? "")).filter(Boolean);
 
-export type AppStudent = { fu: string; telegramId: string; name: string; phone: string; parentPhone: string; province: string; grade: string; lang: "ar" | "en"; gender: string; birth: string; chapters: string[]; examChapters: string[]; lessonChapters?: string[] };
+export type AppStudent = { appId?: string; fu: string; telegramId: string; name: string; phone: string; parentPhone: string; province: string; grade: string; lang: "ar" | "en"; gender: string; birth: string; chapters: string[]; examChapters: string[]; lessonChapters?: string[] };
 
 /** معلومات الطالب من التطبيق وفصوله المشتراة: chapters محاضرات أو امتحانات (للملازم)، examChapters امتحانات بس. الفصول التجريبية ما تنحسب */
 export async function readAppStudent(env: AppEnv, idToken: string, fu: string): Promise<AppStudent | null> {
@@ -97,7 +97,7 @@ export async function readAppStudent(env: AppEnv, idToken: string, fu: string): 
     }
   }
   return {
-    fu, telegramId: String(st.telegramId ?? "").trim(), name: String(st.fullName ?? ""), phone: String(st.phone ?? ""), parentPhone: String(st.parentPhone ?? ""),
+    appId: String(st.id ?? "").trim().toLowerCase(), fu, telegramId: String(st.telegramId ?? "").trim(), name: String(st.fullName ?? ""), phone: String(st.phone ?? ""), parentPhone: String(st.parentPhone ?? ""),
     province: String(st.province ?? ""), grade: String(st.gradeLevel ?? ""), lang: st.curriculumLanguage === "en" ? "en" : "ar",
     gender: String(st.gender ?? ""), birth: String(st.birthDate ?? ""), chapters, examChapters, lessonChapters,
   };
@@ -116,7 +116,7 @@ export async function linkAppStudent(env: AppEnv, s: AppStudent): Promise<number
     const tg = /^\d{5,15}$/.test(s.telegramId) ? Number(s.telegramId) : 0;
     let uid = Number(old?.uid ?? 0);
     if (!uid) uid = tg || await nextAppUid();
-    await put("app_links", { fu: s.fu, uid, env, chapters: JSON.stringify(s.chapters), created: old?.created ?? stamp(), updated: stamp() });
+    await put("app_links", { fu: s.fu, uid, env, chapters: JSON.stringify(s.chapters), created: old?.created ?? stamp(), updated: stamp(), app_id: s.appId || old?.app_id || null });
     const st = await student(uid);
     if (!st) {
       await put("students", {
