@@ -57,6 +57,8 @@ export async function guardianSent(sid: number, gid: number, itemId: number) {
 async function alertIfMany(sid: number, w: Watch) {
   if (w.unseen.length + w.held.length >= UNSEEN_ALERT && !w.alerted) {
     w.alerted = true;
+    // 🔒 الطالب: المحاضرات انقفلت لحد ما ولي أمره يستلم (طلبه 2026-11-29)
+    try { await send(sid, "🔒 <b>المحاضرات انقفلت</b>\nولي أمرك ما استلم 3 درجات. خليه يفتح «درجات ابني» ويدوس «📩 اضغط هنا لاستلام الدرجة»، وتنفتحلك المحاضرات وحدها."); } catch (e) { console.error(e); }
     await tellOwner(sid, `⚠️ <b>ولي أمر الطالب «${esc(await nameOf(sid))}» ما فتح آخر ${w.unseen.length + w.held.length} درجات</b>\nما داس «✅ استلمت» عليهن. يمكن الطالب دا يمسح رسائل البوت من موبايل أهله، فتأكد وياهم.`);
   }
 }
@@ -91,10 +93,13 @@ export async function guardianSeen(gid: number, itemId: number): Promise<string>
   const it = await one("sched_items", { id: itemId });
   if (!it || !await one("guardians", { guardian_id: gid, student_id: it.user_id })) return "هذي الدرجة مو لطالب مربوط بيك";
   const w = await load(it.user_id);
+  const wasLocked = w.alerted;
   w.unseen = [];
   w.lastSeen = stamp();
   w.alerted = false;
   await save(it.user_id, w);
+  // 🔓 چانت مقفولة واستلم: الطالب يعرف إن المحاضرات انفتحت
+  if (wasLocked && w.held.length < 3) { try { await send(Number(it.user_id), "🔓 <b>ولي أمرك استلم الدرجة</b>\nالمحاضرات انفتحتلك."); } catch (e) { console.error(e); } }
   return "✅ تم";
 }
 

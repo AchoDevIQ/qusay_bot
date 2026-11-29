@@ -33,6 +33,17 @@ export async function oldUnseen(sid: number, now = Date.now()) {
   }
   return false;
 }
+// 🔒 قفل الدراسة (طلبه 2026-11-29، بدل «الدراسة ما تنقفل أبداً»): ولي الأمر ما استلم 3 درجات ← المحاضرات والملازم والسبورة
+// والسؤال العلمي ينقفلن، وتنفتح وحدها أول ما يستلم. الامتحانات تبقى مفتوحة حتى ما يفوته امتحان بموعده
+export const LOCK_GRADES = 3;
+export const STUDY_LOCK = `🔒 المحاضرات مقفولة: ولي أمرك ما استلم ${LOCK_GRADES} درجات. خلي ولي أمرك يفتح «درجات ابني» ويدوس «📩 اضغط هنا لاستلام الدرجة»، وتنفتحلك المحاضرات وحدها.`;
+export async function studyLocked(sid: number) {
+  if (!await guardianOf(sid)) return false;
+  const until = await travelUntil(sid);
+  if (until && until >= stamp().slice(0, 10)) return false;
+  return (await pendingSeen(sid)).length >= LOCK_GRADES;
+}
+export async function needStudyOpen(sid: number) { need(!await studyLocked(sid), STUDY_LOCK, 423); }
 export async function needSeenPaper(sid: number, itemId: unknown) { need(!await paperWaits(sid, Number(itemId)), PAPER_WAIT, 423); }
 export async function needNoOld(sid: number) { need(!await oldUnseen(sid), OLD_WAIT, 423); }
 

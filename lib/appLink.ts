@@ -233,7 +233,10 @@ export async function appState(form: { id?: unknown; env?: unknown; push?: unkno
   // اشترى من المكتبة أو المكتب (بالبوت): التطبيق يفتحله الرئيسية حتى لو الشراء ما مسجل بالتطبيق نفسه
   const { ownedChapters } = await import("./notes.ts");
   const bought = (await ownedChapters(uid).catch(() => [])).length > 0;
-  return { pilot, bought, needSchedule: await needsSchedule(uid), notices: await unreadNotices(uid), chat: await unreadChat(uid), now, alarms, ...(await toneFor(uid)) };
+  // 🔒 ولي الأمر ما استلم 3 درجات: التطبيق يقفل المحاضرات ويطلّع هاي الرسالة (طلبه 2026-11-29)
+  const gl = await import("./guardianLock.ts");
+  const guardLock = await gl.studyLocked(uid) ? gl.STUDY_LOCK : "";
+  return { pilot, bought, needSchedule: await needsSchedule(uid), notices: await unreadNotices(uid), chat: await unreadChat(uid), now, alarms, guardLock, ...(await toneFor(uid)) };
 }
 
 // ---------- مشاهدات المحاضرات (طلب الأستاذ 2026-11-17): التطبيق يبلغ البوت لما الطالب يفتح محاضرة ولوين وصل منها.

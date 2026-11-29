@@ -431,3 +431,20 @@ test("🪪 كيو آر بطاقة التطبيق: الجهاز يعرف الطا
   assert.equal(await studentFromQr("0b5f2c1e-0000-4abc-9def-001122334455"), null);
   assert.equal(await qrOf(-k), appId, "مربوط بالتطبيق: نفس كيو آر بطاقته");
 });
+
+test("🔒 ولي الأمر ما استلم 3 درجات: الدراسة تنقفل، ومن يستلم تنفتح", async () => {
+  const { put, kvSet, insert: ins } = await import("../lib/db.ts");
+  const { addTestStudent } = await import("../lib/gradeApi.ts");
+  const { studyLocked } = await import("../lib/guardianLock.ts");
+  const { guardianSeen } = await import("../lib/guardianWatch.ts");
+  const k = await addTestStudent(), sid = -k, gid = 5_100_000_000_000_000 + k;
+  await put("guardians", { guardian_id: gid, student_id: sid, created: "1" });
+  const it = await ins("sched_items", { user_id: sid, exam_id: 1, at: "2026-11-01 16:00", status: "done", total: 80, graded_at: "2026-11-01 20:00" });
+  await kvSet(`guardian_watch_${sid}`, JSON.stringify({ unseen: [Number(it), 9001, 9002], held: [], lastSeen: null, blockedAt: null, alerted: true }));
+  assert.equal(await studyLocked(sid), true);
+  await kvSet(`guardian_watch_${sid}`, JSON.stringify({ unseen: [Number(it), 9001], held: [], lastSeen: null, blockedAt: null, alerted: false }));
+  assert.equal(await studyLocked(sid), false, "درجتين بس: مفتوحة");
+  await kvSet(`guardian_watch_${sid}`, JSON.stringify({ unseen: [Number(it), 9001, 9002], held: [], lastSeen: null, blockedAt: null, alerted: true }));
+  await guardianSeen(gid, Number(it));
+  assert.equal(await studyLocked(sid), false, "استلم: انفتحت");
+});
