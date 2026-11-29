@@ -9,6 +9,9 @@ type Btn = { text: string; callback_data?: string };
 type Msg = { id: number; mid: number; dir: string; text: string; html: boolean; kb: Btn[][] | null; media: { t: string }[]; at: string };
 type List = { msgs: Msg[]; last: number; answer?: string };
 
+// 📸 تسجيل الوجه مطفي (طلبه 2026-11-29): الرمز السري بس
+const FACE_SET = false as boolean;
+
 export default function GuardianClient() {
   const [state, setState] = useState<{ hasPin: boolean; hasFace?: boolean; name: string; own?: boolean; vapid?: string } | null>(null);
   const [face, setFace] = useState<"" | "set" | "open">("");
@@ -91,7 +94,6 @@ export default function GuardianClient() {
       {notice && <div className="wrap"><div className="card"><div className="form"><div className="exhint">{notice}</div></div></div></div>}
       {state?.hasPin && !g && !face && (
         <div className="wrap"><div className="card"><div className="form">
-          {state.hasFace && <button type="button" className="btn" disabled={busy} onClick={() => setFace("open")}>📸 افتح بوجهي</button>}
           <div className="exhint">ولي الأمر يكتب الرمز اللي انطاه الأستاذ حتى يشوف الدرجات ويستلمها.</div>
           <input type="password" inputMode="numeric" value={pin} onChange={(e) => setPin(digits(e.target.value))} placeholder="••••" />
           <button type="button" className="btn" disabled={busy || pin.length !== 4} onClick={() => void call({ action: "open", pin }).then((r) => { if (r) { setG(r.gtoken); setPin(""); } })}>🔓 افتح</button>
@@ -114,7 +116,8 @@ export default function GuardianClient() {
           <button type="button" className="btn" disabled={busy} onClick={() => void enablePush()}>🔔 فعّل الإشعارات</button>
         </div></div></div>
       )}
-      {g && !face && state && !state.hasFace && !state.own && (
+      {/* 📸 الوجه انشال (طلبه 2026-11-29: «الطالب يخلي صورة أبوه ويضحك علينا»): الرمز السري بس */}
+      {FACE_SET && g && !face && state && !state.hasFace && !state.own && (
         <div className="wrap"><div className="card"><div className="form">
           <div className="exhint">تگدر تسجّل وجهك، حتى تفتح الصفحة بوجهك بدل الرمز. الأحسن تسجّله بحضور المساعد بالمركز. صورة كل توقيع تنحفظ مشفرة، والإدارة بس تشوفها.</div>
           <button type="button" className="btn ghost" disabled={busy} onClick={() => setFace("set")}>📸 سجّل وجهي للتوقيع</button>
@@ -123,7 +126,8 @@ export default function GuardianClient() {
       {g && !face && (
         <div className="chatlist">
           {!msgs.length && <div className="empty">ماكو درجات بعد. كل درجة جديدة تطلع هنا.</div>}
-          {msgs.map((m) => (
+          {/* الجديد فوگ (طلبه 2026-11-29): الدرجة اللي بعده ما استلمها تطلع أول شي، بلا ما ينزل */}
+          {[...msgs].reverse().map((m) => (
             <div key={m.id} className={"chatrow " + (m.dir === "in" ? "in" : "out")}>
               <div className="bubble">
                 {m.media.map((x, k) => x.t === "photo" ? <img key={k} src={fileUrl(m, k)} alt="" /> : null)}

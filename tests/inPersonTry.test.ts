@@ -400,3 +400,20 @@ test("🚪 المراقب بجهاز البيع: الطالب اللي سجل ح
   r = await attendAction({ station: stationToken(8_080_809), action: "leaves" });
   assert.ok(!r.leaves.some((x: any) => x.item === card.item));
 });
+
+test("⏩ طالب التسريع: امتحانين بنفس اليوم، القراية الثانية تطبع الامتحان الثاني", async () => {
+  const { addTestStudent } = await import("../lib/gradeApi.ts");
+  const { update } = await import("../lib/db.ts");
+  const { stamp } = await import("../lib/util.ts");
+  const area = await insert("areas", { gov: "بغداد", name: "تسريع" });
+  const c = await insert("centers", { area_id: area, name: "مركز التسريع", active: 1 });
+  const vs = (await find("bank_versions", { kind: "mandatory" })).filter((x, i, all) => all.findIndex((y) => y.exam_id === x.exam_id) === i).slice(0, 2);
+  const k = await addTestStudent();
+  await update("students", { user_id: -k }, { exam: "حضوري", center_id: c });
+  const now = stamp();
+  for (const v of vs) await insert("sched_items", { user_id: -k, exam_id: v.exam_id, at: now, status: "waiting", version_id: v.id, notified: "test" });
+  const a = await markAttendance(-k, 2, true);
+  const b = await markAttendance(-k, 2, true);
+  assert.notEqual(a.item, b.item, "الثانية امتحان ثاني");
+  assert.equal(b.already, false);
+});

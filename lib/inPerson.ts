@@ -232,7 +232,10 @@ async function todayItem(uid: number) {
   const today = todayStr(), now = stamp();
   const all = (await find("sched_items", { user_id: uid })).filter((i) => i.kind !== "optional" && i.catch_place !== "online" && LIVE.has(i.status));
   const todays = all.filter((i) => String(i.at).startsWith(today));
-  const list = todays.length ? todays : all.filter((i) => i.status !== "attended");
+  // طالب التسريع: امتحانين بنفس اليوم (طلبه 2026-11-29). الأول انسجل حضوره، فالقراية الثانية تطبع الثاني مو الأول.
+  // والغايب: يطبعله امتحان موعده اليوم، مو اللي فاته (الفايت للتعويض)
+  const open = todays.filter((i) => i.status !== "attended");
+  const list = open.length ? open : todays.length ? todays : all.filter((i) => i.status !== "attended");
   const gap = (at: string) => Math.abs(new Date(at.replace(" ", "T")).getTime() - new Date(now.replace(" ", "T")).getTime());
   return list.sort((a, b) => gap(a.at) - gap(b.at))[0] ?? null;
 }

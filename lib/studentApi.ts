@@ -179,6 +179,7 @@ export async function studentAction(body: Row) {
   const id = Number(body.id);
   let notice = "";
   let tryCode: { k: number; img: string } | undefined;
+  let gdev: { id: number; link: string; qr: string } | undefined;
   let tryCodes: { k: number; kind: string; img: string }[] | undefined;
   if (a === "save") {
     const old = await student(id);
@@ -378,6 +379,13 @@ ${msg.replace("✅ ", "")}. افتح امتحاناتي وشوف المواعي�
     const { issuePin } = await import("./guardianPin.ts");
     const code = await issuePin(id);
     notice = `🔑 رمز ولي الأمر: ${code}. انطيه لولي الأمر بس. يفتح بيه «👨‍👧 ولي الأمر» بتطبيق ابنه. الرمز القديم بطل`;
+  } else if (a === "guardianDevice") {
+    // 📲 رابط ولي الأمر لتلفونه هو (طلبه 2026-11-29: «منين أطلع الرابط؟»): صاحب البوت ياخذه من ملف الطالب ويدزه.
+    // ولي الأمر يفتحه بتلفونه ويكتب الرمز: يشوف الدرجات بس، ويضيفه للشاشة الرئيسية مثل تطبيق
+    need(await isAdmin(uid), "لصاحب البوت بس", 403);
+    const link = await (await import("./guardianPush.ts")).deviceLink(id);
+    gdev = { id, link, qr: await QRCode.toDataURL(link, { margin: 2, width: 360 }) };
+    notice = "📲 هذا رابط ولي الأمر لتلفونه. دزه إله، لو خليه يصوّر الكيو آر";
   } else if (a === "resetPin") {
     const { resetPin } = await import("./guardianPin.ts");
     await resetPin(id);
@@ -396,5 +404,5 @@ ${msg.replace("✅ ", "")}. افتح امتحاناتي وشوف المواعي�
     await kvSet(TEST_ACCTS, JSON.stringify(body.on ? [...list, id] : list));
     notice = body.on ? "🧪 صار حساب تجربة: ما يطلع بالقائمة، تلگاه جوه «🧪 التجريب» آخر الصفحة" : "✅ رجع حساب حقيقي";
   } else need(a === "list", "أمر غير معروف");
-  return { ...await pageData(String(body.q ?? ""), filtersOf(body.filters), uid), notice, tryCode, tryCodes };
+  return { ...await pageData(String(body.q ?? ""), filtersOf(body.filters), uid), notice, tryCode, tryCodes, gdev };
 }
