@@ -10,7 +10,7 @@ const PROJECT = "qmath-iq";
 const key = (uid: number) => `app_push_${uid}`;
 const lastInKey = (uid: number) => `app_lastin_${uid}`;
 export type PushType = "bot_chat" | "bot_notice" | "bot_exam";
-export type PushMsg = { title: string; body: string; type: PushType };
+export type PushMsg = { title: string; body: string; type: PushType; snd?: { channel: string; ios: string } | null };
 type Sender = (token: string, m: PushMsg) => Promise<"ok" | "gone" | "fail">;
 
 /** رمز تلفون الطالب من التطبيق. ينحفظ بس إذا تبدل */
@@ -40,8 +40,8 @@ async function fcmSend(token: string, m: PushMsg): Promise<"ok" | "gone" | "fail
     token,
     notification: { title: m.title, body: m.body },
     data: { type: m.type },
-    android: { priority: "high", notification: { channel_id: "student_app_default", tag: m.type, sound: "default", ...(m.type === "bot_exam" ? { notification_priority: "PRIORITY_MAX", visibility: "PUBLIC" } : {}) } },
-    apns: { headers: { "apns-collapse-id": m.type, "apns-priority": "10" }, payload: { aps: { sound: "default", "thread-id": m.type, ...(m.type === "bot_exam" ? { "interruption-level": "time-sensitive" } : {}) } } },
+    android: { priority: "high", notification: { channel_id: m.snd?.channel ?? "student_app_default", tag: m.type, sound: "default", ...(m.type === "bot_exam" ? { notification_priority: "PRIORITY_MAX", visibility: "PUBLIC" } : {}) } },
+    apns: { headers: { "apns-collapse-id": m.type, "apns-priority": "10" }, payload: { aps: { sound: m.snd?.ios ?? "default", "thread-id": m.type, ...(m.type === "bot_exam" ? { "interruption-level": "time-sensitive" } : {}) } } },
   };
   const r = await fetch(`https://fcm.googleapis.com/v1/projects/${PROJECT}/messages:send`, {
     method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${at}` }, body: JSON.stringify({ message }),
@@ -60,7 +60,9 @@ export async function pushApp(uid: number, m: PushMsg): Promise<boolean> {
   const t = await kvGet(key(uid)).catch(() => null);
   if (!t) return false;
   const send = sender ?? fcmSend;
-  const r = await Promise.race([send(t, m).catch(() => "fail" as const), new Promise<"fail">((ok) => setTimeout(() => ok("fail"), 3000))]);
+  // 🔔 نغمة الطالب (الامتحان بنغمته المميزة، والباقي بنغمة الإشعارات)
+  const snd = await (await import("./examAlarm.ts")).pushSound(uid, m.type).catch(() => null);
+  const r = await Promise.race([send(t, snd ? { ...m, snd } : m).catch(() => "fail" as const), new Promise<"fail">((ok) => setTimeout(() => ok("fail"), 3000))]);
   if (r === "gone" && (await kvGet(key(uid))) === t) await remove("kv", { k: key(uid) });
   return r === "ok";
 }

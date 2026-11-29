@@ -88,14 +88,40 @@ export async function toneOf(uid: number): Promise<ToneId> {
   const def = (await alarmCfg()).tone;
   return all.some((x) => x.id === def) ? def : "soft";
 }
-/** للتطبيق: النغمة، وإذا مضافة رابط تنزيلها */
-export async function toneFor(uid: number) {
-  const id = await toneOf(uid);
-  return { tone: id, toneUrl: id.startsWith("c") ? toneUrl(id) : "" };
+// 🔔 نغمة باقي الإشعارات (طلبه 2026-11-29): الطالب يختار من نفس النغمات، بس نغمة الامتحان لازم تبقى مميزة،
+// فما يگدر يختارها للإشعارات. "" = صوت التلفون العادي
+const notifKey = (uid: number) => `notif_tone_${uid}`;
+export async function notifToneOf(uid: number): Promise<ToneId> {
+  const t = (await kvGet(notifKey(uid))) ?? "";
+  if (!t || !(await allTones()).some((x) => x.id === t) || t === await toneOf(uid)) return "";
+  return t;
 }
+export async function setNotifTone(uid: number, t: unknown) {
+  const id = String(t ?? "");
+  if (id) {
+    need((await allTones()).some((x) => x.id === id), "اختار نغمة");
+    need(id !== await toneOf(uid), "🔒 هاي نغمة الامتحان، لازم تبقى مميزة. اختار نغمة ثانية للإشعارات");
+  }
+  await kvSet(notifKey(uid), id);
+}
+/** للتطبيق: النغمة، وإذا مضافة رابط تنزيلها. ونغمة باقي الإشعارات */
+export async function toneFor(uid: number) {
+  const id = await toneOf(uid), n = await notifToneOf(uid);
+  return { tone: id, toneUrl: id.startsWith("c") ? toneUrl(id) : "", notifTone: n, notifToneUrl: n.startsWith("c") ? toneUrl(n) : "" };
+}
+/** نغمة الامتحان: إذا جانت نفسها نغمة الإشعارات، الإشعارات ترجع لصوت التلفون (نغمة الامتحان مميزة). يرجع true إذا صار هذا */
 export async function setTone(uid: number, t: unknown) {
   need((await allTones()).some((x) => x.id === t), "اختار نغمة");
   await kvSet(toneKey(uid), String(t));
+  if ((await kvGet(notifKey(uid))) === String(t)) { await kvSet(notifKey(uid), ""); return true; }
+  return false;
+}
+/** صوت الإشعار على التلفون: إشعار الامتحان بنغمة الامتحان (قناة المنبه)، والباقي بنغمة الإشعارات إذا اختارها.
+ *  القناة (أندرويد) والملف (آيفون) يسويهن التطبيق من ينزل النغمة؛ إذا بعدهن ما موجودات يطلع بالصوت العادي */
+export async function pushSound(uid: number, type: string): Promise<{ channel: string; ios: string } | null> {
+  const t = type === "bot_exam" ? await toneOf(uid) : await notifToneOf(uid);
+  if (!t) return null;
+  return { channel: type === "bot_exam" ? `exam_alarm_${t}_v1` : `notif_${t}_v1`, ios: t.startsWith("c") ? `${t}.wav` : `tone_${t}.wav` };
 }
 
 const when = (m: number) => (m >= 60 ? (m === 60 ? "ساعة" : m === 120 ? "ساعتين" : `${m / 60} ساعات`) : `${m} دقيقة`);

@@ -51,9 +51,23 @@ test("🎵 نغمة يضيفها الأستاذ: WAV أقل من 30 ثانية،
   assert.ok((await A.allTones()).some((t) => t.id === id && t.custom && t.url.includes(id)));
   assert.ok((await A.toneFile(id))!.length > 44);
   await A.setTone(8, id);
-  assert.deepEqual(await A.toneFor(8), { tone: id, toneUrl: `/api/alarm/tone?id=${id}` });
+  assert.deepEqual(await A.toneFor(8), { tone: id, toneUrl: `/api/alarm/tone?id=${id}`, notifTone: "", notifToneUrl: "" });
   await A.setAlarmCfg({ before: [0], tone: id });
   await A.delTone(id);
   assert.equal((await A.alarmCfg()).tone, "soft", "الأساسية رجعت");
-  assert.deepEqual(await A.toneFor(8), { tone: "soft", toneUrl: "" }, "اللي اختارها رجع للأساسية");
+  assert.deepEqual(await A.toneFor(8), { tone: "soft", toneUrl: "", notifTone: "", notifToneUrl: "" }, "اللي اختارها رجع للأساسية");
+});
+
+test("🔔 نغمة باقي الإشعارات: غير نغمة الامتحان، والامتحان بنغمته المميزة", async () => {
+  await A.setTone(9, "bell");
+  await assert.rejects(A.setNotifTone(9, "bell"), /نغمة الامتحان/);
+  await A.setNotifTone(9, "beep");
+  assert.deepEqual(await A.toneFor(9), { tone: "bell", toneUrl: "", notifTone: "beep", notifToneUrl: "" });
+  assert.deepEqual(await A.pushSound(9, "bot_exam"), { channel: "exam_alarm_bell_v1", ios: "tone_bell.wav" });
+  assert.deepEqual(await A.pushSound(9, "bot_notice"), { channel: "notif_beep_v1", ios: "tone_beep.wav" });
+  // اختار نغمة الإشعارات للامتحان: الإشعارات ترجع لصوت التلفون
+  assert.equal(await A.setTone(9, "beep"), true);
+  assert.equal((await A.toneFor(9)).notifTone, "");
+  assert.equal(await A.pushSound(9, "bot_chat"), null);
+  await A.setNotifTone(9, "");
 });

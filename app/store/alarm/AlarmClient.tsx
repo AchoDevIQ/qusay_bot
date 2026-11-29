@@ -6,7 +6,7 @@ import { pageToken } from "../adminPage";
 type Tone = { id: string; name: string; url: string; custom?: boolean };
 type Alarm = { key: string; at: string; title: string; body: string };
 type Cfg = { on: boolean; before: number[]; night: boolean; tone: string };
-type Data = { tones: Tone[]; tone: string; alarms: Alarm[]; admin: boolean; cfg: Cfg | null; notice?: string };
+type Data = { tones: Tone[]; tone: string; notifTone?: string; alarms: Alarm[]; admin: boolean; cfg: Cfg | null; notice?: string };
 const OFF: { m: number; t: string }[] = [{ m: 120, t: "قبل ساعتين" }, { m: 60, t: "قبل ساعة" }, { m: 30, t: "قبل نص ساعة" }, { m: 10, t: "قبل 10 دقايق" }, { m: 0, t: "بوقت الامتحان" }];
 const SR = 22050, MAX_S = 29;
 /** أي صوت (MP3، تسجيل، فيديو…) ← WAV مونو، أقل من 30 ثانية، بعلو مضبوط ويخفت بآخره: هيج يرن بالآيفون والأندرويد */
@@ -68,12 +68,29 @@ export default function AlarmClient() {
       {err && <div className="qa-msg">{err}</div>}
       {d && <>
         <section>
-          <h2>🎵 اختار نغمتك</h2>
-          <p>دوس ▶ تسمعها، ودوس الاسم تختارها.</p>
+          <h2>⏰ نغمة الامتحان</h2>
+          <p>ترن بوقت امتحانك وقبله. دوس ▶ تسمعها، ودوس الاسم تختارها. هاي النغمة مميزة: ما تنختار لباقي الإشعارات.</p>
           {d.tones.map((t) => (
             <div key={t.id} className={`qa-tone${d.tone === t.id ? " on" : ""}`}>
               <button type="button" className="qa-play" aria-label={playing === t.id ? "سكت" : "اسمع"} onClick={() => play(t)}>{playing === t.id ? "⏹" : "▶"}</button>
               <button type="button" className="qa-name" onClick={() => void api({ action: "tone", tone: t.id })}>{t.name}{d.tone === t.id ? " ✓" : ""}</button>
+            </div>
+          ))}
+        </section>
+        {/* 🔔 باقي الإشعارات (طلبه 2026-11-29): غير نغمة الامتحان، حتى يعرف من الصوت إن هذا مو امتحان */}
+        <section>
+          <h2>🔔 نغمة باقي الإشعارات</h2>
+          <p>الدرجات والرسائل والإشعارات الثانية. نغمة الامتحان مقفولة هنا حتى تبقى مميزة.</p>
+          <div className={`qa-tone${!d.notifTone ? " on" : ""}`}>
+            <span className="qa-play" aria-hidden>📱</span>
+            <button type="button" className="qa-name" onClick={() => void api({ action: "notifTone", tone: "" })}>صوت التلفون العادي{!d.notifTone ? " ✓" : ""}</button>
+          </div>
+          {d.tones.map((t) => t.id === d.tone ? (
+            <div key={t.id} className="qa-tone qa-locked"><span className="qa-play" aria-hidden>🔒</span><span className="qa-name">{t.name} (نغمة الامتحان)</span></div>
+          ) : (
+            <div key={t.id} className={`qa-tone${d.notifTone === t.id ? " on" : ""}`}>
+              <button type="button" className="qa-play" aria-label={playing === t.id ? "سكت" : "اسمع"} onClick={() => play(t)}>{playing === t.id ? "⏹" : "▶"}</button>
+              <button type="button" className="qa-name" onClick={() => void api({ action: "notifTone", tone: t.id })}>{t.name}{d.notifTone === t.id ? " ✓" : ""}</button>
             </div>
           ))}
         </section>
@@ -161,7 +178,7 @@ const CSS = `
 .qa header div{display:flex;flex-direction:column}.qa header b{color:#F6C94A;font-size:19px}.qa header small{color:#C9D1E0}
 .qa section{margin:14px 16px 0;background:#fff;border-radius:14px;padding:14px;border:1px solid #E6E9F0}
 .qa h2{margin:0 0 6px;font-size:17px}.qa p{margin:4px 0;color:#5C667A;line-height:1.7}
-.qa-tone{display:flex;align-items:center;gap:10px;margin-top:8px;border:1px solid #E6E9F0;border-radius:12px;padding:6px}
+.qa-tone{display:flex;align-items:center;gap:10px;margin-top:8px;border:1px solid #E6E9F0;border-radius:12px;padding:6px}.qa-locked{opacity:.55;background:#F3F4F6}.qa-locked .qa-name{cursor:default}
 .qa-tone.on{border:2px solid #F6C94A}
 .qa-play{width:44px;height:44px;border-radius:50%;border:0;background:#141F33;color:#F6C94A;font-size:16px}
 .qa-name{flex:1;min-height:44px;border:0;background:none;font:inherit;font-weight:800;text-align:right;color:#141F33}
