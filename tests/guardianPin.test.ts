@@ -59,7 +59,7 @@ test("رسائل ولي الأمر برمزه بس، والدوسة توصل ل�
   const l: any = await act("list", { gtoken: g.gtoken });
   assert.equal(l.msgs.at(-1).text, "📝 تم تصحيح امتحانك");
   const c: any = await act("cb", { gtoken: g.gtoken, mid: l.msgs.at(-1).mid, data: "gs:done" });
-  assert.equal(c.answer, "✅ مستلمة");
+  assert.equal(c.answer, "✅ تم");
 });
 
 test("صاحب البوت يشيل الرمز: ينفك الربط، ورمز جديد يبطل القديم", async () => {

@@ -148,9 +148,10 @@ async function onCallback(q: Row) {
   const { state: st, data } = await getSession(uid);
   let note: string | null = null;
   if (d.startsWith("gs:")) {
-    note = d === "gs:done" ? "✅ مستلمة" : await guardianSeen(uid, Number(d.slice(3)));
+    // بعد الاستلام الزر يصير «✅ تم» (طلبه 2026-11-29: «كلمة تم أفضل»)
+    note = d === "gs:done" ? "✅ تم" : await guardianSeen(uid, Number(d.slice(3)));
     if (d !== "gs:done" && note.startsWith("✅")) {
-      if (mid) await api("editMessageReplyMarkup", { chat_id: chat, message_id: mid, reply_markup: { inline_keyboard: [[{ text: "✅ استلمت", callback_data: "gs:done" }]] } });
+      if (mid) await api("editMessageReplyMarkup", { chat_id: chat, message_id: mid, reply_markup: { inline_keyboard: [[{ text: "✅ تم", callback_data: "gs:done" }]] } });
       // الدرجة اللي كانت تنتظر هذا الاستلام توصل هسه
       try { const it = await one("sched_items", { id: Number(d.slice(3)) }); const { releaseHeld, releaseStudent } = await import("./gradeApi.ts"); if (it) { await releaseStudent(Number(it.user_id)); await releaseHeld(Number(it.user_id)); } } catch (e) { console.error(e); }
     }

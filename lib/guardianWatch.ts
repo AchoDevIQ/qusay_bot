@@ -94,7 +94,7 @@ export async function guardianSeen(gid: number, itemId: number): Promise<string>
   w.lastSeen = stamp();
   w.alerted = false;
   await save(it.user_id, w);
-  return "✅ شكراً، وصلتنا";
+  return "✅ تم";
 }
 
 /** ولي الأمر سوى بلوك للبوت: خبر لصاحب البوت ومرة وحدة للطالب */
