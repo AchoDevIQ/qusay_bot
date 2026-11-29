@@ -52,7 +52,7 @@ export default function QrScan({ onCode, onClose, prefix = "QS:" }: { onCode: (r
   return (
     <div className="card">
       <h2>📷 وجه الكاميرا على كود الطالب</h2>
-      <div className="exhint">الطالب يطلّع كوده من التطبيق: «امتحاناتي» ← «🪪 كودي» (طالب الحضوري: «🎫 كود الحضور»).</div>
+      <div className="exhint">الطالب يطلّع كوده من التطبيق: «الرئيسية» ← «🪪 كودي» فوگ (لو الصورة اللي حافظها بالاستوديو).</div>
       {err ? <div className="exhint exbad">⚠️ {err}</div> : <video ref={video} playsInline muted style={{ width: "100%", borderRadius: 12, background: "#000", marginTop: 8 }} />}
       <button type="button" className="exbtn adtop" onClick={onClose}>✖ سد الكاميرا</button>
     </div>

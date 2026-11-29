@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { closeApp, haptic, openOutside, deviceId } from "../shared";
 import BasicsCard, { type Basics } from "../BasicsCard";
 
-type List = { name: string; exams: boolean; ask: boolean; myq: boolean; notes?: boolean; board?: boolean; vote?: number; fresh?: boolean; link?: string | null; linkText?: string | null; linkCopy?: string | null; children?: string[]; show?: string[]; needSched?: boolean; appGuard?: boolean; basics?: Basics | null };
+type List = { name: string; exams: boolean; ask: boolean; myq: boolean; notes?: boolean; board?: boolean; vote?: number; fresh?: boolean; link?: string | null; linkText?: string | null; linkCopy?: string | null; children?: string[]; show?: string[]; needSched?: boolean; appGuard?: boolean; code?: string; basics?: Basics | null };
 type Reply = List & { url?: string; close?: boolean; error?: string };
 
 const svg = (body: ReactNode) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{body}</svg>;
@@ -51,6 +51,7 @@ export default function HomeClient() {
   const [data, setData] = useState<List | null>(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [showCode, setShowCode] = useState(false);
 
   async function call(action: string, extra: Record<string, unknown> = {}): Promise<Reply | null> {
     setError("");
@@ -111,7 +112,9 @@ export default function HomeClient() {
         <img src="/logo.png" alt="" />
         <h1>قصي العميري</h1>
         {data?.name && <p>أهلاً بك يا {data.name}</p>}
+        {data?.code && <button type="button" className="hm-code" onClick={() => setShowCode(true)}>🪪 كودي</button>}
       </header>
+      {showCode && data?.code && <MyCode code={data.code} name={data.name} onClose={() => setShowCode(false)} />}
       <div className="wrap">
         {error && <div className="card warn exerr">⚠️ {error}</div>}
         {!data && !error && <div className="empty">جاري التحميل...</div>}
@@ -148,5 +151,37 @@ export default function HomeClient() {
         )}
       </div>
     </>
+  );
+}
+
+/** 🪪 كودي كبير: المكتبة تقراه من تبيعه، وطالب الحضوري نفسه كود حضوره. «⬇️ احفظه» يحطه بالاستوديو حتى يطلعه بلا نت */
+function MyCode({ code, name, onClose }: { code: string; name: string; onClose: () => void }) {
+  const [src, setSrc] = useState("");
+  const [msg, setMsg] = useState("");
+  useEffect(() => { void import("qrcode").then((Q) => Q.toDataURL(code, { margin: 2, width: 720, errorCorrectionLevel: "M" })).then(setSrc); }, [code]);
+  async function save() {
+    try {
+      const blob = await (await fetch(src)).blob();
+      const file = new File([blob], "كودي.png", { type: "image/png" });
+      const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
+      // الآيفون: نافذة المشاركة ← «حفظ الصورة». غيره: ينزل الملف
+      if (nav.canShare?.({ files: [file] })) { await nav.share({ files: [file], title: "كودي" }); return; }
+      const a = document.createElement("a"); a.href = src; a.download = "كودي.png"; a.click();
+      setMsg("✅ نزل الكود. إذا ما لگيته بالاستوديو، سوّيله سكرين شوت");
+    } catch { setMsg("سوّيله سكرين شوت، حتى يكون عندك بلا نت"); }
+  }
+  return (
+    <div className="hm-codebox" onClick={onClose}>
+      <div className="card" onClick={(e) => e.stopPropagation()}>
+        <h2>🪪 كودي</h2>
+        {name && <div className="who">{name}</div>}
+        {src ? <img src={src} alt="كودي" style={{ width: "min(80vw, 420px)", height: "auto", display: "block", margin: "8px auto", background: "#fff", borderRadius: 12 }} /> : <div className="empty">جاري التجهيز...</div>}
+        <div className="exhint">طلّعه للمكتبة من تشتري، يقرونه ويختارونك بلا ما يكتبون اسمك. وطالب الحضوري نفس الكود يطلّعه بالمركز.</div>
+        <div className="exhint">حتى يكون عندك بلا نت: احفظه بالاستوديو.</div>
+        <button type="button" className="btn agbtn adtop" disabled={!src} onClick={() => void save()}>⬇️ احفظه بالاستوديو</button>
+        {msg && <div className="exhint">{msg}</div>}
+        <button type="button" className="exbtn adtop" onClick={onClose}>✖ سد</button>
+      </div>
+    </div>
   );
 }

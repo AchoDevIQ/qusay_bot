@@ -594,3 +594,5 @@ label.chk{display:inline-flex;align-items:center;gap:6px;margin:4px 0;padding:8p
 /* 📍 وين وصلت (طلبه 2026-11-28): صفوف الخطوة الحالية بلون التطبيق الكحلي، حتى تبين */
 tr.mxnow>td{background:#141F33!important;color:#fff!important}tr.mxnow>td small,tr.mxnow>td .pdmode{color:#cfd8e8!important}tr.mxnow .adentag{background:#F9C445;color:#141F33;font-size:13px;padding:2px 9px}
 tr.mxnow .mxkind.mxexam{color:#F9C445!important;border-color:#F9C445!important;background:transparent!important}
+/* 🪪 كودي بالرئيسية (طلبه 2026-11-29): زر صغير تحت الترحيب، ويفتح الكود كبير */
+.hm-code{margin-top:8px;padding:7px 16px;border-radius:99px;border:1.5px solid #CEA239;background:rgba(255,255,255,.1);color:#F9C445!important;font:inherit;font-size:14px;font-weight:800;cursor:pointer}.hm-codebox{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(5,10,20,.75)}.hm-codebox .card{width:100%;max-width:480px;max-height:94vh;overflow:auto;text-align:center}

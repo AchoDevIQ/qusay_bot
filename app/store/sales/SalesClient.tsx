@@ -126,7 +126,7 @@ function Sell({ data, busy, call }: { data: Data; busy: boolean; call: Call }) {
     setScan(false); setCodeMsg("");
     const r = await call({ action: "list", q: raw });
     const one = r?.results?.[0];
-    if (one) { setSt(one); setCart({}); } else if (r) setCodeMsg("⚠️ هذا الكود مو لطالب مسجل. خلي الطالب يفتح «🪪 كودي» من تطبيقه، لو ابحث باسمه");
+    if (one) { setSt(one); setCart({}); } else if (r) setCodeMsg("⚠️ هذا الكود مو لطالب مسجل. خلي الطالب يفتح «🪪 كودي» من رئيسية تطبيقه، لو ابحث باسمه");
   };
   // أزرار الأقسام فوگ (طلبه 2026-11-26): يدوس القسم ويطلع بس منتجاته، بلا ما ينزل ويصعد
   const [tab, setTab] = useState(data.catalog[0]?.name ?? "");
