@@ -71,8 +71,8 @@ export async function homeAction(body: Row) {
   if (["shop", "order", "ask", "myq", "me", "notes", "vote"].includes(a)) need(!await needsSchedule(id), SCHED_FIRST, 409);
   // ولي الأمر ما استلم درجة من 3 أيام: المتجر والتصويت مقفولين (الدراسة لا)
   if (["shop", "order", "vote"].includes(a)) await (await import("./guardianLock.ts")).needNoOld(id);
-  // 🔒 ولي الأمر ما استلم 3 درجات: الملازم والسبورة والسؤال ينقفلن (الامتحانات لا)
-  if (["notes", "board", "ask", "myq"].includes(a)) await (await import("./guardianLock.ts")).needStudyOpen(id);
+  // 🔒 ولي الأمر ما استلم 3 درجات: كلشي مقفول غير الامتحانات (طلبه 2026-11-29) وصفحة ولي الأمر والقائمة نفسها
+  if (!["list", "guardian", "regInfo", "exams"].includes(a)) await (await import("./guardianLock.ts")).needStudyOpen(id);
   if (a === "list") {
     const s = await student(id);
     if (!s) {
