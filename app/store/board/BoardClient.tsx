@@ -39,10 +39,11 @@ const META_KEY = "qboard_draft_meta";
 const LAST_KEY = "qboard_last";
 const rememberLast = (id: string) => { try { if (id) localStorage.setItem(LAST_KEY, id); else localStorage.removeItem(LAST_KEY); } catch { /* */ } };
 /** wm / grid / foot: لمساته الشخصية، تنحفظ ويا الشرح ويشوفها الطالب */
-type Settings = { board: string; frame: string; head: string; palm: number; eraser: number; width: number; wm?: boolean; grid?: string; foot?: boolean };
+/** palmErase: الكف يمسح. طافي بالآيباد والتلفون (الإيد تمسح بالغلط وهو يكتب، طلبه 2026-11-30)، شغال بالشاشة الكبيرة */
+type Settings = { board: string; frame: string; head: string; palm: number; eraser: number; width: number; wm?: boolean; grid?: string; foot?: boolean; palmErase?: boolean };
 const tablet = () => typeof window !== "undefined" && Math.max(window.screen.width, window.screen.height) < 1400;
 const loadSettings = (): Settings => {
-  const d: Settings = { board: DEFAULT_BOARD, frame: DEFAULT_FRAME, head: "nb-charcoal", palm: tablet() ? 70 : 200, eraser: 80, width: 5 };
+  const d: Settings = { board: DEFAULT_BOARD, frame: DEFAULT_FRAME, head: "nb-charcoal", palm: tablet() ? 70 : 200, eraser: 80, width: 5, palmErase: !tablet() };
   try { return { ...d, ...JSON.parse(localStorage.getItem(SET_KEY) ?? "{}") }; } catch { return d; }
 };
 
@@ -83,6 +84,9 @@ export default function BoardClient() {
   const pending = useRef<Step | null>(null);
   const contacts = useRef(new Map<number, Contact>());
   const penDown = useRef(0);
+  // ✏️ هذا الجهاز بيه قلم (آيباد ويا قلم أبل): من يشوف القلم مرة، الإيد ما تكتب ولا تمسح (إذا الكف يمسح طافي)
+  const penSeen = useRef(false);
+  useEffect(() => { try { penSeen.current = localStorage.getItem("qb-pen-seen") === "1"; } catch { /* */ } }, []);
   const imgs = useRef(new Map<string, HTMLImageElement>());
   const logo = useRef<HTMLImageElement | null>(null);
   const [pageInfo, setPageInfo] = useState({ i: 0, n: 1 });
@@ -399,11 +403,17 @@ export default function BoardClient() {
     const pen = e.pointerType === "pen";
     // القلم نازل: اليد اللي على الشاشة ما تكتب
     if (e.pointerType === "touch" && penDown.current > 0) return;
+    if (pen && !penSeen.current) { penSeen.current = true; try { localStorage.setItem("qb-pen-seen", "1"); } catch { /* */ } }
+    // الكف ما يمسح (الآيباد والتلفون): بجهاز بيه قلم الإيد ما تسوي شي، وبلا قلم الإصبع يكتب بس اللمسة الكبيرة (الكف) ما تسوي شي
+    if (e.pointerType === "touch" && !toolRef.current.set.palmErase) {
+      const [w, h] = sizeOf(e);
+      if (penSeen.current || isPalm(w, h, toolRef.current.set.palm)) return;
+    }
     try { liveC.current!.setPointerCapture(e.pointerId); } catch { /* */ }
     if (pen) penDown.current++;
     const p = toBoard(e), [sw, sh] = sizeOf(e);
     const { tool: t, color: col, set: s } = toolRef.current;
-    const palm = !pen && e.pointerType === "touch" && isPalm(sw, sh, s.palm);
+    const palm = !pen && e.pointerType === "touch" && !!s.palmErase && isPalm(sw, sh, s.palm);
     const force = e.button === 2 || e.button === 5 || (e.buttons & 32) === 32;
     const c: Contact = { mode: "ink", start: p, last: p, size: 0, pen };
     contacts.current.set(e.pointerId, c);
@@ -433,6 +443,8 @@ export default function BoardClient() {
     const pts: [number, number][] = events.length ? events.map((ev) => { const r = liveC.current!.getBoundingClientRect(); return [(ev.clientX - r.left) / geo.current.scale, (ev.clientY - r.top) / geo.current.scale] as [number, number]; }) : [toBoard(e)];
     // كف نازل شوية شوية: يبدي صغير ويكبر. الخط اللي بداه ينشال ويصير ممحاة
     if (c.mode !== "erase" && !c.pen && e.pointerType === "touch" && isPalm(sw, sh, toolRef.current.set.palm)) {
+      // الكف ما يمسح: الخط اللي بداه ينشال وتنتهي اللمسة بلا شي
+      if (!toolRef.current.set.palmErase) { c.mode = "ignore"; c.stroke = undefined; redrawLive(); return; }
       startErase(c, pts[pts.length - 1], true);
       c.last = pts[pts.length - 1];
       return;
@@ -1080,10 +1092,19 @@ export default function BoardClient() {
           </div>}
           {pop === "settings" && <div className="qb-set">
             <div className="qb-ptitle">إعدادات الكف والممحاة</div>
-            <div className="qb-note">اللمسة اللي أكبر من هذا الحد تنحسب كف وتمسح. إذا الإصبع يمسح بالغلط كبّر الرقم، وإذا الكف يكتب بدل ما يمسح صغّره.</div>
-            <label>حساسية الكف: <b>{set.palm}</b></label>
-            <input type="range" min={30} max={600} step={10} value={set.palm} onChange={(e) => setSet((s) => ({ ...s, palm: Number(e.target.value) }))} />
-            <div className="qb-note">آخر لمسة: <b dir="ltr">{lastTouch}</b> (حط كفك على السبورة وشوف رقمها)</div>
+            <div className="qb-row">
+              <button type="button" className={`qb-chip${set.palmErase ? " on" : ""}`} onClick={() => setSet((s) => ({ ...s, palmErase: true }))}>✋ الكف يمسح</button>
+              <button type="button" className={`qb-chip${!set.palmErase ? " on" : ""}`} onClick={() => setSet((s) => ({ ...s, palmErase: false }))}>🚫 الإيد ما تمسح</button>
+            </div>
+            <div className="qb-note">{set.palmErase
+              ? "الكف يمسح مثل المساحة. للشاشة الكبيرة اللي تكتب عليها واگف."
+              : "الإيد ما تمسح أبداً، تمسح بس من زر المساحة. وإذا الجهاز بيه قلم (آيباد ويا قلم أبل)، من تكتب بالقلم مرة الإيد ما تكتب ولا تمسح، بس تدوس الأزرار."}</div>
+            {set.palmErase && <>
+              <div className="qb-note">اللمسة اللي أكبر من هذا الحد تنحسب كف وتمسح. إذا الإصبع يمسح بالغلط كبّر الرقم، وإذا الكف يكتب بدل ما يمسح صغّره.</div>
+              <label>حساسية الكف: <b>{set.palm}</b></label>
+              <input type="range" min={30} max={600} step={10} value={set.palm} onChange={(e) => setSet((s) => ({ ...s, palm: Number(e.target.value) }))} />
+              <div className="qb-note">آخر لمسة: <b dir="ltr">{lastTouch}</b> (حط كفك على السبورة وشوف رقمها)</div>
+            </>}
             <div className="qb-ptitle">حجم الممحاة</div>
             <div className="qb-row">{ERASERS.map((x) => <button key={x.n} type="button" className={`qb-chip${set.eraser === x.n ? " on" : ""}`} onClick={() => setSet((s) => ({ ...s, eraser: x.n }))}>{x.t}</button>)}</div>
           </div>}
