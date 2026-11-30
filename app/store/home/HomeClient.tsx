@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { closeApp, haptic, openOutside, deviceId } from "../shared";
 import BasicsCard, { type Basics } from "../BasicsCard";
 
-type List = { name: string; exams: boolean; ask: boolean; myq: boolean; notes?: boolean; board?: boolean; vote?: number; fresh?: boolean; link?: string | null; linkText?: string | null; linkCopy?: string | null; children?: string[]; show?: string[]; needSched?: boolean; appGuard?: boolean; code?: string; basics?: Basics | null };
+type List = { name: string; exams: boolean; ask: boolean; myq: boolean; notes?: boolean; board?: boolean; vote?: number; fresh?: boolean; link?: string | null; linkText?: string | null; linkCopy?: string | null; children?: string[]; show?: string[]; needSched?: boolean; appGuard?: boolean; code?: string; lock?: string; basics?: Basics | null };
 type Reply = List & { url?: string; close?: boolean; error?: string };
 
 const svg = (body: ReactNode) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{body}</svg>;
@@ -131,6 +131,16 @@ export default function HomeClient() {
           </div></div>
         )}
         {data?.link && !data.appGuard && <GuardianGate link={data.link} text={data.linkText ?? ""} copyText={data.linkCopy ?? data.link} recheck={() => void recheck()} busy={busy === "check"} />}
+        {/* 🔒 التطبيق مقفول (ولي الأمر ما استلم 3 درجات): مربع كبير، وباب ولي الأمر والامتحانات بس */}
+        {data?.lock && (
+          <div className="card warn"><div className="form" style={{ textAlign: "center" }}>
+            <div style={{ fontSize: 48 }}>🔒</div>
+            <div className="who" style={{ fontSize: 18, lineHeight: 1.8 }}>{data.lock}</div>
+            <a className="btn" href={guardHref()}>👨‍👧 افتح صفحة ولي الأمر</a>
+            <button type="button" className="btn ghost" disabled={!!busy} onClick={() => void open("exams")}>📝 امتحاناتي</button>
+            <button type="button" className="exbtn" disabled={!!busy} onClick={() => void recheck()}>🔄 تأكد: استلم؟</button>
+          </div></div>
+        )}
         {data?.basics && <BasicsCard need={data.basics} busy={!!busy} save={(b) => { setBusy("basics"); void call("setBasics", b).then(async (r) => { if (r) { const l = await call("list"); if (l) setData(l); } setBusy(""); }); }} />}
         {data?.needSched && !data.link && (
           <div className="card warn"><div className="who">🗓 قبل كل شي اختار أوقات امتحاناتك من «امتحاناتي»، وبعدها ينفتحلك كلشي.</div></div>
@@ -138,7 +148,7 @@ export default function HomeClient() {
         {data && !data.link && !data.children && !tiles.length && (
           <div className="card"><div className="who">📱 كل خدماتنا صارت بتطبيق قصي العميري. درجاتك توصلك هنا بالمحادثة.</div></div>
         )}
-        {data && !data.link && !data.children && !!tiles.length && (
+        {data && !data.link && !data.children && !!tiles.length && !data.lock && (
           <div className="hmgrid">
             {tiles.map((t) => (
               <button type="button" key={t.key} className={"hmtile" + (t.main ? " main" : "")} disabled={!!busy} onClick={() => void open(t.key)}>

@@ -93,6 +93,8 @@ export async function homeAction(body: Row) {
       appGuard: fromApp,
       // 🪪 كودي (طلبه 2026-11-29): زر صغير بالرئيسية يفتح كوده كبير للمكتبة (ولطالب الحضوري نفسه كود الحضور)
       code: await (await import("./inPerson.ts")).qrOf(id),
+      // 🔒 ولي الأمر ما استلم 3 درجات: الرئيسية تطلّع مربع القفل (يشتغل هسه بلا نشر نسخة التطبيق)
+      lock: await (async () => { const g = await import("./guardianLock.ts"); return await g.studyLocked(id) ? g.STUDY_LOCK : ""; })(),
       // «عبد» وحدها ما تصير نداء: عبد الله تبقى كلمتين
       name: String(s.name).split(" ").slice(0, String(s.name).startsWith("عبد ") ? 2 : 1).join(" "), exams: await hasExamMenu(id) || (await scheduleChapters(id)).length > 0, ask: await canAsk(id), myq: !!await one("questions", { user_id: id }), notes: await hasBooks(id), board: true, vote: (await openFor(id)).length,
       link: needLink ? await guardianLink(id) : null,
