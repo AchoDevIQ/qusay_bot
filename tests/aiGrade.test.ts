@@ -991,3 +991,12 @@ test("📚 فصل السؤال يتحدد من فصل امتحانه: إعادة
   assert.equal(chapterOfExam("ch3", "نصف السنة"), "auto");
   assert.equal(chapterOfExam("", "امتحان"), "auto");
 });
+
+test("تصحيح قصي: خطوة نقصت درجتها ما ينكتب عليها «صح»، وقواعد الفصول موجودة لكل فصل", async () => {
+  const { stepNoteAgrees, CHAPTER_RULES } = await import("../lib/qusayGrade.ts");
+  assert.equal(stepNoteAgrees("صح", 0, 2), "غلط");
+  assert.equal(stepNoteAgrees("ممتاز", 1, 2), "ناقصة");
+  assert.equal(stepNoteAgrees("نسيت +c", 1, 2), "نسيت +c");
+  for (const k of ["complex", "conics", "derivatives", "integration", "differential_equations"]) assert.ok(CHAPTER_RULES[k].length > 50, k);
+  assert.match(CHAPTER_RULES.integration, /HALF/);
+});

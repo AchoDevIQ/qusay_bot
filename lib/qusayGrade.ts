@@ -9,6 +9,7 @@
 import { restoreSameValues } from "./sameValue.ts";
 import Anthropic from "@anthropic-ai/sdk";
 import { find, kvGet, kvSet, one, put, remove, tx, update, type Row } from "./db.ts";
+import { agreeNote } from "./aiGrade.ts";
 import { AI_GRADER, QUSAY_GRADER } from "./data.ts";
 import { aiSettings, isImage, readRef, rubricFull, type Rubric } from "./aiGrade.ts";
 import { MODEL, hasKey } from "./booklets.ts";
@@ -296,10 +297,33 @@ const lessonsText = (l: QgLesson[]) => (l.length ? `
 
 WHAT QUSAY TAUGHT YOU BY CORRECTING YOUR GRADING (these have the same force as his rules above: whenever the same situation comes up, on any paper and any version, grade it his way):
 ${l.map((x) => `- Question ${x.q}, step «${x.step.slice(0, 160)}»: you gave ${x.from} of ${x.max}; Qusay corrected it to ${x.to} of ${x.max}. His reason: ${x.why}`).join("\n")}` : "");
-/** قواعد الموضوع كلها: ملفه، وبعدها اللي علمه من تصحيحاته */
+/** ملاحظة خطوة نقصت درجتها وبيها «صح» لو «ممتاز» بس: تتبدل بـ«ناقصة» لو «غلط»، حتى الكلام يطابق الدرجة */
+export const stepNoteAgrees = (note: string, awarded: number, points: number) =>
+  agreeNote(note, awarded, points) === note ? note : awarded > 0 ? "ناقصة" : "غلط";
+/** 📚 قواعد فصل الامتحان الثابتة (مأخوذة من تحديث مؤمل 2026-11-29، chapters.py؛ وافق قصي العميري 2026-12-01).
+ *  الفصل من فصل الامتحان، ونصف السنة (أكثر من فصل) تاخذ قواعد الفصول كلها. +c: نص درجة الجواب النهائي مثل الوزارة */
+export const CHAPTER_RULES: Record<string, string> = {
+  complex: "Chapter 1, complex numbers. i^2 = -1. a + bi, the ordered pair (a, b) and the polar form r(cos θ + i sin θ) are the same number. An argument may differ by a whole turn (2π or 360°) and is still right. Square roots and solutions of an equation come in sets: every one is required. The conjugate of a + bi is a - bi.",
+  conics: "Chapter 2, conic sections. The same equation multiplied out, divided through or rearranged is the same conic. Foci, vertices, the centre and the ends of the minor axis are points with both coordinates. Mixing up the major and the minor axis (a with b) is wrong. An ellipse has 0 < e < 1, a hyperbola e > 1, a parabola e = 1.",
+  derivatives: "Chapter 3, applications of differentiation. A critical value outside the question's domain, or one that makes a length negative, must be rejected («يهمل»): keeping it as an answer is wrong for that step, rejecting it is right. A maximum or minimum needs its test (the sign of f' or of f''). A related rate keeps its sign (a decrease is negative) unless the student writes that the quantity decreases. A tangent or normal line in any equivalent form is the same line.",
+  integration: "Chapter 4, integration. An indefinite integral that differs from the teacher's by a constant is still right (sin^2 x/2 + c and -cos^2 x/2 + c). Leaving out + c costs HALF the marks of the step that writes the final antiderivative, nothing more (the ministry's marking). A definite integral, an area or a volume is a number: an area is never negative (take |∫| where the curve is below the axis), a volume of revolution has π, and limits substituted in the wrong order give a wrong sign.",
+  differential_equations: "Chapter 5, differential equations. A general solution in any equivalent form is right (y = c e^x, ln y = x + c and y = e^(x + c) are one answer); the arbitrary constant may be renamed or absorbed (2c, ln c, e^c are still a constant). A particular solution must satisfy the given condition. Separating the variables in another order than the teacher's is a different valid route.",
+};
+export async function chapterRulesText(examId: number): Promise<string> {
+  const e = await one("bank_exams", { id: examId });
+  if (!e) return "";
+  const { chapterOfExam } = await import("./aiGrade.ts");
+  const ch = chapterOfExam(String(e.slug ?? ""), String(e.title ?? ""));
+  const rules = ch === "auto" ? Object.values(CHAPTER_RULES) : ch === "none" ? [] : [CHAPTER_RULES[ch]];
+  return rules.length ? `
+
+CHAPTER RULES (fixed curriculum rules; Qusay's own rules above win if they ever disagree):
+${rules.map((r) => `- ${r}`).join("\n")}` : "";
+}
+/** قواعد الموضوع كلها: ملفه، وبعدها اللي علمه من تصحيحاته، وقواعد فصل الامتحان */
 export const topicRules = async (examId: number) => {
   const { examplesOf, examplesText } = await import("./inkHarvest.ts");
-  return topicText(await examStyle(examId)) + lessonsText(await lessonsOf(examId)) + examplesText(await examplesOf(examId));
+  return topicText(await examStyle(examId)) + lessonsText(await lessonsOf(examId)) + examplesText(await examplesOf(examId)) + await chapterRulesText(examId);
 };
 /** التصحيح اللي ينعرض: «🖍 جرب العلامات» الأحدث، وإلا التصحيح نفسه */
 export async function shownResult(id: number) {
@@ -928,7 +952,8 @@ export function readAnswer(msg: Anthropic.Message, mat: VMat, unanswered: Set<nu
       const awarded = Math.min(p.points, Math.max(0, whole(Number(s?.awarded) || 0)));
       // خطوة درجتها كاملة ما ينكتب عليها غلط (طالب تجربة 30: «الأس لازم -5» وهو كاتب -5 وانطاه 20 من 20)
       const w = String(s?.w ?? "").trim().slice(0, 400);
-      return { text: p.text, points: p.points, awarded, note: awarded >= p.points ? "" : cleanNote(String(s?.note ?? "")).slice(0, 300), ...(w ? { w } : {}), ...(at ? { at } : {}), ...(hw > 0 && awarded < p.points ? { hw } : {}) };
+      // والعكس: خطوة نقصت درجتها ما ينكتب عليها «صح» لو «ممتاز» (من تحديث مؤمل 2026-11-29)
+      return { text: p.text, points: p.points, awarded, note: awarded >= p.points ? "" : stepNoteAgrees(cleanNote(String(s?.note ?? "")).slice(0, 300), awarded, p.points), ...(w ? { w } : {}), ...(at ? { at } : {}), ...(hw > 0 && awarded < p.points ? { hw } : {}) };
     }) : [];
     // الذكاء رجّع درجة السؤال بس بدون خطوات (طالب تجربة 9: «ممتاز عاشت الأيادي» وصفر): الكامل ينحسب كامل، والباقي يتعاد
     if (plan && answered && !plan.some((_, k) => byI.has(k + 1))) {
@@ -941,7 +966,7 @@ export function readAnswer(msg: Anthropic.Message, mat: VMat, unanswered: Set<nu
     score = answered ? Math.min(m.max, Math.max(0, whole(score))) : 0;
     const at = ptOf(a, pages, papers, true);
     const hw = Math.round(Number(a.hw) || 0);
-    return { n: m.n, max: m.max, score, answered, sure: a.sure !== false, reason: eq && score >= m.max ? "" : cleanNote(String(a.reason ?? "")).slice(0, 500), method: plan ? method : 1, steps, ...(at ? { at } : {}), ...(hw > 0 ? { hw } : {}) };
+    return { n: m.n, max: m.max, score, answered, sure: a.sure !== false, reason: eq && score >= m.max ? "" : agreeNote(cleanNote(String(a.reason ?? "")).slice(0, 500), score, m.max), method: plan ? method : 1, steps, ...(at ? { at } : {}), ...(hw > 0 ? { hw } : {}) };
   });
   // «أجب عن K»: السؤال اللي ما جاوبه ما يحتاج تأكيد
   if (answerOnly) for (const q of qs) if (!q.answered) q.sure = true;
