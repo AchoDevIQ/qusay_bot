@@ -1045,6 +1045,10 @@ test("🏖 عطلة الطالب الخاص: يختارها وهو يرتب، و
 test("🏖 عطلة نصف السنة بالجدول العام: اللي داخلها يطلع لبعدها، واللي بعده يزحف ويا الفراغ، وتغييرها أو شيلها يرجعها", async () => {
   const admin = sign(1);
   const { kvGet } = await import("../lib/db.ts");
+  const save = (holidayStart: string, holidayDays: number) => schedAdminAction({ action: "save", initData: admin, window: 15, extra: 15, perDay: 2, gap: 30, holidayStart, holidayDays, excluded: "" }) as Promise<any>;
+  // اختبار «loadPlaces» قبله يكتب العطلة الحقيقية (2027-01-15، 18 يوم)، وتواريخ هذا الاختبار محسوبة من اليوم:
+  // من يقرب كانون الثاني تطيح جوه العطلة وتزحف. فنبدي بلا عطلة
+  await save("", 0);
   const area = await insert("areas", { gov: "بغداد", name: "نصف السنة" });
   const c = await insert("centers", { area_id: area, name: "مركز نصف السنة", active: 1 });
   await schedAdminAction({ action: "saveSlots", center: c, slots: [{ d: 6, t: "16:00" }, { d: 2, t: "16:00" }], initData: admin });   // أحد وأربعاء
@@ -1054,7 +1058,6 @@ test("🏖 عطلة نصف السنة بالجدول العام: اللي داخ
   await schedAdminAction({ action: "holidayAdd", center: c, exam: d.id, days: 1, scope: "place", initData: admin });   // فراغ بالأربعاء الثاني، والامتحان d للأحد الثالث
   const day = async (e: number) => (await find("place_dates", { center_id: c, exam_id: e }))[0].day;
   const hol = async () => (JSON.parse(await kvGet("exam_holidays") ?? "[]") as any[]).filter((h) => h.exam === d.id).map((h) => h.places.find((p: any) => p.center === c)?.from).filter(Boolean);
-  const save = (holidayStart: string, holidayDays: number) => schedAdminAction({ action: "save", initData: admin, window: 15, extra: 15, perDay: 2, gap: 30, holidayStart, holidayDays, excluded: "" }) as Promise<any>;
   assert.deepEqual([await day(a.id), await day(b.id), await day(cc.id), await hol(), await day(d.id)], [sun1, wed1, sun2, [wed2], sun3]);
   // العطلة من الأربعاء الأول للأحد الثاني (5 أيام): الاثنين داخلها يطلعون، والفراغ والامتحان d يزحفون وراهم
   const r = await save(wed1, 5);
