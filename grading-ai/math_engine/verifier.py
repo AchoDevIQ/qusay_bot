@@ -36,11 +36,19 @@ class VerificationResult(BaseModel):
     detail: str = ""
 
 
+# Equations in two or more unknowns whose solution sets the solver could not match: no verdict either way
+_UNSURE_MULTI = None  # set below, once VerificationResult exists
+
+
 # SymPy parser transformations: handle implicit multiplication and ^ as **
 TRANSFORMATIONS = standard_transformations + (
     implicit_multiplication_application,
     convert_xor,
 )
+
+_UNSURE_MULTI = VerificationResult(
+    equivalent=None, confidence=0.0, method="solution_set", status="uncertain",
+    detail="Equations in several unknowns: the solution sets could not be matched, so no verdict.")
 
 # Local namespace for parse_expr — maps common names to SymPy objects
 LOCAL_DICT = {
@@ -589,8 +597,12 @@ def _compare_solutions(eq_a, eq_b) -> VerificationResult:
                             detail=f"Solution sets match: {simp_a}"
                         )
                     
-                    # Fast cardinality check before pairwise root subtraction
+                    # Fast cardinality check before pairwise root subtraction. With two or more unknowns a
+                    # solution for one of them can be a complex branch on one side only (log(-sqrt(...))), so a
+                    # different count proves nothing there: no verdict, and the caller checks the curves instead
                     if len(simp_a) != len(simp_b):
+                        if len(all_vars) > 1:
+                            return _UNSURE_MULTI
                         return VerificationResult(
                             equivalent=False,
                             confidence=0.9,
@@ -617,6 +629,8 @@ def _compare_solutions(eq_a, eq_b) -> VerificationResult:
                             detail=f"Solution sets match via simplification: {simp_a}"
                         )
                     else:
+                        if len(all_vars) > 1:
+                            return _UNSURE_MULTI
                         return VerificationResult(
                             equivalent=False,
                             confidence=0.9,
@@ -636,6 +650,8 @@ def _compare_solutions(eq_a, eq_b) -> VerificationResult:
                 detail="Could not compute solution sets."
             )
         
+        if len(all_vars) > 1:
+            return _UNSURE_MULTI
         return VerificationResult(
             equivalent=False,
             confidence=0.8,

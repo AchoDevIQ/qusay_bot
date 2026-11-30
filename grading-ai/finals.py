@@ -20,13 +20,21 @@ What it understands (math_engine/finals.py):
 - Rates and function values with units: "dh/dt = -0.1 m/h", "V = 144π cm³", "f(a+h) ≅ 4.963",
   "5 سم/ثا". A reference written with ≅ / ≈ was rounded, so its own decimals count as well.
 - An equation such as "x^2 - y^2 = 7" is not a final value: no verdict (None).
+- An answer with an arbitrary constant (an indefinite integral "x^3/3 + x + c", a general solution "y = c e^x")
+  matches any form of the same family: "sin^2 x/2 + c" and "-cos^2 x/2 + c", "y = e^(x + c)", "ln y = x + c".
+  The right family without its constant earns MISSING_CONSTANT_SHARE.
 """
 import asyncio
+import re
 from typing import Dict, List, Optional
 
-from math_engine.sandbox import final_values
+from math_engine.latex import latex_to_plain
+from math_engine.sandbox import curve_verdict, family_verdict, final_values, verify_equivalence
 
 TOLERANCE = 1e-6
+# The right antiderivative or general solution with the arbitrary constant left out ("x^3/3 + x" for
+# "x^3/3 + x + c"): the ministerial marking takes a mark for the missing constant, so half the final
+MISSING_CONSTANT_SHARE = 0.5
 DEGREE = 3.141592653589793 / 180.0
 
 
@@ -140,7 +148,9 @@ def match(teacher: str, student: List[str]) -> Optional[float]:
     """
     t = values(teacher)
     if not t:
-        return None
+        # The answer is an equation ("form the quadratic equation": x^2 - 6x + 25 = 0): equal when the algebra
+        # proves the student's equation has the same solutions, wrong when it proves they differ
+        return equation_match(teacher, student)
     s: List[Dict] = []
     for item in student or []:
         if not (item or "").strip():
@@ -166,6 +176,94 @@ def match(teacher: str, student: List[str]) -> Optional[float]:
     if len(firm) < len(shares):
         return None
     return max(firm)
+
+
+# The left side of a derivative answer: y', y′, dy/dx, f'(x), y'' ... all name the same thing
+_DERIVATIVE_LHS = re.compile(r"^\s*(?:y\s*['′`]{1,2}|d\s*\^?\s*2?\s*y\s*/\s*d\s*x\s*\^?\s*2?|[fgFG]\s*['′`]{1,2}\s*\(\s*x\s*\))\s*$")
+
+
+def _derivative_side(text: str) -> Optional[str]:
+    """The right side of "y' = ...", "dy/dx = ...", "f'(x) = ..." (the last such statement), else None."""
+    parts = [p for p in re.split(r";|\n|=>|⟹|⇒", text or "") if "=" in p]
+    if not parts:
+        return None
+    left, _, right = parts[-1].rpartition("=")
+    left = left.split("=")[0]
+    return right.strip() if _DERIVATIVE_LHS.match(left) and right.strip() else None
+
+
+def derivative_match(teacher: str, student: List[str]) -> Optional[float]:
+    """A derivative answer: y' and dy/dx are the same left side, so only the right sides are compared; a student who
+    wrote the right side alone is compared on it too. 1.0 or 0.0 when the algebra is sure, None otherwise."""
+    want = _derivative_side(teacher)
+    mine = [s for s in (student or []) if (s or "").strip()]
+    if want is None or not mine:
+        return None
+    last = mine[-1]
+    got = _derivative_side(last)
+    if got is None:
+        if "=" in last:
+            return None
+        got = last
+    result = verify_equivalence(want, got)
+    if getattr(result, "status", "") != "certain":
+        return None
+    return 1.0 if result.equivalent else 0.0
+
+
+def _one_equation(text: str) -> bool:
+    text = text or ""
+    return text.count("=") == 1 and bool(re.search(r"(?<![A-Za-z])[a-zA-Z](?![A-Za-z(])", text)) and not re.search(r"[<>≤≥]", text)
+
+
+def family_match(teacher: str, student: List[str]) -> Optional[float]:
+    """When the teacher's answer has an arbitrary constant: 1.0 for the same family in any form, MISSING_CONSTANT_SHARE
+    for the right family with no constant, 0.0 for another family, None when the algebra cannot tell."""
+    mine = [s for s in (student or []) if (s or "").strip()]
+    if not mine:
+        return None
+    verdict = family_verdict(teacher, mine[-1])
+    if not verdict or verdict.get("equal") is None:
+        return None
+    if not verdict["equal"]:
+        return 0.0
+    return 1.0 if verdict.get("constant") else MISSING_CONSTANT_SHARE
+
+
+def equation_match(teacher: str, student: List[str]) -> Optional[float]:
+    """1.0 or 0.0 when the teacher's final answer is one equation and the algebra is sure whether the student's
+    last equation is the same one (the same solutions); None otherwise. An answer with an arbitrary constant
+    is compared as a family of curves (family_match)."""
+    # LaTeX ("\frac{dy}{dx} = ...") into the plain notation every check below reads
+    teacher = latex_to_plain(teacher or "")
+    student = [latex_to_plain(x or "") for x in (student or [])]
+    family = family_match(teacher, student)
+    if family is not None:
+        return family
+    derivative = derivative_match(teacher, student)
+    if derivative is not None:
+        return derivative
+    if not _one_equation(teacher):
+        return None
+    mine = [s for s in (student or []) if _one_equation(s)]
+    if not mine:
+        return None
+    # The same unknown solved for on both sides ("y = √(x³) + 6√x" against "y = 6√x + √(x³)"): the right sides are
+    # compared as expressions, which is exact and fast where solving the two equations can take seconds
+    t_left, _, t_right = teacher.partition("=")
+    s_left, _, s_right = mine[-1].partition("=")
+    name = t_left.strip()
+    if (re.fullmatch(r"[a-zA-Z]", name) and s_left.strip() == name
+            and not re.search(rf"(?<![A-Za-z]){name}(?![A-Za-z])", t_right + " " + s_right)):
+        result = verify_equivalence(t_right, s_right)
+        if getattr(result, "status", "") == "certain":
+            return 1.0 if result.equivalent else 0.0
+    result = verify_equivalence(teacher, mine[-1])
+    if getattr(result, "status", "") != "certain":
+        # A relation in x and y the solver cannot settle ("√y = x²/4 + 2" against "y = (x²/4 + 2)²"): the same curve?
+        same = curve_verdict(teacher, mine[-1])
+        return None if same is None else (1.0 if same else 0.0)
+    return 1.0 if result.equivalent else 0.0
 
 
 async def amatch(teacher: str, student: List[str]) -> Optional[float]:

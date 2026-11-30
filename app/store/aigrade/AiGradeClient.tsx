@@ -8,7 +8,34 @@ import PhotoPick from "../PhotoPick";
 import Thumbs from "../Thumbs";
 
 type Step = { text: string; points: number };
-type Q = { id: number; n: number; max: number; q: string | null; a: string[]; steps: Step[] | null; alts?: Step[][] };
+type Figure = "auto" | "none" | "graph" | "geometry" | "both";
+type Unit = "auto" | "none" | "complex" | "conics" | "derivatives" | "integration" | "differential_equations";
+type Q = { id: number; n: number; max: number; q: string | null; a: string[]; steps: Step[] | null; alts?: Step[][]; figure?: Figure; fn?: string; chapter?: Unit };
+/** فصل السؤال من المنهج: كل فصل إله قواعد تصحيح ثابتة وفحوصات جبر خاصة بيه */
+const UNIT_LABEL: Record<Unit, string> = {
+  auto: "🔎 تلقائي (من فصل الامتحان)",
+  complex: "1️⃣ الأعداد المركبة",
+  conics: "2️⃣ القطوع المخروطية",
+  derivatives: "3️⃣ تطبيقات التفاضل",
+  integration: "4️⃣ التكامل",
+  differential_equations: "5️⃣ المعادلات التفاضلية",
+  none: "➖ بدون قواعد فصل",
+};
+const UNIT_HINT: Partial<Record<Unit, string>> = {
+  complex: "a+bi و (a,b) والصيغة القطبية نفس العدد، والسعة تصح بزيادة دورة كاملة، وكل الجذور مطلوبة.",
+  conics: "المعادلة بأي ترتيب أو مضروبة بعدد نفس القطع، والبؤر والرؤوس تنقارن بالحساب.",
+  derivatives: "الجذر اللي خارج المجال لازم يهمل، والنهاية العظمى والصغرى تحتاج اختبار، والمعدل يحافظ على إشارته.",
+  integration: "التكامل غير المحدد بأي صيغة صح إذا الفرق ثابت، ونسيان +c ينقص نص درجة الجواب النهائي بس، والمساحة ما تكون سالبة.",
+  differential_equations: "الحل العام بأي صيغة مكافئة صح (y = ce^x و ln y = x + c)، والثابت ممكن يتغير اسمه أو شكله.",
+};
+/** نوع السؤال: سؤال الرسم ينصحح رسمه بطريقته الخاصة (شكله ونقاطه تنقارن بالحساب)، بعيد عن خطوات الحل المكتوبة */
+const FIGURE_LABEL: Record<Figure, string> = {
+  auto: "🔎 تلقائي (يعرفه من الخطوات)",
+  none: "✍️ مو سؤال رسم",
+  graph: "📈 رسم بياني (دالة، قطع مخروطي، نقاط)",
+  geometry: "📐 شكل هندسي",
+  both: "📈📐 رسم بياني وشكل هندسي سوية",
+};
 const WAY = ["الأولى", "الثانية", "الثالثة", "الرابعة", "الخامسة"];
 type Version = { id: number; model: string; kind: string; pdf: boolean; questions: Q[] };
 type Strict = "lenient" | "standard" | "strict";
@@ -16,7 +43,8 @@ const STRICT_NAME: Record<Strict, string> = { lenient: "😊 متساهل (ال�
 type Exam = { id: number; title: string; on: boolean; strict?: Strict; versions: Version[]; ready: boolean };
 type Chapter = { slug: string; chapter: string; grader: number; exams: Exam[] };
 type Sum = { sent: number; unsure: number; cost: number };
-type Trial = { n: number; score: number; max: number; review: boolean; reason: string; lines: string[]; method?: number; steps: { status: string; awarded: number; possible: number; reason: string; expected: string; student: string }[] };
+type Trial = { n: number; score: number; max: number; review: boolean; reason: string; lines: string[]; method?: number; steps: { status: string; awarded: number; possible: number; reason: string; expected: string; student: string }[];
+  parts?: Record<string, { score: number; possible: number; steps: number[]; shape?: string; issues?: string[] }> };
 type Log = { at: string; kind: "sent" | "unsure" | "rubric" | "try" | "failed"; note?: string; name?: string; exam?: string; total?: number; toName: string; cost: number };
 type PriceRow = { model: string; in: number; out: number; missing: boolean };
 type CmpRow = { id: number; name: string; exam: string; model: string; teacher: number | null; current: number | null; photo: number | null; currentIqd: number | null; photoIqd: number | null };
@@ -236,6 +264,11 @@ function QCard({ q, pdf, busy, call, fileUrl, draft, trial, linked }: { q: Q; pd
   const [steps, setSteps] = useState<Step[]>(q.steps ?? []);
   // طرق الحل الثانية (إذا الأستاذ حل السؤال بأكثر من طريقة): كل وحدة لحالها بدرجة السؤال كاملة
   const [alts, setAlts] = useState<Step[][]>(q.alts ?? []);
+  // نوع السؤال والدالة أو المعادلة اللي ترسم (اختياري): ينحفظون ويا الخطوات
+  const [figure, setFigure] = useState<Figure>(q.figure ?? "auto");
+  const [fn, setFn] = useState(q.fn ?? "");
+  const [unit, setUnit] = useState<Unit>(q.chapter ?? "auto");
+  useEffect(() => { setFigure(q.figure ?? "auto"); setFn(q.fn ?? ""); setUnit(q.chapter ?? "auto"); }, [q.figure, q.fn, q.chapter]);
   const [open, setOpen] = useState(false);
   // الخطوات اللي طلعها الذكاء تنحط بالمربعات، وما تنحفظ لحد ما يدوس حفظ
   useEffect(() => { if (draft) { setSteps(draft.steps); setAlts(draft.alts ?? []); setOpen(true); } }, [draft]);
@@ -258,6 +291,20 @@ function QCard({ q, pdf, busy, call, fileUrl, draft, trial, linked }: { q: Q; pd
             : pdf ? <div className="exhint">📄 الحل النموذجي مرفوع PDF للنموذج كله، والذكاء يلگى هذا السؤال بداخله.</div>
             : <div className="exbad">ماكو حل نموذجي لهذا السؤال، فلازم تكتب الخطوات بإيدك.</div>}
           {(q.a.length > 0 || pdf) && <button type="button" className="btn ghost" disabled={busy} onClick={() => void call({ action: "draft", id: q.id })}>🤖 طلّع الخطوات من صورة الحل</button>}
+          <div className="exlabel">📚 فصل السؤال</div>
+          <select value={unit} onChange={(e) => setUnit(e.target.value as Unit)}>
+            {(Object.keys(UNIT_LABEL) as Unit[]).map((k) => <option key={k} value={k}>{UNIT_LABEL[k]}</option>)}
+          </select>
+          {UNIT_HINT[unit] && <div className="exhint">{UNIT_HINT[unit]}</div>}
+          <div className="exlabel">🧭 نوع السؤال</div>
+          <select value={figure} onChange={(e) => setFigure(e.target.value as Figure)}>
+            {(Object.keys(FIGURE_LABEL) as Figure[]).map((k) => <option key={k} value={k}>{FIGURE_LABEL[k]}</option>)}
+          </select>
+          {(figure === "graph" || figure === "both" || figure === "auto") && (
+            <input dir="ltr" value={fn} maxLength={300} placeholder="الدالة أو المعادلة اللي ترسم (اختياري): y = x^2 - 4 , x^2/25 + y^2/9 = 1"
+              onChange={(e) => setFn(e.target.value)} />
+          )}
+          {figure !== "auto" && figure !== "none" && <div className="exhint">الرسم ينصحح لحاله: شكله، ونقاطه (التقاطع، البؤرة، الرؤوس...) تنقارن بالحساب. خطوات الحل المكتوبة تنصحح مثل أي سؤال. اكتب خطوة للرسم لحالها (مثل «الرسم») حتى تاخذ درجتها لحالها.</div>}
           {alts.length > 0 && <div className="exlabel">🔀 الطريقة الأولى</div>}
           {steps.map((s, i) => (
             <div key={i} className="aig-step">
@@ -289,7 +336,7 @@ function QCard({ q, pdf, busy, call, fileUrl, draft, trial, linked }: { q: Q; pd
             </div>
           ))}
           <div className="aig-btns">
-            <button type="button" className="btn" disabled={busy || !ok} onClick={() => void call({ action: "save", id: q.id, steps, alts })}>💾 حفظ الخطوات</button>
+            <button type="button" className="btn" disabled={busy || !ok} onClick={() => void call({ action: "save", id: q.id, steps, alts, figure, fn, chapter: unit })}>💾 حفظ الخطوات</button>
             {q.steps && <button type="button" className="btn ghost" disabled={busy} onClick={() => void call({ action: "clear", id: q.id })}>🗑 امسح الخطوات</button>}
           </div>
           {q.steps && <TryBox q={q} busy={busy} call={call} trial={trial} linked={linked} />}
@@ -333,6 +380,12 @@ function TryBox({ q, busy, call, trial, linked }: { q: Q; busy: boolean; call: C
         <div className="aig-result">
           <div className="aig-score">انطى <b>{trial.score}</b> من {trial.max}</div>
           {!!trial.method && trial.method > 1 && <div className="exhint">🔀 انحسبت على الطريقة {WAY[trial.method - 1] ?? trial.method} من حلك النموذجي (الطالب حل بيها).</div>}
+          {trial.parts?.drawing && (
+            <div className="exhint">
+              📈 الرسم: <b>{trial.parts.drawing.score}</b> من {trial.parts.drawing.possible}
+              {trial.parts.working && <> · ✍️ الحل المكتوب: <b>{trial.parts.working.score}</b> من {trial.parts.working.possible}</>}
+            </div>
+          )}
           <div className={trial.review ? "exbad" : "fdok"}>{trial.review ? `⚠️ مو متأكد، فچان يحولها للمصحح${trial.reason ? `: ${trial.reason}` : ""}` : "✅ متأكد، فچان يدزها للطالب مباشرة"}</div>
           {trial.steps.map((s, i) => (
             <div key={i} className="aig-tstep">

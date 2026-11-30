@@ -6,6 +6,8 @@ Greek letters, etc.) and converts them to a format SymPy's parse_expr can consum
 """
 import re
 
+from math_engine.latex import latex_to_plain
+
 
 import itertools
 
@@ -103,6 +105,44 @@ def generate_confusion_alternatives(raw: str) -> list[str]:
             alternatives.add(raw.replace(old, new))
     return list(alternatives)
 
+# A trig function written without brackets, as the books do: "cos 11π/6", "sin 5π/3", "cos θ", "sin 2x".
+# The argument is a number, π, θ or one letter with a coefficient and a denominator; brackets are added.
+_TRIG_BARE = re.compile(
+    r"(?<![A-Za-z])(a?(?:sin|cos|tan|cot|sec|csc))\s*(?![\s(])"
+    r"(-?(?:\d+(?:\.\d+)?)?\s*(?:π|\(pi\)|pi|θ|theta|[a-z])?(?:\s*/\s*\d+(?:\.\d+)?)?)(?=[\s)+\-*,;=]|$)")
+# Root signs: ∛2, ∜(x+1), ⁵√4, ³√2 -> (2)**(1/3)
+# The inverse functions as the books write them: "tan^-1 x", "sin^(-1) x", "tan⁻¹x" -> "atan x"
+_TRIG_INVERSE = re.compile(r"(?<![A-Za-z])(sin|cos|tan|cot|sec|csc)\s*(?:\^\s*\(?\s*-\s*1\s*\)?|⁻¹)\s*")
+# A logarithm of a bare argument: "ln x", "ln cos x", "ln sec(x)" -> "ln(x)", "ln(cos(x))"; a number is the whole
+# argument when a function or the end follows it: "ln 3 cos x" -> "ln(3) cos x" (but "ln 2x" stays ln(2x))
+_LOG_BARE = re.compile(r"(?<![A-Za-z])(ln|log)\s*(?![\s(])((?:a?(?:sin|cos|tan|cot|sec|csc))\([^()]*\)|[a-z](?![A-Za-z(])"
+                       r"|\d+(?:\.\d+)?(?=\s+(?:a?(?:sin|cos|tan|cot|sec|csc)|sqrt|√|e\s*\^)|\s*$|\s*[)+\-*/,=;]))")
+_ROOT_SIGN = re.compile(r"(∛|∜|[²³⁴⁵⁶⁷⁸⁹]√)\s*(\d+(?:\.\d+)?|[a-z](?![A-Za-z(])|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))")
+_ROOT_INDEX = {"∛": 3, "∜": 4, "²√": 2, "³√": 3, "⁴√": 4, "⁵√": 5, "⁶√": 6, "⁷√": 7, "⁸√": 8, "⁹√": 9}
+
+
+_CIS = re.compile(r"(?<![A-Za-z])cis\s*(\((?:[^()]|\([^()]*\))*\)|-?(?:\d+(?:\.\d+)?)?\s*(?:π|\(pi\)|pi|θ|theta|[a-z])?(?:\s*/\s*\d+(?:\.\d+)?)?)")
+
+
+def bracket_written_math(s: str) -> str:
+    """Brackets the books leave out: "cos 11π/6" -> "cos(11π/6)", "∛2" -> "(2)**(1/3)", "2 cis π/6" -> 2(cos(π/6) + i sin(π/6))."""
+    if not s:
+        return s
+    s = _CIS.sub(lambda m: f"(cos({m.group(1).strip()}) + i*sin({m.group(1).strip()}))" if m.group(1).strip() else m.group(0), s)
+    s = _ROOT_SIGN.sub(lambda m: f"(({m.group(2)})**(1/{_ROOT_INDEX[m.group(1)]}))", s)
+    s = _TRIG_INVERSE.sub(lambda m: "a" + m.group(1) + " ", s)
+    # A root as the whole argument: "sin √x", "cos √(x+1)", "tan sqrt(x)" -> "sin(√x)" ...
+    s = re.sub(r"(?<![A-Za-z])(a?(?:sin|cos|tan|cot|sec|csc|ln|log))\s*(√\s*(?:\d+|[a-z](?![A-Za-z]))|√\s*\([^()]*\)|sqrt\s*\([^()]*\))",
+               r"\1(\2)", s)
+
+    def trig(m):
+        arg = m.group(2).strip()
+        return f"{m.group(1)}({arg})" if arg and arg != "-" else m.group(0)
+    # Only with a space or a symbol after the name ("cos θ", "cosθ", "cos 11π/6"); "cos(x)" is left alone
+    s = re.sub(r"(?<![A-Za-z])(a?(?:sin|cos|tan|cot|sec|csc))\s+(?=\()", r"\1", _TRIG_BARE.sub(trig, s))
+    return _LOG_BARE.sub(lambda m: f"{m.group(1)}({m.group(2)})", s)
+
+
 def normalize_expr(raw: str) -> str:
     """
     Convert a human-written math string into a SymPy-parseable expression.
@@ -125,7 +165,8 @@ def normalize_expr(raw: str) -> str:
     if not raw or not raw.strip():
         return ""
     
-    s = raw.strip()
+    # LaTeX first, into the plain notation the rest of this function reads (math_engine/latex.py)
+    s = latex_to_plain(raw).strip()
     
     # ── Step 1: Strip non-math decorators and math delimiters ──────────────
     # Remove math delimiters: $, $$, \(, \)
@@ -149,6 +190,8 @@ def normalize_expr(raw: str) -> str:
     s = strip_annotations(s)
     s = strip_arabic_text(s)
     
+    s = bracket_written_math(s)
+
     # ── Step 2: Unicode symbol replacement ─────────────────────────────────
     # These come directly from the math keypad and OCR output
     unicode_map = {
@@ -166,6 +209,7 @@ def normalize_expr(raw: str) -> str:
         '≤': '<=',      # U+2264 LESS THAN OR EQUAL
         '≥': '>=',      # U+2265 GREATER THAN OR EQUAL
         '∞': 'oo',      # U+221E INFINITY → SymPy's oo
+        'π': '(pi)',    # U+03C0 the number π, never an unknown: "2πx", "e^(πx)", "sin π" (bracketed so "2π" stays 2*pi)
         '∂': 'd',       # U+2202 PARTIAL DERIVATIVE
         '′': "'",       # U+2032 PRIME
         '″': "''",      # U+2033 DOUBLE PRIME
@@ -177,6 +221,8 @@ def normalize_expr(raw: str) -> str:
 
     # Radical sign from handwriting OCR and keypads: √(3+4i) → sqrt(3+4i), √17 i → sqrt(17) i.
     # Without a bracket it covers one number or one letter, as written.
+    # A number, letter or bracket right before the sign multiplies it: "x√(x^2+9)" is x*sqrt(x^2+9), "2√2" 2*sqrt(2)
+    s = re.sub(r'(?<=[A-Za-z0-9)\]])\s*(?=√)', '*', s)
     s = re.sub(r'√\s*\(', 'sqrt(', s)
     s = re.sub(r'√\s*\{([^{}]*)\}', r'sqrt(\1)', s)
     s = re.sub(r'√\s*(\d+(?:\.\d+)?|[A-Za-z])', r'sqrt(\1)', s)
@@ -311,9 +357,12 @@ def normalize_expr(raw: str) -> str:
     s = s.replace('[', '(').replace(']', ')')
     s = s.replace('{', '(').replace('}', ')')
     
-    # Remove absolute value bars for now (|x| → Abs(x) is complex to parse)
-    # We leave them — parse_expr can fail gracefully
-    
+    # Absolute value bars, innermost pair first: "ln|x|" -> log(Abs(x)), "|3+4i|" -> Abs(3+4i), "||x| - 1|" -> Abs(Abs(x) - 1)
+    previous = None
+    while previous != s:
+        previous = s
+        s = re.sub(r'\|([^|]+)\|', r'(Abs(\1))', s, count=1)
+
     # Collapse multiple spaces and strip
     s = re.sub(r'\s+', ' ', s).strip()
     

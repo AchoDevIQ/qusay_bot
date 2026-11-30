@@ -37,7 +37,8 @@ from math_engine.clauses import ARROW_PATTERN, clause_set
 from math_engine.graphs import find_function
 from math_engine.normalizer import strip_annotations
 from rubric_engine import _unknown, final_mark, judge
-from figure_engine import figure_kind, judge_figure
+from figure_engine import FEATURE_NAMES, figure_kind, judge_figure
+import chapters
 
 logger = logging.getLogger("qmath.bot")
 
@@ -146,10 +147,18 @@ class GradeReq(BaseModel):
     examples: List[Example] = Field(default_factory=list, max_length=8)
     review: bool = True  # classic engine only: second look at the steps that lost marks
     engine: str = Field(default="rubric", pattern="^(rubric|classic|photo|figure)$")  # rubric: same paper, same mark. photo: the grader looking at the photos. figure: graphs, plots, geometry
-    # Drawing questions: found from the rubric's words when not given. figure_function: the function to graph
-    # (otherwise taken from "f(x) = ..." / "y = ..." in the rubric), checked exactly against the student's sketch
-    figure: Optional[Literal["graph", "geometry"]] = None
+    # The question type the teacher picked when setting up the question. "graph": a function's graph, a conic
+    # section, points in the complex plane or a plot; "geometry": a figure, construction or proof; "both": a
+    # drawing in the coordinate plane with lengths, angles or areas on it; "none": not a drawing question, even
+    # if the rubric says "ارسم" (graded by the rubric engine); "auto" or not given: found from the rubric's words.
+    # figure_function: the function or conic to draw (otherwise taken from "f(x) = ...", "y = ..." or a conic
+    # equation in the rubric), checked exactly against the student's drawing
+    figure: Optional[Literal["auto", "graph", "geometry", "both", "none"]] = None
     figure_function: Optional[str] = Field(default=None, max_length=300)
+    # The curriculum chapter the teacher picked for the question (chapters.py): its fixed grading rules go to the
+    # grader with every paper ("+ c", rejected roots, a + bi against (a, b) ...). "auto" or not given: read from the
+    # rubric's words; "none": no chapter rules
+    chapter: Optional[Literal["auto", "complex", "conics", "derivatives", "integration", "differential_equations", "none"]] = None
     # The teacher's other ways to solve the question (الطريقة الثانية), each a complete list of steps worth the
     # full marks. The rubric engine compares the student's work with every way in one model call and grades
     # against the way that fits best; the response's `method` says which (1 = steps, 2 = alternatives[0] ...)
@@ -406,6 +415,7 @@ DOUBT = {
     "low_confidence": "ثقته بالتصحيح قليلة ({c:.2f})",
     "figure": "الرسم: النقاط المقروءة من رسم الطالب ما تطابق الحساب ({features})",
     "figure_unreadable": "صورة الرسم ما تنقرا",
+    "figure_unread": "الرسم ما انقرا لحاله (قارئ الرسم ما رد): درجة خطوات الرسم من مصحح الخطوات بس",
 }
 
 # Things a paper ran into that did not stop it being graded. Shown to the teacher (Arabic UI).
@@ -549,15 +559,27 @@ async def bot_grade(req: GradeReq):
     return out
 
 
+def figure_kind_of(req: GradeReq) -> Optional[str]:
+    """The figure engine's kind for this request, or None for the rubric engine. The teacher's choice wins;
+    "auto" (or nothing) reads it from the rubric's words."""
+    if req.figure == "none" or req.engine not in ("rubric", "figure"):
+        return None
+    if req.figure in ("graph", "geometry", "both"):
+        return req.figure
+    found = figure_kind(req.steps + [s for w in req.alternatives for s in w])
+    return found or ("graph" if req.engine == "figure" else None)
+
+
 async def grade_pages(req: GradeReq, bucket: list, pages: List[bytes]) -> dict:
-    kind = req.figure or (figure_kind(req.steps) if req.engine in ("rubric", "figure") else None)
-    if pages and (req.engine == "figure" or kind):
-        # Figure engine: graphs, plots and geometry. Verdicts per step from the photo, and the drawing's
-        # features checked exactly against the function where it is known
+    kind = figure_kind_of(req)
+    if pages and kind:
+        # Figure engine: graphs, conics, plots and geometry. Verdicts per step (and per way) from the photo; the
+        # drawing graded by its own method (its shape and its exact features) apart from the written working
         f = None
         try:
-            f = await judge_figure(req.steps, pages, page_media, kind or "graph", function_text=req.figure_function,
-                                   examples=examples_text(req), strictness=req.strictness)
+            f = await judge_figure(req.steps, pages, page_media, kind, function_text=req.figure_function,
+                                   examples=examples_text(req), strictness=req.strictness,
+                                   alternatives=[w for w in req.alternatives if w])
         except Exception:
             logger.exception("figure engine failed; falling back to the rubric engine")
         if f is not None:
@@ -567,13 +589,18 @@ async def grade_pages(req: GradeReq, bucket: list, pages: List[bytes]) -> dict:
                 doubts.append(DOUBT["figure_unreadable"])
             elif f["unreadable"]:
                 doubts.append(DOUBT["unreadable"].format(n=f["unreadable"]))
+            if f.get("drawing_read_failed") and not f["unreadable_photo"]:
+                doubts.append(DOUBT["figure_unread"])
             if f["feature_disagreement"]:
-                doubts.append(DOUBT["figure"].format(features=", ".join(f["figure"]["mismatches"])))
+                doubts.append(DOUBT["figure"].format(features="، ".join(FEATURE_NAMES.get(m, m) for m in f["figure"]["mismatches"])))
             if f["final_disagreement"]:
                 doubts.append(DOUBT["final"])
             confidence = 1.0 - (0.5 if f["unreadable"] else 0.0) - (0.25 if (f["feature_disagreement"] or f["final_disagreement"]) else 0.0)
-            look = {"changed": 0, "final": f["final"], "figure": f["figure"],
-                    "final_answer": final_evidence(req, f["student_finals"], f["final"])}
+            way = ([req.steps] + [w for w in req.alternatives if w])[f["method"] - 1]
+            look = {"changed": 0, "final": f["final"], "figure": f["figure"], "parts": f["parts"],
+                    "algebra_upgrades": f["algebra_upgrades"], "carried_steps": f["carried_steps"],
+                    "final_answer": final_evidence(req, f["student_finals"], f["final"], way),
+                    "method": f["method"], "methods": f["methods"], "by_strictness": f.get("by_strictness")}
             return await finish(req, bucket, f["steps"], score, confidence, " | ".join(doubts), f["lines"], look, "figure",
                                 all_failed=f["unreadable_photo"])
     if req.engine in ("rubric", "figure") and pages:
@@ -721,7 +748,20 @@ def final_evidence(req: "GradeReq", student_finals: list, share: Optional[float]
             "checked_by_algebra": share is not None}
 
 
+def chapter_of(req: "GradeReq") -> Optional[str]:
+    """The question's chapter: the teacher's choice, else read from the rubric (None when it names none)."""
+    texts = [s.text or s.objective or "" for s in req.steps] + [s.text or s.objective or "" for w in req.alternatives for s in w]
+    return chapters.resolve(req.chapter, texts)
+
+
 def examples_text(req: "GradeReq") -> str:
+    """The chapter's grading rules and the teacher's own earlier grading of this question, for the grader's prompt."""
+    rules = chapters.rules_text(chapter_of(req))
+    shown = teacher_examples(req)
+    return "\n".join(t for t in (rules, shown) if t)
+
+
+def teacher_examples(req: "GradeReq") -> str:
     if not req.examples:
         return ""
     def detail(e: Example) -> str:
@@ -747,6 +787,10 @@ FEEDBACK_PROMPT = {
 Here are the graded steps as JSON (status, marks awarded/possible, the grader's reason, the expected math, what the student wrote):
 {steps}
 
+Each step has a result from its marks: full (all its marks), partial (some), none (no marks) or missing (not written).
+Your words MUST agree with it: only a full step is called right («صح» / «Correct»); a partial, none or missing step is never
+called right, even if the grader's reason sounds positive. The note must agree with the score: praise only for full marks.
+
 Write for the STUDENT, in simple clear Arabic (Iraqi students; plain words):
 - Never use English words (no "square", "sqrt", "root", "step", "both sides"...). Say it in Arabic: تربيع، جذر، الطرفين، الإشارة.
 - In reasons and note, every math expression goes between dollar signs as LaTeX, e.g. $y=-\frac{{3}}{{2x}}$, $x^{{2}}-y^{{2}}=4$, $\sqrt{{3}}$. Write every fraction with \frac (never a slash like 3/(2x)). Never write x^2 or sqrt(3) outside dollar signs there.
@@ -756,6 +800,10 @@ Write for the STUDENT, in simple clear Arabic (Iraqi students; plain words):
     "en": r"""A math teacher's grading of one student's answer (question worth {max} marks, the student got {score}).
 Here are the graded steps as JSON (status, marks awarded/possible, the grader's reason, the expected math, what the student wrote):
 {steps}
+
+Each step has a result from its marks: full (all its marks), partial (some), none (no marks) or missing (not written).
+Your words MUST agree with it: only a full step is called right («صح» / «Correct»); a partial, none or missing step is never
+called right, even if the grader's reason sounds positive. The note must agree with the score: praise only for full marks.
 
 Write for the STUDENT, in simple clear English (Iraqi students on the English track; plain words, no Arabic):
 - In reasons and note, every math expression goes between dollar signs as LaTeX, e.g. $y=-\frac{{3}}{{2x}}$, $x^{{2}}-y^{{2}}=4$, $\sqrt{{3}}$. Write every fraction with \frac (never a slash like 3/(2x)). Never write x^2 or sqrt(3) outside dollar signs there.
@@ -916,6 +964,81 @@ def clean_student_tex(text: str) -> str:
 
 # What a student reads on a paper with every step right (no model call is needed to word it)
 FULL_MARKS = {"ar": {"reason": "صح", "note": "ممتاز"}, "en": {"reason": "Correct", "note": "Excellent"}}
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Feedback that agrees with the marks. The marks are the code's; the words are a model's. Teachers saw
+# «صح» beside a step that lost its marks, and «ممتاز» on a low score: the status follows the marks, the
+# feedback model is told each step's result, and anything it still gets wrong is replaced here.
+# ─────────────────────────────────────────────────────────────────────────────
+
+def step_result(st: dict) -> str:
+    """What a step's marks say: full, partial, none, missing (not written) or unread."""
+    if st.get("status") == "uncertain" or st.get("analysis_failed"):
+        return "unread"
+    possible, awarded = float(st.get("possible") or 0), float(st.get("awarded") or 0)
+    if possible <= 0:
+        return "full" if st.get("status") == "correct" else "none"
+    if awarded >= possible - 1e-6:
+        return "full"
+    if awarded > 0:
+        return "partial"
+    return "missing" if st.get("status") == "not_attempted" else "none"
+
+
+def align_statuses(steps: list) -> None:
+    """Each step's status from its marks: a step the code took marks from is not "correct" any more."""
+    for st in steps:
+        result = step_result(st)
+        if result == "full" and float(st.get("possible") or 0) > 0:
+            st["status"] = "correct"
+        elif result == "partial":
+            st["status"] = "partially_correct"
+        elif result == "none" and st.get("status") in ("correct", "partially_correct"):
+            st["status"] = "incorrect"
+
+
+_SAYS_RIGHT = re.compile(r"^\W*(?:صح|صحيح|صحيحة|ممتاز|أحسنت|احسنت|تمام|كلها صح|correct|right|well done|excellent|perfect|good)(?![\w\u0600-\u06FF])|[✓✅]",
+                         re.IGNORECASE)
+_SAYS_WRONG = re.compile(r"غلط|خطأ|خطا|ناقص|ما مكتوب|ما كتبت|ما كمل|wrong|error|mistake|missing|not written|incorrect|should be|المفروض",
+                         re.IGNORECASE)
+_PRAISE_ONLY = re.compile(r"^\W*(?:ممتاز|أحسنت|احسنت|رائع|ممتازة|عاشت ايدك|عاشت إيدك|كلشي صح|كله صح|صح|excellent|well done|great|perfect|"
+                          r"all correct|good job)\W*$", re.IGNORECASE)
+_FIXED_REASON = {
+    "ar": {"none": "غلط", "partial": "ناقصة", "missing": "ما مكتوبة", "should": "المفروض"},
+    "en": {"none": "Wrong", "partial": "Partly right", "missing": "Not written", "should": "should be"},
+}
+_FIXED_NOTE = {"ar": {"low": "راجع الخطوات اللي نقصت درجتها", "full": "ممتاز"},
+               "en": {"low": "Check the steps that lost marks", "full": "Excellent"}}
+
+
+def _fixed_reason(st: dict, result: str, lang: str) -> str:
+    words = _FIXED_REASON["en" if lang == "en" else "ar"]
+    if result == "missing":
+        return words["missing"]
+    tex = plain_tex(st.get("expected") or "")
+    if tex and len(tex) <= 80 and not _ARABIC_LETTERS.search(tex):
+        return f"{words[result]}: {words['should']} ${tex}$"
+    return words[result]
+
+
+def align_feedback(steps: list, note: str, score: float, max_points: float, lang: str) -> str:
+    """Replaces any step reason or note that contradicts the marks; returns the note."""
+    key = "reason_ar" if lang == "ar" else "reason_en"
+    full_words = FULL_MARKS["en" if lang == "en" else "ar"]
+    for st in steps:
+        result = step_result(st)
+        said = str(st.get(key) or "")
+        if result in ("none", "partial", "missing") and (not said or (_SAYS_RIGHT.search(said) and not _SAYS_WRONG.search(said))):
+            st[key] = _fixed_reason(st, result, lang)
+        elif result == "full" and said and _SAYS_WRONG.search(said) and not _SAYS_RIGHT.search(said):
+            st[key] = full_words["reason"]
+    notes = _FIXED_NOTE["en" if lang == "en" else "ar"]
+    if score < max_points - 1e-6 and (_PRAISE_ONLY.match(note or "") or (_SAYS_RIGHT.search(note or "") and not _SAYS_WRONG.search(note or ""))):
+        return notes["low"]
+    if score >= max_points - 1e-6 and note and _SAYS_WRONG.search(note) and not _SAYS_RIGHT.search(note):
+        return notes["full"]
+    return note
 _PLAIN_POWER = re.compile(r"\^\s*(-?\d+(?:\.\d+)?|[A-Za-z])")
 
 
@@ -945,6 +1068,7 @@ async def finish(req: "GradeReq", bucket: list, steps: list, score: float, confi
     reason_key = "reason_ar" if req.lang == "ar" else "reason_en"
     if all_failed and not steps:
         steps = _rubric_steps_unread(req)
+    align_statuses(steps)
     full_marks = (bool(steps) and score >= float(req.max_points) - 1e-6 and not doubt
                   and all(st.get("status") == "correct" for st in steps))
     try:
@@ -959,7 +1083,8 @@ async def finish(req: "GradeReq", bucket: list, steps: list, score: float, confi
         elif req.feedback and not all_failed:
             fb = await complete_structured("feedback", FEEDBACK_PROMPT[req.lang].format(
                 max=req.max_points, score=round(score, 1),
-                steps=json.dumps([{k: st[k] for k in ("status", "awarded", "possible", "reason", "expected", "student")} for st in steps], ensure_ascii=False)),
+                steps=json.dumps([{"result": step_result(st), **{k: st[k] for k in ("status", "awarded", "possible", "reason", "expected", "student")}}
+                                  for st in steps], ensure_ascii=False)),
                 FeedbackOut)
             if len(fb.reasons) == len(steps):
                 for st, r in zip(steps, fb.reasons):
@@ -972,6 +1097,9 @@ async def finish(req: "GradeReq", bucket: list, steps: list, score: float, confi
             note = clean_inline_math(fb.note.strip())
     except Exception:
         logger.exception("feedback wording failed")
+    if req.feedback and not all_failed:
+        # The words may never contradict the marks: a «صح» beside lost marks, or praise on a low score
+        note = align_feedback(steps, note, score, float(req.max_points), req.lang)
     failed_steps = mark_unanalyzable(steps, req.lang, all_failed=all_failed)
     return {
         "score": round(score, 1),
@@ -993,6 +1121,10 @@ async def finish(req: "GradeReq", bucket: list, steps: list, score: float, confi
         # What a reviewing teacher needs to see at a glance: both final answers and what the algebra made of them
         "final_answer": look.get("final_answer"),
         "engine": engine,
+        # The chapter whose grading rules were applied (chapters.py), or None
+        "chapter": chapter_of(req),
+        # A drawing question: the drawing and the written working, each with its own marks (figure engine)
+        **({"parts": look["parts"]} if look.get("parts") else {}),
         "engine_version": ENGINE_VERSION,
         "analysis_failed_steps": failed_steps,
         "student_message": ANALYSIS_FAILED[req.lang] if failed_steps else "",
@@ -1165,6 +1297,9 @@ async def bot_rubric(req: RubricReq):
 class RubricCheckReq(BaseModel):
     max_points: float = Field(gt=0, le=1000)
     steps: List[Step] = Field(min_length=1, max_length=MAX_STEPS)
+    # As in GradeReq: the question type the teacher picked, and the function or conic to draw
+    figure: Optional[Literal["auto", "graph", "geometry", "both", "none"]] = None
+    figure_function: Optional[str] = Field(default=None, max_length=300)
 
 
 # Shown to the teacher (Arabic UI). "error": fix before use. "note": what the grader will not be able to check.
@@ -1175,7 +1310,7 @@ RUBRIC_ISSUES = {
     "duplicate_step": ("note", "نفس نص الخطوة {other}"),
     "final_not_values": ("note", "الجواب النهائي ما ينقرا كقيم، فما راح ينفحص بالجبر"),
     "methods_unclear": ("note", "الحل بيه أكثر من طريقة، بس درجات طريقة منهن ما طابقت درجات الطريقة الأولى، فما انفصلت. راجع الخطوات"),
-    "no_function": ("note", "سؤال رسم والدالة مو مكتوبة بأي خطوة بصيغة f(x) = ... ، فالرسم ما راح يتطابق مع الحساب"),
+    "no_function": ("note", "سؤال رسم والدالة مو مكتوبة بأي خطوة بصيغة f(x) = ... ولا معادلة قطع مخروطي، فالرسم ما راح يتطابق مع الحساب. اكتبها بخطوة أو بخانة «الدالة أو المعادلة»"),
 }
 _RUBRIC_CHAIN = re.compile(rf"{ARROW_PATTERN}|;|\n")
 
@@ -1185,7 +1320,8 @@ def _issue(code: str, step: int, **details) -> dict:
     return {"step": step, "code": code, "severity": severity, "message": message.format(**details)}
 
 
-async def check_rubric(steps: List[Step], max_points: float) -> List[dict]:
+async def check_rubric(steps: List[Step], max_points: float, figure: Optional[str] = None,
+                       figure_function: Optional[str] = None) -> List[dict]:
     """
     What is wrong with a rubric, as a list of {"step" (1-based, 0 = the whole rubric), "code",
     "severity", "message"}. Only certain findings are reported: a value is flagged when the algebra
@@ -1215,8 +1351,10 @@ async def check_rubric(steps: List[Step], max_points: float) -> List[dict]:
                     issues.append(_issue("wrong_value", i, value=segment, prior=previous))
             previous = segment if len(stated) == 1 and "=" in segment and not _unknown(segment) else ""
 
-    kind = figure_kind(steps)
-    if kind == "graph" and not find_function(" ; ".join(s.text or s.objective for s in steps)):
+    kind = None if figure == "none" else (figure if figure in ("graph", "geometry", "both") else figure_kind(steps))
+    text = " ; ".join(s.text or s.objective for s in steps)
+    if (kind == "graph" and not figure_function and not find_function(text)
+            and await asyncio.to_thread(sandbox.conic_features, text) is None):
         issues.append(_issue("no_function", 0))
     if not kind and await asyncio.to_thread(sandbox.final_values, steps[-1].text or "") is None:
         issues.append(_issue("final_not_values", len(steps)))
@@ -1226,7 +1364,7 @@ async def check_rubric(steps: List[Step], max_points: float) -> List[dict]:
 @app.post("/bot/rubric/check", dependencies=[Depends(check_key)])
 async def bot_rubric_check(req: RubricCheckReq):
     """Run before a rubric is saved. ok is False when an "error" issue must be fixed first."""
-    issues = await check_rubric(req.steps, req.max_points)
+    issues = await check_rubric(req.steps, req.max_points, req.figure, req.figure_function)
     return {"ok": not any(i["severity"] == "error" for i in issues), "issues": issues}
 
 

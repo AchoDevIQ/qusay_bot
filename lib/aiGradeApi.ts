@@ -25,7 +25,7 @@ async function listData(uid: number) {
   questions.forEach((q, i) => {
     const steps = allSteps[i]?.steps ?? null;
     if (steps) ready++;
-    qOf.set(q.version_id, [...(qOf.get(q.version_id) ?? []), { id: q.id, n: q.n, max: q.max_mark, q: q.q_file, a: JSON.parse(q.a_files || "[]"), steps, alts: allSteps[i]?.alts ?? [] }]);
+    qOf.set(q.version_id, [...(qOf.get(q.version_id) ?? []), { id: q.id, n: q.n, max: q.max_mark, q: q.q_file, a: JSON.parse(q.a_files || "[]"), steps, alts: allSteps[i]?.alts ?? [], figure: allSteps[i]?.figure ?? "auto", fn: allSteps[i]?.fn ?? "", chapter: allSteps[i]?.chapter ?? "auto" }]);
   });
   const chapters: Row[] = [];
   for (const e of exams.sort((a, b) => String(a.slug).localeCompare(String(b.slug)) || (a.pos ?? a.ord) - (b.pos ?? b.ord))) {
@@ -125,7 +125,10 @@ export async function aiGradeAction(body: Row) {
   }
   if (a === "save") {
     // alts: طرق الحل الثانية مثل ما هي بالصفحة. صفحة قديمة ما ترسلها، فتبقى المحفوظة
-    await saveRubric(id, body.steps, uid, Array.isArray(body.alts) ? body.alts : undefined).catch(fail);
+    // figure و fn و chapter: نوع السؤال والدالة أو المعادلة اللي ترسم وفصل السؤال. صفحة قديمة ما ترسلها، فيبقى المحفوظ
+    await saveRubric(id, body.steps, uid, Array.isArray(body.alts) ? body.alts : undefined,
+      body.figure === undefined && body.fn === undefined && body.chapter === undefined ? undefined
+        : { figure: body.figure, fn: body.fn, chapter: body.chapter }).catch(fail);
     return { ...await listData(uid), notice: "✅ انحفظت الخطوات" };
   }
   if (a === "clear") {

@@ -238,6 +238,70 @@ def graph_features(text: str) -> Optional[dict]:
 
 
 @lru_cache(maxsize=1024)
+def _curve_verdict_cached(teacher: str, student: str) -> str:
+    return json.dumps(_pool.run("curve_verdict", [teacher, student]))
+
+
+def curve_verdict(teacher: str, student: str) -> Optional[bool]:
+    """Time-limited math_engine.families.curve_verdict: whether two relations in x and y (a particular solution)
+    are the same curve. None when it cannot tell. Never raises."""
+    try:
+        return json.loads(_curve_verdict_cached(teacher or "", student or ""))
+    except Exception as e:
+        logger.warning(f"Curve check abandoned: {e}")
+        return None
+
+
+@lru_cache(maxsize=1024)
+def _family_verdict_cached(teacher: str, student: str) -> Optional[str]:
+    result = _pool.run("family_verdict", [teacher, student])
+    return json.dumps(result) if result is not None else None
+
+
+def family_verdict(teacher: str, student: str) -> Optional[dict]:
+    """Time-limited math_engine.families.family_verdict: whether two answers with an arbitrary constant (an indefinite
+    integral, a general solution) are the same family of curves. None when it cannot tell. Never raises."""
+    try:
+        cached = _family_verdict_cached(teacher or "", student or "")
+    except Exception as e:
+        logger.warning(f"Family check abandoned: {e}")
+        return None
+    return json.loads(cached) if cached is not None else None
+
+
+@lru_cache(maxsize=1024)
+def _conic_features_cached(text: str, explicit_ok: Optional[bool]) -> Optional[str]:
+    result = _pool.run("conic_features", [text, explicit_ok])
+    return json.dumps(result) if result is not None else None
+
+
+def conic_features(text: str, explicit_ok: Optional[bool] = None) -> Optional[dict]:
+    """Time-limited math_engine.conics.conic_features. None when the text has no conic equation. Never raises."""
+    try:
+        cached = _conic_features_cached(text or "", explicit_ok)
+    except Exception as e:
+        logger.warning(f"Conic check abandoned: {e}")
+        return None
+    return json.loads(cached) if cached is not None else None
+
+
+@lru_cache(maxsize=1024)
+def _lines_of_cached(equations: Tuple[str, ...]) -> str:
+    return json.dumps(_pool.run("lines_of", [list(equations)]))
+
+
+def lines_of(equations) -> List[Optional[list]]:
+    """Time-limited math_engine.conics.lines_of: each equation as straight lines, None where it is not one. Never raises."""
+    equations = tuple(str(e) for e in equations)[:16]
+    try:
+        result = json.loads(_lines_of_cached(equations))
+    except Exception as e:
+        logger.warning(f"Line check abandoned: {e}")
+        return [None] * len(equations)
+    return result if isinstance(result, list) and len(result) == len(equations) else [None] * len(equations)
+
+
+@lru_cache(maxsize=1024)
 def _function_values_cached(text: str, xs: Tuple[float, ...]) -> Optional[str]:
     result = _pool.run("function_values", [text, list(xs)])
     return json.dumps(result) if result is not None else None

@@ -281,39 +281,56 @@ async def judge(steps, pages: List[bytes], page_media, examples: str = "", stric
         if fitted is None:
             return None
         followed = out.followed if out.followed in fitted else min(fitted)
+    marked = await mark_ways(ways, fitted, followed, out.student_finals, strictness)
+    return {**marked, "student_finals": list(out.student_finals), "lines": [l for l in out.lines if l.strip()]}
 
-    # One reading of the page, marked at every strictness level. The level only changes the share a carried
-    # error earns, so on the same paper lenient >= standard >= strict always holds. The bot keeps this one
-    # reading and takes the marks of the level the teacher picked from by_strictness, instead of asking the
-    # model again per level (a second reading can differ, which made one level look harsher than another).
+
+async def mark_ways(ways, fitted: Dict[int, dict], followed: int, student_finals: List[str], strictness: str = "standard",
+                    adjust=None) -> dict:
+    """
+    Marks every way the model's verdicts fit and picks the student's: the most marks; on a tie, the way the
+    model says they followed. One reading of the page, marked at every strictness level. The level only
+    changes the share a carried error earns, so on the same paper lenient >= standard >= strict always
+    holds. The bot keeps this one reading and takes the marks of the level the teacher picked from
+    by_strictness, instead of asking the model again per level (a second reading can differ, which made
+    one level look harsher than another). Shared by the rubric engine and the figure engine.
+
+    Every level is marked on the way chosen at the asked level: the step rows, their reasons and the
+    feedback belong to that way, so marks taken from another way would sit under the wrong steps (a
+    «صح» beside a zero). adjust(way_number, way_steps, result) -> result, when given, runs on each way's marks at
+    each level (the figure engine grades the drawing steps by their own method there).
+    """
     async def at_level(level: str):
         marked = {}
         for k, by in fitted.items():
-            marked[k] = await mark_way(ways[k - 1], by, out.student_finals, level)
-        best = max(marked, key=lambda k: (round(marked[k]["score"], 6), k == followed, -k))
-        return marked, best
+            marked[k] = await mark_way(ways[k - 1], by, student_finals, level)
+            if adjust is not None:
+                marked[k] = adjust(k, ways[k - 1], marked[k])
+        return marked
 
     asked = strictness if strictness in LEVELS else "standard"
     levels = dict(zip(LEVELS, await asyncio.gather(*(at_level(level) for level in LEVELS))))
-    marked, best = levels[asked]
-    by_strictness = {level: {"score": round(m[b]["score"], 2), "method": b, "awarded": [r["awarded"] for r in m[b]["steps"]]}
-                     for level, (m, b) in levels.items()}
+    marked = levels[asked]
+    best = max(marked, key=lambda k: (round(marked[k]["score"], 6), k == followed, -k))
+    by_strictness = {level: {"score": round(m[best]["score"], 2), "method": best, "awarded": [r["awarded"] for r in m[best]["steps"]],
+                             "status": [r["status"] for r in m[best]["steps"]]}
+                     for level, m in levels.items()}
     return {**marked[best], "method": best,
             "methods": [{"method": k, "score": marked[k]["score"]} for k in sorted(marked)],
             **({"followed": followed} if len(ways) > 1 else {}),
-            "student_finals": list(out.student_finals), "lines": [l for l in out.lines if l.strip()],
             "by_strictness": by_strictness}
 
 
-async def ask_ways(prompt: str, imgs: list, counts: List[int], complete=None):
+async def ask_ways(prompt: str, imgs: list, counts: List[int], complete=None, schema=None):
     """
     The model's reply and, per way number, its verdicts keyed by step; (None, None) when two replies in
     a row fit no way at all. A way whose verdicts do not fit is left out; the others are still marked.
     """
     complete = complete or complete_vision_json
+    schema = schema or WaysOut
     for _ in range(MODEL_TRIES):
-        out = WaysOut(**await complete("grading", ASK, schema=WaysOut, detail="high", images=imgs,
-                                       system=prompt, cache_system=True))
+        out = schema(**await complete("grading", ASK, schema=schema, detail="high", images=imgs,
+                                      system=prompt, cache_system=True))
         given = {w.way: w for w in out.ways}
         if sorted(given) != list(range(1, len(counts) + 1)) and len(out.ways) == len(counts):
             given = {k: w for k, w in enumerate(out.ways, start=1)}  # numbered from 0 or repeated: take them in order

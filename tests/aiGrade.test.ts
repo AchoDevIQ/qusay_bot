@@ -935,3 +935,59 @@ test("⚖️ تبديل الشدة ما يعيد قراءة الورقة: نفس
   const plain = { n: 1, score: 5, max: 8, review: false, reason: "", lines: [], steps: [], level: "standard" as const };
   assert.equal(atLevel(plain, "strict"), plain);
 });
+
+test("📚 فصل السؤال ونوعه: ينحفظون ويا الخطوات، يروحون للخدمة ويا كل ورقة، وتعديل الخطوات بدونهم ما يمسحهم", async () => {
+  const { tryGrade, rubricFull } = await import("../lib/aiGrade.ts");
+  const e9 = await insert("bank_exams", { slug: "c9ch", chapter: "فصل التكامل", ord: 1, title: "تكامل", minutes: 60, pos: 9 });
+  const v9 = await insert("bank_versions", { exam_id: e9, model: "A", kind: "mandatory", ok: 1 });
+  const q9 = await insert("bank_questions", { version_id: v9, n: 1, max_mark: 10, q_file: "none/q.png", a_files: "[]" });
+  const steps = [{ text: "∫(3x^2 + 1)dx", points: 4 }, { text: "x^3 + x + c", points: 6 }];
+  await saveRubric(q9, steps, 1, undefined, { figure: "none", chapter: "integration" });
+  assert.deepEqual([(await rubricFull(q9))!.chapter, (await rubricFull(q9))!.figure], ["integration", "none"]);
+  // صفحة قديمة ما ترسل الفصل: يبقى المحفوظ
+  await saveRubric(q9, steps, 1);
+  assert.equal((await rubricFull(q9))!.chapter, "integration");
+  // فصل ما موجود يرجع تلقائي
+  await saveRubric(q9, steps, 1, undefined, { chapter: "chapter9" });
+  assert.equal((await rubricFull(q9))!.chapter, "auto");
+  await saveRubric(q9, steps, 1, undefined, { chapter: "differential_equations", figure: "graph", fn: "y = x^2" });
+  aiReply = () => Response.json({ score: 10, requires_review: false, review_reason: "", student_lines: [], steps: [], usage: [] });
+  ai.length = 0;
+  await tryGrade(q9, [Buffer.from([0xff, 0xd8, 0xff, 0xe0, 9, 9])]);
+  const call = ai.find((c) => c.route === "/bot/grade")!;
+  assert.deepEqual([call.body.chapter, call.body.figure, call.body.figure_function], ["differential_equations", "graph", "y = x^2"]);
+  // تلقائي ما ينرسل: الخدمة تعرف الفصل من كلمات الخطوات
+  await saveRubric(q9, steps, 1, undefined, { chapter: "auto", figure: "auto", fn: "" });
+  ai.length = 0;
+  await tryGrade(q9, [Buffer.from([0xff, 0xd8, 0xff, 0xe0, 9, 8])]);
+  const plain = ai.find((c) => c.route === "/bot/grade")!;
+  assert.deepEqual(["chapter" in plain.body, "figure" in plain.body], [false, false]);
+});
+
+test("الكلام يطابق الدرجة: «صح» يم خطوة نقصت درجتها يتبدل، و«غلط» يم خطوة كاملة يصير «صح»، والمدح على درجة ناقصة يتبدل", async () => {
+  const { agreeSteps, agreeNote } = await import("../lib/aiGrade.ts");
+  const base = { expected: "", student: "" } as any;
+  const out = agreeSteps([
+    { ...base, status: "correct", awarded: 1, possible: 3, reason_ar: "صح، أحسنت" },
+    { ...base, status: "incorrect", awarded: 2, possible: 2, reason_ar: "غلط بالإشارة" },
+    { ...base, status: "correct", awarded: 0, possible: 2, reason_ar: "ممتاز" },
+    { ...base, status: "correct", awarded: 0, possible: 2, reason_en: "Correct" },
+    { ...base, status: "uncertain", awarded: 0, possible: 2, reason_ar: "صح" },
+  ]);
+  assert.deepEqual(out.map((s) => [s.status, s.reason_ar ?? s.reason_en]),
+    [["partially_correct", "ناقصة"], ["correct", "صح"], ["incorrect", "غلط"], ["incorrect", "Wrong"], ["uncertain", "صح"]]);
+  assert.equal(agreeNote("ممتاز، أحسنت", 6, 10), "راجع الخطوات اللي نقصت درجتها");
+  assert.equal(agreeNote("Excellent work", 6, 10), "Check the steps that lost marks");
+  assert.equal(agreeNote("ممتاز", 10, 10), "ممتاز");
+  assert.equal(agreeNote("انتبه للإشارة", 6, 10), "انتبه للإشارة");
+});
+
+test("📚 فصل السؤال يتحدد من فصل امتحانه: إعادة الفصل تاخذ فصلها، ونصف السنة تلقائي", async () => {
+  const { chapterOfExam } = await import("../lib/aiGrade.ts");
+  assert.equal(chapterOfExam("ch3", "الاشتقاق 1&2"), "derivatives");
+  assert.equal(chapterOfExam("ch1", "ديموافر"), "complex");
+  assert.equal(chapterOfExam("ch5", "المعادلات"), "differential_equations");
+  assert.equal(chapterOfExam("ch3", "إعادة الفصل الثاني"), "conics");
+  assert.equal(chapterOfExam("ch3", "نصف السنة"), "auto");
+  assert.equal(chapterOfExam("", "امتحان"), "auto");
+});

@@ -13,7 +13,19 @@ import { dailyCap, dayOf, engineTag, overCap, spentOn } from "./aiGuard.ts";
 
 export type RubricStep = { text: string; points: number };
 /** خطوات السؤال: الطريقة الأولى، وطرق الحل الثانية إذا الأستاذ حل السؤال بأكثر من طريقة. كل طريقة مجموعها درجة السؤال كاملة */
-export type Rubric = { steps: RubricStep[]; alts: RubricStep[][] };
+export type Rubric = { steps: RubricStep[]; alts: RubricStep[][]; figure?: Figure; fn?: string; chapter?: Chapter };
+/** نوع السؤال اللي يختاره الأستاذ وهو يحضر خطواته: auto تلقائي (الخدمة تعرفه من كلمات الخطوات)، none مو سؤال رسم،
+ *  graph رسم بياني (دالة، قطع مخروطي، نقاط بالمستوي)، geometry شكل هندسي، both رسم بياني وشكل هندسي سوية.
+ *  سؤال الرسم ينصحح رسمه بطريقته الخاصة (شكله ونقاطه تنقارن بالحساب) بعيد عن خطوات الحل المكتوبة */
+export type Figure = "auto" | "none" | "graph" | "geometry" | "both";
+export const FIGURES: Figure[] = ["auto", "none", "graph", "geometry", "both"];
+/** فصل السؤال من منهج السادس العلمي، يختاره الأستاذ وهو يحضر الخطوات: كل فصل إله قواعد تصحيح ثابتة تروح ويا كل ورقة
+ *  (+c بالتكامل، الجذر اللي يهمل بتطبيقات التفاضل، a+bi و (a,b) نفس العدد بالمركبة...) وفحوصات جبر خاصة بيه.
+ *  auto: الخدمة تعرفه من كلمات الخطوات، none: بدون قواعد فصل */
+export type Chapter = "auto" | "none" | "complex" | "conics" | "derivatives" | "integration" | "differential_equations";
+export const CHAPTERS: Chapter[] = ["auto", "none", "complex", "conics", "derivatives", "integration", "differential_equations"];
+type QuestionKind = { figure?: Figure; fn?: string; chapter?: Chapter };
+const FN_MAX = 300;
 export type Usage = { model: string; calls: number; input: number; output: number };
 export type Price = { in: number; out: number };
 /** المواضيع اللي يصححها، ولكل فصل المصحح اللي توصله الأوراق اللي مو متأكد منها */
@@ -187,9 +199,12 @@ const sumUsage = (lists: Usage[][]): Usage[] => {
 
 /** خطوات السؤال المحفوظة بكل طرق حلها، أو null إذا ما إله خطوات */
 export async function rubricFull(qid: number): Promise<Rubric | null> {
-  const j = await readJson<{ steps?: RubricStep[]; alts?: RubricStep[][] } | null>(rubricKey(qid), null);
+  const j = await readJson<{ steps?: RubricStep[]; alts?: RubricStep[][]; figure?: string; fn?: string; chapter?: string } | null>(rubricKey(qid), null);
   if (!Array.isArray(j?.steps) || !j!.steps.length) return null;
-  return { steps: j!.steps, alts: (Array.isArray(j!.alts) ? j!.alts : []).filter((a) => Array.isArray(a) && a.length) };
+  const figure = FIGURES.includes(j!.figure as Figure) ? (j!.figure as Figure) : "auto";
+  const chapter = CHAPTERS.includes(j!.chapter as Chapter) ? (j!.chapter as Chapter) : "auto";
+  return { steps: j!.steps, alts: (Array.isArray(j!.alts) ? j!.alts : []).filter((a) => Array.isArray(a) && a.length), figure, chapter,
+    ...(typeof j!.fn === "string" && j!.fn.trim() ? { fn: j!.fn.trim().slice(0, FN_MAX) } : {}) };
 }
 /** خطوات الطريقة الأولى (اللي تنعرض وتنعد «خطوات السؤال») */
 export async function rubricOf(qid: number): Promise<RubricStep[] | null> {
@@ -202,13 +217,18 @@ const methodName = (k: number) => METHOD_NAME[k - 1] ?? String(k);
 const near = (a: number, b: number) => Math.abs(a - b) < 0.01;
 const cleanSteps = (raw: unknown): RubricStep[] => (Array.isArray(raw) ? raw : [])
   .map((s: any) => ({ text: String(s?.text ?? "").trim().slice(0, 2000), points: Number(s?.points) })).filter((s) => s.text);
-/** يحفظ خطوات السؤال. alts: طرق الحل الثانية؛ إذا ما انرسلت تبقى المحفوظة مثل ما هي (تعديل الطريقة الأولى ما يمسحها) */
-export async function saveRubric(qid: number, raw: unknown, by: number, altsRaw?: unknown) {
+/** يحفظ خطوات السؤال. alts: طرق الحل الثانية؛ إذا ما انرسلت تبقى المحفوظة مثل ما هي (تعديل الطريقة الأولى ما يمسحها).
+ *  fig: نوع السؤال والدالة أو المعادلة اللي ترسم وفصل السؤال؛ اللي ما ينرسل يبقى المحفوظ */
+export async function saveRubric(qid: number, raw: unknown, by: number, altsRaw?: unknown, fig?: { figure?: unknown; fn?: unknown; chapter?: unknown }) {
   const q = await one("bank_questions", { id: qid });
   if (!q) throw new Error("السؤال غير موجود");
   const steps = cleanSteps(raw);
   if (!steps.length) throw new Error("اكتب خطوة وحدة على الأقل");
-  const alts = altsRaw === undefined ? (await rubricFull(qid))?.alts ?? [] : (Array.isArray(altsRaw) ? altsRaw : []).map(cleanSteps).filter((a) => a.length).slice(0, METHOD_NAME.length - 1);
+  const old = await rubricFull(qid);
+  const alts = altsRaw === undefined ? old?.alts ?? [] : (Array.isArray(altsRaw) ? altsRaw : []).map(cleanSteps).filter((a) => a.length).slice(0, METHOD_NAME.length - 1);
+  const figure: Figure = fig?.figure === undefined ? old?.figure ?? "auto" : FIGURES.includes(fig.figure as Figure) ? (fig.figure as Figure) : "auto";
+  const fn = fig?.fn === undefined ? old?.fn ?? "" : String(fig.fn ?? "").trim().slice(0, FN_MAX);
+  const chapter: Chapter = fig?.chapter === undefined ? old?.chapter ?? "auto" : CHAPTERS.includes(fig.chapter as Chapter) ? (fig.chapter as Chapter) : "auto";
   // كل طريقة لحالها لازم تساوي درجة السؤال: الطالب يحل بطريقة وحدة وياخذ بيها الدرجة كاملة
   for (const [k, way] of [steps, ...alts].entries()) {
     const where = alts.length ? ` بالطريقة ${methodName(k + 1)}` : "";
@@ -223,12 +243,12 @@ export async function saveRubric(qid: number, raw: unknown, by: number, altsRaw?
   const found: string[] = [];
   if (check === "1" || check === "note") {
     for (const [k, way] of [steps, ...alts].entries()) {
-      const errors = await rubricErrors(Number(q.max_mark), way);
+      const errors = await rubricErrors(Number(q.max_mark), way, { figure, fn, chapter });
       if (errors.length) found.push((k ? `الطريقة ${methodName(k + 1)}: ` : "") + errors.join(" | "));
     }
   }
   if (found.length && check === "1") throw new Error(found.join(" | "));
-  await kvSet(rubricKey(qid), JSON.stringify({ steps, ...(alts.length ? { alts } : {}), at: new Date().toISOString(), by }));
+  await kvSet(rubricKey(qid), JSON.stringify({ steps, ...(alts.length ? { alts } : {}), ...(figure !== "auto" ? { figure } : {}), ...(fn ? { fn } : {}), ...(chapter !== "auto" ? { chapter } : {}), at: new Date().toISOString(), by }));
   if (found.length) {
     const text = "👤 <b>لصاحب البوت بس</b>\n⚠️ خطوات حل انحفظت وبيها ملاحظة من فحص الجبر (السؤال " + q.n + "):\n" + found.map((f) => "• " + f).join("\n") + "\n\nالخطوات محفوظة وتشتغل. راجعها إذا تحتاج تعديل.";
     for (const id of ADMIN_IDS) await send(id, text).catch((e) => console.error("ai rubric note", qid, e));
@@ -236,9 +256,9 @@ export async function saveRubric(qid: number, raw: unknown, by: number, altsRaw?
   return steps;
 }
 /** أخطاء الخطوات المؤكدة من خدمة التصحيح (/bot/rubric/check)، كل وحدة بسطر يقراه الأستاذ. فارغة إذا سليمة أو الخدمة ما ردت */
-export async function rubricErrors(max: number, steps: RubricStep[]): Promise<string[]> {
+export async function rubricErrors(max: number, steps: RubricStep[], fig: QuestionKind = {}): Promise<string[]> {
   try {
-    const r = await svc("/bot/rubric/check", { max_points: max, steps: steps.map((s) => ({ text: s.text, points: s.points })) }, 30_000);
+    const r = await svc("/bot/rubric/check", { max_points: max, steps: steps.map((s) => ({ text: s.text, points: s.points })), ...figureBody(fig) }, 30_000);
     return (Array.isArray(r?.issues) ? r.issues : []).filter((i: any) => i?.severity === "error")
       .map((i: any) => (Number(i.step) > 0 ? `الخطوة ${i.step}: ` : "") + String(i.message ?? ""));
   } catch { return []; }
@@ -423,7 +443,9 @@ export type AiQuestion = { n: number; score: number; max: number; review: boolea
   /** نفس القراءة مصححة بكل شدة (من الخدمة): الدرجة وطريقة الحل ودرجة كل خطوة. الشدة تختار منها، ما تنعاد القراءة */
   levels?: Partial<Record<Strictness, Level>>;
   /** الشدة اللي انحسبت بيها هاي النتيجة */
-  level?: Strictness };
+  level?: Strictness;
+  /** سؤال رسم: درجة الرسم (drawing) ودرجة الحل المكتوب (working) كل وحدة لحالها، وأرقام خطواتها */
+  parts?: Record<string, { score: number; possible: number; steps: number[]; shape?: string; issues?: string[] }> };
 export type Level = { score: number; method: number; awarded: number[] };
 /** صورة معتمة أو مهزوزة بجواب سؤال: رقم الصورة بالسؤال (من 1) وشنو بيها. ما توگف التصحيح، بس الأستاذ يتبلغ */
 export type PhotoFlag = { page: number; problem: "dark" | "blurred" };
@@ -512,18 +534,27 @@ async function engineVersion(): Promise<string> {
   engineSeen = { at: Date.now(), version };
   return version;
 }
-const cacheKey = (steps: RubricStep[], imgs: Buffer[], version = "", alts: RubricStep[][] = []) => {
+/** نوع السؤال وفصله للخدمة: تلقائي ما ينرسل (الخدمة تعرفه من الخطوات) */
+const figureBody = (fig: QuestionKind = {}) => ({
+  ...(fig.figure && fig.figure !== "auto" ? { figure: fig.figure } : {}),
+  ...(fig.fn ? { figure_function: fig.fn } : {}),
+  ...(fig.chapter && fig.chapter !== "auto" ? { chapter: fig.chapter } : {}),
+});
+const cacheKey = (steps: RubricStep[], imgs: Buffer[], version = "", alts: RubricStep[][] = [], fig: QuestionKind = {}) => {
   const h = createHash("sha256").update(engineTag(ENGINE, version)).update(JSON.stringify(steps));
   if (alts.length) h.update(JSON.stringify(alts));
+  // نوع السؤال وفصله يغيرون طريقة التصحيح (الرسم ينصحح لحاله، قواعد الفصل)، فيدخلون بالمفتاح
+  if ((fig.figure && fig.figure !== "auto") || fig.fn || (fig.chapter && fig.chapter !== "auto")) h.update(JSON.stringify(figureBody(fig)));
   // الشدة ما تدخل بالمفتاح: الورقة تنقرا مرة وحدة، وكل شدة تاخذ درجاتها من نفس القراءة (levels)
   for (const b of imgs) h.update(b);
   return `ai_cache_${h.digest("hex").slice(0, 40)}`;
 };
 /** يرسل جواب سؤال واحد (صوره) للخدمة ويا خطوات حله */
-async function gradeQuestion(q: Row, steps: RubricStep[], imgs: Buffer[], examples: Example[] = [], alts: RubricStep[][] = [], strict: Strictness = "standard"): Promise<AiQuestion> {
+async function gradeQuestion(q: Row, steps: RubricStep[], imgs: Buffer[], examples: Example[] = [], alts: RubricStep[][] = [], strict: Strictness = "standard",
+  fig: QuestionKind = {}): Promise<AiQuestion> {
   const max = Number(q.max_mark);
   const useCache = process.env.AI_CACHE !== "0";
-  const key = cacheKey(steps, imgs, useCache ? await engineVersion() : "", alts);
+  const key = cacheKey(steps, imgs, useCache ? await engineVersion() : "", alts, fig);
   if (useCache) {
     const hit = await readJson<AiQuestion | null>(key, null);
     // نفس القراءة: تاخذ درجات الشدة المطلوبة منها. نتيجة بلا درجات الشدات تنفع بس لنفس شدتها
@@ -535,6 +566,8 @@ async function gradeQuestion(q: Row, steps: RubricStep[], imgs: Buffer[], exampl
     images: imgs.map((b) => b.toString("base64")),
     examples,
     strictness: strict,
+    // نوع السؤال اللي اختاره الأستاذ (رسم بياني، هندسة، الاثنين، مو رسم) والدالة أو المعادلة اللي ترسم
+    ...figureBody(fig),
     // طرق الحل الثانية: الخدمة تقارن جواب الطالب بكل الطرق بطلب واحد وتصحح على الأقرب
     ...(alts.length ? { alternatives: alts.map((way) => way.map((s, i) => ({ text: s.text, points: s.points, objective: s.text || `Step ${i + 1}` }))) } : {}),
   // نصبر لحد 4 دقايق قبل ما نعيدها بالدكة الجاية
@@ -546,6 +579,8 @@ async function gradeQuestion(q: Row, steps: RubricStep[], imgs: Buffer[], exampl
   // كم طريقة قارنت الخدمة، وأي وحدة انحسبت (خدمة قديمة ما ترجعهم)
   if (typeof r.methods_checked === "number") res.ways = r.methods_checked;
   if (Number(r.method) > 1) res.method = Number(r.method);
+  // سؤال رسم: درجة الرسم ودرجة خطوات الحل المكتوبة كل وحدة لحالها
+  if (r.parts && typeof r.parts === "object") res.parts = r.parts;
   res.level = strict;
   const levels = levelsOf(r.by_strictness);
   if (levels) res.levels = levels;
@@ -563,25 +598,72 @@ export function levelsOf(raw: unknown): Partial<Record<Strictness, Level>> | und
   }
   return Object.keys(out).length ? out : undefined;
 }
+// الكلام اللي يقراه الطالب لازم يطابق الدرجة: «صح» يم خطوة نقصت درجتها، أو «ممتاز» على درجة ناقصة، يتبدل
+const SAYS_RIGHT = /^\W*(?:صح|صحيح|صحيحة|ممتاز|أحسنت|احسنت|تمام|correct|right|well done|excellent|perfect)(?![\w\u0600-\u06FF])|[✓✅]/i;
+const SAYS_WRONG = /غلط|خطأ|خطا|ناقص|ما مكتوب|المفروض|wrong|error|mistake|missing|not written|incorrect|should be/i;
+type Step = AiQuestion["steps"][number];
+/** حالة كل خطوة من درجتها، وسببها ما يگول «صح» إذا نقصت درجتها (ولا «غلط» إذا أخذتها كاملة) */
+export function agreeSteps(steps: Step[]): Step[] {
+  return steps.map((s) => {
+    if (s.status === "uncertain" || s.analysis_failed || !(s.possible > 0)) return s;
+    const full = s.awarded >= s.possible - 1e-6;
+    const status = full ? "correct" : s.awarded > 0 ? "partially_correct" : s.status === "not_attempted" ? "not_attempted" : "incorrect";
+    const said = s.reason_ar || s.reason_en || "";
+    const en = !s.reason_ar && !!s.reason_en;
+    let words: Partial<Step> = {};
+    if (!full && said && SAYS_RIGHT.test(said) && !SAYS_WRONG.test(said)) {
+      const w = status === "not_attempted" ? (en ? "Not written" : "ما مكتوبة") : s.awarded > 0 ? (en ? "Partly right" : "ناقصة") : (en ? "Wrong" : "غلط");
+      words = en ? { reason_en: w } : { reason_ar: w };
+    } else if (full && said && SAYS_WRONG.test(said) && !SAYS_RIGHT.test(said)) {
+      words = en ? { reason_en: "Correct" } : { reason_ar: "صح" };
+    }
+    return { ...s, status, ...words };
+  });
+}
+/** ملاحظة السؤال: مدح على درجة ناقصة يتبدل */
+export function agreeNote(note: string, score: number, max: number): string {
+  if (score < max && SAYS_RIGHT.test(note) && !SAYS_WRONG.test(note)) return /[a-z]/i.test(note) && !/[\u0600-\u06FF]/.test(note) ? "Check the steps that lost marks" : "راجع الخطوات اللي نقصت درجتها";
+  return note;
+}
 /** النتيجة بدرجات شدة ثانية من نفس القراءة: الدرجة، وطريقة الحل، ودرجة كل خطوة. نفسها إذا ماكو درجات لهاي الشدة */
 export function atLevel(res: AiQuestion, strict: Strictness): AiQuestion {
   const l = res.levels?.[strict];
   if (!l || res.level === strict) return res;
-  const steps = l.awarded.length === res.steps.length ? res.steps.map((s, i) => ({ ...s, awarded: l.awarded[i] })) : res.steps;
-  const { method: _m, ...rest } = res;
-  return { ...rest, score: Math.max(0, Math.min(res.max, Math.round(l.score))), steps, ...(l.method > 1 ? { method: l.method } : {}), level: strict };
+  // درجات الشدة الثانية بس إذا هي لنفس طريقة الحل ونفس عدد الخطوات: غيرها تنحط درجات طريقة تحت خطوات طريقة ثانية
+  if (l.awarded.length !== res.steps.length || l.method !== (res.method ?? 1)) return res;
+  const steps = agreeSteps(res.steps.map((s, i) => ({ ...s, awarded: l.awarded[i] })));
+  const score = Math.max(0, Math.min(res.max, Math.round(l.score)));
+  return { ...res, score, steps, note: agreeNote(res.note ?? "", score, res.max), level: strict };
+}
+/** 📚 فصل السؤال من فصل امتحانه (اقتراحنا ووافق عليه قصي العميري 2026-11-30): ما يحتاج يختاره لكل سؤال.
+ *  «إعادة الفصل الأول» تاخذ الفصل الأول ولو هي ويا امتحانات فصل ثاني، و«نصف السنة» بيها أكثر من فصل فتبقى تلقائي
+ *  (الخدمة تعرفه من كلمات الخطوات). الأستاذ يگدر يغيره لأي سؤال من «📚 فصل السؤال» */
+const CH_BY_ORD: Chapter[] = ["complex", "conics", "derivatives", "integration", "differential_equations"];
+const ORD_WORD: Record<string, number> = { "الأول": 0, "الاول": 0, "الثاني": 1, "الثالث": 2, "الرابع": 3, "الخامس": 4 };
+export function chapterOfExam(slug: string, title: string): Chapter {
+  const again = /إعادة الفصل (الأول|الاول|الثاني|الثالث|الرابع|الخامس)/.exec(title);
+  if (again) return CH_BY_ORD[ORD_WORD[again[1]]];
+  if (/نصف السنة|نصف سنة|شامل للفصول|الفصول/.test(title)) return "auto";
+  const n = /^ch(\d)/.exec(slug)?.[1];
+  return n && CH_BY_ORD[Number(n) - 1] ? CH_BY_ORD[Number(n) - 1] : "auto";
+}
+async function examChapter(q: Row): Promise<Chapter> {
+  const v = await one("bank_versions", { id: q.version_id });
+  const e = v && await one("bank_exams", { id: v.exam_id });
+  return e ? chapterOfExam(String(e.slug ?? ""), String(e.title ?? "")) : "auto";
 }
 /** الطالب يحل بطريقة وحدة من طرق الحل النموذجي. كل الطرق تروح للخدمة بطلب واحد: تقارن جوابه بكل طريقة
  *  وتصحح على الأقرب له (أعلى درجة). method يگول بأي طريقة انحسبت (حتى الاعتراض وعرض الحل يمشون عليها).
  *  خدمة قديمة ما تعرف الطرق (ما ترجع ways): ينصحح بالطريقة الأولى، وإذا ما أخذ الدرجة كاملة بكل طريقة لحالها */
 async function gradeBest(q: Row, rubric: Rubric, imgs: Buffer[], examples: Example[] = [], strict: Strictness = "standard"): Promise<AiQuestion> {
-  let best = await gradeQuestion(q, rubric.steps, imgs, examples, rubric.alts, strict);
+  const fig = { figure: rubric.figure, fn: rubric.fn, chapter: rubric.chapter && rubric.chapter !== "auto" ? rubric.chapter : await examChapter(q) };
+  let best = await gradeQuestion(q, rubric.steps, imgs, examples, rubric.alts, strict, fig);
   // خدمة جديدة: قارنت كل الطرق بنفس الطلب. خدمة قديمة: تجاهلت الطرق وصححت بالأولى، فنجرب الباقي وحدة وحدة
   if (best.ways !== undefined || !rubric.alts.length) return best;
   const usage = [...(best.usage ?? [])];
   for (const [i, way] of rubric.alts.entries()) {
     if (best.score >= best.max) break;
-    const r = await gradeQuestion(q, way, imgs, examples, [], strict);
+    const r = await gradeQuestion(q, way, imgs, examples, [], strict, fig);
     usage.push(...(r.usage ?? []));
     // نفس الدرجة: المتأكد منها أولى من اللي مو متأكد منها
     if (r.score > best.score || (r.score === best.score && best.review && !r.review)) best = { ...r, method: i + 2 };

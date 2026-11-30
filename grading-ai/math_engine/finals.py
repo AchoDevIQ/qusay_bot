@@ -40,7 +40,8 @@ from typing import Dict, List, Optional, Tuple
 from sympy import N
 
 from math_engine.clauses import ARROW_PATTERN, clause_set, has_inequality, split_top_level
-from math_engine.normalizer import strip_annotations, strip_arabic_text
+from math_engine.latex import latex_to_plain
+from math_engine.normalizer import bracket_written_math, strip_annotations, strip_arabic_text
 from math_engine.verifier import safe_parse
 
 MAX_FINAL_CHARS = 400
@@ -71,11 +72,17 @@ _UNIT_LONG = r"(?:km|cm|mm|min|units?|sec|hr|rad|degrees?|deg|سم|ملم|كم|�
 _UNIT_SHORT = r"(?:m|s|h|م|د)"
 _UNIT_POWER = r"(?:[²³]|\^\s*[23])?"
 _UNIT_ANY = rf"(?:{_UNIT_LONG}|{_UNIT_SHORT}){_UNIT_POWER}"
+# A unit is never the name of the next value: "k = 2 , h = 2" keeps its h, "x = 3 , m = 2" its m
 _UNIT = re.compile(rf"(?<=[\d\sπ)√])\s*(?:{_UNIT_ANY}\s*/\s*{_UNIT_ANY}|{_UNIT_LONG}{_UNIT_POWER}|(?<=\s){_UNIT_SHORT}{_UNIT_POWER})"
-                   rf"(?=$|[\s,;)]|or\b)")
+                   rf"(?=$|[\s,;)]|or\b)(?!\s*=)")
 # A named quantity in geometry: "angle C", "∠ABC", "m∠A", "side AB", "AB", "arc AB"
 # Capital point names only, so a product such as "xy = 3" is never taken for a quantity
-_NAMED = re.compile(r"(?:(?i:m?∠|angle|side|arc|length))?([A-Z]{1,3})")
+# A named quantity: AB, ∠ABC, a focal radius PF1 / PF_1, the distance F1F2, an axis length 2a / 2b / 2c,
+# a length written as twice a letter: the base 2x = 12√3, the height 2h = 8
+# Metres or seconds written right after the number, for a distance, displacement, height, radius, length or time:
+# "d = 6m", "S(3) = 111m", "t = 5s". Another name keeps it: "x = 2m" may be 2·m, so it gets no verdict
+_GLUED_UNIT = re.compile(r"(?<![A-Za-z])([dDsShHrRlLtT](?:\(\s*(?:\d+|t)\s*\))?\s*=\s*-?\d+(?:\.\d+)?(?:\s*/\s*\d+)?)\s*(?:m|s|sec)(?=\s*$|[\s,;])")
+_NAMED = re.compile(r"(?:(?i:m?∠|angle|side|arc|length))?([A-Z](?:_?\d)?(?:[A-Z](?:_?\d)?){0,2}|[A-Z]{1,3}|[2-9][a-z]|[2-9]?\(pi\)[a-z](?:\^?2)?)")
 # Marks and labels around an answer that say nothing about its value: ∴, a tick, "Ans:"
 _NOISE = re.compile(r"[∴∵✓✔☑]|\\therefore(?![A-Za-z])|\\because(?![A-Za-z])")
 _LABEL = re.compile(r"^\s*(?:ans(?:wer)?|sol(?:ution)?|result|final\s+answer)\b\s*[:：=]?\s*", re.IGNORECASE)
@@ -86,6 +93,8 @@ _SET = re.compile(r"(?:([^\s=∈{},;]+)\s*(?:=|∈|\\in(?![A-Za-z]))\s*)?(?<![\\
 # "(x, y) = (2, 3)"
 _TUPLE_PAIR = re.compile(r"\(\s*([A-Za-z])\s*,\s*([A-Za-z])\s*\)\s*=\s*\(\s*([^(),]+?)\s*,\s*([^(),]+?)\s*\)")
 # "1 1/2" is one and a half, not 1 × 1/2
+# The whole answer is one point (a, b): a complex number's Cartesian form. A letter before it is its name
+_CARTESIAN = re.compile(r"^\s*((?:[A-Za-z]\w*\s*=\s*)?)[A-Za-z]?\s*\(\s*([^(),=]+?)\s*,\s*([^(),=]+?)\s*\)\s*$")
 _MIXED_NUMBER = re.compile(r"(?<![\d./^*])(\d+)\s+(\d+)\s*/\s*(\d+)(?![\d.])")
 # "1,000" may be one thousand or the values 1 and 0: it cannot be read safely
 _THOUSANDS = re.compile(r"(?<![\d.,])\d{1,3},\d{3}(?![\d])")
@@ -108,6 +117,12 @@ _ALTERNATIVE_OPEN = re.compile(r"\(\s*(?:or|i\.e\.|أو|او)\b", re.IGNORECASE)
 def _quantity(lhs_compact: str) -> Optional[str]:
     """The name of what a final line gives a value for, or None when it is an expression."""
     if _BARE_VAR.fullmatch(lhs_compact) or _DERIVATIVE.fullmatch(lhs_compact) or _AT_POINT.fullmatch(lhs_compact):
+        return lhs_compact
+    # The modulus and the argument of a complex number: |z| = 5, mod z = 5, arg(z) = π/3, θ = arg z
+    if re.fullmatch(r"\|[A-Za-z]\||(?:mod|arg|Arg)\(?[A-Za-z]\)?", lhs_compact):
+        return lhs_compact.lower()
+    # The conjugate z̄ (\bar{z}, \overline{z}): its own name, never z
+    if re.fullmatch("[A-Za-z]̄", lhs_compact):
         return lhs_compact
     m = _NAMED.fullmatch(lhs_compact)
     if not m:
@@ -179,7 +194,7 @@ def _expand_sets(text: str) -> str:
 
 
 def _prepare(text: str) -> str:
-    s = (text or "").strip().translate(_SUBSCRIPTS)
+    s = latex_to_plain((text or "").strip()).translate(_SUBSCRIPTS)
     s = _NOISE.sub(" ", s)
     s = _ARABIC_OR.sub(" or ", s)
     s = _drop_rejected(s)
@@ -188,12 +203,17 @@ def _prepare(text: str) -> str:
     s = _APPROX.sub("=", s)
     s = s.replace("−", "-").replace("–", "-").replace("°", " ").replace("º", " ")
     # Units go before Arabic words are removed: "5 سم/ثا" would otherwise leave "5 /"
+    s = _GLUED_UNIT.sub(r"\1 ", s)
     s = _UNIT.sub(" ", s)
     s = strip_annotations(s)
     s = strip_arabic_text(s)
     s = _LABEL.sub("", s.strip().lstrip(":：").strip())
     s = _MEMBERSHIP_NOTE.sub(" ", s)
     s = _TUPLE_PAIR.sub(r"\1 = \3 , \2 = \4", s)
+    # A complex number in Cartesian form: "(-1, 2)", "Z = (1, -√3)", "P(3, 4)" is -1 + 2i, 1 - √3 i, 3 + 4i
+    s = _CARTESIAN.sub(lambda m: f"{m.group(1) or ''}({m.group(2)}) + ({m.group(3)})*i", s)
+    # Polar form and roots as the books write them: "4(cos 11π/6 + i sin 11π/6)", "∛2(0 - i)"
+    s = bracket_written_math(s)
     s = _expand_sets(s)
     s = _MIXED_NUMBER.sub(r"(\1+\2/\3)", s)
     s = s.replace("π", "(pi)")
@@ -314,6 +334,7 @@ def final_values(text: str) -> Optional[List[Dict]]:
     if not text or len(text) > MAX_FINAL_CHARS:
         return None
     extra: Dict = {}
+    text = latex_to_plain(text)  # "\approx", "^{\circ}" are read like ≈ and °
     if _APPROX.search(text):
         extra["approx"] = True
     if _DEGREES.search(text):

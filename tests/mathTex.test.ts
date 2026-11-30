@@ -73,3 +73,10 @@ test("شكل الكتاب: الأس كله مرفوع، الكسر اللي بي
   assert.equal(toTex("x⁻¹ + x¹²"), "x^{-1} + x^{12}");
   for (const l of ["((cosθ+isinθ)^2)^5 / ((cosθ+isinθ)^3)^3", "C = 5, F2(-5,0) & F1(+5,0)", "domain R\{1}", "x ➔ 2", "a * b"]) assert.ok(renderTex(l), l);
 });
+
+// من تحديث مؤمل (2026-11-29): شكل الرياضيات يطابق معناها بالتصحيح
+test("ln 7/(2√x) بسطه ln 7، والجذر كأس والجذر التكعيبي ينرسمون", () => {
+  assert.equal(toTex("dy/dx = 7^√x ln 7/(2√x)"), String.raw`\frac{dy}{dx} = 7^{\sqrt{x}} \frac{\ln  7}{2\sqrt{x}}`);
+  assert.equal(toTex("3/8 ∛((x^2 - 1)^4) + c"), String.raw`\frac{3}{8} \sqrt[3]{(x^2 - 1)^4} + c`);
+  for (const l of ["dy/dx = 7^√x ln 7/(2√x)", "z = 4(cos π/3 + i sin π/3)", "ln|sin y| = -ln|sin x| + c", "3/8 ∛((x^2 - 1)^4) + c"]) assert.ok(renderTex(l), l);
+});

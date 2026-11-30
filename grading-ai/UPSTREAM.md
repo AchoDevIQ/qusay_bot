@@ -1,7 +1,7 @@
 # Grading engine
 
 Copied from https://github.com/Muammal/Math-Grading at commit
-`a4937f9541b05e6af0d8fce03f58c0186aa0a2af` (main): the engine folders
+`82bd93b80883184683967956025cce1b9d630462` (main): the engine folders
 (`feedback/ grading/ llm/ math_engine/ ocr/ preprocessing/ review/`), `grading_service.py`,
 and the bot service files `bot_api.py`, `rubric_engine.py`, `figure_engine.py`, `finals.py`.
 `requirements.txt` is that commit's `requirements-bot.txt`.

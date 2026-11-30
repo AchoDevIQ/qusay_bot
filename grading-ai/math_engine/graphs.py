@@ -39,6 +39,8 @@ _SYMBOLS = str.maketrans({"–": "-", "—": "-", "−": "-", "×": "*", "÷": "
 # "|x - 2|" is abs(x - 2)
 _BARS = re.compile(r"\|([^|]+)\|")
 # "f(x) = ...", "y = ...", "g(x)=...", with Arabic letters already mapped (ص -> y, س -> x)
+# Arabic words removed by strip_arabic_text leave a run of spaces: "y = x^2 عند النقطة (1,1)" -> "x^2"
+_GAP_END = re.compile(r"\s{2,}(?![-+*/^)\s])")
 _FUNCTION_LINE = re.compile(r"(?:\b[a-zA-Z]\s*\(\s*x\s*\)|\by)\s*=\s*([^;,\n=:،]+)")
 
 
@@ -46,7 +48,9 @@ def find_function(text: str) -> Optional[str]:
     """The right-hand side of the first "f(x) = ..." / "y = ..." in a text that uses x, or None."""
     s = strip_arabic_text(strip_annotations((text or "").translate(_SYMBOLS)))
     for m in _FUNCTION_LINE.finditer(s):
-        rhs = m.group(1).strip()
+        rhs = _GAP_END.split(m.group(1).strip())[0].strip()
+        if "±" in rhs or "∓" in rhs:
+            continue  # two lines at once (y = ±3/4 x, a hyperbola's asymptotes), not one function
         if re.search(r"(?<![A-Za-z])x(?![A-Za-z])", rhs):
             return rhs
     return None

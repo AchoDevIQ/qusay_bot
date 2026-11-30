@@ -26,6 +26,8 @@ def main() -> None:
     from math_engine.verifier import assignments_satisfy, follows_from, solves_exactly, value_contradicts, verify_equivalence
     from math_engine.finals import final_values
     from math_engine.graphs import function_values, graph_features
+    from math_engine.conics import conic_features, lines_of
+    from math_engine.families import curve_verdict, family_verdict
 
     protocol_out.write('{"ready": true}\n')
     protocol_out.flush()
@@ -48,6 +50,14 @@ def main() -> None:
                 result = final_values(request["args"][0])
             elif request["op"] == "graph_features":
                 result = graph_features(request["args"][0])
+            elif request["op"] == "conic_features":
+                result = conic_features(request["args"][0], request["args"][1])
+            elif request["op"] == "curve_verdict":
+                result = curve_verdict(request["args"][0], request["args"][1])
+            elif request["op"] == "family_verdict":
+                result = family_verdict(request["args"][0], request["args"][1])
+            elif request["op"] == "lines_of":
+                result = lines_of([str(t) for t in request["args"][0]])
             elif request["op"] == "function_values":
                 result = function_values(request["args"][0], [float(x) for x in request["args"][1]])
             else:

@@ -4,7 +4,8 @@ import katex from "katex";
 
 /** كتابة الطالب أو الملزمة (x^2 ، sqrt(3) ، 3/(2x)) تصير LaTeX، والكسر بخط أفقي مثل ما ينكتب باليد */
 const POW = String.raw`(?:\^\{[^{}]*\}|\^-?[A-Za-z0-9.]+)*`;
-const OPERAND = String.raw`((?:\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|\\sqrt\{[^{}]*\}|\\frac\{[^{}]*\}\{[^{}]*\}|[A-Za-z0-9.]+)${POW})`;
+// «ln 7/(2√x)»: البسط ln 7 كله، مثل ما يقراها التصحيح (ln(7)/(2√x))، مو 7 بس (من تحديث مؤمل 2026-11-29)
+const OPERAND = String.raw`((?:(?<![A-Za-z])(?:ln|log)\s*[A-Za-z0-9.]+|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|\\sqrt\{[^{}]*\}|\\frac\{[^{}]*\}\{[^{}]*\}|[A-Za-z0-9.]+)${POW})`;
 const unwrap = (x: string) => (x.startsWith("(") && x.endsWith(")") ? x.slice(1, -1) : x);
 
 /** القوس اللي يبدي عند s[i] = "(": اللي داخله ونهايته، أو null إذا ما ينسد */
@@ -68,6 +69,8 @@ export function toTex(p: string) {
     // «F2(-5,0) & F1(5,0)» و«R\{0}» و«➔»: رموز تنكتب مثل ما هي
     .replace(/(?<!\\)&/g, "\\&").replace(/\\\{([^{}\\]*)\}/g, "\\setminus\\{$1\\}").replace(/➔/g, "→")).replace(/sqrt\(([^()]*)\)/g, "\\sqrt{$1}").replace(/[√∛∜]\s*\(.*$/s, (m) => roots(m)).replace(/√\s*([A-Za-z0-9]+)/g, "\\sqrt{$1}")
     .replace(/π/g, "pi").replace(/=>|⇒|⟹/g, "\\Rightarrow ").replace(/->|→/g, "\\to ").replace(/∓/g, "\\mp ").replace(/±/g, "\\pm ").replace(/−/g, "-").replace(/×/g, "\\times ");
+  // جذر كأس: 7^√x تصير 7^{\sqrt{x}} (KaTeX ما يرسم أمر بلا قوس كأس)
+  t = t.replace(/\^\s*(\\sqrt(?:\[\d\])?\{[^{}]*\})/g, "^{$1}");
   // الأس اللي أكثر من رقم أو بيه سالب: كله فوك
   t = t.replace(/\^(-?\d+(?:\.\d+)?)/g, (m, x: string) => (x.length > 1 ? `^{${x}}` : m)).replace(/\^-([A-Za-z])/g, "^{-$1}");
   t = t.replace(/\s\*\s|(?<=[\d)])\*(?=[\d(])/g, " \\times ");
