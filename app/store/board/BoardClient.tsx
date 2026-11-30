@@ -40,7 +40,7 @@ const LAST_KEY = "qboard_last";
 const rememberLast = (id: string) => { try { if (id) localStorage.setItem(LAST_KEY, id); else localStorage.removeItem(LAST_KEY); } catch { /* */ } };
 /** wm / grid / foot: لمساته الشخصية، تنحفظ ويا الشرح ويشوفها الطالب */
 /** palmErase: الكف يمسح. طافي بالآيباد والتلفون (الإيد تمسح بالغلط وهو يكتب، طلبه 2026-11-30)، شغال بالشاشة الكبيرة */
-type Settings = { board: string; frame: string; head: string; palm: number; eraser: number; width: number; wm?: boolean; grid?: string; foot?: boolean; palmErase?: boolean };
+type Settings = { board: string; frame: string; head: string; palm: number; eraser: number; width: number; wm?: boolean; grid?: string; foot?: boolean; palmErase?: boolean; barPos?: "bottom" | "top" | "right" | "left" };
 const tablet = () => typeof window !== "undefined" && Math.max(window.screen.width, window.screen.height) < 1400;
 const loadSettings = (): Settings => {
   const d: Settings = { board: DEFAULT_BOARD, frame: DEFAULT_FRAME, head: "nb-charcoal", palm: tablet() ? 70 : 200, eraser: 80, width: 5, palmErase: !tablet() };
@@ -86,6 +86,16 @@ export default function BoardClient() {
   const penDown = useRef(0);
   // ✏️ هذا الجهاز بيه قلم (آيباد ويا قلم أبل): من يشوف القلم مرة، الإيد ما تكتب ولا تمسح (إذا الكف يمسح طافي)
   const penSeen = useRef(false);
+  // 🛡 الأزرار ما تنداس بالإيد وهو يكتب: لمسة إصبع/كف عليها والقلم نازل، لو توه رفعه (أقل من 0.6 ثانية)، تنلغي (طلبه 2026-11-30)
+  const penUpAt = useRef(0);
+  const blockTap = useRef(0);
+  const tapGuard = {
+    onPointerDownCapture: (e: React.PointerEvent) => {
+      if (e.pointerType !== "touch") return;
+      if (penDown.current > 0 || Date.now() - penUpAt.current < 600 || Math.max(e.width || 0, e.height || 0) > 90) { blockTap.current = Date.now(); e.stopPropagation(); }
+    },
+    onClickCapture: (e: React.MouseEvent) => { if (Date.now() - blockTap.current < 1500) { blockTap.current = 0; e.stopPropagation(); e.preventDefault(); } },
+  };
   useEffect(() => { try { penSeen.current = localStorage.getItem("qb-pen-seen") === "1"; } catch { /* */ } }, []);
   const imgs = useRef(new Map<string, HTMLImageElement>());
   const logo = useRef<HTMLImageElement | null>(null);
@@ -460,6 +470,7 @@ export default function BoardClient() {
   const onUp = (e: React.PointerEvent) => {
     const c = contacts.current.get(e.pointerId);
     if (e.pointerType === "pen" && penDown.current > 0) penDown.current--;
+    if (e.pointerType === "pen") penUpAt.current = Date.now();
     if (!c) return;
     contacts.current.delete(e.pointerId);
     setLastTouch(`${Math.round(maxT.current[0])} × ${Math.round(maxT.current[1])}`);
@@ -924,7 +935,9 @@ export default function BoardClient() {
   const setHead = (h: string) => { lesson.current.head = h; setSet((s) => ({ ...s, head: h })); markDirty(); redrawFrame(); };
   const setFrame = (f: string) => { lesson.current.frame = f; setSet((s) => ({ ...s, frame: f })); markDirty(); redrawFrame(); redrawInk(); };
   const pickColor = (c: string) => { setColor(c); if (tool === "eraser" || tool === "shape") setTool("pen"); setPop(""); };
-  const open = (p: Pop, el: HTMLElement) => { const r = el.getBoundingClientRect(); setPopAt(Math.max(8, Math.min(window.innerWidth - 8, r.left + r.width / 2))); setPop((x) => (x === p ? "" : p)); };
+  const open = (p: Pop, el: HTMLElement) => { const r = el.getBoundingClientRect(); setPopAt(Math.max(8, Math.min(window.innerWidth - 8, r.left + r.width / 2))); popY.current = r.top + r.height / 2; setPop((x) => (x === p ? "" : p)); };
+  const popY = useRef(0);
+  const barPos = set.barPos ?? "bottom";
 
   const Btn = ({ id, icon, t, on, run, dis }: { id?: Pop; icon: React.ReactNode; t: string; on?: boolean; run: (el: HTMLElement) => void; dis?: boolean }) => (
     <button type="button" className={`qb-btn${on ? " on" : ""}`} disabled={dis} data-pop={id} onClick={(e) => run(e.currentTarget)}>
@@ -937,6 +950,14 @@ export default function BoardClient() {
     const el = popEl.current;
     if (!el) return;
     const w = el.offsetWidth;
+    // الأدوات بجنب: القائمة تطلع يم زرها بالطول
+    if (barPos === "left" || barPos === "right") {
+      const h = el.offsetHeight;
+      el.style.left = `${barPos === "left" ? BAR + 8 : window.innerWidth - BAR - 8 - w}px`;
+      el.style.top = `${Math.max(8, Math.min(window.innerHeight - h - 8, popY.current - h / 2))}px`;
+      return;
+    }
+    el.style.top = "";
     el.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, popAt - w / 2))}px`;
   });
   const frames = FRAMES;
@@ -949,7 +970,7 @@ export default function BoardClient() {
   }, [pop, set.board]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="qb" dir="rtl" onContextMenu={(e) => e.preventDefault()}>
+    <div className={`qb pos-${barPos}`} dir="rtl" onContextMenu={(e) => e.preventDefault()}>
       <style>{CSS}</style>
       <div className="qb-area" ref={wrap}>
         <canvas ref={frameC} className="qb-c" />
@@ -967,7 +988,7 @@ export default function BoardClient() {
       </div>
 
       {barDown && <button type="button" className="qb-tab" aria-label="طلع الأدوات" onClick={() => setBarDown(false)}>⌃ الأدوات</button>}
-      <div className="qb-bar" style={barDown ? { display: "none" } : undefined}>
+      <div className="qb-bar" style={barDown ? { display: "none" } : undefined} {...tapGuard}>
         <div className="qb-grp">
           <Btn id="menu" icon={IC.menu} t="القائمة" on={pop === "menu"} run={(el) => open("menu", el)} />
           <Btn icon={IC.pdf} t="فتح PDF" run={() => pdfInput.current?.click()} />
@@ -1003,7 +1024,7 @@ export default function BoardClient() {
       </div>
 
       {pop && (
-        <div className="qb-pop" ref={popEl} style={{ left: popAt }} onPointerDown={(e) => e.stopPropagation()}>
+        <div className="qb-pop" ref={popEl} style={{ left: popAt }} onPointerDown={(e) => e.stopPropagation()} {...tapGuard}>
           {pop === "menu" && <div className="qb-menu">
             <div className="qb-mhead"><img src="/app-logo.png" alt="" /><div><b>قصي العميري</b><small>{st?.teacher ? "نسخة خاصة" : st?.name ? `سبورة ${st.name}` : ""}</small></div></div>
             <button type="button" onClick={() => { setPop(""); newLesson(); }}>شرح جديد</button>
@@ -1091,6 +1112,9 @@ export default function BoardClient() {
             <div className="qb-note">الصندوق ينحط بنص السبورة ومختار: اسحبه وكبّره من الزوايا، واكتب جواه بالقلم.</div>
           </div>}
           {pop === "settings" && <div className="qb-set">
+            <div className="qb-ptitle">📍 مكان الأدوات</div>
+            <div className="qb-row">{([["bottom", "⬇️ جوه"], ["top", "⬆️ فوگ"], ["right", "➡️ يمين"], ["left", "⬅️ يسار"]] as const).map(([k, t]) => <button key={k} type="button" className={`qb-chip${barPos === k ? " on" : ""}`} onClick={() => setSet((s) => ({ ...s, barPos: k }))}>{t}</button>)}</div>
+            <div className="qb-note">حطها بالمكان اللي إيدك ما توصله وإنت تكتب. ينحفظ لهذا الجهاز. وإذا إيدك لمست زر وإنت تكتب بالقلم، ما ينداس.</div>
             <div className="qb-ptitle">إعدادات الكف والممحاة</div>
             <div className="qb-row">
               <button type="button" className={`qb-chip${set.palmErase ? " on" : ""}`} onClick={() => setSet((s) => ({ ...s, palmErase: true }))}>✋ الكف يمسح</button>
@@ -1322,6 +1346,16 @@ const CSS = `
 .qb-hint{position:absolute;top:56px;left:50%;transform:translateX(-50%);background:#1F2738;color:#F6C94A;padding:10px 18px;border-radius:12px;border:1px solid rgba(255,255,255,.27);font-size:18px;pointer-events:none}
 .qb-bar{height:${BAR}px;flex:none;background:#1B2333;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:0 6px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
 .qb-grp{display:flex;align-items:center;gap:2px;flex:none}
+.qb.pos-top{flex-direction:column-reverse}
+.qb.pos-left{flex-direction:row}
+.qb.pos-right{flex-direction:row-reverse}
+.qb.pos-left .qb-bar,.qb.pos-right .qb-bar{height:auto;width:${BAR}px;flex-direction:column;justify-content:space-between;padding:6px 0;overflow-x:hidden;overflow-y:auto}
+.qb.pos-left .qb-grp,.qb.pos-right .qb-grp{flex-direction:column}
+.qb.pos-left .qb-sep,.qb.pos-right .qb-sep{width:46px;height:1px;margin:4px 0}
+.qb.pos-left .qb-dot,.qb.pos-right .qb-dot{margin:3px 0}
+.qb.pos-top .qb-pop{bottom:auto;top:${BAR + 8}px}
+.qb.pos-left .qb-pop,.qb.pos-right .qb-pop{bottom:auto;max-height:calc(100vh - 16px)}
+.qb.pos-top .qb-tab{bottom:auto;top:0;border-radius:0 0 14px 14px}
 .qb-upd{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:6;border:0;border-radius:12px;background:#F6C94A;color:#141F33;font:inherit;font-weight:800;font-size:15px;padding:8px 16px;box-shadow:0 4px 14px rgba(0,0,0,.35);max-width:calc(100% - 32px)}
 .qb-tab{position:fixed;bottom:0;left:50%;transform:translateX(-50%);z-index:25;border:0;border-radius:14px 14px 0 0;background:#1B2333;color:#F6C94A;font:inherit;font-weight:800;font-size:15px;padding:6px 22px 8px;min-height:40px;box-shadow:0 -2px 10px rgba(0,0,0,.35);opacity:.9}
 .qb-btn{width:58px;height:66px;flex:none;border:0;border-radius:10px;background:transparent;color:#dfe5f0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0;cursor:pointer}
