@@ -10,7 +10,9 @@ import { authed, need } from "./webApi.ts";
 import type { Row } from "./db.ts";
 
 export const PREP_PERM = "gprep";
-const DAYS = 14;
+// أسبوع واحد، وبكل مركز الامتحان الحالي والجاي بعده بس (طلبه 2026-12-01: «هسه 1&2، له حق يشوف أبعد شي 3&4،
+// من نطب 3&4 يشوف 5&6»)
+const DAYS = 7, AHEAD = 2;
 export const canPrep = async (uid: number) => (await isAdmin(uid)) || (await can(uid, PREP_PERM));
 
 /** صفحات أسئلة النسخة: الصور اللي رفعها بإيده، وإلا صفحات الطالب المحفوظة بمجلد النموذج */
@@ -25,19 +27,42 @@ async function pagesOf(e: Row, v: Row): Promise<string[]> {
   return (await files().list(dir)).filter((f) => re.test(f)).sort((a, b) => Number(re.exec(a)![1]) - Number(re.exec(b)![1]));
 }
 
-/** الجروبات اللي راح تمتحن بالأيام الجاية: اليوم، الامتحان، المركز، وكل وقت ونسخته */
+/** أيام الامتحان اللي تنكشف: بكل مركز أقرب يومين امتحان من اليوم (اليوم إذا بيه امتحان، والجاي بعده)، ضمن أسبوع */
+export async function openRows(today = stamp().slice(0, 10)): Promise<Row[]> {
+  const until = addMinutes(`${today} 00:00`, DAYS * 24 * 60).slice(0, 10);
+  const by = new Map<number, Row[]>();
+  for (const d of await find("place_dates")) {
+    const day = String(d.day ?? "");
+    if (day < today || day > until) continue;
+    by.set(Number(d.center_id), [...(by.get(Number(d.center_id)) ?? []), d]);
+  }
+  const out: Row[] = [];
+  for (const rows of by.values()) {
+    const days = [...new Set(rows.map((d) => String(d.day)))].sort().slice(0, AHEAD);
+    out.push(...rows.filter((d) => days.includes(String(d.day))));
+  }
+  return out;
+}
+/** النسخ المكشوفة هسه (للحماية: حتى اللي عنده الصلاحية ما يفتح نسخة أبعد) */
+let openCache: { at: number; ids: Set<number> } | null = null;
+async function openVersions(): Promise<Set<number>> {
+  if (openCache && Date.now() - openCache.at < 60_000) return openCache.ids;
+  const ids = new Set<number>();
+  for (const d of await openRows()) { try { for (const v of Object.values(JSON.parse(String(d.versions || "{}")))) ids.add(Number(v)); } catch { /* */ } }
+  openCache = { at: Date.now(), ids };
+  return ids;
+}
+
+/** الجروبات اللي راح تمتحن: اليوم، الامتحان، المركز، وكل وقت ونسخته */
 export async function prepAction(body: Row) {
   const uid = await authed(body?.initData, "grade");
   need(await canPrep(uid), "ما عندك صلاحية «📖 نسخ الامتحانات الجاية»", 403);
-  const today = stamp().slice(0, 10);
-  const until = addMinutes(`${today} 00:00`, DAYS * 24 * 60).slice(0, 10);
   const exams = new Map((await find("bank_exams")).map((e) => [Number(e.id), e]));
   const versions = new Map((await find("bank_versions")).map((v) => [Number(v.id), v]));
   const groups: { day: string; exam: number; title: string; chapter: string; center: string; slots: { time: string; version: number; model: string }[] }[] = [];
   const used = new Set<number>();
-  for (const d of await find("place_dates")) {
+  for (const d of await openRows()) {
     const day = String(d.day ?? "");
-    if (day < today || day > until) continue;
     const e = exams.get(Number(d.exam_id));
     if (!e) continue;
     let map: Record<string, number> = {};
@@ -78,9 +103,13 @@ async function versionRefs() {
 }
 /** النسخة اللي هذا الملف أسئلتها أو جوابها النموذجي، أو null إذا مو ملف نسخة */
 export async function versionOfRef(ref: string): Promise<number | null> {
-  const c = await versionRefs();
+  let c = await versionRefs();
   if (c.exact.has(ref)) return c.exact.get(ref)!;
   if (!/(^|\/)(student|answer|answers?)_[a-z]*_?\d*\.(png|jpe?g|pdf)$|\.pdf$/i.test(ref)) return null;
+  // ملف يشبه ملف نسخة وما لگيناه: يمكن نسخة جديدة انرفعت هسه، فنقرا من جديد (حتى ما يعبر بلا حماية)
+  refCache = null;
+  c = await versionRefs();
+  if (c.exact.has(ref)) return c.exact.get(ref)!;
   return c.prefix.find((x) => ref.startsWith(x.p))?.v ?? null;
 }
 async function examBegan(vid: number) {
@@ -94,6 +123,11 @@ async function examBegan(vid: number) {
 export async function graderMayOpen(uid: number, ref: string) {
   const vid = await versionOfRef(ref);
   if (vid === null) return true;
-  if (await canPrep(uid)) return true;
-  return await examBegan(vid);
+  if (await examBegan(vid)) return true;
+  // بالصلاحية: صاحب البوت كلشي، والمصحح بس الامتحان الحالي والجاي بعده
+  if (await isAdmin(uid)) return true;
+  if (!(await can(uid, PREP_PERM))) return false;
+  if ((await openVersions()).has(vid)) return true;
+  openCache = null; // يمكن الجدول تغير هسه: نقرا من جديد مرة
+  return (await openVersions()).has(vid);
 }

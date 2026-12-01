@@ -25,8 +25,8 @@ export default function GPrepClient() {
       <div className="wrap">
         {!data && error && <div className="card warn exerr">⚠️ {error}</div>}
         {!data && !error && <div className="empty">جاري التحميل...</div>}
-        {data && <div className="card expad"><div className="exhint">الامتحانات بالأسبوعين الجايين: لكل مركز ووقت شنو النسخة اللي راح يمتحنون بيها. دوس النسخة حتى تشوف أسئلتها وجوابها النموذجي وتتحضر. هاي الصفحة سرية: لا تطلع منها شي للطلاب.</div></div>}
-        {data && !data.groups.length && <div className="empty">ماكو امتحانات بالأسبوعين الجايين.</div>}
+        {data && <div className="card expad"><div className="exhint">بكل مركز: الامتحان الحالي والجاي بعده (ضمن أسبوع)، ولكل وقت شنو النسخة اللي راح يمتحنون بيها. دوس النسخة حتى تشوف أسئلتها وجوابها النموذجي وتتحضر. هاي الصفحة سرية: لا تطلع منها شي للطلاب.</div></div>}
+        {data && !data.groups.length && <div className="empty">ماكو امتحانات هالأسبوع.</div>}
         {days.map((d) => (
           <div key={d} className="card expad adtop">
             <div className="exlabel">🗓 {dayName(d)}</div>
