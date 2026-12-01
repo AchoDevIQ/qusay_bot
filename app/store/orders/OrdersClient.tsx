@@ -226,7 +226,11 @@ const coState = (o: Order) => [
 function Rows({ o, fresh, pick, open, setOpen, ctl }: {
   o: Order; fresh: boolean; pick?: { on: boolean; toggle: () => void }; open: boolean; setOpen: () => void; ctl: RowCtl;
 }) {
-  const items = o.items.map((i) => `${i.name} × ${i.qty}`).join("، ");
+  // المنهج بآخر المنتجات، حتى ينسخهن سوة بدوسة وحدة (طلبه 2026-12-01)
+  const items = `${o.items.map((i) => `${i.name} × ${i.qty}`).join("، ")}${o.curr ? ` — المنهج: ${o.curr}` : ""}`;
+  // الحقل اللي انسخ يتأشر «✅ انتسخ» بمكانه ثانيتين (طلبه 2026-12-01: «من أدوسه خلي يبين إنه نسخ»)
+  const [hit, setHit] = useState("");
+  const copyIt = (l: string, v: string) => { void ctl.copy(l, v); setHit(l); setTimeout(() => setHit((x) => (x === l ? "" : x)), 2000); };
   const fields: [string, string][] = [["الاسم", o.name], ["المنهج", o.curr], ["المحافظة", o.place], ["المنطقة", o.area], ["الهاتف 1", o.phone1], ["الهاتف 2", o.phone2], ["المنتجات", items], ["المبلغ الكلي", fmt(o.total)]];
   const en = o.curr === "إنجليزي";
   const state = coState(o);
@@ -239,9 +243,9 @@ function Rows({ o, fresh, pick, open, setOpen, ctl }: {
       </tr>
       {open && (
         <tr><td colSpan={pick ? 3 : 2} className="expanel">
-          <button type="button" className="btn agbtn" onClick={() => ctl.copy("الطلب كله", fields.map(([l, v]) => `${l}: ${v}`).join("\n"))}>📋 نسخ الكل</button>
+          <button type="button" className={"btn agbtn" + (hit === "*" ? " adcopied" : "")} onClick={() => copyIt("*", fields.map(([l, v]) => `${l}: ${v}`).join("\n"))}>{hit === "*" ? "✅ انتسخ الطلب كله" : "📋 نسخ الكل"}</button>
           {fields.map(([l, v]) => (
-            <button type="button" key={l} className="adfield" onClick={() => ctl.copy(l, v)}><small>{l}</small><span>{v || "—"}</span><i>📋</i></button>
+            <button type="button" key={l} className={"adfield" + (hit === l ? " adcopied" : "")} onClick={() => copyIt(l, v)}><small>{l}</small><span>{v || "—"}</span><i>{hit === l ? "✅ انتسخ" : "📋"}</i></button>
           ))}
           <div className="exhint adtop">مجموع المنتجات {fmt(o.subtotal)} + التوصيل {fmt(o.fee)}{o.username ? ` · @${o.username}` : ""}</div>
           {o.printed === 1 && <CompanyBox key={o.coNo} o={o} ctl={ctl} />}

@@ -615,3 +615,6 @@ tr.mxnow .mxkind.mxexam{color:#F9C445!important;border-color:#F9C445!important;b
 /* الغلط: الحقل يتأشر بإطار أحمر يرمش (طلبه 2026-12-01) */
 .errflash{outline:3px solid #e5484d;outline-offset:2px;border-radius:10px;animation:errflash .9s ease-in-out 2}
 @keyframes errflash{50%{outline-color:transparent}}
+/* زر النسخ اللي انداس: أخضر ثانيتين (طلبه 2026-12-01) */
+.adcopied{outline:2px solid #2e9e5b !important;background:rgba(46,158,91,.18) !important;transition:background .2s}
+.adfield.adcopied i{color:#2e9e5b;font-style:normal;font-weight:800}
