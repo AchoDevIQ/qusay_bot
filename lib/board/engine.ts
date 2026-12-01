@@ -472,7 +472,7 @@ export function scaled(it: Item, ox: number, oy: number, s: number): Item {
 
 // ---------- ✍️ ارسم وابقى ضاغط (طلبه 2026-12-01، مثل Goodnotes): الخط المعوج يصير مستقيم، والدائرة باليد تصير دائرة لو قطع ناقص مرتب
 /** p: نقاط الخط [x,y,x,y...]. يرجع نقاط الشكل المرتب، لو null إذا ما يشبه خط ولا دائرة */
-export function snapShape(p: number[]): { kind: "line" | "ellipse"; p: number[] } | null {
+export function snapShape(p: number[]): { kind: "line" | "ellipse" | "poly"; p: number[] } | null {
   const n = p.length / 2;
   if (n < 4) return null;
   const xs: number[] = [], ys: number[] = [];
@@ -490,8 +490,12 @@ export function snapShape(p: number[]): { kind: "line" | "ellipse"; p: number[] 
     for (let i = 0; i < n; i++) far = Math.max(far, Math.abs((y1 - y0) * xs[i] - (x1 - x0) * ys[i] + x1 * y0 - y1 * x0) / seg);
     if (far < Math.max(6, 0.08 * seg)) return { kind: "line", p: [x0, y0, x1, y1] };
   }
-  // دائرة لو قطع ناقص: الخط يرجع قريب من بدايته، ونقاطه على قطع ناقص بحدوده
+  // شكل مسكّر: الخط يرجع قريب من بدايته
   if (Math.hypot(x1 - x0, y1 - y0) > 0.3 * diag || w < 15 || h < 15) return null;
+  // مثلث، مربع، مستطيل (طلبه 2026-12-01): زوايا واضحة بعد ما نبسط الخط
+  const poly = polyOf(xs, ys, diag);
+  if (poly) return { kind: "poly", p: dense(poly) };
+  // دائرة لو قطع ناقص: نقاطه على قطع ناقص بحدوده
   const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
   let rx = w / 2, ry = h / 2;
   let err = 0;
@@ -502,4 +506,69 @@ export function snapShape(p: number[]): { kind: "line" | "ellipse"; p: number[] 
   const out: number[] = [];
   for (let k = 0; k <= 72; k++) { const a = (k / 72) * 2 * Math.PI; out.push(cx + rx * Math.cos(a), cy + ry * Math.sin(a)); }
   return { kind: "ellipse", p: out };
+}
+
+/** السبورة تنعّم الخط بين نقاطه، فالضلع ينقسم نقاط متقاربة (كل 3) حتى الزوايا تبقى حادة */
+function dense(p: number[]): number[] {
+  const out: number[] = [p[0], p[1]];
+  for (let i = 2; i < p.length; i += 2) {
+    const [ax, ay, bx, by] = [p[i - 2], p[i - 1], p[i], p[i + 1]];
+    const k = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / 3));
+    for (let j = 1; j <= k; j++) out.push(ax + ((bx - ax) * j) / k, ay + ((by - ay) * j) / k);
+  }
+  return out;
+}
+/** تبسيط الخط (Ramer–Douglas–Peucker): يبقى بس النقاط اللي تغير الاتجاه */
+function rdp(pts: [number, number][], eps: number): [number, number][] {
+  if (pts.length < 3) return pts;
+  const [a, b] = [pts[0], pts[pts.length - 1]];
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  let far = 0, at = 0;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const d = Math.abs((b[1] - a[1]) * pts[i][0] - (b[0] - a[0]) * pts[i][1] + b[0] * a[1] - b[1] * a[0]) / L;
+    if (d > far) { far = d; at = i; }
+  }
+  if (far <= eps) return [a, b];
+  return [...rdp(pts.slice(0, at + 1), eps).slice(0, -1), ...rdp(pts.slice(at), eps)];
+}
+/** شكل مسكّر بثلاث لو أربع زوايا: مثلث، مستطيل لو مربع (مستقيم ويا الصفحة إذا قريب)، لو رباعي. null إذا مو هيچ */
+function polyOf(xs: number[], ys: number[], diag: number): number[] | null {
+  const pts = xs.map((x, i) => [x, ys[i]] as [number, number]);
+  let v = rdp(pts, 0.07 * diag);
+  if (v.length > 2 && Math.hypot(v[0][0] - v[v.length - 1][0], v[0][1] - v[v.length - 1][1]) < 0.25 * diag) v = v.slice(0, -1);
+  // نشيل الزوايا اللي تقريباً مستقيمة (البداية بنص ضلع)
+  const turn = (a: [number, number], b: [number, number], c: [number, number]) => {
+    const u = Math.atan2(b[1] - a[1], b[0] - a[0]), w = Math.atan2(c[1] - b[1], c[0] - b[0]);
+    let d = Math.abs(w - u) * 180 / Math.PI; if (d > 180) d = 360 - d; return d;
+  };
+  for (let changed = true; changed && v.length > 3;) {
+    changed = false;
+    for (let i = 0; i < v.length; i++) {
+      if (turn(v[(i - 1 + v.length) % v.length], v[i], v[(i + 1) % v.length]) < 25) { v.splice(i, 1); changed = true; break; }
+    }
+  }
+  // الضلع القصير كلش (رأس مكرر) ينشال
+  v = v.filter((p, i) => Math.hypot(p[0] - v[(i + 1) % v.length][0], p[1] - v[(i + 1) % v.length][1]) > 0.12 * diag || v.length <= 3);
+  // كل نقاط الخط لازم قريبة من أضلاع الشكل، وإلا هو دائرة لو منحني
+  const segDist = (p: [number, number], a: [number, number], b: [number, number]) => {
+    const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2));
+    return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+  };
+  if (v.length !== 3 && v.length !== 4) return null;
+  let err = 0;
+  for (const p of pts) err += Math.min(...v.map((a, i) => segDist(p, a, v[(i + 1) % v.length])));
+  if (err / pts.length > 0.045 * diag) return null;
+  if (v.length === 4) {
+    const right = v.every((p, i) => Math.abs(turn(v[(i - 1 + 4) % 4], p, v[(i + 1) % 4]) - 90) < 22);
+    const flat = v.every((p, i) => { const q = v[(i + 1) % 4]; const a = Math.abs(Math.atan2(q[1] - p[1], q[0] - p[0]) * 180 / Math.PI) % 90; return a < 12 || a > 78; });
+    if (right && flat) {
+      // مستطيل مستقيم ويا الصفحة، وإذا الضلعين تقريباً متساويين مربع
+      let [x0, x1] = [Math.min(...v.map((p) => p[0])), Math.max(...v.map((p) => p[0]))], [y0, y1] = [Math.min(...v.map((p) => p[1])), Math.max(...v.map((p) => p[1]))];
+      const w = x1 - x0, h = y1 - y0;
+      if (Math.abs(w - h) < 0.12 * Math.max(w, h)) { const m = (w + h) / 2, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; [x0, x1, y0, y1] = [cx - m / 2, cx + m / 2, cy - m / 2, cy + m / 2]; }
+      return [x0, y0, x1, y0, x1, y1, x0, y1, x0, y0];
+    }
+  }
+  return [...v.flat(), v[0][0], v[0][1]];
 }

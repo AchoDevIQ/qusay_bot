@@ -18,7 +18,7 @@ type Tool = "pen" | "hl" | "eraser" | "shape" | "move";
 type Step = { add: Item[]; remove: Item[] };
 type Contact = { place?: { t: string; s: number }; mode: "ink" | "erase" | "shape" | "ignore" | "select" | "drag" | "resize" | "place"; stroke?: InkStroke; start: [number, number]; last: [number, number]; size: number; pen: boolean; anchor?: [number, number];
   /** ✍️ ارسم وابقى ضاغط: مؤقت الوقفة، ووين وگف، والشكل اللي صار (خط لو دائرة) */
-  hold?: ReturnType<typeof setTimeout>; holdAt?: [number, number]; snapped?: "line" | "ellipse" };
+  hold?: ReturnType<typeof setTimeout>; holdAt?: [number, number]; snapped?: "line" | "ellipse" | "poly" };
 type Meta = { id: string; title: string; at: string; pages: number; chapter?: number; topic?: string; lecture?: number; lt?: string; app?: string };
 const whereOf = (m: Meta) => [`الفصل ${ORD[m.chapter ?? 0]}`, m.topic, m.lt || (m.lecture ? `المحاضرة ${m.lecture}` : "")].filter(Boolean).join(" · ");
 // محاضرات تطبيق قصي (الشرح ينزل بملحقاتها)
@@ -467,7 +467,7 @@ export default function BoardClient() {
       if (c.mode === "erase") eraseAt(c, c.last, p);
       // صار خط مستقيم: نهايته تمشي ويا القلم (تگدر تطوله وتلفه). صار دائرة: تبقى مثل ما هي لحد ما يرفع
       else if (c.stroke && c.snapped === "line") c.stroke.p = [c.stroke.p[0], c.stroke.p[1], p[0], p[1]];
-      else if (c.stroke && c.snapped === "ellipse") { /* ثابتة */ }
+      else if (c.stroke && c.snapped) { /* دائرة، مثلث، مربع، مستطيل: ثابتة لحد ما يرفع */ }
       else if (c.stroke) { if (Math.hypot(p[0] - c.last[0], p[1] - c.last[1]) < 0.8) continue; c.stroke.p.push(p[0], p[1]); }
       c.last = p;
     }

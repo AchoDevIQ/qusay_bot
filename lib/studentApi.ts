@@ -436,12 +436,12 @@ ${msg.replace("✅ ", "")}. افتح امتحاناتي وشوف المواعي�
     gdev = { id, link, qr: await QRCode.toDataURL(link, { margin: 2, width: 360 }) };
     notice = "📲 هذا رابط ولي الأمر لتلفونه. دزه إله، لو خليه يصوّر الكيو آر";
   } else if (a === "tonePick") {
-    // 🎵 يختار نغمته (طلبه 2026-12-01): يشتغل إذا «منو يختار نغمته» على «طلاب معينين»
+    // 🎵 النغمات الخاصة (طلبه 2026-12-01): يشوف النغمات اللي حطيتها على «👤 طلاب معينين»
     need(await isAdmin(uid), "بس صاحب البوت", 403);
     const k = (await import("./examAlarm.ts")).tonePickKey(id);
     const on = (await kvGet(k)) !== "1";
     await kvSet(k, on ? "1" : "");
-    notice = on ? "🎵 صار يگدر يختار نغمته (إذا «منو يختار نغمته» على طلاب معينين)" : "🔇 انسد اختيار النغمة عنده";
+    notice = on ? "🎵 صار يشوف نغماتك الخاصة (اللي على «طلاب معينين»)" : "🔇 انسدت عنه النغمات الخاصة، ويرجع للنغمات العامة";
   } else if (a === "travelAllow") {
     need(await isAdmin(uid), "لصاحب البوت بس", 403);
     const g = await import("./guardianLock.ts");

@@ -56,12 +56,13 @@ export default function AdminHomeClient() {
                 </div>
               ))}
               <div className="dsh-more">
-                <Link className="exbtn" href={`/store/multi${search}`}>🗂 فتح أكثر من صفحة</Link>
                 {data.owner && <button type="button" className="exbtn" disabled={busy} onClick={() => void call({ action: "asGrader" })}>✍️ شوف كمساعد مصحح</button>}
                 {data.asStudent && <button type="button" className="exbtn" disabled={busy} onClick={() => void asStudent()}>👁 شوف البوت كطالب</button>}
               </div>
             </aside>
             <main className="dsh-main">
+              {/* 🗂 تقسيم الشاشة: صفحتين لو ثلاث جنب بعض (چان مدفون بآخر القائمة، طلبه 2026-12-01 يبين فوگ) */}
+              <Link className="dsh-split" href={`/store/multi${search}`}><span>🗂</span><span><b>قسّم الشاشة</b><small>افتح صفحتين لو ثلاث جنب بعض</small></span></Link>
               <h2 className="dsh-h">⚡ يحتاجك هسه</h2>
               {needs.length ? (
                 <div className="dsh-cards">
@@ -130,6 +131,10 @@ const CSS = `
 .dsh-more{display:flex;flex-direction:column;gap:8px}
 .dsh-more .exbtn{display:block;text-align:center;text-decoration:none;width:100%}
 .dsh-h{font-size:16px;margin:4px 2px 10px}
+.dsh-split{display:flex;align-items:center;gap:12px;padding:10px 14px;margin-bottom:16px;border-radius:14px;border:1.5px dashed var(--gold);background:var(--ink2);color:var(--txt);text-decoration:none}
+.dsh-split>span:first-child{font-size:26px}
+.dsh-split b{display:block;font-size:15px;color:var(--gold)}
+.dsh-split small{color:var(--mut);font-size:12.5px}
 .dsh-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:18px}
 .dsh-card{display:flex;flex-direction:column;gap:2px;padding:12px;border-radius:14px;border:1.5px solid var(--gold);background:var(--ink2);color:var(--txt);text-decoration:none}
 .dsh-card.red{border-color:#e5484d}

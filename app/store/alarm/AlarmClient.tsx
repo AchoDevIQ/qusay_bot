@@ -3,10 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { pageToken } from "../adminPage";
 
-type Tone = { id: string; name: string; url: string; custom?: boolean };
+type Show = "all" | "center" | "some" | "off";
+type Tone = { id: string; name: string; url: string; custom?: boolean; show?: Show; centers?: number[] };
+type Center = { id: number; name: string };
 type Alarm = { key: string; at: string; title: string; body: string };
-type Cfg = { on: boolean; before: number[]; night: boolean; tone: string; pick?: "off" | "some" | "all" };
-type Data = { tones: Tone[]; tone: string; notifTone?: string; canPick?: boolean; alarms: Alarm[]; admin: boolean; cfg: Cfg | null; notice?: string };
+type Cfg = { on: boolean; before: number[]; night: boolean; tone: string };
+type Data = { tones: Tone[]; tone: string; notifTone?: string; alarms: Alarm[]; admin: boolean; cfg: Cfg | null; centers?: Center[]; notice?: string };
 const OFF: { m: number; t: string }[] = [{ m: 120, t: "قبل ساعتين" }, { m: 60, t: "قبل ساعة" }, { m: 30, t: "قبل نص ساعة" }, { m: 10, t: "قبل 10 دقايق" }, { m: 0, t: "بوقت الامتحان" }];
 const SR = 22050, MAX_S = 29;
 /** أي صوت (MP3، تسجيل، فيديو…) ← WAV مونو، أقل من 30 ثانية، بعلو مضبوط ويخفت بآخره: هيج يرن بالآيفون والأندرويد */
@@ -67,8 +69,7 @@ export default function AlarmClient() {
       <header><img src="/app-logo.png" alt="" /><div><b>⏰ منبه امتحاناتي</b><small>يرن وحده قبل كل امتحان وبوقته</small></div></header>
       {err && <div className="qa-msg">{err}</div>}
       {d && <>
-        {/* 🎵 اختيار النغمة: يطلع بس للي فتحه إله صاحب البوت (لو للكل)، وإلا الكل بالنغمة الأساسية */}
-        {(d.canPick || d.admin) && <><section>
+        <section>
           <h2>⏰ نغمة الامتحان</h2>
           <p>ترن بوقت امتحانك وقبله. دوس ▶ تسمعها، ودوس الاسم تختارها. هاي النغمة مميزة: ما تنختار لباقي الإشعارات.</p>
           {d.tones.map((t) => (
@@ -95,7 +96,6 @@ export default function AlarmClient() {
             </div>
           ))}
         </section>
-        </>}
         <section>
           <h2>📅 منبهاتك الجاية</h2>
           {!d.alarms.length && <p>ماكو منبهات هسه. من تختار أوقات امتحاناتك تطلع هنا وحدها.</p>}
@@ -107,15 +107,11 @@ export default function AlarmClient() {
           <label className="qa-check"><input type="checkbox" checked={cfg.on} onChange={(e) => setCfg({ ...cfg, on: e.target.checked })} /> المنبه شغّال</label>
           <div className="qa-chips">{OFF.map((o) => <button key={o.m} type="button" className={cfg.before.includes(o.m) ? "on" : ""} onClick={() => setCfg({ ...cfg, before: cfg.before.includes(o.m) ? cfg.before.filter((x) => x !== o.m) : [...cfg.before, o.m] })}>{o.t}</button>)}
             <button type="button" className={cfg.night ? "on" : ""} onClick={() => setCfg({ ...cfg, night: !cfg.night })}>🌙 الليلة اللي قبل (9 م)</button></div>
-          <div className="qa-l">🎵 منو يختار نغمته:</div>
-          <div className="qa-chips">{([["off", "🔇 مخفي عن الكل"], ["some", "👤 طلاب معينين"], ["all", "👥 الكل"]] as const).map(([k, t]) => <button key={k} type="button" className={(cfg.pick ?? "off") === k ? "on" : ""} onClick={() => setCfg({ ...cfg, pick: k })}>{t}</button>)}</div>
-          {(cfg.pick ?? "off") === "some" && <p className="qa-note">تفتحها لطالب من صفحة الطلاب ← ملفه ← «🎵 يختار نغمته».</p>}
-          {(cfg.pick ?? "off") === "off" && <p className="qa-note">الطلاب ما يشوفون اختيار النغمة: الامتحان بالنغمة الأساسية، وباقي الإشعارات بصوت التلفون.</p>}
           <div className="qa-l">النغمة الأساسية (للي ما اختار):</div>
           <div className="qa-chips">{d.tones.map((t) => <button key={t.id} type="button" className={cfg.tone === t.id ? "on" : ""} onClick={() => setCfg({ ...cfg, tone: t.id })}>{t.name}</button>)}</div>
           <button type="button" className="qa-save" onClick={() => void api({ action: "cfg", cfg })}>💾 حفظ</button>
         </section>}
-        {d.admin && <MyTones tones={d.tones.filter((t) => t.custom)} api={api} play={play} playing={playing} />}
+        {d.admin && <MyTones tones={d.tones.filter((t) => t.custom)} centers={d.centers ?? []} api={api} play={play} playing={playing} />}
       </>}
       {!d && !err && <div className="qa-msg">جاري التحميل...</div>}
       {msg && <div className="qa-toast">{msg}</div>}
@@ -124,7 +120,7 @@ export default function AlarmClient() {
 }
 
 /** 🎵 نغماتك: ترفع صوت أو موسيقى، أو تسجل صوتك، وتوصل للطلاب وحدها (بلا تحديث للتطبيق) */
-function MyTones({ tones, api, play, playing }: { tones: Tone[]; api: (b: Record<string, unknown>) => Promise<void>; play: (t: Tone) => void; playing: string }) {
+function MyTones({ tones, centers, api, play, playing }: { tones: Tone[]; centers: Center[]; api: (b: Record<string, unknown>) => Promise<void>; play: (t: Tone) => void; playing: string }) {
   const [name, setName] = useState("");
   const [busy, setBusy] = useState("");
   const [ready, setReady] = useState<{ b64: string; secs: number; cut: boolean; url: string } | null>(null);
@@ -145,10 +141,10 @@ function MyTones({ tones, api, play, playing }: { tones: Tone[]; api: (b: Record
       window.setTimeout(() => { if (m.state === "recording") m.stop(); }, MAX_S * 1000);
     } catch { alert("ما گدرت أفتح المايك. اسمحله من المتصفح"); }
   };
-  const save = async () => {
+  const save = async (show: "all" | "some") => {
     if (!ready) return;
     setBusy("جاري الرفع...");
-    await api({ action: "addTone", name, data: ready.b64 });
+    await api({ action: "addTone", name, data: ready.b64, show });
     setBusy(""); setReady(null); setName("");
   };
   return (
@@ -164,16 +160,37 @@ function MyTones({ tones, api, play, playing }: { tones: Tone[]; api: (b: Record
         <div className="qa-l">جاهزة ({ready.secs} ثانية{ready.cut ? "، انقصت لـ29" : ""}). اسمعها:</div>
         <audio controls src={ready.url} />
         <input className="qa-in" placeholder="اسمها (مثلاً: صوت قصي)" maxLength={30} value={name} onChange={(e) => setName(e.target.value)} />
-        <button type="button" className="qa-save" disabled={!name.trim() || !!busy} onClick={() => void save()}>➕ ضيفها للطلاب</button>
+        <div className="qa-l">منو يشوفها؟</div>
+        <button type="button" className="qa-save" disabled={!name.trim() || !!busy} onClick={() => void save("all")}>👥 ضيفها ظاهرة للكل</button>
+        <button type="button" className="qa-save qa-save2" disabled={!name.trim() || !!busy} onClick={() => void save("some")}>🔇 ضيفها مخفية، وأختار الطلاب بعدين</button>
       </div>}
       {tones.map((t) => (
         <div key={t.id} className="qa-tone">
           <button type="button" className="qa-play" aria-label={playing === t.id ? "سكت" : "اسمع"} onClick={() => play(t)}>{playing === t.id ? "⏹" : "▶"}</button>
-          <span className="qa-name">{t.name}</span>
+          <span className="qa-name">{t.name}<ShowPick t={t} centers={centers} api={api} /></span>
           <button type="button" className="qa-del" onClick={() => { if (confirm(`تحذف «${t.name}»؟ اللي مختاريها يرجعون للنغمة الأساسية`)) void api({ action: "delTone", id: t.id }); }}>🗑</button>
         </div>
       ))}
     </section>
+  );
+}
+
+/** 👁 منو يشوف هاي النغمة (طلبه 2026-12-01): الكل، مراكز معينة، طلاب معينين (من ملفهم «🎵 النغمات الخاصة»)، لو مخفية */
+const SHOWS: [Show, string][] = [["all", "👥 الكل"], ["center", "🏫 مركز"], ["some", "👤 طلاب معينين"], ["off", "🔇 مخفية"]];
+function ShowPick({ t, centers, api }: { t: Tone; centers: Center[]; api: (b: Record<string, unknown>) => Promise<void> }) {
+  const show = t.show ?? "all";
+  const [pick, setPick] = useState<number[]>(t.centers ?? []);
+  const [open, setOpen] = useState(false);
+  return (
+    <span className="qa-show">
+      <span className="qa-chips">{SHOWS.map(([k, label]) => <button key={k} type="button" className={show === k ? "on" : ""} onClick={() => { if (k === "center") setOpen(true); else void api({ action: "toneShow", id: t.id, show: k }); }}>{label}</button>)}</span>
+      {show === "center" && !open && <small>{centers.filter((c) => (t.centers ?? []).includes(c.id)).map((c) => c.name).join("، ")}</small>}
+      {show === "some" && <small>تفتحها لطالب من صفحة الطلاب ← ملفه ← «🎵 النغمات الخاصة»</small>}
+      {open && <span className="qa-centers">
+        <span className="qa-chips">{centers.map((c) => <button key={c.id} type="button" className={pick.includes(c.id) ? "on" : ""} onClick={() => setPick(pick.includes(c.id) ? pick.filter((x) => x !== c.id) : [...pick, c.id])}>{c.name}</button>)}</span>
+        <button type="button" className="qa-save" disabled={!pick.length} onClick={() => void api({ action: "toneShow", id: t.id, show: "center", centers: pick }).then(() => setOpen(false))}>💾 حفظ المراكز</button>
+      </span>}
+    </span>
   );
 }
 
@@ -186,6 +203,8 @@ const CSS = `
 .qa h2{margin:0 0 6px;font-size:17px}.qa p{margin:4px 0;color:#5C667A;line-height:1.7}
 .qa-tone{display:flex;align-items:center;gap:10px;margin-top:8px;border:1px solid #E6E9F0;border-radius:12px;padding:6px}.qa-locked{opacity:.55;background:#F3F4F6}.qa-locked .qa-name{cursor:default}
 .qa-tone.on{border:2px solid #F6C94A}
+.qa-save2{background:#fff!important;color:#141F33!important;border:1.5px solid #F6C94A!important;margin-top:8px}
+.qa-show{display:block;margin-top:6px;font-weight:400}.qa-show small{display:block;color:#6B7280;font-size:12px;margin-top:4px}.qa-centers{display:block;margin-top:6px}
 .qa-play{width:44px;height:44px;border-radius:50%;border:0;background:#141F33;color:#F6C94A;font-size:16px}
 .qa-name{flex:1;min-height:44px;border:0;background:none;font:inherit;font-weight:800;text-align:right;color:#141F33}
 .qa-al{display:flex;flex-direction:column;border-right:4px solid #F6C94A;background:#F5F6FA;border-radius:8px;padding:8px 10px;margin-top:8px}

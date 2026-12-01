@@ -51,6 +51,9 @@ test("🎵 نغمة يضيفها الأستاذ: WAV أقل من 30 ثانية،
   assert.ok((await A.allTones()).some((t) => t.id === id && t.custom && t.url.includes(id)));
   assert.ok((await A.toneFile(id))!.length > 44);
   await A.setAlarmCfg({ ...(await A.alarmCfg()), pick: "all" });
+  // النغمة الجديدة مخفية إلا للي تفتحلهم، فنخليها للكل حتى يختارها الطالب
+  assert.equal((await A.allTones()).find((t) => t.id === id)?.show, "some");
+  await A.setToneShow(id, "all");
   await A.setTone(8, id);
   assert.deepEqual(await A.toneFor(8), { tone: id, toneUrl: `/api/alarm/tone?id=${id}`, notifTone: "", notifToneUrl: "" });
   await A.setAlarmCfg({ before: [0], tone: id, pick: "all" });
@@ -74,19 +77,28 @@ test("🔔 نغمة باقي الإشعارات: غير نغمة الامتحا�
   await A.setNotifTone(9, "");
 });
 
-test("🔇 اختيار النغمة مخفي إلا للي فتحله (طلبه 2026-12-01): مخفي الكل بالنغمة الأساسية، طلاب معينين، الكل", async () => {
-  const { kvSet } = await import("../lib/db.ts");
-  await A.setAlarmCfg({ before: [0], tone: "soft", pick: "all" });
-  await A.setTone(21, "bell");
-  await A.setNotifTone(21, "beep");
-  await A.setAlarmCfg({ before: [0], tone: "soft", pick: "off" });
-  assert.equal(await A.canPickTone(21), false);
-  assert.deepEqual(await A.toneFor(21), { tone: "soft", toneUrl: "", notifTone: "", notifToneUrl: "" });
-  await assert.rejects(A.setTone(21, "beep"), /مو مفتوح/);
-  await A.setAlarmCfg({ before: [0], tone: "soft", pick: "some" });
-  assert.equal(await A.canPickTone(21), false);
-  await kvSet(A.tonePickKey(21), "1");
-  assert.equal(await A.canPickTone(21), true);
-  assert.equal((await A.toneFor(21)).tone, "bell", "اختياره القديم يرجع");
-  assert.equal(await A.canPickTone(22), false);
+test("🎵 النغمات: الموجودة للكل، والجديدة تختار منو يشوفها: الكل، مركز، طلاب معينين، لو مخفية (طلبه 2026-12-01)", async () => {
+  const { kvSet, put } = await import("../lib/db.ts");
+  await kvSet("alarm_tones", JSON.stringify([{ id: "cold", name: "قديمة", ref: "x.wav" }, { id: "cnew", name: "جديدة", ref: "y.wav", show: "some" }]));
+  await put("students", { user_id: 31, name: "ط 31", center_id: 5, created: "x" });
+  await put("students", { user_id: 32, name: "ط 32", center_id: 6, created: "x" });
+  const ids = async (u: number) => (await A.tonesFor(u)).map((t) => t.id);
+  // القديمة (بلا show) للكل، والجديدة مخفية
+  assert.ok((await ids(31)).includes("cold"));
+  assert.ok(!(await ids(31)).includes("cnew"));
+  await assert.rejects(A.setTone(31, "cnew"), /اختار نغمة/);
+  // طلاب معينين: اللي فتحتله من ملفه
+  await kvSet(A.tonePickKey(31), "1");
+  assert.ok((await ids(31)).includes("cnew"));
+  await A.setTone(31, "cnew");
+  assert.equal(await A.toneOf(31), "cnew");
+  // مركز: طلاب المركز 6 بس
+  await A.setToneShow("cnew", "center", [6]);
+  assert.ok((await ids(32)).includes("cnew"));
+  await A.setToneShow("cnew", "off");
+  assert.ok(!(await ids(32)).includes("cnew"));
+  assert.notEqual(await A.toneOf(31), "cnew", "انسدت: يرجع للأساسية");
+  await A.setToneShow("cnew", "all");
+  assert.equal(await A.toneOf(31), "cnew", "انفتحت: يرجعله اختياره");
+  await kvSet("alarm_tones", "[]");
 });

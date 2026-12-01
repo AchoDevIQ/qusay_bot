@@ -298,3 +298,17 @@ test("📘✍️ أسئلة المحاضرة بالملحقات: صفحاتها 
   BA.setDcForTest(null);
   await boardAction({ t: T, action: "appmode", env: "" });
 });
+
+test("✍️ ارسم وابقى ضاغط: خط، دائرة، مثلث، مربع، مستطيل يتعدلون، والمنحني يبقى", async () => {
+  const { snapShape } = await import("../lib/board/engine.ts");
+  const jit = (i: number) => Math.sin(i * 1.7) * 3;
+  const path = (c: number[][], per = 12) => { const o: number[] = []; for (let k = 0; k < c.length; k++) { const [a, b] = [c[k], c[(k + 1) % c.length]]; for (let i = 0; i < per; i++) { const t = i / per; o.push(a[0] + (b[0] - a[0]) * t + jit(o.length), a[1] + (b[1] - a[1]) * t + jit(o.length + 1)); } } o.push(c[0][0] + 2, c[0][1] + 3); return o; };
+  assert.equal(snapShape(path([[100, 100], [220, 100], [220, 220], [100, 220]]))?.kind, "poly");
+  assert.equal(snapShape(path([[200, 80], [300, 260], [100, 260]]))?.kind, "poly");
+  const circ: number[] = []; for (let i = 0; i <= 50; i++) { const a = (i / 50) * 2 * Math.PI * 0.97; circ.push(300 + 70 * Math.cos(a) + jit(i), 300 + 68 * Math.sin(a) + jit(i + 3)); }
+  assert.equal(snapShape(circ)?.kind, "ellipse");
+  const wob: number[] = []; for (let i = 0; i <= 40; i++) wob.push(100 + Math.sin(i / 3) * 4, 100 + i * 8);
+  assert.equal(snapShape(wob)?.kind, "line");
+  const curve: number[] = []; for (let i = 0; i <= 40; i++) curve.push(100 + i * 5, 100 + (i - 20) ** 2 / 2);
+  assert.equal(snapShape(curve), null);
+});

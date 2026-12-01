@@ -388,8 +388,8 @@ function Form({ s, data, close, busy, call, inFile }: { s: S; data: Data; close:
         {s.pin && <Confirm label="🔐 شيل رمز ولي الأمر" disabled={busy} onYes={() => void call({ action: "resetPin", id: s.id })} />}
         {/* ✈️ «ولي أمري مسافر» مخفي عن الكل، صاحب البوت يفتحه لهذا الطالب بس (طلبه 2026-11-29) */}
         {s.gcode !== undefined && <button type="button" className="exbtn" disabled={busy} onClick={() => void call({ action: "travelAllow", id: s.id })}>{s.travel ? "✈️ سد عنه «ولي أمري مسافر»" : "✈️ افتحله «ولي أمري مسافر»"}</button>}
-        {/* 🎵 اختيار النغمة مخفي، يتفتح لطالب معين (طلبه 2026-12-01). الأدمن بس، ويشتغل إذا «منو يختار نغمته» على طلاب معينين */}
-        {s.gcode !== undefined && <button type="button" className="exbtn" disabled={busy} onClick={() => void call({ action: "tonePick", id: s.id })}>{s.tonePick ? "🔇 سد عنه اختيار النغمة" : "🎵 يختار نغمته"}</button>}
+        {/* 🎵 النغمات الخاصة (طلبه 2026-12-01): يشوف النغمات اللي على «طلاب معينين» (ونغمات المراكز). الأدمن بس */}
+        {s.gcode !== undefined && <button type="button" className="exbtn" disabled={busy} onClick={() => void call({ action: "tonePick", id: s.id })}>{s.tonePick ? "🔇 سد عنه النغمات الخاصة" : "🎵 النغمات الخاصة"}</button>}
         {s.guardian ? <Confirm label="👨‍👧 مربوط بولي أمر: فك الربط" disabled={busy} onYes={() => void call({ action: "unlink", id: s.id })} /> : <span className="exhint">ولي الأمر غير مربوط</span>}
         {s.gw?.blockedAt && <span className="exhint exbad">⛔ ولي الأمر سوى بلوك للبوت من {s.gw.blockedAt.slice(0, 10)}</span>}
         {s.gw && !s.gw.blockedAt && <span className={s.gw.unseen >= 3 ? "exhint exbad" : "exhint"}>✅ آخر مرة استلم درجة: {s.gw.lastSeen ? s.gw.lastSeen.slice(0, 16) : "بعده ما داس استلمت"}{s.gw.unseen ? ` · ${s.gw.unseen} درجة ما فتحها` : ""}</span>}
