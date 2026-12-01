@@ -16,6 +16,7 @@ const CFG = "ai_review_cfg";
 const DEF: ReviewCfg = { mode: "after", hours: 24 };
 const HOLD = "ai_review_hold";   // { itemId: وقت الحجز }
 const SEEN = "ai_review_seen";   // المجموعات اللي راجعها
+const UNSURE_OK = "ai_review_unsure_ok";   // { ورقة: [أسئلة] } «⚠️ ما متأكد» اللي شافها وشالها
 const TOLD = "ai_review_told";   // المجموعات اللي انبلغ إنها جاهزة
 const DAYS = 21;                 // المجموعات اللي تطلع: آخر 3 أسابيع
 
@@ -38,6 +39,40 @@ const groupKey = (it: Row, place: string) => `${it.exam_id}|${place}|${String(it
 const TEST_KEY = "0|test|";
 const keyOf = async (it: Row) => (it.user_id < 0 ? TEST_KEY : groupKey(it, (await placeOf(it)).key));
 
+/** ⚠️ الأسئلة اللي الذكاء ما متأكد منها بهاي الورقة وسببها (طلبه 2026-12-01: حتى يعرف وين يركز وهو يراجع).
+ *  تصحيح قصي: «ما متأكد» وسبب الحاسبة 🔢 إذا موجود. مؤمل: السؤال اللي ينراد يراجعه وسببه */
+async function unsureOf(it: Row): Promise<{ n: number; why: string }[]> {
+  const ok = new Set((await readJson<Record<string, number[]>>(UNSURE_OK, {}))[String(it.id)] ?? []);
+  return (await unsureRaw(it)).filter((u) => !ok.has(u.n));
+}
+async function unsureRaw(it: Row): Promise<{ n: number; why: string }[]> {
+  try {
+    if (it.grader_id === QUSAY_GRADER) {
+      const r = await (await import("./qusayGrade.ts")).qgResultOf(Number(it.id));
+      return (r?.qs ?? []).filter((q) => q.answered && !q.sure).map((q) => ({ n: q.n, why: (q.calc || q.reason || "").slice(0, 240) }));
+    }
+    const a = JSON.parse((await kvGet(`ai_result_${it.id}`)) ?? "[]") as { n: number; review?: boolean; reason?: string }[];
+    return (Array.isArray(a) ? a : []).filter((q) => q.review).map((q) => ({ n: Number(q.n), why: String(q.reason ?? "").slice(0, 240) }));
+  } catch { return []; }
+}
+/** ✍️ العبارات اللي بأوراق هاي المجموعة (تصحيح قصي) وبعده ما كاتبها بخط إيده، من الأكثر تكرار (طلبه 2026-12-01:
+ *  «بالمراجعة العبارات اللي يحتاجها، ركز لي العبارات اللي يحتاجها اكتبها بخط ايدي»). اللي ما يكتبها تبقى بالرقعة */
+async function groupPhrases(papers: { id: number; name: string }[]) {
+  const qg = await import("./qusayGrade.ts");
+  const by = new Map<string, { t: string; n: number; who: string[] }>();
+  for (const p of papers) {
+    const it = await one("sched_items", { id: p.id });
+    if (!it || it.grader_id !== QUSAY_GRADER) continue;
+    const r = await qg.qgResultOf(p.id);
+    if (!r) continue;
+    for (const t of await qg.phrasesOf(r, Number(it.exam_id))) {
+      const x = by.get(t) ?? { t, n: 0, who: [] };
+      x.n++; if (x.who.length < 3) x.who.push(p.name.split(" · ")[0]);
+      by.set(t, x);
+    }
+  }
+  return [...by.values()].sort((a, b) => b.n - a.n).slice(0, 40);
+}
 /** بدل إنهاء الورقة مباشرة (من نظام التصحيح AI و«تصحيح قصي»): بوضع «بعد ما أراجعها» تنحجز وتنتظر */
 export async function aiFinish(finish: (uid: number, itemId: number) => Promise<unknown>, uid: number, itemId: number) {
   const cfg = await reviewCfg();
@@ -143,6 +178,7 @@ async function groupPapers(key: string, only?: number) {
       total: it.graded_at ? Number(it.total ?? 0) : await itemTotal(it),
       questions: qs.map((q) => ({ n: q.n, max: max.get(q.n) ?? q.max, mark: marks.get(q.n) ?? q.score, note: q.note ?? "", photos: q.photos, marked: (q as { marked?: unknown }).marked ?? null })),
       pg,
+      unsure: await unsureOf(it),
     });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name, "ar"));
@@ -208,7 +244,7 @@ export async function aiReviewAction(body: Row) {
     // ويا الرسائل اللي تنتظر (📩 للأوراق اللي وصلت قبل)
     const { queuedPapers } = await import("./reviewMsgs.ts");
     const pending = papers.filter((p) => pend[String(p.id)] !== undefined).length + await queuedPapers(papers.filter((p) => !p.held && pend[String(p.id)] === undefined).map((p) => p.id));
-    return { group: g ? { ...g, pending } : null, papers, fileToken: (await import("./webAuth.ts")).fileToken(uid) };
+    return { group: g ? { ...g, pending } : null, papers, phrases: await groupPhrases(papers), fileToken: (await import("./webAuth.ts")).fileToken(uid) };
   } else if (a === "save") {
     const r = await saveMarks(Number(body.item), body.marks);
     return { saved: r, notice: r.changed ? `✅ انحفظ، الدرجة ${r.total}` : "ما تغير شي" };
@@ -226,6 +262,14 @@ export async function aiReviewAction(body: Row) {
       if (a === "markReset") await qg.resetMarks(item);
     } catch (e) { need(false, (e as Error).message); }
     return { paper: (await groupPapers(String(body.key2 ?? ""), item))[0] ?? null, notice: a === "markReset" ? "↩️ رجعت لتصحيح الذكاء" : "✅ انحفظ التصحيح" };
+  } else if (a === "unsureOk") {
+    // ✅ شاف السؤال اللي الذكاء ما متأكد منه: العلامة الكبيرة تنشال (طلبه 2026-12-01: «علامة كبيرة على الورقة ممكن أشيلها»)
+    const item = Number(body.item), n = Number(body.n);
+    need(Number.isInteger(item) && Number.isInteger(n), "الورقة غير موجودة");
+    const all = await readJson<Record<string, number[]>>(UNSURE_OK, {});
+    all[String(item)] = [...new Set([...(all[String(item)] ?? []), n])];
+    await kvSet(UNSURE_OK, JSON.stringify(all));
+    return { paper: (await groupPapers(String(body.key2 ?? ""), item))[0] ?? null, notice: "✅ انشالت العلامة" };
   } else if (a === "handAdd") {
     // ✍️ عبارة مكتوبة بالرقعة: يكتبها بخط إيده مرة، وتتبدل بخطه بكل مكان مكتوبة بيه هاي العبارة (طلبه 2026-11-28):
     // كل الأوراق وكل المواضيع، الحالية والجاية (تنحفظ بـ «✍️ خط إيدي» العام، والعلامات تنرسم وقت العرض)

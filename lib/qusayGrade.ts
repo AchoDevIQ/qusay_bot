@@ -1064,7 +1064,9 @@ export function calcCheck(qs: QgQuestion[]) {
     const last = q.answered ? q.steps[q.steps.length - 1] : undefined;
     if (!last || last.awarded < last.points || !last.w || !finalDiffers(last.text, last.w)) continue;
     q.sure = false;
-    q.calc = `🔢 الحساب: جواب الطالب النهائي «${last.w.slice(0, 80)}» مو نفس جوابك «${last.text.slice(0, 80)}» والذكاء انطاه كامل`;
+    // الرياضيات بين علامتين يخليها تنقرا من اليسار لليمين وسط الكلام العربي (x = 2/3 ما تنقلب)
+    const ltr = (t: string) => `⁦${t.slice(0, 80)}⁩`;
+    q.calc = `🔢 الحساب: جواب الطالب النهائي «${ltr(last.w)}» مو نفس جوابك «${ltr(last.text)}» والذكاء انطاه كامل`;
   }
 }
 /** 🔍 نظرة ثانية: كل سؤال شك بيه (لحد سؤالين بالورقة) يتصحح لحاله مرة ثانية بصوره بس.
