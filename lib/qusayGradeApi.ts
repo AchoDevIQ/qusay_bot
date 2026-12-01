@@ -168,6 +168,24 @@ export async function qusayAction(body: Row) {
     const on = await qgOn();
     return await out(`🧪 ${n} ورقة ${fresh ? "جديدة " : ""}تنتظر التجربة.${fresh ? " تبقى عند المصححين مثل ما هي، ولا شي يوصل للطالب." : ""} ${!on ? "شغّل «تصحيح قصي» حتى تبدي." : now || !(await qgSettings()).batch ? "تبدي خلال دقيقة، وكل دقيقة 6 أوراق." : "🌙 بالدفعة: نص الكلفة، ونتيجتها تطلع خلال ساعة تقريباً (أكثر شي يوم)."}`);
   }
+  // 🧠 تحليل الخطوات مالتنا من ملف الحل النموذجي، جنب الخطوات المحفوظة (طلبه 2026-12-01)
+  if (a === "draftView" || a === "draft" || a === "useDraft") {
+    const D = await import("./stepDraft.ts");
+    const e = await one("bank_exams", { id: exam });
+    need(e, "الموضوع غير موجود");
+    let notice = "";
+    if (a === "draft") {
+      let n = 0;
+      for (const v of await find("bank_versions", { exam_id: exam })) if (v.answer_pdf) { await D.draftVersion(Number(v.id)); n++; }
+      need(n, "ماكو نموذج إله ملف حل نموذجي");
+      notice = `🧠 انحلل ${n} نموذج. قارن ويا الخطوات المحفوظة`;
+    }
+    if (a === "useDraft") {
+      const n = await D.useDraft(Number(body.version));
+      notice = `✅ صار يمشي على خطوات التحليل بـ ${n} سؤال (القديمة محفوظة نسخة)`;
+    }
+    return await out(notice, { draft: { exam, versions: await D.draftView(exam) } });
+  }
   if (a === "tidy") {
     const r = await (await import("./qusayGrade.ts")).tidyNotes(String(body.text ?? ""));
     return await out(`🪄 رتبته (${Math.max(1, Math.round(r.usd * IQD))} دينار). اقراه وصلّح اللي تريده، وبعدين احفظ`, { tidy: r.text });

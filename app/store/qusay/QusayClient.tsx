@@ -20,6 +20,7 @@ type Paper = { id: number; name: string; exam: string; kind: "trial" | "live"; h
 type TrialRow = { id: number; name: string; exam: string; human: number | null; qusay: number; sure: boolean; iqd: number; at: string };
 type Log = { at: string; kind: "sent" | "unsure" | "failed" | "trial" | "cap" | "obj" | "wait"; item?: number; name?: string; exam?: string; total?: number; iqd: number | null; note?: string; canSend?: boolean };
 type Data = {
+  draft?: { exam: number; versions: DraftV[] };
   on: boolean; key: boolean; settings: { live: number[]; model: "haiku" | "sonnet" | "opus"; effort: "low" | "medium"; batch: boolean; cap: number; carry: boolean; unsure: "send" | "graders"; marks: boolean; style: string; obj: "qusay" | "person"; objTo: number; wait: boolean; recheck: boolean; detail: "short" | "full" }; fileToken: string; objStaff: { id: number; name: string }[];
   spent: { today: number; month: number; all: number; capIqd: number }; perPaper: number | null; sent: number; unsure: number;
   trialLeft: number; batches: number; inkWait: InkWait[]; chapters: Chapter[]; trials: TrialRow[]; log: Log[]; tidy?: string; paper?: Paper; cmp?: { exam: number; rows: CmpRow[] }; side?: { exam: number; rows: SideRow[] }; notice?: string; inkOf?: { exam: number; items: InkItem[] };
@@ -121,7 +122,7 @@ export default function QusayClient() {
                 </select>
               </div>
             )}
-            {ch?.exams.map((e) => <ExamCard key={e.id + ":" + e.trials + ":" + e.live + ":" + e.style} e={e} busy={busy} call={call} />)}
+            {ch?.exams.map((e) => <ExamCard key={e.id + ":" + e.trials + ":" + e.live + ":" + e.style} e={e} busy={busy} call={call} data={data} />)}
             <div className="card expad">
               <div className="exlabel">🧪 نتائج التجارب (درجة المصحح جنب درجة تصحيح قصي)</div>
               {!data.trials.length && <div className="exhint">بعد ما جربته. اختار موضوع فوك ودوس «🧪 جرب».</div>}
@@ -301,7 +302,48 @@ function InkCard({ busy, call }: { busy: boolean; call: Call }) {
   );
 }
 
-function ExamCard({ e, busy, call }: { e: Exam; busy: boolean; call: Call }) {
+
+type DraftPart = { text: string; points: number };
+type DraftV = { id: number; model: string; hasPdf: boolean; at: string; iqd: number | null; qs: { n: number; max: number; saved: DraftPart[]; mine: { steps: (DraftPart & { parts?: DraftPart[] })[]; ok: boolean } | null }[] };
+/** 🧠 تحليل الخطوات مالتنا جنب الخطوات المحفوظة (مؤمل)، وزر «امشي عليها» */
+function DraftPanel({ exam, data, busy, call }: { exam: number; data: Data; busy: boolean; call: Call }) {
+  const vs = data.draft?.exam === exam ? data.draft.versions : null;
+  useEffect(() => { if (!vs) void call({ action: "draftView", exam }); }, [exam]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sum = (l: DraftPart[]) => l.reduce((t, x) => t + x.points, 0);
+  return (
+    <div className="card expad adtop" style={{ border: "1.5px solid #7aa2ff" }}>
+      <div className="exlabel">🧠 تحليل الخطوات من حلك النموذجي</div>
+      <div className="exhint">يقرا ملف حلك النموذجي (البلوكات ودرجاتها)، ويكتب الخطوات بكلامك، والبلوك الكبير يقترح تقسيمه حتى الطالب اللي كتب نصه ياخذ درجته بالضبط. ما يتغير شي إلا من تدوس «✅ امشي على هاي الخطوات». الكلفة تقريباً 15 لـ 30 دينار للنموذج، مرة وحدة.</div>
+      <button type="button" className="btn adtop" disabled={busy} onClick={() => { if (confirm("يحلل كل نماذج هذا الموضوع من ملف الحل النموذجي؟ (تقريباً 15 لـ 30 دينار للنموذج)")) void call({ action: "draft", exam }); }}>🧠 {vs?.some((v) => v.at) ? "حلّل من جديد" : "حلّل الخطوات"}</button>
+      {vs?.map((v) => (
+        <div key={v.id} className="adtop">
+          <div className="exlabel">النموذج {v.model}{v.at ? ` · انحلل ${v.at.slice(0, 16)}${v.iqd !== null ? ` · ${v.iqd} دينار` : ""}` : v.hasPdf ? " · بعده ما انحلل" : " · ما إله ملف حل نموذجي"}</div>
+          {v.at && v.qs.map((q) => (
+            <div key={q.n} className="adtop" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+              <div style={{ gridColumn: "1 / -1" }}><b>س{q.n}</b> (من {q.max}){q.mine && !q.mine.ok && <span className="exbad"> ⚠️ مجموع التحليل {sum(q.mine.steps)} مو {q.max}: ما ينطبق على هذا السؤال</span>}</div>
+              <div className="exhint" style={{ border: "1px solid rgba(255,255,255,.12)", borderRadius: 8, padding: 6 }}>
+                <b>🤖 المحفوظة هسه (مؤمل)</b>
+                {q.saved.length ? q.saved.map((s, i) => <div key={i}>[{s.points}] <span dir="ltr">{s.text.slice(0, 160)}</span></div>) : <div>ماكو</div>}
+              </div>
+              <div className="exhint" style={{ border: "1px solid #7aa2ff", borderRadius: 8, padding: 6 }}>
+                <b>🧠 التحليل مالتنا</b>
+                {q.mine?.steps.map((s, i) => (
+                  <div key={i} style={{ marginTop: 4 }}>[{s.points}] <MathText text={s.text} />
+                    {s.parts && <div style={{ paddingInlineStart: 12 }}>{s.parts.map((p, j) => <div key={j}>↳ [{p.points}] <MathText text={p.text} /></div>)}</div>}
+                  </div>
+                )) ?? <div>ماكو</div>}
+              </div>
+            </div>
+          ))}
+          {v.at && <button type="button" className="exbtn adtop" disabled={busy} onClick={() => { if (confirm(`تصحيح قصي يمشي على خطوات التحليل بالنموذج ${v.model}؟ (البلوك المقسم يصير أجزاءه، والخطوات القديمة تنحفظ نسخة)`)) void call({ action: "useDraft", exam, version: v.id }); }}>✅ امشي على هاي الخطوات بالنموذج {v.model}</button>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ExamCard({ e, busy, call, data }: { e: Exam; busy: boolean; call: Call; data: Data }) {
+  const [openDraft, setOpenDraft] = useState(false);
   const [n, setN] = useState(String(Math.min(10, Math.max(1, e.human))));
   const [nf, setNf] = useState(String(Math.min(3, Math.max(1, e.fresh))));
   const [fast, setFast] = useState(true);
@@ -384,6 +426,8 @@ function ExamCard({ e, busy, call }: { e: Exam; busy: boolean; call: Call }) {
           <div>ليش: {l.why}</div>
         </div><button type="button" className="exbtn" disabled={busy} onClick={() => void call({ action: "lessonDel", exam: e.id, lesson: l.id })}>🗑</button></div>
       ))}
+      <button type="button" className="exbtn" onClick={() => setOpenDraft(!openDraft)}>🧠 تحليل الخطوات من حلك النموذجي</button>
+      {openDraft && <DraftPanel exam={e.id} data={data} busy={busy} call={call} />}
       {/* خط إيده الخاص بهذا الموضوع، فوك خطه العام */}
       <button type="button" className="exbtn" onClick={() => setOpenInk(!openInk)}>✍️ خط إيدي لهذا الموضوع</button>
       {openInk && <InkBook exam={e.id} busy={busy} call={call} />}
