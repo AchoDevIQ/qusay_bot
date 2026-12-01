@@ -6,7 +6,7 @@
 // (التعليمات وخطوات كل سؤال ودرجتها) نفسه لكل أوراق النموذج، فينحفظ عند الذكاء (كاش) وبالورقة الثانية يندفع عشره.
 // الورقة اللي يشك بيها (خط ما ينقرا، صورة ناقصة، طريقة غريبة) ما ينطيها درجة: ترجع للمصححين.
 // «🌙 بالدفعة»: الأوراق تروح سوا للذكاء وترجع خلال ساعة تقريباً (أكثر شي يوم)، وكلفتها النص.
-import { restoreSameValues } from "./sameValue.ts";
+import { finalDiffers, restoreSameValues } from "./sameValue.ts";
 import Anthropic from "@anthropic-ai/sdk";
 import { find, kvGet, kvSet, one, put, remove, tx, update, type Row } from "./db.ts";
 import { agreeNote } from "./aiGrade.ts";
@@ -42,7 +42,9 @@ export type QgPt = { p: number; x: number; y: number };
 /** hw: رقم عبارة من «✍️ خط إيدي» تقول نفس الملاحظة، فتنرسم بخط الأستاذ نفسه بدل الخط */
 /** w: شنو كاتب الطالب بهاي الخطوة (ينعرض بالتفصيل مثل مؤمل) */
 export type QgStep = { text: string; points: number; awarded: number; note: string; w?: string; at?: QgPt; hw?: number; eq?: 1 };
-export type QgQuestion = { n: number; max: number; score: number; answered: boolean; sure: boolean; reason: string; method: number; steps: QgStep[]; at?: QgPt; hw?: number; second?: 1 };
+export type QgQuestion = { n: number; max: number; score: number; answered: boolean; sure: boolean; reason: string; method: number; steps: QgStep[]; at?: QgPt; hw?: number; second?: 1;
+  /** 🔢 الحساب لگى جواب الطالب النهائي غير جوابك والذكاء انطاه كامل: السؤال «ما متأكد» حتى تشوفه (لصاحب البوت بس، ما يوصل للطالب) */
+  calc?: string };
 /** m: الذكاء اللي جاوب (من جوابه نفسه)، حتى السعر ينحسب صح */
 export type QgTokens = { in: number; cw: number; cr: number; out: number; m?: string };
 /** نتيجة ورقة: trial تجربة مخفية على ورقة صححها مصحح (human درجته)، live ورقة صححها صدگ (لو رجعها للمصححين إذا ما متأكد) */
@@ -1055,6 +1057,16 @@ async function prepare(jobs: Job[], effort: QgEffort, onFail: (j: Job, e: unknow
   }
   return out;
 }
+/** 🔢 الحساب يتأكد من الجواب النهائي (2026-12-01): الخطوة الأخيرة أخذت درجتها كاملة بس جواب الطالب غير جوابك
+ *  بالحساب (أرقام لو تعبير بمتغير واحد) → السؤال «ما متأكد» والسبب للمسؤول بس. الدرجة ما تتغير، وما يكلف شي */
+export function calcCheck(qs: QgQuestion[]) {
+  for (const q of qs) {
+    const last = q.answered ? q.steps[q.steps.length - 1] : undefined;
+    if (!last || last.awarded < last.points || !last.w || !finalDiffers(last.text, last.w)) continue;
+    q.sure = false;
+    q.calc = `🔢 الحساب: جواب الطالب النهائي «${last.w.slice(0, 80)}» مو نفس جوابك «${last.text.slice(0, 80)}» والذكاء انطاه كامل`;
+  }
+}
 /** 🔍 نظرة ثانية: كل سؤال شك بيه (لحد سؤالين بالورقة) يتصحح لحاله مرة ثانية بصوره بس.
  *  إذا صار متأكد ناخذ تصحيحه، وإذا بعده شاك تبقى الدرجة لمصلحة الطالب والسؤال معلّم «ما متأكد» حتى تشوفه. يرجع كلفتها */
 const RECHECK_MAX = 2;
@@ -1101,6 +1113,7 @@ async function settle(p: Prepared, msg: Anthropic.Message, batch: boolean, finis
   await addSpend("qusay", usd);
   // 🔍 نظرة ثانية على الأسئلة اللي شك بيها (إذا مشغلها): يصححها لحالها مرة ثانية بتركيز (طلبه 2026-11-25)
   if ((await qgSettings()).recheck) { const extra = await secondLook(p, qs); if (extra) { usd += extra; await addSpend("qusay", extra); } }
+  calcCheck(qs);
   const total = qs.reduce((t, q) => t + q.score, 0);
   const sure = qs.every((q) => q.sure);
   const name = await nameOfRow(it), exam = await examTitle(it.exam_id);
@@ -1113,7 +1126,7 @@ async function settle(p: Prepared, msg: Anthropic.Message, batch: boolean, finis
   }
   const now = await one("sched_items", { id: it.id });
   if (!now || now.graded_at || now.grader_id !== QUSAY_GRADER) return;
-  const why = qs.filter((q) => !q.sure).map((q) => `س${q.n}: ${q.reason || "ما متأكد"}`).join(" | ").slice(0, 300);
+  const why = qs.filter((q) => !q.sure).map((q) => `س${q.n}: ${q.calc || q.reason || "ما متأكد"}`).join(" | ").slice(0, 300);
   // ما متأكد: يرجعها للمصححين بس إذا صاحب البوت اختار هيچ، وورقة طالب التجربة ما ترجع أبداً
   if (!sure && it.user_id >= 0 && (await qgSettings()).unsure === "graders") {
     await kvSet(resKey(it.id), JSON.stringify(res));

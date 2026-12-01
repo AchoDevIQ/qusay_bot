@@ -100,3 +100,95 @@ export function restoreSameValues(steps: StepLike[]): number {
   }
   return n;
 }
+
+// ---------- 🔢 الجواب النهائي مو نفس جوابك (2026-12-01، طلبه: «سويها إنت» بدون ما نمس محرك مؤمل)
+// الذكاء انطى الخطوة الأخيرة درجة كاملة بس الحساب يلگي جواب الطالب غير جواب الحل: ما نغير الدرجة، بس السؤال
+// يصير «⚠️ ما متأكد» حتى قصي العميري يشوفه. الحساب بالكود (مو بالذكاء)، فما يكلف شي.
+// يحكم بس إذا متأكد: أرقام (2/3، √2، π/4، ±3) لو تعبير بمتغير واحد (3x^2+2، sin 2x). اللي بيه ثابت التكامل c ما يحكم بيه.
+
+const FN = ["sqrt", "sin", "cos", "tan", "sec", "csc", "cot", "ln", "log", "exp"];
+/** يحسب تعبير بيه متغير واحد (x أو غيره)، دوال، pi وe. null إذا ما انفهم */
+export function evalAt(expr: string, v: string, x: number): number | null {
+  const t = expr.replace(/\s+/g, "");
+  let i = 0;
+  const peek = () => t[i];
+  const fnAt = (): string | null => FN.find((f) => t.startsWith(f, i)) ?? null;
+  const num = (): number => {
+    if (peek() === "(" || peek() === "|") {
+      const close = peek() === "(" ? ")" : "|";
+      i++; const val = add(); if (peek() !== close) throw 0; i++;
+      return close === "|" ? Math.abs(val) : val;
+    }
+    const f = fnAt();
+    if (f) {
+      i += f.length;
+      let pw = 1;
+      if (peek() === "^") { i++; pw = unary(); }      // sin^2 x
+      // «cos 2x» تعني cos(2x): بلا قوس، الضرب اللاصق كله يروح للدالة (لحد علامة أو دالة ثانية)
+      let a = atom();
+      if (t[i - 1] !== ")") while (peek() !== "|" && !fnAt() && startsAtom()) a *= atom();
+      const r = f === "sqrt" ? Math.sqrt(a) : f === "sin" ? Math.sin(a) : f === "cos" ? Math.cos(a) : f === "tan" ? Math.tan(a)
+        : f === "sec" ? 1 / Math.cos(a) : f === "csc" ? 1 / Math.sin(a) : f === "cot" ? 1 / Math.tan(a) : f === "exp" ? Math.exp(a) : Math.log(a) / (f === "log" ? Math.LN10 : 1);
+      return r ** pw;
+    }
+    if (t.startsWith("pi", i)) { i += 2; return Math.PI; }
+    if (v && t.startsWith(v, i)) { i += v.length; return x; }
+    if (peek() === "e") { i++; return Math.E; }
+    const m = /^\d+(?:\.\d+)?|^\.\d+/.exec(t.slice(i));
+    if (!m) throw 0;
+    i += m[0].length;
+    return Number(m[0]);
+  };
+  const atom = (): number => { let b = num(); while (peek() === "^") { i++; b = b ** unary(); } return b; };
+  const unary = (): number => (peek() === "-" ? (i++, -unary()) : peek() === "+" ? (i++, unary()) : atom());
+  const startsAtom = () => { const c = peek(); return c === "(" || c === "|" || (!!c && /[0-9.]/.test(c)) || !!fnAt() || t.startsWith("pi", i) || (!!v && t.startsWith(v, i)) || c === "e"; };
+  const mul = (): number => {
+    let r = unary();
+    for (;;) {
+      const c = peek();
+      if (c === "*") { i++; r *= unary(); } else if (c === "/") { i++; r /= unary(); }
+      else if (c !== "|" && startsAtom()) r *= atom();
+      else return r;
+    }
+  };
+  const add = (): number => { let r = mul(); for (;;) { if (peek() === "+") { i++; r += mul(); } else if (peek() === "-") { i++; r -= mul(); } else return r; } };
+  try { const r = add(); return i === t.length && Number.isFinite(r) ? r : null; } catch { return null; }
+}
+
+/** أجوبة السطر الأخير: اللي بعد آخر = بكل جزء (x = 2 , x = -2 → «2» و«-2»)، بلا كلام ولا وحدات، و± تصير اثنين */
+function answersOf(line: string): string[] {
+  const s = plain(lastLine(line)).replace(/\\(sin|cos|tan|sec|csc|cot|ln|log|exp)\b/g, "$1").replace(/\\cdot/g, "*");
+  const out: string[] = [];
+  for (const seg of s.split(/,|،|;|\bor\b|\s(?:أو|او|و)\s/)) {
+    let r = (seg.split("=").pop() ?? "").replace(/[؀-ۿ]+/g, " ").replace(/\b(cm|mm|km|m|sec|s|units?|unit|degrees?)\b(\^?\(?\d\)?)?/gi, " ").replace(/°/g, "").trim();
+    if (!r) continue;
+    if (r.includes("±")) out.push(r.replace(/±/g, "+"), r.replace(/±/g, "-"));
+    else out.push(r);
+  }
+  return out;
+}
+const varOf = (e: string) => [...new Set((e.replace(new RegExp(FN.join("|"), "g"), "").replace(/pi/g, "").match(/[a-df-z]/gi) ?? []))];
+
+/** جواب الطالب النهائي غير جواب الحل بالحساب، وإحنا متأكدين؟ (false إذا ما انحسب أو بيه شك) */
+export function finalDiffers(scheme: string, student: string): boolean {
+  const a = answersOf(scheme), b = answersOf(student);
+  if (!a.length || !b.length || a.length > 6 || a.length !== b.length) return false;
+  // أرقام: نفس القيم بأي ترتيب
+  const na = a.map((x) => evalAt(x, "", 0)), nb = b.map((x) => evalAt(x, "", 0));
+  if (na.every((x) => x !== null) && nb.every((x) => x !== null)) {
+    const sa = (na as number[]).slice().sort((p, q) => p - q), sb = (nb as number[]).slice().sort((p, q) => p - q);
+    return !sa.every((x, k) => close(x, sb[k]));
+  }
+  // تعبير بمتغير واحد (جواب وحيد): نفس القيمة بكم نقطة. ثابت التكامل c ما نحكم بيه
+  if (a.length !== 1) return false;
+  const va = varOf(a[0]), vb = varOf(b[0]);
+  if (va.length !== 1 || vb.length !== 1 || va[0] !== vb[0] || /^c$/i.test(va[0])) return false;
+  let checked = 0, diff = 0;
+  for (const x of [0.37, 0.81, 1.53, 2.29, 3.11]) {
+    const p = evalAt(a[0], va[0], x), q = evalAt(b[0], va[0], x);
+    if (p === null || q === null) continue;
+    checked++;
+    if (Math.abs(p - q) > 1e-6 * Math.max(1, Math.abs(p), Math.abs(q))) diff++;
+  }
+  return checked >= 3 && diff === checked;
+}

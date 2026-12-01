@@ -1000,3 +1000,21 @@ test("تصحيح قصي: خطوة نقصت درجتها ما ينكتب عليه
   for (const k of ["complex", "conics", "derivatives", "integration", "differential_equations"]) assert.ok(CHAPTER_RULES[k].length > 50, k);
   assert.match(CHAPTER_RULES.integration, /HALF/);
 });
+
+test("🔢 حاسبة الجواب النهائي: تحكم بس إذا متأكدة، وتخلي السؤال «ما متأكد» بلا ما تغير الدرجة", async () => {
+  const { finalDiffers } = await import("../lib/sameValue.ts");
+  const { calcCheck } = await import("../lib/qusayGrade.ts");
+  const cases: [string, string, boolean][] = [
+    ["x = 3/2", "x = 6/4", false], ["x = 3/2", "x = 2/3", true], ["x = ±2", "x = 2 , x = -2", false], ["x = ±2", "x = 2", false],
+    ["r = 2√3 cm", "r = √12", false], ["r = 2√3 cm", "r = 3√2", true], ["A = π/4", "A = 0.785398", false],
+    ["f'(x) = 3x^2 + 2", "f'(x) = 2 + 3x²", false], ["f'(x) = 3x^2 + 2", "f'(x) = 3x^2 - 2", true],
+    ["y' = 2cos 2x", "y' = 2cos(2x)", false], ["y' = 2cos 2x", "y' = cos 2x", true],
+    ["∫ = x^3/3 + c", "x^3/3 + 5 + c", false], ["نقطة نهاية عظمى (1, 3)", "عظمى", false],
+  ];
+  for (const [a, b, want] of cases) assert.equal(finalDiffers(a, b), want, `${a} | ${b}`);
+  const q: any = { n: 1, max: 4, score: 4, answered: true, sure: true, reason: "", method: 1, steps: [{ text: "x = 3/2", points: 4, awarded: 4, note: "", w: "x = 2/3" }] };
+  calcCheck([q]);
+  assert.equal(q.sure, false);
+  assert.equal(q.score, 4);
+  assert.match(q.calc, /الحساب/);
+});
