@@ -1,7 +1,7 @@
 "use client";
 // تسجيل الطالب الجديد خطوة خطوة: الشروط وسؤال «إي لو لا» عن كل شرط، معلوماته، وبعدها كلمة المرور
 import { useEffect, useState, type ReactNode } from "react";
-import { typedCheck } from "../../../lib/termText.ts";
+import { normWord, typedCheck } from "../../../lib/termText.ts";
 import { CURR_OPTS, Err, type Errs, PhoneInput, SIDE_OPTS, Seg, cleanPhone, closeApp, haptic, nameOk, phoneErr, scrollToFirst } from "../shared";
 
 type Area = [number, string, string, [number, string, string?][]];
@@ -54,7 +54,7 @@ function Foot({ children }: { children: ReactNode }) {
 
 /** بالتطبيق (طالب جديد بدون حساب): api يحچي ويا تسجيل التطبيق، phone رقمه اللي دخل بيه (ثابت)، districts مناطق بغداد،
  * وonFinish يدخله للتطبيق بعد ما يشوف رمزه */
-export type AppMode = { api: <T>(body: Record<string, unknown>) => Promise<T>; phone: string; districts: string[]; onFinish: (d: { password: string }) => void };
+export type AppMode = { api: <T>(body: Record<string, unknown>) => Promise<T>; phone: string; districts: string[]; bySide?: Record<string, string[]>; onFinish: (d: { password: string }) => void };
 export default function RegFlow({ D, app }: { D: RegData; app?: AppMode }) {
   const token = D.tk ?? "";
   const call = <T,>(body: Record<string, unknown>) => (app ? app.api<T>(body) : homeCall<T>(token, body));
@@ -205,14 +205,15 @@ export default function RegFlow({ D, app }: { D: RegData; app?: AppMode }) {
             {gov === "بغداد" && (
               <>
                 <label>الجانب <i>*</i></label>
-                <Seg options={SIDE_OPTS} value={f.side ?? ""} onPick={(v) => set("side", v)} />
+                <Seg options={SIDE_OPTS} value={f.side ?? ""} onPick={(v) => { if (v !== f.side) set("dz", ""); set("side", v); }} />
                 <Err id="side" errs={errs} />
                 {app && (
                   <>
                     <label>المنطقة <i>*</i></label>
                     <select value={f.dz ?? ""} onChange={(e) => set("dz", e.target.value)}>
-                      <option value="">اختر منطقتك</option>
-                      {app.districts.map((d) => <option key={d} value={d}>{d}</option>)}
+                      <option value="">{app.bySide && !f.side ? "اختار الجانب أول" : "اختر منطقتك"}</option>
+                      {/* مناطق الجانب اللي اختاره بس (طلبه 2026-12-01) */}
+                      {(app.bySide ? app.bySide[f.side ?? ""] ?? [] : app.districts).map((d) => <option key={d} value={d}>{d}</option>)}
                     </select>
                     <Err id="dz" errs={errs} />
                   </>
@@ -282,12 +283,30 @@ export default function RegFlow({ D, app }: { D: RegData; app?: AppMode }) {
   );
 }
 
-/** بند التسجيل (طلبه 2026-11-26): «✍️ شرط» يعيد كتابته كله كلمة كلمة بإيده (بلا لصق)، و«📖 تعليمة» يقراها ويدوس «فهمت».
- *  (وإذا إله سؤال «إي لو لا» القديم، يجاوبه هم) */
+/** كلمات الشرط مخلوطة بترتيب ثابت لكل شرط (نفس الشرط يطلع بنفس الخلطة كل مرة) */
+function shuffled(n: number, seed: number) {
+  const a = Array.from({ length: n }, (_, i) => i);
+  let x = (seed * 2654435761) >>> 0 || 1;
+  for (let i = n - 1; i > 0; i--) { x = (x * 1103515245 + 12345) >>> 0; const j = x % (i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+/** بند التسجيل: «✍️ شرط» كلماته تطلع بمربعات مخلوطة ويدوسها بالترتيب حتى يكوّن الشرط (طلبه 2026-12-01: «أريد مربعات
+ *  يختار الطالب»، بدل ما يكتبه بإيده)، و«📖 تعليمة» يقراها ويدوس «فهمت». (وإذا إله سؤال «إي لو لا» القديم، يجاوبه هم) */
 function TermStep({ term, n, total, last, answered, typedBefore, onBack, onOk }: { term: Term; n: number; total: number; last: boolean; answered?: string; typedBefore?: string; onBack?: () => void; onOk: (a: string, typed?: string) => void }) {
   const cond = term.kind === "cond";
-  const [typed, setTyped] = useState(typedBefore ?? "");
+  const words = String(term.text ?? "").split(/\s+/).filter((w) => normWord(w));
+  const order = shuffled(words.length, Number(term.id) || 7);
+  // رجع لهذا الشرط وچان مخلصه: يبقى مخلص
+  const [picked, setPicked] = useState<number[]>(() => (typedBefore && typedCheck(term.text, typedBefore).done ? words.map((_, i) => i) : []));
+  const [miss, setMiss] = useState<number | null>(null);
+  const typed = picked.map((i) => words[i]).join(" ");
   const chk = typedCheck(term.text, typed);
+  /** يدوس مربع: إذا هو الكلمة الجاية بالشرط ينضاف، وإلا يحمر لحظة وما ينضاف */
+  const tap = (i: number) => {
+    const next = picked.length;
+    if (next < words.length && normWord(words[i]) === normWord(words[next])) { haptic(); setPicked([...picked, i]); setMiss(null); }
+    else { setMiss(i); window.setTimeout(() => setMiss((m) => (m === i ? null : m)), 700); }
+  };
   const asks = !!(term.q && term.a);
   const [pick, setPick] = useState<string>(answered ?? "");
   const right = (!asks || pick === term.a) && (!cond || chk.done);
@@ -300,15 +319,17 @@ function TermStep({ term, n, total, last, answered, typedBefore, onBack, onOk }:
         <div className={"rgcard rgterm" + (wrong ? " rgreread" : "")}>{term.text}</div>
         {cond && (
           <div className="rgcard">
-            <div className="rgask">✍️ حتى بعدين لا تقول أنا عبرت الشرط بدون ما أقرأ، اكتبه هنا مثل ما هو:</div>
-            <textarea className="rgtype" dir="rtl" rows={4} value={typed} autoComplete="off" autoCorrect="off" spellCheck={false}
-              placeholder="اكتب الشرط هنا كلمة كلمة..."
-              onPaste={(e) => e.preventDefault()} onDrop={(e) => e.preventDefault()}
-              onChange={(e) => setTyped(e.target.value)} />
+            <div className="rgask">✍️ حتى بعدين لا تقول أنا عبرت الشرط بدون ما أقرأ، رتّب كلماته: دوس الكلمات بالترتيب مثل ما هي بالشرط فوك.</div>
+            <div className="rgbuilt">{picked.length ? typed : <span className="rgph">الكلمات اللي تدوسها تطلع هنا بالترتيب...</span>}</div>
+            <div className="rgtiles">
+              {order.filter((i) => !picked.includes(i)).map((i) => (
+                <button type="button" key={i} className={"rgtile" + (miss === i ? " bad" : "")} onClick={() => tap(i)}>{words[i]}</button>
+              ))}
+            </div>
             <div className="rgprog"><i style={{ width: `${chk.total ? (100 * chk.ok) / chk.total : 0}%` }} /></div>
-            <small className="rgcount">كتبت {chk.ok} من {chk.total} كلمة</small>
-            {chk.wrong && <div className="rgwrong">⚠️ الكلمة رقم {chk.wrong.n} غلط: كتبت «{chk.wrong.got}»، المفروض «{chk.wrong.want}».</div>}
-            {chk.done && <div className="rgright">✅ كتبته صح</div>}
+            <small className="rgcount">رتّبت {chk.ok} من {chk.total} كلمة{picked.length > 0 && !chk.done && <> · <button type="button" className="rglink" onClick={() => setPicked(picked.slice(0, -1))}>↩️ رجّع كلمة</button></>}</small>
+            {miss !== null && <div className="rgwrong">⚠️ مو هاي الكلمة الجاية. اقرا الشرط فوك وشوف شنو بعدها.</div>}
+            {chk.done && <div className="rgright">✅ رتّبته صح</div>}
           </div>
         )}
         {asks && (
@@ -326,7 +347,7 @@ function TermStep({ term, n, total, last, answered, typedBefore, onBack, onOk }:
         )}
       </div>
       <Foot>
-        <button type="button" className="rgbtn" disabled={!right || (asks && !pick)} onClick={() => { haptic(); onOk(pick || "ok", cond ? typed : undefined); }}>{cond && !chk.done ? `باقي ${chk.total - chk.ok} كلمة` : asks && !right ? "جاوب السؤال أول" : !cond ? (last ? "فهمت وأنهي" : "فهمت ومتابعة") : last ? "أوافق وأنهي" : "أوافق ومتابعة"}</button>
+        <button type="button" className="rgbtn" disabled={!right || (asks && !pick)} onClick={() => { haptic(); onOk(pick || "ok", cond ? typed : undefined); }}>{cond && !chk.done ? `باقي ${chk.total - chk.ok} كلمة ترتبها` : asks && !right ? "جاوب السؤال أول" : !cond ? (last ? "فهمت وأنهي" : "فهمت ومتابعة") : last ? "أوافق وأنهي" : "أوافق ومتابعة"}</button>
         {onBack && <button type="button" className="rgback" onClick={onBack}>رجوع</button>}
       </Foot>
     </div>

@@ -48,6 +48,9 @@ test("مشغّل: يسوي الحساب بالتطبيق وبالبوت، وإذ
   assert.ok(info.districts.includes("المنصور") && info.g.includes("بغداد"));
   await assert.rejects(appRegAction({ action: "register", phone, env: "staging", rev: info.rev, form: { ...form, p1: "07700000000" } }), /نفس الرقم/);
   await assert.rejects(appRegAction({ action: "register", phone, env: "staging", rev: info.rev, form: { ...form, dz: "" } }), /منطقتك/);
+  // مقسمة رصافة وكرخ (2026-12-01): منطقة الرصافة ما تنقبل لطالب اختار الكرخ
+  assert.ok(info.bySide["الرصافة"].includes("بسمايه") && info.bySide["الكرخ"].includes("حي الجامعة"));
+  await assert.rejects(appRegAction({ action: "register", phone, env: "staging", rev: info.rev, form: { ...form, dz: "الأعظمية" } }), /من جانبك/);
   await assert.rejects(appRegAction({ action: "register", phone, env: "staging", rev: info.rev, form }), /تليگرام/);
   assert.deepEqual(calls.filter((c) => c !== "signIn"), ["createStudentAuthAccount", "signupCreateAccount", "completeStudentProfile"]);
   calls.length = 0;

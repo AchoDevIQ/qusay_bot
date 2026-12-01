@@ -16,8 +16,11 @@ const KV = "app_reg_bot";
 export const appRegOn = async () => (await kvGet(KV)) === "1";
 export const setAppReg = async (on: boolean) => kvSet(KV, on ? "1" : "0");
 
-/** مناطق بغداد بنظام التطبيق (نفس قائمته الأصلية) */
-export const BAGHDAD_DISTRICTS = ["الكرادة", "المنصور", "الزيونة", "الأعظمية", "الكاظمية", "الشعلة", "الشعب", "الحرية", "الغزالية", "الدورة", "الوزيرية", "الجادرية", "بغداد الجديدة", "الأمين", "الزعفرانية", "السيدية", "العامرية", "البتاوين", "الصالحية", "القاهرة", "الرشيد", "المشتل", "الطالبية", "النهروان", "المدائن", "أبو غريب", "التاجي", "الصدر", "العطيفية", "الحيدرخانة"];
+/** مناطق بغداد بنظام التطبيق، مقسمة رصافة وكرخ (2026-12-01: قصي العميري ضافها بإعدادات التطبيق «baghdad_areas»، والأطراف
+ *  توزعت على الجانبين). لازم تبقى نفس قائمة التطبيق بالضبط، لأن سيرفره يرفض أي منطقة مو بيها */
+export const RUSAFA_DISTRICTS = ["الأعظمية", "الصليخ", "راغبة خاتون", "الوزيرية", "الكسرة", "باب المعظم", "باب الشيخ", "الفضل", "الشورجة", "السنك", "البتاوين", "السعدون", "العلوية", "الكرادة", "الكرادة داخل", "الكرادة خارج", "العرصات", "الجادرية", "المسبح", "الزيونة", "الغدير", "البلديات", "شارع فلسطين", "المستنصرية", "القاهرة", "الحبيبية", "بغداد الجديدة", "الأمين", "النعيرية", "المشتل", "الطالبية", "الشعب", "حي أور", "الحسينية", "الراشدية", "الصدر", "جميلة", "الكمالية", "الفضيلية", "المعامل", "العبيدي", "الرستمية", "الزعفرانية", "التسعين", "حي الأمانة", "البنوك", "حي سومر", "حي الوحدة", "الحيدرخانة", "الرشيد", "النهروان", "المدائن", "بسمايه"];
+export const KARKH_DISTRICTS = ["المنصور", "اليرموك", "الحارثية", "حي الجامعة", "العدل", "الداودي", "حي الخضراء", "المأمون", "الكرخ القديمة", "الجعيفر", "الكريمات", "الشالجية", "العلاوي", "الصالحية", "حيفا", "العطيفية", "الكاظمية", "الحرية", "الشعلة", "الغزالية", "العامرية", "حي الجهاد", "حي الإعلام", "السيدية", "البياع", "حي العامل", "حي الرسالة", "الشرطة الرابعة", "الشرطة الخامسة", "أبو دشير", "حي التراث", "الدورة", "الصحة", "عرب جبور", "المعالف", "الوشاش", "الإسكان", "حي الفرات", "الرحمانية", "أبو غريب", "التاجي", "المحموديه", "اليوسفيه", "الطارمية", "الرضوانية", "هور رجب"];
+export const BAGHDAD_DISTRICTS = [...RUSAFA_DISTRICTS, ...KARKH_DISTRICTS];
 const GRADE: Record<string, string> = { "السادس العلمي": "sixth_preparatory", "الخامس العلمي": "fifth_preparatory" };
 const GENDER: Record<string, string> = { "بنين": "ذكر", "بنات": "أنثى" };
 const FN: Record<AppEnv, string> = { prod: "https://europe-west4-qmath-iq.cloudfunctions.net", staging: "https://api-staging.qusay-system.com" };
@@ -82,7 +85,7 @@ export async function appRegAction(body: Row) {
   if (a === "info") {
     const terms = await loadTerms();
     const { regFormData } = await import("./keyboards.ts");
-    return { terms, rev: termsRev(terms), registered: false, ...await regFormData(), districts: BAGHDAD_DISTRICTS };
+    return { terms, rev: termsRev(terms), registered: false, ...await regFormData(), districts: BAGHDAD_DISTRICTS, bySide: { "الرصافة": RUSAFA_DISTRICTS, "الكرخ": KARKH_DISTRICTS } };
   }
   need(a === "register", "أمر غير معروف");
   need(body.rev === termsRev(await loadTerms()), "الشروط تغيرت. ارجع وافتح التسجيل من جديد.", 409);
@@ -97,7 +100,7 @@ export async function appRegAction(body: Row) {
   need(r.phone1 === phone, "رقم هاتفك لازم نفس الرقم اللي دخلت بيه");
   need(CURRS.includes(String(r.curr)) && GRADE[String(r.grade)], "اختار المنهج وصفك");
   const district = String(form.dz ?? "").trim();
-  if (r.gov === "بغداد") need(BAGHDAD_DISTRICTS.includes(district), "اختار منطقتك ببغداد");
+  if (r.gov === "بغداد") need((r.side === "الكرخ" ? KARKH_DISTRICTS : r.side === "الرصافة" ? RUSAFA_DISTRICTS : BAGHDAD_DISTRICTS).includes(district), "اختار منطقتك من جانبك ببغداد");
   need(!busy.has(phone), "طلبك قيد التنفيذ، انتظر شوية");
   busy.add(phone);
   try { return await register(env, phone, r, district); } finally { busy.delete(phone); }

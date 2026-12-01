@@ -7,7 +7,7 @@ import RegFlow, { type AppMode, type RegData } from "../reg/RegFlow";
 type Bridge = { postMessage: (s: string) => void };
 
 export default function AppRegClient() {
-  const [D, setD] = useState<(RegData & { districts: string[] }) | null>(null);
+  const [D, setD] = useState<(RegData & { districts: string[]; bySide?: Record<string, string[]> }) | null>(null);
   const [err, setErr] = useState("");
   const q = typeof window === "undefined" ? null : new URLSearchParams(location.search);
   const phone = q?.get("phone") ?? "", env = q?.get("env") ?? "prod";
@@ -21,7 +21,7 @@ export default function AppRegClient() {
     if (!res.ok) throw new Error(j.error ?? "صار خطأ، حاول مرة ثانية");
     return j as T;
   }
-  useEffect(() => { api<RegData & { districts: string[] }>({ action: "info" }).then(setD).catch((e: Error) => setErr(e.message)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { api<RegData & { districts: string[]; bySide?: Record<string, string[]> }>({ action: "info" }).then(setD).catch((e: Error) => setErr(e.message)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const finish = (d: { password: string }) => {
     const b = (window as unknown as { QApp?: Bridge }).QApp;
@@ -29,6 +29,6 @@ export default function AppRegClient() {
   };
   if (err) return <div className="rg"><div className="rgbody"><div className="rgcard rgbad">⚠️ {err}</div></div></div>;
   if (!D) return <div className="rg"><div className="rgbody rgcenter"><div className="rgspin" /></div></div>;
-  const app: AppMode = { api, phone, districts: D.districts, onFinish: finish };
+  const app: AppMode = { api, phone, districts: D.districts, bySide: D.bySide, onFinish: finish };
   return <RegFlow D={D} app={app} />;
 }
