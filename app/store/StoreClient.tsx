@@ -128,8 +128,8 @@ function Store({ D }: { D: Data }) {
       </header>
 
       <div className="wrap">
-        {gate === "a1" && <AgreeNotice step="1 من 3" onOk={() => show("a2")}>{REFUND_SENTENCE}.</AgreeNotice>}
-        {gate === "a2" && <AgreeNotice step="2 من 3" onOk={() => show("aw")}>{REFUND_SENTENCE}.</AgreeNotice>}
+        {gate === "a1" && <AgreeNotice key="a1" step="1 من 3" onOk={() => show("a2")}>{REFUND_SENTENCE}.</AgreeNotice>}
+        {gate === "a2" && <AgreeNotice key="a2" step="2 من 3" title="⚠️ تأكيد ثاني" onOk={() => show("aw")}><b>✅ الخطوة الأولى تمت.</b> اقرا الشرط مرة ثانية وأكد:<br />{REFUND_SENTENCE}.</AgreeNotice>}
         {gate === "aw" && <WordOrder step="3 من 3" sentence={REFUND_SENTENCE} onDone={() => show("")} />}
         {gate === "many" && (
           <AgreeNotice title="⚠️ تذكر" okLabel="✅ أكمل الطلب" onOk={() => { setManyFor(chaptersKey); afterShop(chaptersKey); }}

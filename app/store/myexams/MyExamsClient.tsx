@@ -45,7 +45,7 @@ function TileOath({ sentence, busy, onDone }: { sentence: string; busy: boolean;
       <div className="agbody">
         <p className="agtext agsmall">الأسئلة تنفتح بعد ما ترتب جملة القسم. اقراها، ودوس الكلمات بالترتيب:</p>
         <div className="agtext">{sentence}</div>
-        <div className={"agbuilt" + (done ? " ok" : "")} aria-live="polite">{picked.length ? picked.map((i) => pool[i].w).join(" ") : "دوس أول كلمة…"}</div>
+        <div className={"agbuilt" + (done ? " ok" : "")} aria-live="polite">{picked.length ? picked.map((i) => pool[i].w).join(" ") : "⬇️ رتّب المربعات اللي تحت حتى تكوّن العبارة هنا"}</div>
         {wrong && <div className="agwrong">❌ «{wrong}» مو بمكانها، شوف الجملة ودوس الكلمة اللي بعدها</div>}
         {done ? <div className="agbuilt ok">✅ رتبتها صح</div> : (
           <>

@@ -3,6 +3,19 @@
 import { useState, type ReactNode } from "react";
 import { haptic } from "./shared";
 
+/** «2 من 3»: نقاط كبيرة، المخلصة ✓ والحالية تلمع، حتى الطالب يشوف إنه انتقل للخطوة الجاية (طلبه 2026-12-01: «عباله الشاشة تشلب») */
+function StepDots({ step }: { step: string }) {
+  const m = /(\d+)\s*من\s*(\d+)/.exec(step);
+  if (!m) return <small className="agstep">{step}</small>;
+  const n = Number(m[1]), of = Number(m[2]);
+  return (
+    <div className="agdots" aria-label={`الخطوة ${n} من ${of}`}>
+      {Array.from({ length: of }, (_, i) => <span key={i} className={i + 1 < n ? "done" : i + 1 === n ? "now" : ""}>{i + 1 < n ? "✓" : i + 1}</span>)}
+      <small>الخطوة {n} من {of}</small>
+    </div>
+  );
+}
+
 function shuffled(sentence: string) {
   const w = sentence.split(" ");
   do {
@@ -16,10 +29,10 @@ function shuffled(sentence: string) {
 
 export function AgreeNotice({ step, title = "⚠️ تنبيه مهم", children, onOk, okLabel = "✅ موافق", other }: { step?: string; title?: string; children: ReactNode; onOk: () => void; okLabel?: string; other?: ReactNode }) {
   return (
-    <div className="card agcard">
+    <div className="card agcard agin">
       <h2>{title}</h2>
       <div className="agbody">
-        {step && <small className="agstep">{step}</small>}
+        {step && <StepDots step={step} />}
         <p className="agtext">{children}</p>
         <button type="button" className="btn agbtn" onClick={() => { haptic(); onOk(); }}>{okLabel}</button>
         {other}
@@ -28,7 +41,7 @@ export function AgreeNotice({ step, title = "⚠️ تنبيه مهم", children
   );
 }
 
-export function WordOrder({ step, sentence, onDone, title = "✍️ رتب الجملة", intro = "حتى بعدين لا تقول أنا عبرت الشرط بدون ما أقرأ، اضغط الكلمات بالترتيب:", okLabel = "✅ موافق" }: { step?: string; sentence: string; onDone: () => void; title?: string; intro?: string; okLabel?: string }) {
+export function WordOrder({ step, sentence, onDone, title = "✍️ رتب الجملة", intro = "حتى بعدين لا تقول أنا عبرت الشرط بدون ما أقرأ: من المربعات اللي تحت، دوس الكلمات بالترتيب حتى تكوّن العبارة.", okLabel = "✅ موافق" }: { step?: string; sentence: string; onDone: () => void; title?: string; intro?: string; okLabel?: string }) {
   const [pool, setPool] = useState(() => shuffled(sentence));
   const [picked, setPicked] = useState<number[]>([]);
   const [wrong, setWrong] = useState(false);
@@ -46,15 +59,15 @@ export function WordOrder({ step, sentence, onDone, title = "✍️ رتب ال�
     } else setPicked(next);
   }
   return (
-    <div className="card agcard">
+    <div className="card agcard agin">
       <h2>{title}</h2>
       <div className="agbody">
-        {step && <small className="agstep">{step}</small>}
+        {step && <StepDots step={step} />}
         <p className="agtext agsmall">{intro}</p>
         <p className="agtext">{sentence}</p>
         {/* الكلمات اللي اختارها: كل وحدة يدوسها تنمسح وترجع للكلمات جوة */}
         <div className={"agbuilt" + (done ? " ok" : "")} aria-live="polite">
-          {!picked.length ? "اضغط أول كلمة..." : done ? built : picked.map((i, k) => (
+          {!picked.length ? "⬇️ رتّب المربعات اللي تحت حتى تكوّن العبارة هنا" : done ? built : picked.map((i, k) => (
             <button type="button" key={k} className="agchip" aria-label={`امسح ${pool[i]}`} onClick={() => { haptic(); setPicked(picked.filter((_, j) => j !== k)); }}>{pool[i]} <span>✕</span></button>
           ))}
         </div>

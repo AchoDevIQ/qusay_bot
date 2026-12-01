@@ -596,3 +596,19 @@ tr.mxnow>td{background:#141F33!important;color:#fff!important}tr.mxnow>td small,
 tr.mxnow .mxkind.mxexam{color:#F9C445!important;border-color:#F9C445!important;background:transparent!important}
 /* 🪪 كودي بالرئيسية (طلبه 2026-11-29): زر صغير تحت الترحيب، ويفتح الكود كبير */
 .hm-code{margin-top:8px;padding:7px 16px;border-radius:99px;border:1.5px solid #CEA239;background:rgba(255,255,255,.1);color:#F9C445!important;font:inherit;font-size:14px;font-weight:800;cursor:pointer}.hm-codebox{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(5,10,20,.75)}.hm-codebox .card{width:100%;max-width:480px;max-height:94vh;overflow:auto;text-align:center}
+/* ✍️ الشرط بمربعات يرتبها الطالب (2026-12-01) */
+.rgbuilt{min-height:64px;padding:10px 12px;border:1.5px dashed rgba(127,127,127,.5);border-radius:12px;line-height:1.9;margin:8px 0;font-size:17px}
+.rgph{opacity:.55;font-size:14px}
+.rgtiles{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+.rgtile{padding:8px 12px;border-radius:10px;border:1.5px solid rgba(127,127,127,.45);background:rgba(127,127,127,.08);color:inherit;font-size:17px;font-family:inherit;cursor:pointer}
+.rgtile.bad{border-color:#e5484d;background:rgba(229,72,77,.15);animation:rgshake .3s}
+@keyframes rgshake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.rglink{background:none;border:0;color:inherit;text-decoration:underline;font:inherit;cursor:pointer;padding:0}
+/* 🔄 خطوات الموافقة: كل خطوة تطلع من جديد بحركة، ونقاط الخطوات كبيرة (طلبه 2026-12-01: الطالب عباله الشاشة تشلب) */
+.agin{animation:agin .38s ease-out}
+@keyframes agin{from{opacity:0;transform:translateX(-40px) scale(.97)}to{opacity:1;transform:none}}
+.agdots{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px}
+.agdots span{width:34px;height:34px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800;border:2px solid var(--mut);color:var(--mut)}
+.agdots span.done{background:#2e9e5b;border-color:#2e9e5b;color:#fff}
+.agdots span.now{background:#F6C94A;border-color:#F6C94A;color:#111;transform:scale(1.15)}
+.agdots small{width:100%;text-align:center;color:var(--mut);font-weight:700}
