@@ -64,7 +64,7 @@ export type InkItem = InkShape & { id: number; kind: InkKind; text: string; skip
  *  sym: ✓ أو ✗ بخط الأستاذ، word: مدحه بخطه، hand: ملاحظته بخطه (إذا كاتبها بـ «✍️ خط إيدي») */
 /** rot وsc: ميلان (درجات) وحجم خط الإيد، يتغيرون شوية بكل علامة حتى ما تبين نسخة وحدة (طلب الأستاذ 2026-11-22) */
 /** big: ✓ وحدة كبيرة على السؤال الصح كله. q / i: السؤال ورقم خطوته (i = -1 للسؤال كله)، حتى الأستاذ يدوس عليها ويصلحها */
-export type PaperMark = { x: number; y: number; kind: "ok" | "half" | "bad" | "score" | "good" | "miss"; text: string; big?: boolean; box?: { y0: number; y1: number }; col?: string; q?: number; i?: number; note?: string; sym?: InkShape; word?: InkShape; hand?: InkShape; rot?: number; sc?: number; fixed?: string; added?: number };
+export type PaperMark = { x: number; y: number; kind: "ok" | "half" | "bad" | "score" | "good" | "miss"; text: string; big?: boolean; box?: { y0: number; y1: number }; col?: string; q?: number; i?: number; note?: string; sym?: InkShape; word?: InkShape; hand?: InkShape; rot?: number; sc?: number; fixed?: string; added?: number; thin?: boolean };
 export type QgLog = { at: string; kind: "sent" | "unsure" | "failed" | "trial" | "cap" | "obj" | "wait"; item?: number; name?: string; exam?: string; total?: number; usd?: number; note?: string };
 
 const SET = "qg_settings", ON = "qg_on", LOG = "qg_log", TRIAL = "qg_trial", BATCHES = "qg_batches", NOW = "qg_now", MK_Q = "qg_mk_q";
@@ -777,12 +777,16 @@ export function marksByPage(qs: QgQuestion[], pages: string[], only?: number, ex
     // مصححة، والناقص ينكتب فوگ السؤال (جوة الحل الطالب ما يقراه): خطوة وحدة ناقصة ملاحظتها، وأكثر «الحل ناقص»
     const lacking = q.steps.filter((s) => !full(s));
     const onlyMissing = !allRight && hasW && lacking.length > 0 && lacking.every(notWritten) && q.steps.some((s) => s.points > 0 && full(s));
-    const praiseAt = allRight || onlyMissing ? mid ?? q.at : undefined;
+    // ✗ كبيرة على السؤال كله (طلبه 2026-12-01): كتب حل بس كل خطواته غلط (ولا درجة)
+    const allWrong = !allRight && q.steps.some((s) => s.points > 0) && q.steps.every((s) => s.points <= 0 || s.awarded <= 0) && q.steps.some((s) => !notWritten(s));
+    const praiseAt = allRight || onlyMissing || allWrong ? mid ?? q.at : undefined;
     let drawn = 0;
     const unplaced: QgStep[] = [];
     const many = q.steps.filter((s) => !full(s) && notWritten(s)).length >= 2;
     for (const [i, s] of q.steps.entries()) {
-      if (full(s)) continue;
+      if (allWrong) break; // ✗ كبيرة وحدة على السؤال كله، مو ✗ على كل خطوة
+      // ✓ رفيعة جنب كل بلوك صح بالسؤال اللي مو كله صح (طلبه 2026-12-01: يبين إن الجزء الصح انحسب، وما تشوش الطالب)
+      if (full(s)) { if (!allRight && !onlyMissing && !allWrong && s.points > 0 && s.at) add(s.at, { kind: "ok", text: "", q: q.n, i, thin: true }); continue; }
       if (many && notWritten(s)) continue;
       if (hasW && notWritten(s)) { if (s.note) unplaced.push(s); continue; }
       const hand = handOf(s.hw);
@@ -791,13 +795,20 @@ export function marksByPage(qs: QgQuestion[], pages: string[], only?: number, ex
     }
     // ماكو مدح ولا ذم على الورقة (طلبه 2026-11-23: المقولة توصله لحالها مع الدرجة): ✓ كبيرة بس
     // ✓ الكبيرة على عرض الصفحة كلها، من الزاوية اليسرى جوة للزاوية اليمنى فوك، على طول شغل السؤال بهاي الصفحة (طلبه 2026-11-24)
-    if (allRight || onlyMissing) {
+    if (allRight || onlyMissing || allWrong) {
       const ys = placed.filter((s) => s.at!.p === praiseAt?.p).map((s) => s.at!.y);
       let y0 = ys.length ? Math.max(0, Math.min(...ys) - 70) : 50, y1 = ys.length ? Math.min(1000, Math.max(...ys) + 30) : 950;
       if (y1 - y0 < 300) { const c = (y0 + y1) / 2; y0 = Math.max(0, c - 150); y1 = Math.min(1000, y0 + 300); y0 = Math.max(0, y1 - 300); }
       // الناقص فوگ الصح الكبيرة: نزلها شوية حتى يبقى مكان للكتابة فوگها
       if (onlyMissing && y0 < 90) { y0 = 90; y1 = Math.max(y1, y0 + 200); }
-      add(praiseAt, { kind: "ok", text: "", big: true, box: { y0: Math.round(y0), y1: Math.round(y1) }, q: q.n, i: -1 });
+      if (allWrong && y0 < 90 && q.steps.some((s) => s.note)) { y0 = 90; y1 = Math.max(y1, y0 + 200); }
+      add(praiseAt, { kind: allWrong ? "bad" : "ok", text: "", big: true, box: { y0: Math.round(y0), y1: Math.round(y1) }, q: q.n, i: -1 });
+      // ✗ الكبيرة: ملاحظة وحدة فوگ السؤال (أول خطوة غلط إلها ملاحظة)
+      if (allWrong) {
+        const first = q.steps.find((s) => s.note && !notWritten(s)) ?? q.steps.find((s) => s.note);
+        if (first && praiseAt) { const hand = handOf(first.hw); add({ p: praiseAt.p, x: 500, y: Math.max(40, Math.round(y0) - 45) }, { kind: "miss", big: true, text: "", q: q.n, i: q.steps.indexOf(first), note: shortNote(first.note), ...(hand ? { hand } : {}) }); }
+        continue;
+      }
       if (onlyMissing && praiseAt) {
         const one = lacking.length === 1 ? lacking[0] : null;
         const hand = one ? handOf(one.hw) : undefined;
@@ -1075,6 +1086,12 @@ async function prepare(jobs: Job[], effort: QgEffort, onFail: (j: Job, e: unknow
       const vid = Number(job.it.version_id);
       if (!mats.has(vid)) mats.set(vid, await material(vid));
       const mat = mats.get(vid)!;
+      // 🔄 الصورة المدورة تتعدل قبل التصحيح (طلبه 2026-12-01)، مرة وحدة للورقة، وكلفتها على تصحيح قصي
+      try {
+        const { turnPhotos } = await import("./photoTurn.ts");
+        const t = await turnPhotos(Number(job.it.id), apiImpl.create as never, MODEL);
+        if (t.tokens.in || t.tokens.out) await addSpend("qusay", usdOf({ in: t.tokens.in, cw: 0, cr: 0, out: t.tokens.out, m: MODEL }, false));
+      } catch (e) { console.error("photo turn", job.it.id, e); }
       const { req, unanswered, pages } = await buildRequest(job.it, mat, effort, marks, style);
       out.push({ job, req, mat, unanswered, answerOnly: answerOnlyOf(await one("bank_exams", { id: job.it.exam_id })) > 0, pages, marks });
     } catch (e) { await onFail(job, e); }

@@ -21,11 +21,12 @@ export const INK_COLORS: { c: string; t: string }[] = [
 /** سمك الخط على ورقة الطالب (بكسل)، لكل اختيار */
 export const INK_WIDTH: Record<1 | 2 | 3, number> = { 1: 1.7, 2: 2.6, 3: 3.8 };
 /** sym ✓/✗، word المدح، hand الملاحظة: بخط إيد الأستاذ إذا كاتبها بـ «✍️ خط إيدي» */
-export type PaperMark = { x: number; y: number; kind: "ok" | "half" | "bad" | "score" | "good" | "miss"; text: string; big?: boolean; box?: { y0: number; y1: number }; col?: string; q?: number; i?: number; note?: string; sym?: InkShape; word?: InkShape; hand?: InkShape; rot?: number; sc?: number; fixed?: string; added?: number };
+export type PaperMark = { x: number; y: number; kind: "ok" | "half" | "bad" | "score" | "good" | "miss"; text: string; big?: boolean; box?: { y0: number; y1: number }; col?: string; q?: number; i?: number; note?: string; sym?: InkShape; word?: InkShape; hand?: InkShape; rot?: number; sc?: number; fixed?: string; added?: number; thin?: boolean };
 export type MarkedPageT = { ref: string; marks: PaperMark[] };
 export type AiQ = { n: number; score: number; max: number; note: string; photos: string[]; steps: AiStep[]; by?: "qusay"; marked?: MarkedPageT[] };
 
-const Tick = () => <svg viewBox="0 0 44 32" width="34" height="25" aria-hidden><path d="M3 17 Q9 21 15 29 Q24 11 41 3" fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+// thin: ✓ البلوك الصح بسؤال مو كله صح، رفيعة وأصغر حتى ما تشوش الطالب (طلبه 2026-12-01)
+const Tick = ({ thin }: { thin?: boolean }) => <svg viewBox="0 0 44 32" width={thin ? 24 : 34} height={thin ? 18 : 25} aria-hidden><path d="M3 17 Q9 21 15 29 Q24 11 41 3" fill="none" stroke="currentColor" strokeWidth={thin ? 2.2 : 4.5} strokeLinecap="round" strokeLinejoin="round" /></svg>;
 const Cross = () => <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden><path d="M5 5 Q16 15 27 28 M27 4 Q15 16 5 27" fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" /></svg>;
 /** حجم خط الإيد على الورقة: سطر الكتابة بصفحة «✍️ خط إيدي» (120) يصير 30 بكسل، فكل شي بحجمه مثل ما كتبه */
 export const INK_PX = 0.25;
@@ -68,7 +69,10 @@ export function MarkedPage({ src, marks, onTap, picked }: { src: string; marks: 
         // ✓ الكبيرة: على عرض الصفحة كلها، من الزاوية اليسرى جوة للزاوية اليمنى فوك
         <div key={i} className={"mkfull" + (onTap ? " mktap" : "") + (picked === i ? " mkpicked" : "")} style={{ top: `${m.box.y0 / 10}%`, height: `${(m.box.y1 - m.box.y0) / 10}%`, ...(m.col ? { color: m.col } : {}) }}
           onClick={onTap ? () => onTap(m, i) : undefined}>
-          {m.sym ? <InkSvg sh={m.sym} fill /> : <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden><path d="M3 62 Q14 74 26 96 Q55 40 97 4" fill="none" stroke="currentColor" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" /></svg>}
+          {m.sym ? <InkSvg sh={m.sym} fill /> : <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>{m.kind === "bad"
+            // ✗ كبيرة على السؤال الغلط كله (طلبه 2026-12-01)
+            ? <path d="M8 6 L92 94 M92 6 L8 94" fill="none" stroke="currentColor" strokeWidth="6" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+            : <path d="M3 62 Q14 74 26 96 Q55 40 97 4" fill="none" stroke="currentColor" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}</svg>}
         </div>
       ) : m.big && m.kind === "miss" ? (
         // «الحل ناقص» كبيرة وحدة بخطه (لو بالرقعة إذا ما كاتبها) بدل «ما كتبتها» على كل خطوة
@@ -82,7 +86,7 @@ export function MarkedPage({ src, marks, onTap, picked }: { src: string; marks: 
           {m.kind === "score" ? <span className="mkscore">{m.text}</span> : (
             // خط إيده يميل ويكبر ويصغر شوية بكل علامة، حتى ما تبين نسخة وحدة
             <span className="mkjit" style={m.rot || m.sc ? { transform: `rotate(${m.rot ?? 0}deg) scale(${m.sc ?? 1})` } : undefined}>
-              {m.sym ? <InkSvg sh={m.sym} cap={m.big ? 20 : 9} /> : m.kind === "good" ? null : m.kind === "bad" ? <Cross /> : m.kind === "miss" ? <b className="mkask">؟</b> : m.big ? <span className="mkbig"><Tick /></span> : <Tick />}
+              {m.sym ? <InkSvg sh={m.sym} cap={m.big ? 20 : m.thin ? 6 : 9} width={m.thin ? 1.4 : undefined} /> : m.kind === "good" ? null : m.kind === "bad" ? <Cross /> : m.kind === "miss" ? <b className="mkask">؟</b> : m.big ? <span className="mkbig"><Tick /></span> : m.thin ? <Tick thin /> : <Tick />}
               {m.word ? <InkSvg sh={m.word} cap={30} /> : m.text && <b className={m.kind === "good" ? "mkgood" : "mkhalf"}>{m.text}</b>}
             </span>
           )}

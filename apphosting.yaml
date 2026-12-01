@@ -47,6 +47,11 @@ env:
   - variable: AI_HOLD_UNSURE
     value: "1"
     availability: [RUNTIME]
+  # 🔬 المقارنة السرية طافية (قرار صاحب البوت 2026-12-01: «أوقف تصحيح مؤمل تماماً، لا تخليه يراجع وراي»): محرك مؤمل ما يصحح
+  # أوراق التجربة بالسر للمقارنة. تصحيح مؤمل الحقيقي لمواضيعه يبقى مثل ما هو
+  - variable: AI_COMPARE
+    value: "0"
+    availability: [RUNTIME]
   - variable: ADMIN
     value: "7223248656"
     availability: [RUNTIME]

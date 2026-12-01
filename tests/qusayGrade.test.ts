@@ -399,12 +399,15 @@ test("🖍 جرب العلامات: يعيد تصحيح ورقة طالب الت
   assert.equal(d.paper.demo.total, 30);
   assert.equal(d.paper.demoWaiting, false);
   const m1 = d.paper.qs[0].marked;
-  assert.deepEqual(m1[0].marks.map((m: any) => [m.kind, m.text]), [["bad", ""]], "✗ على الناقص بس، والصح بلا ✓، وبدون أرقام على الورقة");
-  assert.equal(m1[0].marks[0].note, "غلط بالإشارة");
-  assert.equal(d.paper.qs[1].marked[0].marks.length, 0, "صورة السؤال تطلع بدون رسم");
+  // الخطوة الصح: ✓ رفيعة بس (2026-12-01)، والناقص ✗ ويا ملاحظته، وبدون أرقام
+  const m1b = m1[0].marks.filter((m: any) => !m.thin);
+  assert.deepEqual(m1b.map((m: any) => [m.kind, m.text]), [["bad", ""]], "✗ على الناقص، وبدون أرقام على الورقة");
+  assert.ok(m1[0].marks.some((m: any) => m.thin && m.kind === "ok"), "✓ رفيعة على الخطوة الصح");
+  assert.equal(m1b[0].note, "غلط بالإشارة");
+  assert.equal(d.paper.qs[1].marked[0].marks.filter((m: any) => !m.thin).length, 0, "صورة السؤال تطلع بدون رسم");
   // طالب التجربة يشوف ورقته مرسومة
   const p: any = await myPaper(-3, id);
-  assert.ok(p.ai[0].marked[0].marks.length === 1);
+  assert.ok(p.ai[0].marked[0].marks.filter((m: any) => !m.thin).length === 1);
   assert.match((await Q.qgLog()).at(-1)!.note!, /2 من 3 خطوة/);
   // صاحب البوت يفتح ورقة طالب التجربة مثل ما تطلعله (👁 عرض بس) ويشوف صورها
   const { viewToken } = await import("../lib/webAuth.ts");
@@ -412,7 +415,7 @@ test("🖍 جرب العلامات: يعيد تصحيح ورقة طالب الت
   const { roomFile } = await import("../lib/examRoom.ts");
   const v: any = await myExamAction({ token: viewToken(-3), action: "paper", item: id });
   assert.equal(v.viewOnly, true);
-  assert.equal(v.paper.ai[0].marked[0].marks.length, 1);
+  assert.equal(v.paper.ai[0].marked[0].marks.filter((m: any) => !m.thin).length, 1);
   const f = await roomFile(viewToken(-3), id, v.paper.ai[0].marked[0].ref);
   assert.ok(f.body.length > 0);
   await assert.rejects(myExamAction({ token: viewToken(-3), action: "submitExam", item: id }), /عرض بس/);
@@ -420,15 +423,15 @@ test("🖍 جرب العلامات: يعيد تصحيح ورقة طالب الت
   const old = (await Q.qgResultOf(id))!;
   await kvSet(`qg_res_${id}`, JSON.stringify({ ...old, at: "2026-01-01 00:00", pages: demo.pages, qs: old.qs.map((q) => ({ ...q, reason: "قديم", steps: q.steps.map((st) => ({ ...st, note: "قديم", at: { p: 1, x: 100, y: 100 } })) })) }));
   const d2: any = await qusayAction({ initData: sign(1), action: "paper", id });
-  assert.equal(d2.paper.qs[0].marked[0].marks[0].note, "غلط بالإشارة", "الجديد مو القديم");
+  assert.equal(d2.paper.qs[0].marked[0].marks.find((m: any) => !m.thin).note, "غلط بالإشارة", "الجديد مو القديم");
   assert.equal(d2.paper.total, 30, "طالب التجربة: درجة التصحيح الجديد");
   const p2: any = await myPaper(-3, id);
-  assert.equal(p2.ai[0].marked[0].marks[0].note, "غلط بالإشارة");
+  assert.equal(p2.ai[0].marked[0].marks.find((m: any) => !m.thin).note, "غلط بالإشارة");
   // 🗑 شيل هاي العلامة: تنشال من الورقة عنده وعند الطالب، والدرجة تبقى
-  const key = `1:${d2.paper.qs[0].marked[0].marks[0].i}:bad`;
+  const key = `1:${d2.paper.qs[0].marked[0].marks.find((m: any) => !m.thin).i}:bad`;
   const hd: any = await qusayAction({ initData: sign(1), action: "hideMark", id, key });
-  assert.equal(hd.paper.qs[0].marked[0].marks.length, 0);
-  assert.equal((await myPaper(-3, id) as any).ai[0].marked[0].marks.length, 0);
+  assert.equal(hd.paper.qs[0].marked[0].marks.filter((m: any) => !m.thin).length, 0);
+  assert.equal((await myPaper(-3, id) as any).ai[0].marked[0].marks.filter((m: any) => !m.thin).length, 0);
   await assert.rejects(qusayAction({ initData: sign(1), action: "hideMark", id, key: "<x>" }), /مو مفهومة/);
   await kvSet(`qg_hide_${id}`, "[]");
   // ✏️ صلّح وعلّمه (طلبه 2026-11-23): الدرجة الصح وليش ← تتصلح الورقة، وتصير قاعدة بالموضوع
@@ -459,7 +462,7 @@ test("🖍 العلامات شغالة: كل ورقة يصححها تنحفظ ب
   assert.deepEqual(res.pages, ["ans/a.jpg", "ans/a.jpg"]);
   assert.equal(res.total, 30);
   const p: any = await myPaper(90, id);
-  assert.equal(p.ai[0].marked[0].marks.length, 1);
+  assert.equal(p.ai[0].marked[0].marks.filter((m: any) => !m.thin).length, 1);
   // طالب حقيقي ما يشوف «🖍 جرب العلامات» (بس لطالب التجربة)، بس هاي من التصحيح نفسه
   await Q.saveQgSettings({ marks: false });
   assert.deepEqual(Q.marksByPage(res.qs, res.pages!, 2).length, 0);
@@ -592,7 +595,8 @@ test("درجات صحيحة بس: النص يروح لصالح الطالب، و
 test("🖍 العلامة ما تطلع برة الصورة", () => {
   const q = { n: 1, max: 10, score: 5, answered: true, sure: true, reason: "", method: 1, steps: [{ text: "أ", points: 5, awarded: 5, note: "", at: { p: 1, x: 1000, y: 0 } }, { text: "ب", points: 5, awarded: 0, note: "غلط", at: { p: 1, x: 0, y: 1000 } }] };
   const [pg] = Q.marksByPage([q], ["a"]);
-  assert.deepEqual(pg.marks.map((m) => [m.kind, m.x, m.y]), [["bad", 70, 940]], "✗ على الغلط بس، والعلامة جوة الصورة");
+  assert.deepEqual(pg.marks.filter((m) => !m.thin).map((m) => [m.kind, m.x, m.y]), [["bad", 70, 940]], "✗ على الغلط، والعلامة جوة الصورة");
+  assert.deepEqual(pg.marks.filter((m) => m.thin).map((m) => [m.kind, m.x, m.y]), [["ok", 930, 60]], "✓ رفيعة على البلوك الصح (طلبه 2026-12-01)، جوة الصورة");
   // السؤال الصح كله: ✓ على كل خطوة و«أحسنت» بآخر خطوة (بيها ✓، فما تنعاد)
   const good = { ...q, score: 10, steps: q.steps.map((st) => ({ ...st, awarded: 5 })) };
   const [g] = Q.marksByPage([good], ["a"]);
@@ -723,8 +727,9 @@ test("✍️ خط إيدي: يرتفع (عام وخاص بموضوع)، وينر
   const tm = Q.marksByPage(two, ["a"], undefined, [], praise)[0].marks;
   assert.deepEqual(tm.map((m) => [m.kind, m.big, m.q]), [["ok", true, 1], ["ok", true, 2]]);
   // علامتين بنفس المكان ما يركبن فوك بعض
-  const same = { ...q, steps: [{ text: "أ", points: 5, awarded: 0, note: "", at: { p: 1, x: 500, y: 500 } }, { text: "ب", points: 5, awarded: 0, note: "", at: { p: 1, x: 510, y: 505 } }] };
-  const sm = Q.marksByPage([{ ...same, score: 0 }], ["a"])[0].marks;
+  // (بيها خطوة صح، حتى ما تصير ✗ كبيرة وحدة على السؤال كله)
+  const same = { ...q, steps: [{ text: "أ", points: 5, awarded: 0, note: "", at: { p: 1, x: 500, y: 500 } }, { text: "ب", points: 5, awarded: 0, note: "", at: { p: 1, x: 510, y: 505 } }, { text: "ج", points: 2, awarded: 2, note: "", at: { p: 1, x: 200, y: 900 } }] };
+  const sm = Q.marksByPage([{ ...same, score: 2 }], ["a"])[0].marks.filter((m) => m.kind === "bad");
   assert.ok(Math.abs(sm[0].x - sm[1].x) >= 55, "تزحزحت");
   assert.deepEqual(Q.marksByPage(two, ["a"], undefined, [], praise), Q.marksByPage(two, ["a"], undefined, [], praise), "ثابت لنفس الورقة");
 });
@@ -808,9 +813,10 @@ test("؟ بخطه: الخطوات اللي ما كتبها الطالب تنرس
     steps: [{ text: "أ", points: 5, awarded: 5, note: "", at: { p: 1, x: 500, y: 500 } }, { text: "الرسم", points: 5, awarded: 0, note: "ما رسمت الدالة" }] };
   const ask = { id: 7, kind: "ask" as const, text: "؟", w: 480, h: 360, s: [[1, 2, 3, 4]] };
   const [pg] = Q.marksByPage([q], ["a"], undefined, [], [ask]);
-  assert.deepEqual(pg.marks.map((x) => [x.kind, x.y]), [["miss", 645]]);
-  assert.equal(pg.marks[0].note, "ما رسمت الدالة");
-  assert.deepEqual(pg.marks[0].sym!.s, ask.s, "«؟» بخطه");
+  const ms = pg.marks.filter((x) => !x.thin);
+  assert.deepEqual(ms.map((x) => [x.kind, x.y]), [["miss", 645]]);
+  assert.equal(ms[0].note, "ما رسمت الدالة");
+  assert.deepEqual(ms[0].sym!.s, ask.s, "«؟» بخطه");
 });
 
 test("📄 ارفع ملف: Word ببلاش والمعادلات تصير x² و 3/x²، PDF يقراه الذكاء حرف بحرف", async () => {
@@ -1036,7 +1042,8 @@ test("🎨 الورقة كلها بلون واحد: اللون اللي كاتب
   ];
   const q = { n: 1, max: 10, score: 0, answered: true, sure: true, reason: "", method: 1, at: { p: 1, x: 500, y: 600 }, steps: [
     { text: "أ", points: 5, awarded: 0, note: "غلط", w: "x=1", at: { p: 1, x: 400, y: 200 } },
-    { text: "ب", points: 3, awarded: 0, note: "ما كتبتها" }, { text: "ج", points: 2, awarded: 0, note: "ما كتبتها" }] };
+    { text: "ب", points: 3, awarded: 0, note: "ما كتبتها" }, { text: "ج", points: 2, awarded: 0, note: "ما كتبتها" },
+    { text: "د", points: 2, awarded: 2, note: "", w: "y=2", at: { p: 1, x: 400, y: 400 } }] };
   const marks = Q.marksByPage([q], ["a"], undefined, [], ink)[0].marks;
   const colors = marks.flatMap((m) => [m.sym?.c, m.hand?.c, m.word?.c]).filter(Boolean);
   assert.ok(colors.length >= 2);
@@ -1129,4 +1136,24 @@ test("✓ طويلة والناقص فوگ (طلبه 2026-12-01): كل اللي 
   // بيها خطوة غلط: مثل قبل (✗ على الغلط)
   const q3 = { ...q, steps: [{ ...q.steps[0], awarded: 6, note: "الإشارة غلط" }, q.steps[1]] };
   assert.ok(Q.marksByPage([q3], ["a"])[0].marks.some((m) => m.kind === "bad"));
+});
+
+test("✗ كبيرة على السؤال الغلط كله، و✓ رفيعة على كل بلوك صح بالسؤال اللي مو كله صح (طلبه 2026-12-01)", () => {
+  const base = { n: 1, max: 10, answered: true, sure: true, reason: "", method: 1, at: { p: 1, x: 500, y: 700 } };
+  const wrong = { ...base, score: 0, steps: [
+    { text: "أ", points: 5, awarded: 0, note: "الإشارة غلط", w: "$x=3$", at: { p: 1, x: 600, y: 300 } },
+    { text: "ب", points: 5, awarded: 0, note: "", w: "$y=1$", at: { p: 1, x: 600, y: 450 } },
+  ] };
+  const [pg] = Q.marksByPage([wrong], ["a"]);
+  const big = pg.marks.find((m) => m.big && m.box)!;
+  assert.equal(big.kind, "bad", "✗ كبيرة");
+  assert.equal(pg.marks.filter((m) => m.kind === "bad").length, 1, "مو ✗ على كل خطوة");
+  assert.equal(pg.marks.find((m) => m.kind === "miss")?.note, "الإشارة غلط", "ملاحظة وحدة فوگ");
+  // ما كتب شي: مو ✗ كبيرة
+  const empty = { ...wrong, steps: wrong.steps.map((s) => ({ ...s, w: "", at: undefined })) };
+  assert.ok(!Q.marksByPage([empty], ["a"])[0]?.marks.some((m) => m.big && m.box));
+  // بلوك صح وبلوك غلط: ✓ رفيعة على الصح، و✗ على الغلط
+  const half = { ...wrong, score: 5, steps: [{ ...wrong.steps[0], awarded: 5, note: "" }, { ...wrong.steps[1], note: "غلط" }] };
+  const hm = Q.marksByPage([half], ["a"])[0].marks;
+  assert.deepEqual(hm.map((m) => [m.kind, !!m.thin, !!m.big]), [["ok", true, false], ["bad", false, false]]);
 });
