@@ -162,10 +162,22 @@ export function phoneErr(v: string) {
 export const liveDigitErr = (v: string) => (AR_DIGIT.test(v) ? "اكتب الرقم بالأرقام الإنجليزية مو العربية" : "");
 export type Errs = Record<string, string>;
 /** ينزل لأول خطأ بالفورمة. يرجع true إذا أكو أخطاء */
+/** أول غلط: الصفحة تنزل للحقل نفسه، تأشره بإطار أحمر يرمش، وتحط المؤشر بيه (طلبه 2026-12-01: «يوديني على الغلط») */
 export function scrollToFirst(e: Errs) {
-  const first = Object.keys(e)[0];
+  const first = Object.keys(e).find((k) => e[k]);
   if (!first) return false;
-  requestAnimationFrame(() => document.getElementById("e_" + first)?.scrollIntoView({ behavior: "smooth", block: "center" }));
+  requestAnimationFrame(() => {
+    const msg = document.getElementById("e_" + first);
+    const field = msg?.previousElementSibling as HTMLElement | null;
+    (field ?? msg)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (field) {
+      field.classList.remove("errflash");
+      void field.offsetWidth;
+      field.classList.add("errflash");
+      const input = field.matches("input,select,textarea") ? field : field.querySelector("input,select,textarea");
+      setTimeout(() => (input as HTMLElement | null)?.focus({ preventScroll: true }), 400);
+    }
+  });
   return true;
 }
 

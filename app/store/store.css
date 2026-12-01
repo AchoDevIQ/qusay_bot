@@ -612,3 +612,6 @@ tr.mxnow .mxkind.mxexam{color:#F9C445!important;border-color:#F9C445!important;b
 .agdots span.done{background:#2e9e5b;border-color:#2e9e5b;color:#fff}
 .agdots span.now{background:#F6C94A;border-color:#F6C94A;color:#111;transform:scale(1.15)}
 .agdots small{width:100%;text-align:center;color:var(--mut);font-weight:700}
+/* الغلط: الحقل يتأشر بإطار أحمر يرمش (طلبه 2026-12-01) */
+.errflash{outline:3px solid #e5484d;outline-offset:2px;border-radius:10px;animation:errflash .9s ease-in-out 2}
+@keyframes errflash{50%{outline-color:transparent}}

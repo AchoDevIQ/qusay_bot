@@ -78,11 +78,14 @@ function Store({ D }: { D: Data }) {
     if (page === 1) return afterShop();
     const e: Errs = {};
     const n = cleanName(name);
-    if (!nameOk(n)) e.name = AR_NAME_ERR;
-    if (!curr) e.curr = "اختر المنهج";
-    if (!gov) e.gov = "اختر المحافظة";
-    if (gov === "بغداد" && !side) e.side = "اختر الرصافة أو الكرخ";
-    if (area.trim().length < 2) e.area = "اكتب اسم المنطقة";
+    // المسجل: اسمه ومنهجه وعنوانه مقفولة ومحفوظة، فما تنفحص (طلبه 2026-12-01: غلط بحقل مقفول ما يگدر يصلحه)
+    if (!locked) {
+      if (!nameOk(n)) e.name = AR_NAME_ERR;
+      if (!curr) e.curr = "اختر المنهج";
+      if (!gov) e.gov = "اختر المحافظة";
+      if (gov === "بغداد" && !side) e.side = "اختر الرصافة أو الكرخ";
+      if (area.trim().length < 2) e.area = "اكتب اسم المنطقة";
+    }
     const p1 = cleanPhone(ph1), p2 = cleanPhone(ph2);
     const a = phoneErr(p1), b = phoneErr(p2);
     if (a) e.ph1 = a;
@@ -236,7 +239,7 @@ function Store({ D }: { D: Data }) {
 
       {!gate && <div className="bar"><div className="in">
         <div className="sum">
-          {sendErr && <small className="exbad">⚠️ {sendErr}</small>}
+          {sendErr && <small className="exbad" id="e_send" ref={(el) => el?.scrollIntoView({ behavior: "smooth", block: "center" })}>⚠️ {sendErr}</small>}
           <small>{page === 1 ? "مجموع المنتجات" : "المبلغ الكلي" + (fee ? " مع التوصيل" : "")}</small>
           <strong>{fmt(page === 1 ? sub : sub + fee)}</strong>
         </div>
