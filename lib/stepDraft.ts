@@ -18,6 +18,7 @@ export const draftOf = async (vid: number): Promise<Draft | null> => { try { ret
 
 const SYS = `You read an Iraqi math teacher's MODEL ANSWER (a PDF he wrote, in Arabic, with math) for one exam version, and write the MARKING STEPS for each question, exactly the way he marks.
 - The teacher splits each question's solution into BLOCKS and writes each block's marks beside it, e.g. "( درجات 6 )" or "(4 درجات)". Each block is ONE step with exactly those points. Never invent steps or marks that are not in the model answer, and never change his marks.
+- ONE MARK LABEL = ONE BLOCK: a block is ALL the lines inside one shaded band / box that has ONE mark label, even when it holds several results (e.g. "C=2, the foci" and "PF1 = ..." under one "(3 درجات)" label are ONE 3-point step). Never split a block in two and give each part the full mark: the number of steps equals the number of mark labels of that question.
 - The steps of a question must add up to the question's maximum mark (given). If his blocks do not add up, still copy his blocks and marks as they are.
 - "text": the block's content in the teacher's own words and math, in order: Arabic words kept, every math expression as LaTeX between $ signs, one line per equation joined with " ; ". Keep it complete but short (the key equations and results of the block).
 - "parts": for a block worth 4 points or more that contains several separate results, suggest how to split it into smaller parts for partial credit: each part one result from the block, WHOLE-number points, the parts adding up EXACTLY to the block's points. Give more points to the harder/main results. For a small block or one single result, "parts" is [].
@@ -29,6 +30,10 @@ const SCHEMA = { type: "object", properties: { questions: { type: "array", items
 }, required: ["n", "steps"], additionalProperties: false } } }, required: ["questions"], additionalProperties: false } as const;
 
 /** يحلل نموذج واحد من ملف حله النموذجي */
+type Got = { questions?: { n: number; steps: DraftStep[] }[] };
+type Msg = { content: { type: string; text?: string }[]; usage?: { input_tokens?: number; output_tokens?: number; cache_creation_input_tokens?: number | null; cache_read_input_tokens?: number | null }; model?: string };
+const usdIn = (msg: Msg) => { const u = msg.usage ?? {}; return usdOf({ in: u.input_tokens ?? 0, cw: u.cache_creation_input_tokens ?? 0, cr: u.cache_read_input_tokens ?? 0, out: u.output_tokens ?? 0, m: msg.model }, false); };
+const readGot = (msg: Msg): Got => { try { return JSON.parse(msg.content.find((c) => c.type === "text")?.text ?? "{}"); } catch { return {}; } };
 export async function draftVersion(vid: number): Promise<Draft> {
   const v = await one("bank_versions", { id: vid });
   if (!v?.answer_pdf) throw new Error("هذا النموذج ما إله ملف حل نموذجي");
@@ -40,16 +45,35 @@ export async function draftVersion(vid: number): Promise<Draft> {
     model: MODEL, max_tokens: 16000, system: SYS,
     output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
     messages: [{ role: "user", content: [
-      { type: "document", source: { type: "base64", media_type: "application/pdf", data: pdf.toString("base64") } },
+      // الملف بالكاش: إذا رجع يقرا سؤال مرة ثانية، الملف يكلف عُشر سعره
+      { type: "document", source: { type: "base64", media_type: "application/pdf", data: pdf.toString("base64") }, cache_control: { type: "ephemeral" } },
       { type: "text", text: `The questions of this version and their maximum marks:\n${list}\n\nWrite the marking steps of every question.` },
     ] }],
   } as never);
-  const u = msg.usage ?? {};
-  const usd = usdOf({ in: u.input_tokens ?? 0, cw: u.cache_creation_input_tokens ?? 0, cr: u.cache_read_input_tokens ?? 0, out: u.output_tokens ?? 0, m: msg.model }, false);
+  let usd = usdIn(msg);
+  const got = readGot(msg);
+  if (!got.questions) throw new Error("جواب التحليل ما انقرا، جرب مرة ثانية");
+  // سؤال مجموع بلوكاته مو درجته (مثل س7 بالفاينل: بلوك وحد بيه نتيجتين انقسم لاثنين): يرجع يقراه مرة ثانية بس هو
+  const sumOf = (st: DraftStep[]) => st.reduce((t, x) => t + (Math.round(Number(x.points)) || 0), 0);
+  const findQ = (n: unknown) => got.questions!.find((x) => Number(x.n) === Number(n));
+  const bad = qs.filter((q) => { const g = findQ(q.n); return !g || sumOf(g.steps) !== (Number(q.max_mark) || 0); });
+  if (bad.length) {
+    const why = bad.map((q) => `Question ${q.n}: your steps add up to ${sumOf(findQ(q.n)?.steps ?? [])} but its maximum is ${Number(q.max_mark) || 0}.`).join("\n");
+    const again = await qgCreate({
+      model: MODEL, max_tokens: 8000, system: SYS,
+      output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
+      messages: [{ role: "user", content: [
+        { type: "document", source: { type: "base64", media_type: "application/pdf", data: pdf.toString("base64") }, cache_control: { type: "ephemeral" } },
+        { type: "text", text: `The questions of this version and their maximum marks:\n${list}\n\n${why}\nLook again at the mark labels of ${bad.length > 1 ? "these questions" : "this question"} only: count its mark labels, and put ALL the lines under one label into ONE step (one block can hold several results). Write the steps of ${bad.map((q) => `question ${q.n}`).join(", ")} only.` },
+      ] }],
+    } as never);
+    usd += usdIn(again);
+    for (const g of readGot(again).questions ?? []) {
+      const q = bad.find((x) => Number(x.n) === Number(g.n));
+      if (q && sumOf(g.steps) === (Number(q.max_mark) || 0)) got.questions = [...got.questions!.filter((x) => Number(x.n) !== Number(g.n)), g];
+    }
+  }
   await addSpend("qusay", usd);
-  const text = msg.content.find((c: { type: string }) => c.type === "text") as { text?: string } | undefined;
-  let got: { questions?: { n: number; steps: DraftStep[] }[] } = {};
-  try { got = JSON.parse(text?.text ?? "{}"); } catch { throw new Error("جواب التحليل ما انقرا، جرب مرة ثانية"); }
   const out: DraftQ[] = qs.map((q) => {
     const g = got.questions?.find((x) => Number(x.n) === Number(q.n));
     const steps = (g?.steps ?? []).map((s) => {

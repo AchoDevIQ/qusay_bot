@@ -313,11 +313,11 @@ function DraftPanel({ exam, data, busy, call }: { exam: number; data: Data; busy
   return (
     <div className="card expad adtop" style={{ border: "1.5px solid #7aa2ff" }}>
       <div className="exlabel">🧠 تحليل الخطوات من حلك النموذجي</div>
-      <div className="exhint">يقرا ملف حلك النموذجي (البلوكات ودرجاتها)، ويكتب الخطوات بكلامك، والبلوك الكبير يقترح تقسيمه حتى الطالب اللي كتب نصه ياخذ درجته بالضبط. ما يتغير شي إلا من تدوس «✅ امشي على هاي الخطوات». كل نموذج لحاله: تقريباً 15 لـ 30 دينار، مرة وحدة.</div>
+      <div className="exhint">يقرا ملف حلك النموذجي (البلوكات ودرجاتها)، ويكتب الخطوات بكلامك، والبلوك الكبير يقترح تقسيمه حتى الطالب اللي كتب نصه ياخذ درجته بالضبط. ما يتغير شي إلا من تدوس «✅ امشي على هاي الخطوات». كل نموذج لحاله: تقريباً 10 دنانير، مرة وحدة. السؤال اللي مجموع بلوكاته مو درجته يرجع يقراه مرة ثانية وحده.</div>
       {vs?.map((v) => (
         <div key={v.id} className="adtop">
           <div className="exlabel">النموذج {v.model}{v.at ? ` · انحلل ${v.at.slice(0, 16)}${v.iqd !== null ? ` · ${v.iqd} دينار` : ""}` : v.hasPdf ? " · بعده ما انحلل" : " · ما إله ملف حل نموذجي"}</div>
-          {v.hasPdf && <button type="button" className={v.at ? "exbtn" : "btn"} style={{ width: "auto" }} disabled={busy} onClick={() => { if (confirm(`يحلل النموذج ${v.model} بس من ملف حله النموذجي؟ (تقريباً 15 لـ 30 دينار)`)) void call({ action: "draft", exam, version: v.id }); }}>🧠 {v.at ? `حلّل النموذج ${v.model} من جديد` : `حلّل النموذج ${v.model}`}</button>}
+          {v.hasPdf && <button type="button" className={v.at ? "exbtn" : "btn"} style={{ width: "auto" }} disabled={busy} onClick={() => { if (confirm(`يحلل النموذج ${v.model} بس من ملف حله النموذجي؟ (تقريباً 10 دنانير)`)) void call({ action: "draft", exam, version: v.id }); }}>🧠 {v.at ? `حلّل النموذج ${v.model} من جديد` : `حلّل النموذج ${v.model}`}</button>}
           {v.at && v.qs.map((q) => (
             <div key={q.n} className="adtop" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
               <div style={{ gridColumn: "1 / -1" }}><b>س{q.n}</b> (من {q.max}){q.mine && !q.mine.ok && <span className="exbad"> ⚠️ مجموع التحليل {sum(q.mine.steps)} مو {q.max}: ما ينطبق على هذا السؤال</span>}</div>
