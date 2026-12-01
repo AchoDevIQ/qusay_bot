@@ -71,6 +71,7 @@ async function onMessage(m: Row) {
   if (["myid", "id", "رقمي", "ايدي", "آيدي"].includes(idWord)) { await send(chat, `رقم حسابك: <code>${uid}</code>`); return; }
   if (text.startsWith("/start grp_")) return await invitePrompt(chat, uid, text.slice(text.indexOf("grp_") + 4).trim());
   if (text.startsWith("/start lib_")) return await joinOfficeByCode(chat, uid, text.slice(text.indexOf("lib_") + 4).trim(), m.from ?? {});
+  if (text.startsWith("/start cm_")) return await (await import("./centerRent.ts")).joinCenterByCode(chat, uid, text.slice(text.indexOf("cm_") + 3).trim(), m.from ?? {});
   if (text.startsWith("/start vote_")) {
     // رابط التصويت من القناة: يفتح صفحة «🗳 التصويت» على هذا التصويت
     const pid = Number(text.slice(text.indexOf("vote_") + 5).trim()) || 0;

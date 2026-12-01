@@ -1,4 +1,4 @@
-// المراكز: تقرير الحضور بعد كل جلسة للمدير، والتقرير الشهري، وحساب الإيجار ودفعه
+// المراكز: التقرير اليومي (الحاضرين بس، بعد آخر جروب) والشهري لمستلمين التليگرام والواتساب، وحساب الإيجار ودفعه
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
@@ -14,10 +14,11 @@ const calls: { method: string; p: any }[] = [];
 globalThis.fetch = (async (url: string, init: any) => {
   const p = init.body instanceof FormData ? Object.fromEntries([...init.body.entries()].map(([k, v]) => [k, typeof v === "string" ? v : "<file>"])) : JSON.parse(init.body);
   calls.push({ method: String(url).split("/").pop()!, p });
+  if (String(url).includes("graph.facebook.com")) return new Response(JSON.stringify(String(url).endsWith("/media") ? { id: "M1" } : { messages: [{ id: "w1" }] }));
   return new Response(JSON.stringify({ ok: true, result: { message_id: 1 } }));
 }) as typeof fetch;
-const { rentAction, sweepSessions } = await import("../lib/centerRent.ts");
-const { initDb, insert, put, find } = await import("../lib/db.ts");
+const { rentAction, sweepSessions, sweepMonthly, joinCenterByCode } = await import("../lib/centerRent.ts");
+const { initDb, insert, put, find, kvGet } = await import("../lib/db.ts");
 const { todayStr } = await import("../lib/util.ts");
 await initDb();
 const sign = (uid: number) => {
@@ -46,20 +47,66 @@ test("صفحة المراكز لصاحب البوت بس، ويحفظ المدي
   await assert.rejects(r(1, "save", { center, managers: "abc", price: 4000 }), /أرقام بس/);
   const s = await r(1, "save", { center, managers: "500 501", price: 4000 });
   const c = s.centers.find((x: any) => x.id === center);
-  assert.deepEqual([c.managers, c.price, c.students, c.boys, c.girls, c.amount], [[500, 501], 4000, 2, 1, 1, 8000]);
+  assert.deepEqual([c.managers.map((m: any) => m.id), c.price, c.students, c.boys, c.girls, c.amount], [[500, 501], 4000, 2, 1, 1, 8000]);
+  await assert.rejects(r(1, "save", { center, managers: "500 501", wa: "0771", price: 4000 }), /رقم الواتساب 0771 غلط/);
+  const w = await r(1, "save", { center, managers: "500 501", wa: "07701234567 ٠٧٨١٢٣٤٥٦٧٨", price: 4000 });
+  assert.deepEqual(w.centers.find((x: any) => x.id === center).wa, ["07701234567", "07812345678"]);
 });
 
-test("بعد ما تخلص الجلسة: تقرير الحضور يوصل للمدراء وصاحب البوت، ومرة وحدة بس", async () => {
+test("اليومي: بعد آخر جروب يوصل مرة وحدة، بي الحاضرين بس، والواتساب ينتظر الربط، وصاحب البوت يوصله إشعار", async () => {
   calls.length = 0;
   assert.equal(await sweepSessions(), 1);
-  const to = calls.filter((c) => c.method === "sendMessage").map((c) => c.p.chat_id).sort();
-  assert.deepEqual(to, [1, 500, 501]);
-  const text = calls[0].p.text;
-  assert.match(text, /حضر <b>2<\/b> من 3 \(بنين 1 · بنات 1\)/);
-  assert.match(text, /غاب 1: حسين/);
+  const docs = calls.filter((c) => c.method === "sendDocument");
+  assert.deepEqual(docs.map((d) => Number(d.p.chat_id)).sort(), [1, 500, 501]);
+  assert.match(docs.find((d) => d.p.chat_id === "500")!.p.caption, /تقرير الحضور اليومي[\s\S]*حضر <b>2<\/b> \(بنين 1 · بنات 1\)/);
+  const html = fs.readdirSync(tmp).filter((f) => f.startsWith("daily_") && f.endsWith(".html")).map((f) => fs.readFileSync(path.join(tmp, f), "utf8")).join("");
+  assert.match(html, /علي/);
+  assert.doesNotMatch(html, /حسين/); // الغايب ما يطلع
+  const note = docs.find((d) => d.p.chat_id === "1")!.p.caption;
+  assert.match(note, /✅ <b>تقرير الحضور اليومي وصل للمعهد<\/b>[\s\S]*وصل لـ 2 تليگرام[\s\S]*ما وصل: واتساب 07701234567 \(الواتساب مو مربوط\)/);
   calls.length = 0;
   assert.equal(await sweepSessions(), 0);
   assert.equal(calls.length, 0);
+});
+
+test("الواتساب: من ينربط، التقرير يوصل بالقالب والملف، والرابط يضيف موظف التليگرام", async () => {
+  await assert.rejects(r(1, "waSave", { phoneId: "abc" }), /أرقام بس/);
+  const s1 = await r(1, "waSave", { phoneId: "123456789", token: "EAAB" + "x".repeat(40), template: "center_report" });
+  assert.equal(s1.wa.ready, true);
+  assert.equal(s1.wa.token, undefined);
+  calls.length = 0;
+  const { deliver } = await import("../lib/centerRent.ts");
+  const f = path.join(tmp, "x.pdf"); fs.writeFileSync(f, "pdf");
+  const d = await deliver(center, { path: f, name: "x.pdf", type: "application/pdf" }, "تجربة", { kind: "تقرير الحضور اليومي", date: today, count: 2 });
+  assert.deepEqual([d.tg, d.wa, d.bad.length], [2, 2, 0]);
+  const msgs = calls.filter((c) => c.method === "messages").map((c) => c.p);
+  assert.deepEqual(msgs.map((m) => m.to).sort(), ["9647701234567", "9647812345678"]);
+  assert.equal(msgs[0].template.name, "center_report");
+  assert.equal(msgs[0].template.components[0].parameters[0].document.id, "M1");
+  assert.deepEqual(msgs[0].template.components[1].parameters.map((x: any) => x.text), ["تقرير الحضور اليومي", "معهد زيونة (زيونة)", today, "2"]);
+  // رابط الربط بالتليگرام
+  const l = await r(1, "link", { center });
+  const code = l.link.split("cm_")[1];
+  calls.length = 0;
+  await joinCenterByCode(700, 700, code, { first_name: "أحمد" });
+  const c = (await r(1, "list")).centers.find((x: any) => x.id === center);
+  assert.deepEqual(c.managers.find((m: any) => m.id === 700), { id: 700, name: "أحمد" });
+  assert.equal(await kvGet("cminv_" + code), "");
+  await joinCenterByCode(701, 701, code, {});
+  assert.match(calls.at(-1)!.p.text, /غير صالح/);
+  await r(1, "save", { center, managers: "500 501", wa: "", price: 4000 });
+});
+
+test("الشهري يوصل وحده يوم 1 الساعة 9 عن الشهر اللي فات، مرة وحدة", async () => {
+  const next = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 1)).toISOString().slice(0, 10);
+  calls.length = 0;
+  assert.equal(await sweepMonthly(`${next} 08:59`), 0);
+  assert.equal(await sweepMonthly(`${next.slice(0, 8)}15 10:00`), 0);
+  assert.equal(await sweepMonthly(`${next} 09:00`), 1);
+  const docs = calls.filter((c) => c.method === "sendDocument");
+  assert.deepEqual(docs.map((d) => Number(d.p.chat_id)).sort(), [1, 500, 501]);
+  assert.match(docs.find((d) => d.p.chat_id === "500")!.p.caption, /التقرير الشهري[\s\S]*2 طالب/);
+  assert.equal(await sweepMonthly(`${next} 09:30`), 0);
 });
 
 test("الشهر: التقرير يوصل إلك وللمدير، والدفع ينسجل ويوصله خبر بالمبلغ والوقت", async () => {
