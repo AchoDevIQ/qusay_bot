@@ -11,7 +11,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { find, kvGet, kvSet, one, put, remove, tx, update, type Row } from "./db.ts";
 import { agreeNote } from "./aiGrade.ts";
 import { AI_GRADER, QUSAY_GRADER } from "./data.ts";
-import { aiSettings, isImage, readRef, rubricFull, type Rubric } from "./aiGrade.ts";
+import { aiOn, aiSettings, isImage, readRef, rubricFull, type Rubric } from "./aiGrade.ts";
 import { MODEL, hasKey } from "./booklets.ts";
 import { addSpend } from "./aiSpend.ts";
 import { answerOnlyOf, SKIP } from "./answerOnly.ts";
@@ -35,7 +35,7 @@ export const QG_MODELS: Record<QgModel, { id: string; p: { in: number; cw: numbe
  *  cap: أكثر شي يصرف باليوم بالدولار. carry: الزايد عن الحد يتأجل لباچر وما يروح للمصححين (الأصل).
  *  unsure: الورقة اللي يشك بيها: «send» يصححها ويبعث درجتها ويكتب السبب بالسجل (الأصل، طلب الأستاذ 2026-11-21)، «graders» ترجع للمصححين */
 /** obj: الاعتراض على أوراقه، «qusay» يراجعه هو أول، «person» يروح لـ objTo (مساعد عنده صلاحية الاعتراضات، 0 = صاحب البوت) */
-export type QgSettings = { live: number[]; model: QgModel; effort: QgEffort; batch: boolean; cap: number; carry: boolean; unsure: "send" | "graders"; marks: boolean; style: string; obj: "qusay" | "person"; objTo: number; wait: boolean; recheck: boolean; detail: "short" | "full" };
+export type QgSettings = { live: number[]; model: QgModel; effort: QgEffort; batch: boolean; cap: number; carry: boolean; unsure: "send" | "graders"; marks: boolean; style: string; obj: "qusay" | "person"; objTo: number; wait: boolean; recheck: boolean; detail: "short" | "full"; all: boolean };
 /** مكان على صور جواب الطالب: p رقم الصورة (من 1)، x من اليسار و y من فوك، من 0 لـ 1000 من عرضها وطولها */
 export type QgPt = { p: number; x: number; y: number };
 /** at: وين مكتوبة الخطوة على ورقة الطالب، حتى تنرسم عليها ✓ أو ✗ حمرة مثل قلم المدرس (بس إذا «🖍 العلامات» شغالة) */
@@ -95,7 +95,7 @@ export async function qgSettings(): Promise<QgSettings> {
   const cap = Number(s.cap);
   // الإعدادات القديمة (قبل v 2) كانت «هسه» بالأصل: تصير بالدفعة، طلب الأستاذ 2026-11-21
   const v2 = Number(s.v) >= 2;
-  return { live: Array.isArray(s.live) ? s.live.map(Number).filter(Number.isInteger) : [], model: s.model === "sonnet" || s.model === "opus" ? s.model : "haiku", effort: s.effort === "low" ? "low" : "medium", batch: v2 ? !!s.batch : true, cap: cap > 0 ? Math.min(cap, 100) : DEFAULT_CAP, carry: v2 && s.carry !== undefined ? !!s.carry : true, unsure: s.unsure === "graders" ? "graders" : "send", marks: s.marks === true, style: typeof s.style === "string" ? s.style.slice(0, STYLE_MAX) : "", obj: s.obj === "qusay" ? "qusay" : "person", objTo: Number(s.objTo) > 0 ? Number(s.objTo) : 0, wait: s.wait !== false, recheck: s.recheck === true, detail: s.detail === "full" ? "full" : "short" };
+  return { live: Array.isArray(s.live) ? s.live.map(Number).filter(Number.isInteger) : [], model: s.model === "sonnet" || s.model === "opus" ? s.model : "haiku", effort: s.effort === "low" ? "low" : "medium", batch: v2 ? !!s.batch : true, cap: cap > 0 ? Math.min(cap, 100) : DEFAULT_CAP, carry: v2 && s.carry !== undefined ? !!s.carry : true, unsure: s.unsure === "graders" ? "graders" : "send", marks: s.marks === true, style: typeof s.style === "string" ? s.style.slice(0, STYLE_MAX) : "", obj: s.obj === "qusay" ? "qusay" : "person", objTo: Number(s.objTo) > 0 ? Number(s.objTo) : 0, wait: s.wait !== false, recheck: s.recheck === true, detail: s.detail === "full" ? "full" : "short", all: s.all === true };
 }
 export async function saveQgSettings(p: Partial<QgSettings>) {
   const s = { ...await qgSettings(), ...p, v: 2 };
@@ -1040,12 +1040,15 @@ async function overCap(s: QgSettings) {
 async function liveTaker() {
   const s = await qgSettings();
   // وصل الحد: إذا «الزايد لباچر» الأوراق تبقى محجوبة عن المصححين وتنتظره، وإلا ترجعلهم
-  const active = keyReady() && await qgOn() && s.live.length > 0 && (s.carry || !(await spentWithPending() >= s.cap));
+  // all: كل المواضيع، حتى الجديدة (طلبه 2026-12-01: «كل المواضيع قصي ياخذها، ولا واحد للمصححين»)
+  const active = keyReady() && await qgOn() && (s.all || s.live.length > 0) && (s.carry || !(await spentWithPending() >= s.cap));
   const mu = await aiSettings();
-  const live = new Set(s.live), muExams = new Set(mu.exams), muStudents = new Set(mu.students);
+  // مواضيع مؤمل وطلابه تبقى إله بس إذا نظام التصحيح AI شغال. طافي: تصحيح قصي ياخذها
+  const muOn = await aiOn();
+  const live = new Set(s.live), muExams = new Set(muOn ? mu.exams : []), muStudents = new Set(muOn ? mu.students : []);
   const ready = new Map<number, boolean>();
   return async (it: Row) => {
-    if (!active || it.status !== "done" || it.graded_at || it.grader_id || !it.version_id || !live.has(it.exam_id)) return false;
+    if (!active || it.status !== "done" || it.graded_at || it.grader_id || !it.version_id || !(s.all || live.has(it.exam_id))) return false;
     if (muExams.has(it.exam_id) || muStudents.has(it.user_id)) return false;
     if (await tries(it.id) >= MAX_TRIES || await qgResultOf(it.id)) return false;
     if (!ready.has(it.version_id)) ready.set(it.version_id, !await versionWhyNot(it.version_id));

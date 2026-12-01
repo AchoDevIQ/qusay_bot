@@ -2,7 +2,7 @@
 // مصحح ويقارن، يختار المواضيع اللي يصححها صدگ، ويشوف شگد صرف. ما بيها شي من صفحة نظام التصحيح AI مال مؤمل
 import { find, one, type Row } from "./db.ts";
 import { can } from "./data.ts";
-import { aiSettings } from "./aiGrade.ts";
+import { aiOn, aiSettings } from "./aiGrade.ts";
 import { hasKey } from "./booklets.ts";
 import {
   IQD, QG_PERM, STYLE_MAX, clearTrialQueue, examStyle, setExamStyle, forgetTrial, pendingBatches, qgLog, qgOn, qgResultOf, qgRetry, qgSettings, queueTrial,
@@ -20,7 +20,7 @@ const r1 = (x: number) => Math.round(x * 10) / 10;
 
 async function listData(uid: number) {
   const s = await qgSettings();
-  const mu = new Set((await aiSettings()).exams);
+  const mu = new Set(await aiOn() ? (await aiSettings()).exams : []);
   const log = await qgLog();
   const day = stamp().slice(0, 10);
   const exams = (await find("bank_exams")).sort((a, b) => String(a.slug).localeCompare(String(b.slug)) || (a.pos ?? a.ord) - (b.pos ?? b.ord));
@@ -45,7 +45,7 @@ async function listData(uid: number) {
     const gaps = both.map((r) => Math.abs(r.total - Number(r.human)));
     const tried = (id: number) => results.has(id);
     return { slug: e.slug, row: {
-      id: e.id, title: e.title, why, live: s.live.includes(e.id), mu: mu.has(e.id),
+      id: e.id, title: e.title, why, live: s.all || s.live.includes(e.id), mu: mu.has(e.id),
       human: pickCandidates(items, tried, queued, e.id).length, fresh: pickCandidates(items, tried, queued, e.id, true).length, trials: trials.length, waiting: trials.length - both.length,
       gap: gaps.length ? r1(gaps.reduce((t, g) => t + g, 0) / gaps.length) : null,
       close: gaps.length ? Math.round((gaps.filter((g) => g <= 3).length / gaps.length) * 100) : null,
@@ -133,10 +133,12 @@ export async function qusayAction(body: Row) {
     need(e, "الموضوع غير موجود");
     const s = await qgSettings();
     if (body.on) {
-      need(!(await aiSettings()).exams.includes(exam), "هذا الموضوع يصححه نظام التصحيح AI مال مؤمل. شيله من صفحته أول");
+      need(!(await aiOn()) || !(await aiSettings()).exams.includes(exam), "هذا الموضوع يصححه نظام التصحيح AI مال مؤمل. شيله من صفحته أول");
       for (const v of await find("bank_versions", { exam_id: exam })) { const w = await versionWhyNot(v.id); need(!w, `نموذج ${v.model}: ${w}`); }
     }
-    await saveQgSettings({ live: body.on ? [...new Set([...s.live, exam])] : s.live.filter((x) => x !== exam) });
+    // «كل المواضيع» شغالة وشال موضوع وحد: يصير كل المواضيع إلا هذا
+    const cur = s.all ? (await find("bank_exams")).map((x) => Number(x.id)) : s.live;
+    if (!(s.all && body.on)) await saveQgSettings({ all: false, live: body.on ? [...new Set([...cur, exam])] : cur.filter((x) => x !== exam) });
     return await out(body.on ? `✅ «تصحيح قصي» يصحح «${e!.title}» صدگ` : `«${e!.title}» رجع للمصححين`);
   }
   if (a === "settings") {
