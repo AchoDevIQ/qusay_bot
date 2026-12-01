@@ -4,13 +4,17 @@
 // 🔗 رابط لكل تصويت ينحط بالقناة، و«⚡ طبّق على المصوتين» يسوي شغل الاختيار (مثل بدء الفصل المبكر) لكل اللي اختاروه
 import { useState } from "react";
 import { AdminHeader, Confirm, StatusBar, useAdminApi } from "../adminPage";
+import VoiceRec from "../VoiceRec";
 
-type Name = { id: number; name: string; where: string; at: string };
+type Name = { id: number; name: string; where: string; at: string; phone?: string };
+type DoLog = { at: string; what: string; label: string; ok: number; fail: { id: number; name: string; why: string }[] };
+type PList = { id: string; name: string; ids: number[]; at: string; from: string; people: { id: number; name: string; phone: string; where: string }[]; log: DoLog[] };
 type Res = { voted: number; targets: number; options: { text: string; count: number; pct: number; names: Name[] }[] };
 type Applied = { at: string; ok: number; fail: { id: number; name: string; why: string }[]; skipped?: { id: number; name: string }[]; running?: boolean };
-type Poll = { id: number; question: string; options: string[]; centers: number[]; gender: string; curr: string; chapters: string[]; buys: string[]; acts: string[]; applied: Applied | null; status: "open" | "closed"; created: string; closed_at: string; shown: boolean | null; target: string; results: Res; link: string };
-type Data = { polls: Poll[]; centers: { id: number; name: string }[]; genders: string[]; currs: string[]; chapters: string[]; buys: { key: string; text: string }[]; acts: { key: string; text: string }[]; notice: string };
-type Call = (b: Record<string, unknown>) => Promise<Data | null>;
+type Poll = { done?: DoLog[][]; id: number; question: string; options: string[]; centers: number[]; gender: string; curr: string; chapters: string[]; buys: string[]; acts: string[]; applied: Applied | null; status: "open" | "closed"; created: string; closed_at: string; shown: boolean | null; target: string; results: Res; link: string };
+type Data = { polls: Poll[]; centers: { id: number; name: string }[]; genders: string[]; currs: string[]; chapters: string[]; buys: { key: string; text: string }[]; acts: { key: string; text: string }[]; notice: string;
+  doWhat: { key: string; text: string }[]; exams: { id: number; title: string; chapter: string }[]; lists: PList[] };
+type Call = (b: Record<string, unknown> | FormData) => Promise<Data | null>;
 
 export default function PollsClient() {
   const { data, error, busy, call } = useAdminApi<Data>("/api/polls", "🗳 التصويت");
@@ -22,7 +26,8 @@ export default function PollsClient() {
         {!data && !error && <div className="empty">جاري التحميل...</div>}
         {data && <NewPoll data={data} busy={busy} call={call} />}
         {data && !data.polls.length && <div className="empty">ماكو تصويتات بعد.</div>}
-        {data?.polls.map((p) => <PollCard key={p.id} p={p} busy={busy} call={call} />)}
+        {data?.polls.map((p) => <PollCard key={p.id} p={p} data={data} busy={busy} call={call} />)}
+        {data && <Lists data={data} busy={busy} call={call} />}
       </div>
       <StatusBar busy={busy} error={data ? error : ""} notice={data?.notice} />
     </>
@@ -134,7 +139,8 @@ function NewPoll({ data, busy, call }: { data: Data; busy: boolean; call: Call }
   );
 }
 
-function PollCard({ p, busy, call }: { p: Poll; busy: boolean; call: Call }) {
+function PollCard({ p, data, busy, call }: { p: Poll; data: Data; busy: boolean; call: Call }) {
+  const [doOpt, setDoOpt] = useState<number | null>(null);
   const [names, setNames] = useState(false);
   const [copied, setCopied] = useState(false);
   const r = p.results;
@@ -149,6 +155,13 @@ function PollCard({ p, busy, call }: { p: Poll; busy: boolean; call: Call }) {
           {p.acts[i] && <div className="exhint">⚡ {ACT_TEXT[p.acts[i]] ?? p.acts[i]}</div>}
           <div className="plbar"><span style={{ width: `${o.pct}%` }} /></div>
           {names && !!o.names.length && <ol className="plnames">{o.names.map((n) => <li key={n.id}>{n.name}{n.where && <small> · {n.where}</small>}</li>)}</ol>}
+          {/* ⚡ سوّي إلهم: أي شغل للي اختاروا هذا (طلبه 2026-12-01: حرية، مو قوالب) */}
+          {!!o.count && <div className="exline adtop">
+            <button type="button" className={doOpt === i ? "btn" : "exbtn"} style={{ width: "auto" }} onClick={() => setDoOpt(doOpt === i ? null : i)}>⚡ سوّي إلهم ({o.count})</button>
+            <button type="button" className="exbtn" style={{ width: "auto" }} onClick={() => exportCsv(`${p.question} - ${o.text}`, o.names.map((n) => ({ name: n.name, phone: n.phone ?? "", where: n.where })))}>📋 صدّر الأسماء</button>
+          </div>}
+          {doOpt === i && <DoBox people={o.names} data={data} busy={busy} call={call} target={{ poll: p.id, opt: i }} from={`${p.question} ← ${o.text}`} onDone={() => setDoOpt(null)} />}
+          <DoneLog log={p.done?.[i] ?? []} />
         </div>
       ))}
       {p.status === "open" && (
@@ -203,6 +216,117 @@ function ApplyBox({ p, busy, call }: { p: Poll; busy: boolean; call: Call }) {
         <button type="button" className="exbtn" disabled={busy} onClick={() => setOpen(false)}>❌ لا، هسه لا</button>
       </div>
       <div className="exhint">يتطبق مرة وحدة بس.</div>
+    </div>
+  );
+}
+
+/** 📋 صدّر الأسماء: ملف CSV يفتح بالإكسل (الاسم، الرقم، المركز) */
+function exportCsv(title: string, rows: { name: string; phone: string; where: string }[]) {
+  const q = (x: string) => `"${String(x).replace(/"/g, '""')}"`;
+  const csv = "﻿" + [["الاسم", "الرقم", "المركز"], ...rows.map((r) => [r.name, r.phone, r.where])].map((l) => l.map(q).join(",")).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  a.download = `${title.replace(/[\\/:*?"<>|]/g, " ").slice(0, 60)}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+function DoneLog({ log }: { log: DoLog[] }) {
+  if (!log.length) return null;
+  return (
+    <div className="exhint adtop">
+      {log.map((l, k) => (
+        <div key={k}>✅ {l.at.slice(0, 16)} · {l.label}: انطبق على <b>{l.ok}</b>{l.fail.length ? <>، وما انطبق على <b>{l.fail.length}</b>: {l.fail.map((f) => `${f.name} (${f.why})`).join("، ")}</> : ""}</div>
+      ))}
+    </div>
+  );
+}
+
+/** ⚡ «سوّي إلهم»: تختار الشغل وتفاصيله، وتشيل علامة أي طالب ما تريده، وتطبق */
+function DoBox({ people, data, busy, call, target, from, onDone }: { people: { id: number; name: string; where?: string }[]; data: Data; busy: boolean; call: Call; target: { poll?: number; opt?: number; list?: string }; from: string; onDone: () => void }) {
+  const [what, setWhat] = useState("");
+  const [skip, setSkip] = useState<number[]>([]);
+  const [exam, setExam] = useState(0);
+  const [ch, setCh] = useState("");
+  const [at, setAt] = useState("");
+  const [place, setPlace] = useState("center");
+  const [reviews, setReviews] = useState("yes");
+  const [center, setCenter] = useState(0);
+  const [text, setText] = useState("");
+  const [voice, setVoice] = useState<Blob | null>(null);
+  const [rec, setRec] = useState(false);
+  const [listName, setListName] = useState("");
+  const [showPeople, setShowPeople] = useState(false);
+  const chs = [...new Set(data.exams.map((e) => e.chapter))];
+  const n = people.length - skip.length;
+  const ready = n > 0 && !rec && (what === "exam" ? !!exam && !!at : what === "center" ? !!center : what === "msg" ? !!text.trim() || !!voice : what === "list" ? !!listName.trim() : !!what);
+  async function go() {
+    const fd = new FormData();
+    for (const [k, v] of Object.entries({ ...target, what, skip: skip.join(","), exam, at, place, reviews, center, text, name: listName })) if (v !== undefined && v !== "") fd.set(k, String(v));
+    if (voice) fd.set("voice", voice, "voice");
+    const r = await call(fd);
+    if (r) onDone();
+  }
+  return (
+    <div className="card expad adtop" style={{ border: "1.5px solid var(--gold, #F6C94A)" }}>
+      <div className="exlabel">⚡ شنو تسوي للي اختاروا «{from.split(" ← ").pop()}»؟</div>
+      <div className="exline adtop" style={{ flexWrap: "wrap" }}>{data.doWhat.map((w) => <button key={w.key} type="button" className={what === w.key ? "btn" : "exbtn"} style={{ width: "auto" }} onClick={() => setWhat(w.key)}>{w.text}</button>)}</div>
+      {what === "exam" && <>
+        <div className="exhint adtop">الامتحان:</div>
+        <div className="exline" style={{ flexWrap: "wrap" }}>{chs.map((c) => <button key={c} type="button" className={ch === c ? "btn" : "exbtn"} style={{ width: "auto" }} onClick={() => setCh(c)}>{c}</button>)}</div>
+        {ch && <select className="tmtext" value={exam} onChange={(e) => setExam(Number(e.target.value))}><option value={0}>اختار الامتحان</option>{data.exams.filter((e) => e.chapter === ch).map((e) => <option key={e.id} value={e.id}>{e.title}</option>)}</select>}
+        <div className="exhint adtop">اليوم والساعة:</div>
+        <input className="tmtext" type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} />
+        <div className="exhint adtop">وين يمتحنون (الحضوري):</div>
+        <div className="exline" style={{ flexWrap: "wrap" }}>{[["center", "🏫 بمركزه"], ["ipad", "📱 بالآيباد بمركزه"], ["online", "💻 إلكتروني من بيته"]].map(([k, t]) => <button key={k} type="button" className={place === k ? "btn" : "exbtn"} style={{ width: "auto" }} onClick={() => setPlace(k)}>{t}</button>)}</div>
+        <div className="exhint">الطالب الإلكتروني يمتحن من بيته دائماً. يوصله إشعار بالموعد، والامتحان يطلع بـ«📝 امتحاناته».</div>
+      </>}
+      {what === "early" && <div className="exline adtop">{[["yes", "ويا المراجعات"], ["no", "بدون المراجعات"]].map(([k, t]) => <button key={k} type="button" className={reviews === k ? "btn" : "exbtn"} style={{ width: "auto" }} onClick={() => setReviews(k)}>{t}</button>)}</div>}
+      {what === "center" && <select className="tmtext adtop" value={center} onChange={(e) => setCenter(Number(e.target.value))}><option value={0}>اختار المركز الجديد</option>{data.centers.filter((c) => c.id > 0).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}
+      {what === "center" && <div className="exhint">يتغير مركزه ويوصله إشعار. مواعيد امتحاناته تبقى مثل ما هي.</div>}
+      {what === "ipad" && <div className="exhint adtop">للحضوري بس، ومركزه ما يصور الأجوبة بالتلفون. اللي ما ينفع يطلع اسمه وليش.</div>}
+      {what === "msg" && <>
+        <textarea className="tmtext adtop" rows={4} value={text} placeholder="اكتب رسالتك" onChange={(e) => setText(e.target.value)} />
+        <VoiceRec value={voice} onChange={setVoice} onRecording={setRec} btn="exbtn" label="🎙 لو سجّل فويس" />
+      </>}
+      {what === "list" && <>
+        <input className="tmtext adtop" value={listName} maxLength={60} placeholder="اسم القائمة (مثلاً: جماعة امتحان الجمعة)" onChange={(e) => setListName(e.target.value)} />
+        {!!data.lists.length && <div className="exline adtop" style={{ flexWrap: "wrap" }}><span className="exhint">لو ضيفهم لقائمة موجودة:</span>{data.lists.map((l) => <button key={l.id} type="button" className="exbtn" style={{ width: "auto" }} onClick={() => setListName(l.name)}>{l.name}</button>)}</div>}
+      </>}
+      <button type="button" className="exbtn adtop" style={{ width: "auto" }} onClick={() => setShowPeople(!showPeople)}>{showPeople ? "▲" : "▼"} 👥 على منو ({n} من {people.length})</button>
+      {showPeople && <div className="adtop">{people.map((pp) => <label key={pp.id} style={{ display: "block", padding: "3px 0" }}><input type="checkbox" checked={!skip.includes(pp.id)} onChange={() => setSkip((x) => (x.includes(pp.id) ? x.filter((y) => y !== pp.id) : [...x, pp.id]))} /> {pp.name}{pp.where && <small> · {pp.where}</small>}</label>)}</div>}
+      <div className="exline adtop">
+        <button type="button" className="btn" style={{ width: "auto" }} disabled={busy || !ready} onClick={() => { if (confirm(`تطبق «${data.doWhat.find((w) => w.key === what)?.text}» على ${n} طالب؟`)) void go(); }}>⚡ طبّق على {n}</button>
+        <button type="button" className="exbtn" style={{ width: "auto" }} onClick={onDone}>إلغاء</button>
+      </div>
+    </div>
+  );
+}
+
+/** 🏷 قوائمك: الطلاب اللي حطيتهم من تصويتات، ترجعلهم وقت ما تريد بنفس «⚡ سوّي إلهم» */
+function Lists({ data, busy, call }: { data: Data; busy: boolean; call: Call }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const [doIt, setDoIt] = useState<string | null>(null);
+  if (!data.lists.length) return null;
+  return (
+    <div className="card expad">
+      <h2>🏷 قوائمك</h2>
+      <div className="exhint">طلاب حطيتهم من تصويتات («⚡ سوّي إلهم» ← «🏷 حطهم بقائمة»). ترجعلهم بأي وقت.</div>
+      {data.lists.map((l) => (
+        <div key={l.id} className="plres">
+          <div className="plrow"><b>{l.name}</b><span>{l.ids.length} طالب</span></div>
+          {l.from && <div className="exhint">من: {l.from}</div>}
+          <div className="exline adtop" style={{ flexWrap: "wrap" }}>
+            <button type="button" className="exbtn" style={{ width: "auto" }} onClick={() => setOpen(open === l.id ? null : l.id)}>👁 الأسماء</button>
+            <button type="button" className={doIt === l.id ? "btn" : "exbtn"} style={{ width: "auto" }} onClick={() => setDoIt(doIt === l.id ? null : l.id)}>⚡ سوّي إلهم</button>
+            <button type="button" className="exbtn" style={{ width: "auto" }} onClick={() => exportCsv(l.name, l.people)}>📋 صدّر</button>
+            <Confirm label="🗑 احذف القائمة" disabled={busy} onYes={() => void call({ action: "listDel", list: l.id })} />
+          </div>
+          {open === l.id && <ol className="plnames">{l.people.map((pp) => <li key={pp.id}>{pp.name}{pp.where && <small> · {pp.where}</small>}</li>)}</ol>}
+          {doIt === l.id && <DoBox people={l.people} data={data} busy={busy} call={call} target={{ list: l.id }} from={`قائمة ${l.name}`} onDone={() => setDoIt(null)} />}
+          <DoneLog log={l.log} />
+        </div>
+      ))}
     </div>
   );
 }

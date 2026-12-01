@@ -125,7 +125,7 @@ export async function resultsOf(p: Poll) {
       names: votes.filter((v) => v.choice === i).map((v) => {
         const s = studs.get(v.user_id);
         const c = s ? names.get(s.center_id ?? NO_CENTER) ?? "" : "";
-        return { id: v.user_id as number, name: String(s?.name ?? `طالب ${v.user_id}`), where: c, at: String(v.at ?? "") };
+        return { id: v.user_id as number, name: String(s?.name ?? `طالب ${v.user_id}`), where: c, at: String(v.at ?? ""), phone: String(s?.phone1 ?? "") };
       }),
     })),
   };
@@ -316,11 +316,22 @@ export async function pollAction(body: Row) {
     await remove("poll_votes", { poll_id: id });
     await remove("polls", { id });
     notice = "🗑 انشال التصويت";
+  } else if (a === "do") {
+    // ⚡ «سوّي إلهم» بلا فويس (الفويس يجي فورم من المسار)
+    notice = (await (await import("./pollDo.ts")).pollDo(body)).notice;
+  } else if (a === "listDel") {
+    await (await import("./pollDo.ts")).listDel(String(body.list ?? ""));
+    notice = "🗑 انشالت القائمة (الطلاب ما يتغير عليهم شي)";
   } else need(a === "list", "أمر غير معروف");
+  const D = await import("./pollDo.ts");
   const polls = (await find("polls", {}, { order: ["-id"] })).map(pollOf);
   const names = await centerNames();
   return {
-    polls: await Promise.all(polls.map(async (p) => ({ ...p, target: await targetLabel(p), results: await resultsOf(p), link: pollLink(p.id) }))),
+    polls: await Promise.all(polls.map(async (p) => ({ ...p, target: await targetLabel(p), results: await resultsOf(p), link: pollLink(p.id), done: await Promise.all(p.options.map((_, i) => D.doLogOf(p.id, i))) }))),
+    // ⚡ «سوّي إلهم»: الشغل، والامتحانات للاختيار، والقوائم المحفوظة
+    doWhat: Object.entries(D.DO_WHAT).map(([key, text]) => ({ key, text })),
+    exams: (await find("bank_exams", {})).sort((x, y) => String(x.slug).localeCompare(String(y.slug)) || Number(x.ord) - Number(y.ord)).map((e) => ({ id: Number(e.id), title: String(e.title ?? ""), chapter: String(e.chapter ?? e.slug ?? "") })),
+    lists: await D.listsView(),
     centers: [...names.entries()].map(([id, name]) => ({ id, name })), genders: GENDERS, currs: CURRS, chapters: await chapterNames(), buys: Object.entries(BUYS).map(([key, text]) => ({ key, text })),
     acts: Object.entries(POLL_ACTS).map(([key, text]) => ({ key, text })), notice,
   };
