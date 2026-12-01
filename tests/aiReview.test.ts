@@ -99,6 +99,17 @@ test("🤖 «بعد ما أراجعها»: تنحجز، أعدلها بصمت، 
   assert.equal(await R.releaseTick("2000-01-01 00:00"), 0, "بعده وقتها");
   assert.equal(await R.releaseTick("2099-01-01 00:00"), 1, "خلصت المدة");
   assert.ok((await one("sched_items", { id: d }))!.graded_at);
+  // ⚠️ ورقة بيها سؤال الذكاء ما متأكد منه: الورقة كلها تنتظره حتى بعد المدة، ومن يشيل العلامة تنبعث
+  const u = await paper(76);
+  const { kvSet: kvs } = await import("../lib/db.ts");
+  await kvs(`ai_result_${u}`, JSON.stringify([{ n: 1, score: 10, max: 10, review: false, reason: "", lines: [], steps: [] }, { n: 2, score: 5, max: 10, review: true, reason: "مو واضح", lines: [], steps: [] }]));
+  await R.aiFinish(finishByAi, AI_GRADER, u);
+  assert.equal(await R.releaseTick("2099-01-01 00:00"), 0, "ما متأكد: ما تنبعث وحدها");
+  assert.ok(!(await one("sched_items", { id: u }))!.graded_at);
+  const ug = (await act("list")).groups.find((x: any) => x.held);
+  assert.equal(ug.unsure, 1);
+  await act("unsureOk", { item: u, n: 2, key2: ug.key });
+  assert.equal(await R.releaseTick("2099-01-01 00:00"), 1, "شال العلامة: تنبعث بعد المدة");
   // رجوع لـ«مباشرة»: المحجوزة توصل هسه
   const f = await paper(75);
   await R.aiFinish(finishByAi, AI_GRADER, f);

@@ -97,7 +97,7 @@ async function tellReady(it: Row) {
   await kvSet(TOLD, JSON.stringify([...told, key].slice(-500)));
   const exam = await one("bank_exams", { id: it.exam_id });
   const { hours } = await reviewCfg();
-  const text = `🤖 <b>تصحيح الذكاء خلص مجموعة</b>\n${esc(String(exam?.title ?? "امتحان"))}\n${esc(place.label)} · ${at}\n\nراجعها من ⚙️ لوحة التحكم ← «🤖 مراجعة تصحيح الذكاء». إذا ما راجعتها، توصل للطلاب وحدها بعد ${hours} ساعة.`;
+  const text = `🤖 <b>تصحيح الذكاء خلص مجموعة</b>\n${esc(String(exam?.title ?? "امتحان"))}\n${esc(place.label)} · ${at}\n\nراجعها من ⚙️ لوحة التحكم ← «🤖 مراجعة تصحيح الذكاء». إذا ما راجعتها، توصل للطلاب وحدها بعد ${hours} ساعة، إلا الورقة اللي بيها سؤال «⚠️ ما متأكد»: هاي تنتظرك لحد ما تشوفها.`;
   const { ADMIN_IDS } = await import("./config.ts");
   for (const id of new Set([...ADMIN_IDS, ...await staffIds(REVIEW_PERM)])) await send(id, text).catch(() => undefined);
 }
@@ -120,7 +120,14 @@ async function release(itemId: number) {
 export async function releaseTick(now = stamp()) {
   const { hours } = await reviewCfg();
   let n = 0;
-  for (const [id, at] of Object.entries(await heldMap())) if (addMinutes(at.slice(0, 16), hours * 60) <= now.slice(0, 16)) { if (await release(Number(id)).catch((e) => { console.error("ai review release", id, e); return false; })) n++; }
+  for (const [id, at] of Object.entries(await heldMap())) {
+    if (addMinutes(at.slice(0, 16), hours * 60) > now.slice(0, 16)) continue;
+    // ⚠️ ورقة بيها سؤال الذكاء ما متأكد منه (وبعده ما شاله): الورقة كلها تنتظره، ما تنبعث وحدها أبداً (اتفاق 2026-12-01).
+    // تنبعث من «📤 دز للطلاب»، أو بعد ما يدوس «شفته، شيل العلامة» على كل أسئلتها وتعدي المدة
+    const it = await one("sched_items", { id: Number(id) });
+    if (it && (await unsureOf(it)).length) continue;
+    if (await release(Number(id)).catch((e) => { console.error("ai review release", id, e); return false; })) n++;
+  }
   return n;
 }
 
@@ -130,7 +137,7 @@ async function groups() {
   const since = addMinutes(stamp().slice(0, 16), -DAYS * 24 * 60);
   const seen = new Set(await readJson<string[]>(SEEN, []));
   const exams = new Map((await find("bank_exams")).map((e) => [Number(e.id), e]));
-  const map = new Map<string, { key: string; exam: number; title: string; chapter: string; place: string; at: string; count: number; held: number }>();
+  const map = new Map<string, { key: string; exam: number; title: string; chapter: string; place: string; at: string; count: number; held: number; unsure: number }>();
   for (const it of await find("sched_items", { status: "done" })) {
     if (!isAi(it)) continue;
     const h = !!held[String(it.id)];
@@ -138,9 +145,11 @@ async function groups() {
     const key = await keyOf(it);
     const e = exams.get(Number(it.exam_id));
     const g = map.get(key) ?? (key === TEST_KEY
-      ? { key, exam: 0, title: "🧪 أوراق التجربة", chapter: "طلاب التجربة، كل الامتحانات", place: "تجربة", at: "", count: 0, held: 0 }
-      : { key, exam: Number(it.exam_id), title: String(e?.title ?? "امتحان"), chapter: String(e?.chapter ?? ""), place: (await placeOf(it)).label, at: String(it.at ?? "").slice(0, 16), count: 0, held: 0 });
+      ? { key, exam: 0, title: "🧪 أوراق التجربة", chapter: "طلاب التجربة، كل الامتحانات", place: "تجربة", at: "", count: 0, held: 0, unsure: 0 }
+      : { key, exam: Number(it.exam_id), title: String(e?.title ?? "امتحان"), chapter: String(e?.chapter ?? ""), place: (await placeOf(it)).label, at: String(it.at ?? "").slice(0, 16), count: 0, held: 0, unsure: 0 });
     g.count++; if (h) g.held++;
+    // ⚠️ الأوراق المحجوزة اللي بيها سؤال ما متأكد منه: تنتظره هو، ما تنبعث وحدها
+    if (h && (await unsureOf(it)).length) g.unsure++;
     map.set(key, g);
   }
   return [...map.values()].map((g) => ({ ...g, seen: seen.has(g.key) })).sort((a, b) => (a.key === TEST_KEY ? 1 : 0) - (b.key === TEST_KEY ? 1 : 0) || b.at.localeCompare(a.at));

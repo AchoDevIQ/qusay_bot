@@ -9,7 +9,7 @@ import MessageBox from "../grade/MessageBox";
 import { BOX, Pad } from "../qusay/InkBook";
 
 type Cfg = { mode: "after" | "before"; hours: number };
-type Group = { key: string; exam: number; title: string; chapter: string; place: string; at: string; count: number; held: number; seen: boolean; pending?: number };
+type Group = { key: string; exam: number; title: string; chapter: string; place: string; at: string; count: number; held: number; seen: boolean; pending?: number; unsure?: number };
 type Q = { n: number; max: number; mark: number; note: string; photos: string[]; marked: MarkedPageT[] | null };
 type Paper = { id: number; name: string; held: boolean; total: number; by: string; questions: Q[]; pg?: PaperPages; unsure?: { n: number; why: string }[] };
 type Phrase = { t: string; n: number; who: string[] };
@@ -88,6 +88,7 @@ export default function AiReviewClient() {
           <label className="arv-opt"><input type="radio" checked={c.mode === "before"} onChange={() => setCfg({ ...c, mode: "before" })} /> <span><b>بعد ما أراجعها</b><small>الدرجات تنتظرك. توصلك رسالة من تخلص المجموعة، ومن توافق توصل كلها.</small></span></label>
           {c.mode === "before" && <div className="exline adtop"><span>إذا ما راجعتها، توصل وحدها بعد</span>
             <input className="exnum" style={{ width: 70 }} inputMode="numeric" value={c.hours} onChange={(e) => setCfg({ ...c, hours: Number(e.target.value.replace(/\D/g, "")) || 0 })} /><span>ساعة</span></div>}
+          {c.mode === "before" && <div className="exhint">⚠️ الورقة اللي بيها سؤال الذكاء ما متأكد منه ما تنبعث وحدها أبداً، حتى بعد هاي المدة: تنتظرك لحد ما تشوفها (تنبعث من «📤 دز للطلاب»، لو بعد ما تشيل علاماتها).</div>}
           <button type="button" className="btn adtop" disabled={busy} onClick={() => void call({ action: "cfg", mode: c.mode, hours: c.hours }).then(() => setCfg(null))}>💾 حفظ</button>
         </div>}
         <div className="card">
@@ -98,7 +99,7 @@ export default function AiReviewClient() {
             <button type="button" key={g.key} className={`arv-g${g.held ? " held" : ""}`} onClick={() => void openGroup(g.key)}>
               <b>{g.title}</b>
               <small>{g.chapter} · {g.place} · {g.at}</small>
-              <span>{g.count} ورقة{g.held ? ` · ⏳ ${g.held} تنتظرك` : ""}{g.seen ? " · ✅ شفتها" : ""}</span>
+              <span>{g.count} ورقة{g.held ? ` · ⏳ ${g.held} تنتظرك` : ""}{g.unsure ? ` · ⚠️ ${g.unsure} بيها ما متأكد (ما تنبعث وحدها)` : ""}{g.seen ? " · ✅ شفتها" : ""}</span>
             </button>
           ))}
         </div>
