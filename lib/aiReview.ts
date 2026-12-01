@@ -79,6 +79,9 @@ async function groupPhrases(papers: { id: number; name: string }[]) {
   }
   return [...by.values()].sort((a, b) => b.n - a.n).slice(0, 40);
 }
+/** إنهاء ورقة من صفحة المراجعة: نفس طريق الذكاء (بـ«بعد ما أراجعها» تنحجز وتبقى بالمراجعة) */
+const aiFinishFn = async (uid: number, id: number) => aiFinish((await import("./gradeApi.ts")).finishByAi, uid, id);
+async function inkRelease() { return await (await import("./qusayGrade.ts")).releaseAllWaits(aiFinishFn); }
 /** بدل إنهاء الورقة مباشرة (من نظام التصحيح AI و«تصحيح قصي»): بوضع «بعد ما أراجعها» تنحجز وتنتظر */
 export async function aiFinish(finish: (uid: number, itemId: number) => Promise<unknown>, uid: number, itemId: number) {
   const cfg = await reviewCfg();
@@ -143,17 +146,18 @@ async function groups() {
   const since = addMinutes(stamp().slice(0, 16), -DAYS * 24 * 60);
   const seen = new Set(await readJson<string[]>(SEEN, []));
   const exams = new Map((await find("bank_exams")).map((e) => [Number(e.id), e]));
-  const map = new Map<string, { key: string; exam: number; title: string; chapter: string; place: string; at: string; count: number; held: number; unsure: number }>();
+  const map = new Map<string, { key: string; exam: number; title: string; chapter: string; place: string; at: string; count: number; held: number; unsure: number; ink: number }>();
+  const wait = await (await import("./qusayGrade.ts")).inkWaitIds();
   for (const it of await find("sched_items", { status: "done" })) {
     if (!isAi(it)) continue;
-    const h = !!held[String(it.id)];
-    if (!h && !(it.graded_at && (it.user_id < 0 || String(it.graded_at) >= since))) continue;
+    const h = !!held[String(it.id)], w = wait.has(Number(it.id));
+    if (!h && !w && !(it.graded_at && (it.user_id < 0 || String(it.graded_at) >= since))) continue;
     const key = await keyOf(it);
     const e = exams.get(Number(it.exam_id));
     const g = map.get(key) ?? (key === TEST_KEY
-      ? { key, exam: 0, title: "🧪 أوراق التجربة", chapter: "طلاب التجربة، كل الامتحانات", place: "تجربة", at: "", count: 0, held: 0, unsure: 0 }
-      : { key, exam: Number(it.exam_id), title: String(e?.title ?? "امتحان"), chapter: String(e?.chapter ?? ""), place: (await placeOf(it)).label, at: String(it.at ?? "").slice(0, 16), count: 0, held: 0, unsure: 0 });
-    g.count++; if (h) g.held++;
+      ? { key, exam: 0, title: "🧪 أوراق التجربة", chapter: "طلاب التجربة، كل الامتحانات", place: "تجربة", at: "", count: 0, held: 0, unsure: 0, ink: 0 }
+      : { key, exam: Number(it.exam_id), title: String(e?.title ?? "امتحان"), chapter: String(e?.chapter ?? ""), place: (await placeOf(it)).label, at: String(it.at ?? "").slice(0, 16), count: 0, held: 0, unsure: 0, ink: 0 });
+    g.count++; if (h) g.held++; if (w) g.ink++;
     // ⚠️ الأوراق المحجوزة اللي بيها سؤال ما متأكد منه: تنتظره هو، ما تنبعث وحدها
     if (h && (await unsureOf(it)).length) g.unsure++;
     map.set(key, g);
@@ -161,18 +165,26 @@ async function groups() {
   return [...map.values()].map((g) => ({ ...g, seen: seen.has(g.key) })).sort((a, b) => (a.key === TEST_KEY ? 1 : 0) - (b.key === TEST_KEY ? 1 : 0) || b.at.localeCompare(a.at));
 }
 
+/** مجموع ورقة تنتظر خطه: درجة الذكاء لكل سؤال، إلا اللي عدلته بالمراجعة */
+async function waitTotal(it: Row) {
+  const r = await (await import("./qusayGrade.ts")).qgResultOf(Number(it.id));
+  const mine = new Map((await find("question_marks", { item_id: it.id })).map((m) => [Number(m.q), Number(m.mark)]));
+  return (r?.qs ?? []).reduce((t, q) => t + Math.max(0, mine.get(q.n) ?? q.score), 0);
+}
 /** أوراق المجموعة: طالب ورا طالب */
 async function groupPapers(key: string, only?: number) {
   const [exam, place, at] = key.split("|");
   const test = key === TEST_KEY;
   const held = await heldMap();
+  const wait = await (await import("./qusayGrade.ts")).inkWaitIds();
   const { aiReviewShown } = await import("./examRoom.ts");
   const { itemTotal } = await import("./gradeApi.ts");
   const out = [];
   for (const it of await find("sched_items", test ? { status: "done" } : { exam_id: Number(exam) })) {
     if (it.status !== "done" || !isAi(it) || (only && Number(it.id) !== only)) continue;
-    if (test ? it.user_id >= 0 || !it.graded_at : it.user_id <= 0 || String(it.at ?? "").slice(0, 16) !== at) continue;
-    if (!it.graded_at && !held[String(it.id)]) continue;
+    const w = wait.has(Number(it.id));
+    if (test ? it.user_id >= 0 || (!it.graded_at && !w) : it.user_id <= 0 || String(it.at ?? "").slice(0, 16) !== at) continue;
+    if (!it.graded_at && !held[String(it.id)] && !w) continue;
     if (!test && (await placeOf(it)).key !== place) continue;
     const marks = new Map((await find("question_marks", { item_id: it.id })).map((m) => [Number(m.q), Number(m.mark)]));
     const qs = await aiReviewShown(it);
@@ -188,9 +200,9 @@ async function groupPapers(key: string, only?: number) {
       ink: Object.fromEntries((await find("paper_ink", { item_id: it.id })).map((r) => [Number(r.page), String(r.ink ?? "")])),
     };
     out.push({
-      id: Number(it.id), name: String((await student(it.user_id))?.name ?? "طالب") + (test ? ` · ${String((await one("bank_exams", { id: it.exam_id }))?.title ?? "")}` : ""), held: !!held[String(it.id)],
+      id: Number(it.id), name: String((await student(it.user_id))?.name ?? "طالب") + (test ? ` · ${String((await one("bank_exams", { id: it.exam_id }))?.title ?? "")}` : ""), held: !!held[String(it.id)], inkWait: w,
       by: it.grader_id === QUSAY_GRADER ? "🧠 تصحيح قصي" : "🤖 مؤمل",
-      total: it.graded_at ? Number(it.total ?? 0) : await itemTotal(it),
+      total: it.graded_at ? Number(it.total ?? 0) : w ? await waitTotal(it) : await itemTotal(it),
       questions: qs.map((q) => ({ n: q.n, max: max.get(q.n) ?? q.max, mark: marks.get(q.n) ?? q.score, note: q.note ?? "", photos: q.photos, marked: (q as { marked?: unknown }).marked ?? null })),
       pg,
       unsure: await unsureOf(it),
@@ -228,7 +240,8 @@ async function saveMarks(itemId: number, raw: unknown) {
     changed++;
   }
   const now = (await one("sched_items", { id: itemId }))!;
-  return { changed, total: now.graded_at ? Number(now.total ?? 0) : await itemTotal(now) };
+  const w = (await (await import("./qusayGrade.ts")).inkWaitIds()).has(itemId);
+  return { changed, total: now.graded_at ? Number(now.total ?? 0) : w ? await waitTotal(now) : await itemTotal(now) };
 }
 
 export async function aiReviewAction(body: Row) {
@@ -292,7 +305,16 @@ export async function aiReviewAction(body: Row) {
     need(text, "ماكو عبارة");
     const { addInk } = await import("./qusayGrade.ts");
     try { await addInk(0, { kind: "note", text, w: body.w, h: body.h, s: body.s, c: body.c, wd: body.wd }); } catch (e) { need(false, (e as Error).message); }
-    return { notice: "✅ انحفظت بخطك. وين ما مكتوبة هاي العبارة صارت بخطك" };
+    const sent = await inkRelease();
+    return { notice: `✅ انحفظت بخطك. وين ما مكتوبة هاي العبارة صارت بخطك${sent ? ` · ${sent} ورقة خلصت عباراتها وانبعثت` : ""}` };
+  } else if (a === "inkSend") {
+    // 📤 دزها بالرقعة: الورقة اللي تنتظر خطه تنبعث هسه، والعبارات الناقصة بالرقعة
+    const item = Number(body.item);
+    const it = await one("sched_items", { id: item });
+    need(it, "الورقة غير موجودة");
+    const qg = await import("./qusayGrade.ts");
+    const n = await qg.releaseWaits(Number(it!.exam_id), true, aiFinishFn, item);
+    return { paper: (await groupPapers(String(body.key2 ?? ""), item))[0] ?? null, notice: n ? "📤 انبعثت بالرقعة" : "✅ انبعثت قبل" };
   } else if (a === "approve") {
     const key = String(body.key ?? "");
     const papers = await groupPapers(key);

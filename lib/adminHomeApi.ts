@@ -58,7 +58,7 @@ async function homeData(uid: number) {
   if (await isAdmin(uid)) people.push({ page: "booklets", icon: "📚", title: "الملازم والجواب الآلي" });
   if (await isAdmin(uid)) people.push({ page: "aigrade", icon: "🤖", title: "نظام التصحيح AI", note: "المواضيع والخطوات والسجل" });
   // 🤖 مراجعة تصحيح الذكاء: أوراق كل مجموعة بصفحة وحدة. «⏳» إذا بيها درجات تنتظر موافقته
-  if (await isAdmin(uid) || await can(uid, "aireview")) { const R = await import("./aiReview.ts"); const n = Object.keys(await R.heldMap()).length; const un = n ? await R.unsureHeldCount() : 0; people.push({ page: "aireview", icon: "🗂", title: "مراجعة تصحيح الذكاء", note: n ? `⏳ ${n} درجة تنتظرك${un ? ` · ⚠️ ${un} بيها ما متأكد` : ""}` : "أوراق كل مجموعة بصفحة وحدة", hot: n > 0 }); }
+  if (await isAdmin(uid) || await can(uid, "aireview")) { const R = await import("./aiReview.ts"); const n = Object.keys(await R.heldMap()).length; const un = n ? await R.unsureHeldCount() : 0; const ink = (await (await import("./qusayGrade.ts")).inkWaitIds()).size; people.push({ page: "aireview", icon: "🗂", title: "مراجعة تصحيح الذكاء", note: n || ink ? [n ? `⏳ ${n} درجة تنتظرك${un ? ` · ⚠️ ${un} بيها ما متأكد` : ""}` : "", ink ? `✍️ ${ink} ورقة تنتظر خطك` : ""].filter(Boolean).join(" · ") : "أوراق كل مجموعة بصفحة وحدة", hot: n + ink > 0 }); }
   // 🔎 حلول الذكاء للأسئلة العلمية: يشوفها ويصلحها (طلبه 2026-11-23)
   if (await can(uid, "qareview")) { const { revList } = await import("./qaReview.ts"); const n = (await revList()).filter((x) => !x.state).length; people.push({ page: "qareview", icon: "🔎", title: "حلول الذكاء", note: n ? `${n} حل ما شفته` : "شفت كل الحلول", hot: n > 0 }); }
   // 💰 الصرفية بالمجمل وكل شي لحاله (طلبه 2026-11-23)

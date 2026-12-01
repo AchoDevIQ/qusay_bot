@@ -477,7 +477,7 @@ test("🖍 العلامات شغالة: كل ورقة يصححها تنحفظ ب
   assert.equal((await Q.qgResultOf(id))!.qs[0].score, res.qs[0].score + gain, "يشوف الخطوة متصلحة");
 });
 
-test("⏸ الورقة تنتظر خطه: بيها عبارة بعده ما كاتبها، فما تنبعث ويوصله تنبيه بزرين. يكتبها فتنبعث وحدها، لو «📤 دزها بالرقعة»", async () => {
+test("⏸ الورقة تنتظر خطه: بيها عبارة بعده ما كاتبها، فما تنبعث، وما يوصله شي بالبوت: تطلع بصفحة المراجعة. يكتبها فتنبعث وحدها، لو «📤 دزها بالرقعة»", async () => {
   await Q.saveQgSettings({ marks: true, wait: true });
   const id = await paper([1, 2]);
   reply = () => withMarks;
@@ -489,14 +489,20 @@ test("⏸ الورقة تنتظر خطه: بيها عبارة بعده ما كا
   assert.equal((await one("sched_items", { id }))!.grader_id, QUSAY_GRADER, "محجوزة، ما تروح للمصححين");
   const phrases = await Q.phrasesOf(res, Number((await one("sched_items", { id }))!.exam_id));
   assert.ok(phrases.length > 0);
-  const note = tg.slice(prev).find((m) => /تنتظر خطك/.test(String(m.p.text ?? "")))!;
-  assert.ok(note, "وصله تنبيه");
-  const kb = note.p.reply_markup.inline_keyboard;
-  assert.match(kb[0][0].web_app.url, /\/store\/qusay\?.*&ink=\d+$/);
-  assert.match(kb[1][0].callback_data, /^qiw:\d+$/);
-  // التنبيه ما يتكرر بنفس الدقيقة
+  // كل شي بالمراجعة (طلبه 2026-12-01): ولا رسالة بالبوت، والورقة تطلع بـ «🗂 مراجعة تصحيح الذكاء» ويا «✍️ تنتظر خطك»
   await Q.qusayTick(finishByAi);
-  assert.equal(tg.slice(prev).filter((m) => /تنتظر خطك/.test(String(m.p.text ?? ""))).length, 1);
+  assert.equal(tg.slice(prev).filter((m) => /تنتظر خطك|شلون تريدها/.test(String(m.p.text ?? m.p.caption ?? ""))).length, 0, "ما يوصله شي بالبوت");
+  assert.ok((await Q.inkWaitIds()).has(id));
+  const { aiReviewAction } = await import("../lib/aiReview.ts");
+  const rv: any = await aiReviewAction({ initData: sign(1), action: "list" });
+  const g = rv.groups.find((x: any) => x.ink > 0);
+  assert.ok(g, "المجموعة تبين «✍️ تنتظر خطك»");
+  const gp: any = await aiReviewAction({ initData: sign(1), action: "group", key: g.key });
+  const mine = gp.papers.find((x: any) => x.id === id);
+  assert.ok(mine?.inkWait, "الورقة بالمراجعة ويا علامة تنتظر خطك");
+  assert.ok(mine.questions.length > 0, "تفصيلها كامل");
+  assert.equal(mine.total, res.total, "مجموعها درجة الذكاء");
+  assert.ok(gp.phrases.length > 0, "عباراتها فوگ الأوراق");
   // الصفحة: الموضوع وعباراته، ويكتبها وحدة وحدة
   const exam = Number((await one("sched_items", { id }))!.exam_id);
   const page: any = await qusayAction({ initData: sign(1), action: "list" });
@@ -531,7 +537,7 @@ test("⏸ الورقة تنتظر خطه: بيها عبارة بعده ما كا
   await Q.saveQgSettings({ marks: false });
 });
 
-test("⏸ ويا كل عبارة صورة ورقة الطالب وثلاث خيارات: ✍️ بخطي، 🔤 بالرقعة، 🚫 لا تكتب شي", async () => {
+test("⏸ كل عبارة إلها ثلاث خيارات: ✍️ بخطي، 🔤 بالرقعة، 🚫 لا تكتب شي", async () => {
   await Q.saveQgSettings({ marks: true, wait: true });
   const { handleUpdate } = await import("../lib/bot.ts");
   const say = (t: string) => { reply = () => JSON.parse(JSON.stringify(withMarks).replace("غلط بالإشارة", t)); };
@@ -543,12 +549,8 @@ test("⏸ ويا كل عبارة صورة ورقة الطالب وثلاث خي�
   const exam = Number((await one("sched_items", { id }))!.exam_id);
   const p1 = (await Q.inkWaitList()).find((x) => x.exam === exam)!.phrases[0];
   assert.equal(p1.t, "عبارة للخيارات");
-  const per = tg.slice(prev).filter((m) => /شلون تريدها/.test(String(m.p.caption ?? m.p.text ?? "")));
-  assert.equal(per.length, 1);
-  const kb = per[0].p.reply_markup.inline_keyboard;
-  assert.match(kb[0][0].web_app.url, new RegExp(`&ink=${exam}&ph=${p1.h}$`));
-  assert.deepEqual(kb[1].map((x: any) => x.callback_data), [`qip:${exam}:${p1.h}:r`, `qip:${exam}:${p1.h}:n`]);
-  // 🚫 من البوت: الورقة تنبعث، والعلامة تبقى بلا كلام
+  assert.equal(tg.slice(prev).filter((m) => /شلون تريدها/.test(String(m.p.caption ?? m.p.text ?? ""))).length, 0, "ما يوصله شي بالبوت");
+  // 🚫 من رسالة بوت قديمة (قبل 2026-12-01): بعدها تشتغل. الورقة تنبعث، والعلامة تبقى بلا كلام
   await handleUpdate({ update_id: 992, callback_query: { id: "c", from: { id: 1, is_bot: false, first_name: "x" }, chat_instance: "x", data: `qip:${exam}:${p1.h}:n`, message: { message_id: 5, chat: { id: 1, type: "private" }, date: 1, text: "" } } } as any);
   const res = (await Q.qgResultOf(id))!;
   assert.equal(res.sent, true);

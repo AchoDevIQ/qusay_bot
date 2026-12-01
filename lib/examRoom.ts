@@ -336,10 +336,11 @@ export async function myPaper(uid: number, itemId: unknown) {
   };
 }
 /** تصحيح «🧠 تصحيح قصي» بشكل عرض نظام التصحيح AI: الخطوة من خطوات الأستاذ، وجنبها شنو سوى الطالب وليش هالدرجة */
-async function qusayShown(it: Row) {
+async function qusayShown(it: Row, review = false) {
   const qg = await import("./qusayGrade.ts");
   const r = await qg.qgResultOf(it.id);
-  if (!r?.sent) return [];
+  // صفحة المراجعة تشوف حتى الورقة اللي تنتظر خطه (بعدها ما انبعثت)
+  if (!r || (!r.sent && !(review && r.kind === "live"))) return [];
   const answers = await find("exam_answers", { item_id: it.id }, { order: ["id"] });
   // 🖍 ورقته مصححة بالأحمر: من التصحيح نفسه إذا العلامات شغالة، ولطالب التجربة من «🖍 جرب العلامات» كمان
   const demo = it.user_id < 0 ? await qg.qgMarksOf(it.id) : null;
@@ -371,7 +372,7 @@ async function aiShown(it: Row, review = false) {
   // review: «🤖 مراجعة تصحيح الذكاء» تشوف الورقة حتى قبل ما توصل للطالب
   if (!it.graded_at && !review) return [];
   // صححها «🧠 تصحيح قصي»: الطالب يشوف نفس العرض، كل سؤال وكل خطوة شگد انطى عليها وليش
-  if (it.grader_id === QUSAY_GRADER) return await qusayShown(it);
+  if (it.grader_id === QUSAY_GRADER) return await qusayShown(it, review);
   const part = await aiPartialOf(it.id);
   if (it.grader_id !== AI_GRADER && !part) return [];
   const answers = await find("exam_answers", { item_id: it.id }, { order: ["id"] });

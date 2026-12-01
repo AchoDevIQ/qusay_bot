@@ -16,7 +16,7 @@ import { MODEL, hasKey } from "./booklets.ts";
 import { addSpend } from "./aiSpend.ts";
 import { answerOnlyOf, SKIP } from "./answerOnly.ts";
 import { ADMIN_IDS } from "./config.ts";
-import { send, upload } from "./telegram.ts";
+import { send } from "./telegram.ts";
 import { createHash } from "node:crypto";
 import { stamp } from "./util.ts";
 
@@ -1145,7 +1145,6 @@ async function settle(p: Prepared, msg: Anthropic.Message, batch: boolean, finis
       const l = await waits();
       if (!l.some((w) => w.id === it.id)) await kvSet(WAIT, JSON.stringify([...l, { id: it.id, exam: Number(it.exam_id), at: stamp(), answerOnly: p.answerOnly }]));
       await addLog({ at: stamp(), kind: "wait", item: it.id, name, exam, total, usd, note: `⏸ تنتظر خطك: ${ph.length} عبارة${sure ? "" : ` · ⚠️ ما متأكد: ${why}`}` });
-      await waitNotice(Number(it.exam_id), false).catch((e) => console.error("ink wait notice", e));
       return;
     }
   }
@@ -1154,7 +1153,9 @@ async function settle(p: Prepared, msg: Anthropic.Message, batch: boolean, finis
 }
 /** يحفظ درجات الأسئلة ويبعث بطاقة الدرجة باسم «تصحيح قصي». إذا خربت ترجع الورقة مثل ما چانت */
 async function sendResult(id: number, res: QgResult, answerOnly: boolean, finish: (uid: number, itemId: number) => Promise<unknown>) {
-  for (const q of res.qs) await put("question_marks", { item_id: id, q: q.n, mark: !q.answered && answerOnly ? SKIP : q.score });
+  // درجة سؤال عدلها بصفحة المراجعة وهي تنتظر خطه: تبقى مثل ما عدلها
+  const mine = new Set((await find("question_marks", { item_id: id })).map((m) => Number(m.q)));
+  for (const q of res.qs) if (!mine.has(q.n)) await put("question_marks", { item_id: id, q: q.n, mark: !q.answered && answerOnly ? SKIP : q.score });
   res.sent = true;
   await kvSet(resKey(id), JSON.stringify(res));
   try {
@@ -1167,13 +1168,24 @@ async function sendResult(id: number, res: QgResult, answerOnly: boolean, finish
   }
 }
 // ---------- ⏸ الورقة تنتظر خطه (طلب الأستاذ 2026-11-24): «تصحيح قصي» يصححها، وإذا بيها ملاحظات بعده ما كاتبها بخطه
-// ما تنبعث. يوصله تنبيه بالعبارات (الأكثر تكرار أول) وزرين: «✍️ راح أكتبها» لو «📤 دزها بالرقعة». الورقة تنتظر لحد ما يدوس،
-// وكل 3 ساعات يوصله تذكير. من يكتب كل عبارات ورقة، تنبعث وحدها بخطه
-const WAIT = "qg_inkwait", WAIT_NOTE = "qg_inkwait_note";
+// ما تنبعث. تطلع بـ «🗂 مراجعة تصحيح الذكاء» ويا عباراتها و«✍️ اكتبها» و«📤 دزها بالرقعة» (طلبه 2026-12-01: «كل شي بالمراجعة،
+// مو بالبوت»)، وبلوحة التحكم «يحتاجك هسه». من يكتب كل عبارات ورقة، تنبعث وحدها بخطه
+const WAIT = "qg_inkwait";
 type Wait = { id: number; exam: number; at: string; answerOnly: boolean };
 const waits = () => readJson<Wait[]>(WAIT, []);
-const NOTE_GAP = 30 * 60_000, REMIND = 3 * 3600_000;
 /** العبارات اللي تنرسم على الورقة بالخط المطبوع (بعده ما كاتبها بخطه) */
+/** الأوراق اللي تنتظر خطه (لصفحة المراجعة ولوحة التحكم) */
+export async function inkWaitIds(): Promise<Set<number>> {
+  const out = new Set<number>();
+  for (const w of await waits()) { const r = await qgResultOf(w.id); if (r && !r.sent) out.add(w.id); }
+  return out;
+}
+/** بعد ما يكتب عبارة بخطه من صفحة المراجعة: كل ورقة صارت عباراتها كلها بخطه تنبعث */
+export async function releaseAllWaits(finish: (uid: number, itemId: number) => Promise<unknown>) {
+  let n = 0;
+  for (const exam of new Set((await waits()).map((w) => w.exam))) n += await releaseWaits(exam, false, finish);
+  return n;
+}
 export async function phrasesOf(res: QgResult, exam: number): Promise<string[]> {
   if (!res.pages?.length) return [];
   const ink = await inkFor(exam);
@@ -1220,8 +1232,8 @@ export async function decideWait(exam: number, h: string, d: "r" | "n", finish: 
   return { ok: true, sent: await releaseWaits(exam, false, finish) };
 }
 /** يبعث أوراق موضوع: ruqaa كلها (العبارات الناقصة بالرقعة)، وإلا بس اللي صارت كل عباراتها بخطه */
-export async function releaseWaits(exam: number, ruqaa: boolean, finish: (uid: number, itemId: number) => Promise<unknown>) {
-  const mine = (await waits()).filter((w) => w.exam === exam);
+export async function releaseWaits(exam: number, ruqaa: boolean, finish: (uid: number, itemId: number) => Promise<unknown>, only?: number) {
+  const mine = (await waits()).filter((w) => w.exam === exam && (!only || w.id === only));
   const done = new Set<number>();
   let sent = 0;
   for (const w of mine) {
@@ -1239,51 +1251,6 @@ export async function releaseWaits(exam: number, ruqaa: boolean, finish: (uid: n
   await kvSet(WAIT, JSON.stringify((await waits()).filter((w) => !done.has(w.id))));
   return sent;
 }
-/** تنبيه لصاحب البوت (واللي عنده صلاحية تصحيح قصي): أول مرة، وكل 3 ساعات تذكير لحد ما يدوس */
-async function waitNotice(exam: number, remind: boolean) {
-  const last = await readJson<Record<string, number>>(WAIT_NOTE, {});
-  // الرسالة الكبيرة: أول مرة، وبعدين كل 30 دقيقة (أوراق جديدة) لو كل 3 ساعات (تذكير). صور العبارات الجديدة: كل مرة تطلع عبارة جديدة
-  const summary = Date.now() - (last[exam] ?? 0) >= (remind ? REMIND : NOTE_GAP);
-  if (!summary && remind) return;
-  const g = (await inkWaitList()).find((x) => x.exam === exam);
-  if (!g || !g.phrases.length) return;
-  if (summary) { last[exam] = Date.now(); await kvSet(WAIT_NOTE, JSON.stringify(last)); }
-  const { staffIds } = await import("./data.ts");
-  const { adminPageLink } = await import("./keyboards.ts");
-  const { esc, plainMath } = await import("./util.ts");
-  const top = g.phrases.slice(0, 6).map((p) => `• ${esc(plainMath(p.t))}${p.n > 1 ? ` (${p.n} مرات)` : ""}`).join("\n");
-  const more = g.phrases.length > 6 ? `\n• و${g.phrases.length - 6} غيرها` : "";
-  const text = `${remind ? "⏰ <b>تذكير</b>\n" : ""}✍️ <b>${g.papers} ${g.papers > 1 ? "أوراق" : "ورقة"} «${esc(g.title)}» تنتظر خطك</b>
-صححها تصحيح قصي، بس بيها ${g.phrases.length} عبارة بعدك ما كاتبها بخط إيدك:
-${top}${more}
-
-تكتبها هسه، لو تنبعث للطلاب بخط الرقعة؟ الأوراق تنتظرك لحد ما تختار.`;
-  const to = await staffIds("qusay");
-  if (summary) for (const a of to) {
-    await send(a, text, { kb: [[{ text: "✍️ راح أكتبها", web_app: { url: `${adminPageLink("qusay", a)}&ink=${exam}` } }], [{ text: "📤 دزها كلها بالرقعة", callback_data: `qiw:${exam}` }]] });
-  }
-  // ويا كل عبارة جديدة (أول مرة بس): صورة ورقة الطالب، وثلاث خيارات (طلبه 2026-11-24)
-  if (remind) return;
-  const sentKey = `qg_phr_sent_${exam}`;
-  const shown = new Set(await readJson<string[]>(sentKey, []));
-  const fresh = g.phrases.filter((p) => !shown.has(p.h)).slice(0, 5);
-  for (const p of fresh) {
-    shown.add(p.h);
-    const pic = p.ex ? await readRef(p.ex.ref) : null;
-    const cap = `✍️ <b>السؤال ${p.ex?.q ?? ""}</b>${p.n > 1 ? ` · ${p.n} مرات` : ""}\nراح ينكتب للطالب: «${esc(plainMath(p.t))}»${p.ex?.w ? `\nالطالب كاتب: ${esc(plainMath(p.ex.w)).slice(0, 300)}` : ""}\n\nشلون تريدها؟`;
-    for (const a of to) {
-      const kb = [[{ text: "✍️ بخطي", web_app: { url: `${adminPageLink("qusay", a)}&ink=${exam}&ph=${p.h}` } }], [{ text: "🔤 بالرقعة", callback_data: `qip:${exam}:${p.h}:r` }, { text: "🚫 لا تكتب شي", callback_data: `qip:${exam}:${p.h}:n` }]];
-      if (pic && await upload("sendPhoto", { chat_id: String(a), caption: cap, parse_mode: "HTML", reply_markup: JSON.stringify({ inline_keyboard: kb }) }, "photo", pic, "page.jpg", "image/jpeg")) continue;
-      await send(a, cap, { kb });
-    }
-  }
-  await kvSet(sentKey, JSON.stringify([...shown]));
-}
-/** تذكير كل 3 ساعات بكل موضوع بيه أوراق تنتظر */
-async function waitReminders() {
-  for (const exam of new Set((await waits()).map((w) => w.exam))) await waitNotice(exam, true).catch((e) => console.error("ink wait remind", e));
-}
-
 /** «✅ ابعث درجته»: ورقة رجعها للمصححين لأنه ما متأكد، صاحب البوت يبعث درجته المحفوظة بدون ما يصرف مرة ثانية */
 export async function sendSaved(id: number, finish: (uid: number, itemId: number) => Promise<unknown>) {
   const r = await qgResultOf(id);
@@ -1603,8 +1570,6 @@ export async function qusayTick(finish: (uid: number, itemId: number) => Promise
   if (keyReady()) { const { harvestTick } = await import("./inkHarvest.ts"); await harvestTick(qgCreate, await modelId()).catch((e) => console.error("harvest", e)); }
   // 🖍 تصحيح مؤمل على الورقة: يمشي حتى لو تصحيح قصي طافي
   if (keyReady()) await muMarksTick().catch((e) => console.error("mu marks", e));
-  // ⏸ أوراق تنتظر خطه: تذكير كل 3 ساعات (حتى لو تصحيح قصي طافي)
-  await waitReminders().catch((e) => console.error("ink wait", e));
   if (!await qgOn()) return { off: true };
   // 🔍 فحص الأسبوع: ورقتين من كل موضوع توصلك تشوفها، وتقرير شگد صلّحت (ببلاش)
   await (await import("./qusayWeekly.ts")).weeklyTick().catch((e) => console.error("qusay weekly", e));

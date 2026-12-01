@@ -9,9 +9,9 @@ import MessageBox from "../grade/MessageBox";
 import { BOX, Pad } from "../qusay/InkBook";
 
 type Cfg = { mode: "after" | "before"; hours: number };
-type Group = { key: string; exam: number; title: string; chapter: string; place: string; at: string; count: number; held: number; seen: boolean; pending?: number; unsure?: number };
+type Group = { key: string; exam: number; title: string; chapter: string; place: string; at: string; count: number; held: number; seen: boolean; pending?: number; unsure?: number; ink?: number };
 type Q = { n: number; max: number; mark: number; note: string; photos: string[]; marked: MarkedPageT[] | null };
-type Paper = { id: number; name: string; held: boolean; total: number; by: string; questions: Q[]; pg?: PaperPages; unsure?: { n: number; why: string }[] };
+type Paper = { id: number; name: string; held: boolean; inkWait?: boolean; total: number; by: string; questions: Q[]; pg?: PaperPages; unsure?: { n: number; why: string }[] };
 type Phrase = { t: string; n: number; who: string[] };
 type Data = { cfg?: Cfg; owner?: boolean; groups?: Group[]; notice?: string; group?: Group | null; papers?: Paper[]; phrases?: Phrase[]; fileToken?: string; saved?: { changed: number; total: number }; paper?: Paper | null };
 type Call = (b: Record<string, unknown>, merge?: boolean) => Promise<Data | null>;
@@ -99,7 +99,7 @@ export default function AiReviewClient() {
             <button type="button" key={g.key} className={`arv-g${g.held ? " held" : ""}`} onClick={() => void openGroup(g.key)}>
               <b>{g.title}</b>
               <small>{g.chapter} · {g.place} · {g.at}</small>
-              <span>{g.count} ورقة{g.held ? ` · ⏳ ${g.held} تنتظرك` : ""}{g.unsure ? ` · ⚠️ ${g.unsure} بيها ما متأكد (ما تنبعث وحدها)` : ""}{g.seen ? " · ✅ شفتها" : ""}</span>
+              <span>{g.count} ورقة{g.held ? ` · ⏳ ${g.held} تنتظرك` : ""}{g.unsure ? ` · ⚠️ ${g.unsure} بيها ما متأكد (ما تنبعث وحدها)` : ""}{g.ink ? ` · ✍️ ${g.ink} تنتظر خطك` : ""}{g.seen ? " · ✅ شفتها" : ""}</span>
             </button>
           ))}
         </div>
@@ -235,7 +235,13 @@ function PaperCard({ p: start, n, of, file, busy, save, gkey, call, report, pen,
   return (
     <div id={`p${p.id}`} className={"card arv-paper " + (n % 2 ? "arv-a" : "arv-b")}>
       <div className="arv-start">👤 الطالب {n} من {of}: <b>{p.name}</b></div>
-      <div className="arv-head"><button type="button" className="arv-msg" onClick={() => setMsgOpen(0)}>📩 رسالة للطالب</button><span className="arv-by">{p.by}</span><span className="arv-total">{total} من 100</span>{p.held && <span className="adentag">⏳ بعدها ما وصلت</span>}{!!p.unsure?.length && <span className="adentag arv-unsure">⚠️ ما متأكد: {p.unsure.map((u) => `س${u.n}`).join("، ")}</span>}</div>
+      <div className="arv-head"><button type="button" className="arv-msg" onClick={() => setMsgOpen(0)}>📩 رسالة للطالب</button><span className="arv-by">{p.by}</span><span className="arv-total">{total} من 100</span>{p.held && <span className="adentag">⏳ بعدها ما وصلت</span>}{p.inkWait && <span className="adentag arv-unsure">✍️ تنتظر خطك</span>}{!!p.unsure?.length && <span className="adentag arv-unsure">⚠️ ما متأكد: {p.unsure.map((u) => `س${u.n}`).join("، ")}</span>}</div>
+      {/* ✍️ تنتظر خطه (طلبه 2026-12-01: «كل شي بالمراجعة، مو بالبوت») */}
+      {p.inkWait && <div className="arv-unsure-big">
+        <div className="arv-unsure-t">✍️ هاي الورقة تنتظر خطك، بعدها ما وصلت للطالب</div>
+        <div className="arv-unsure-why">بيها عبارات بعدك ما كاتبها بخط إيدك. اكتبها من «✍️ عبارات تحتاج تكتبها بخط إيدك» فوگ الأوراق، ومن تخلص عباراتها تنبعث وحدها بخطك. لو دزها هسه والعبارات الناقصة بالرقعة:</div>
+        <button type="button" className="btn" disabled={busy} onClick={() => { if (confirm("تنبعث هسه، والعبارات اللي مو بخطك تنكتب بالرقعة؟")) void markCall({ action: "inkSend" }); }}>📤 دزها بالرقعة</button>
+      </div>}
       {p.questions.map((q) => {
         const un = p.unsure?.find((u) => u.n === q.n);
         return (
