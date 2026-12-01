@@ -110,6 +110,18 @@ test("🤖 «بعد ما أراجعها»: تنحجز، أعدلها بصمت، 
   assert.equal(ug.unsure, 1);
   await act("unsureOk", { item: u, n: 2, key2: ug.key });
   assert.equal(await R.releaseTick("2099-01-01 00:00"), 1, "شال العلامة: تنبعث بعد المدة");
+  // 🧪 طالب التجربة هم ينحجز مثل الحقيقي (طلبه 2026-12-01)، ويطلع بـ «🧪 أوراق التجربة»، و«📤 دز للطلاب» يوصله
+  const t = await paper(-5);
+  sent.length = 0;
+  assert.equal(await R.aiFinish(finishByAi, AI_GRADER, t), "held");
+  assert.ok(!(await one("sched_items", { id: t }))!.graded_at, "ما وصلت");
+  assert.equal(sent.filter((m) => /تصحيح الذكاء خلص/.test(String(m.p.text ?? ""))).length, 0, "ولا رسالة بالبوت");
+  const tg = (await act("list")).groups.find((x: any) => x.key === "0|test|");
+  assert.equal(tg.held, 1);
+  const tp = await act("group", { key: tg.key });
+  assert.ok(tp.papers.find((x: any) => x.id === t)?.held);
+  await act("approve", { key: tg.key });
+  assert.ok((await one("sched_items", { id: t }))!.graded_at, "دز للطلاب وصّلها");
   // رجوع لـ«مباشرة»: المحجوزة توصل هسه
   const f = await paper(75);
   await R.aiFinish(finishByAi, AI_GRADER, f);

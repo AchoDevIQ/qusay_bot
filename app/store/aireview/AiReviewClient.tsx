@@ -7,6 +7,7 @@ import { AdminHeader, StatusBar, useAdminApi } from "../adminPage";
 import { InkBar, InkLayer, loadPen, usePaperInk, type PaperPages, type PenSet } from "./InlineInk";
 import MessageBox from "../grade/MessageBox";
 import { BOX, Pad } from "../qusay/InkBook";
+import { Inline } from "../myexams/AiCompare";
 
 type Cfg = { mode: "after" | "before"; hours: number };
 type Group = { key: string; exam: number; title: string; chapter: string; place: string; at: string; count: number; held: number; seen: boolean; pending?: number; unsure?: number; ink?: number };
@@ -66,7 +67,7 @@ export default function AiReviewClient() {
             <div className="exhint">{g.chapter} · {g.place} · {g.at} · {g.count} ورقة</div>
             <SendAll compact g={g} busy={busy} work={busyWork} send={() => void call({ action: "approve", key: g.key }).then(() => openGroup(g.key))} />
           </div>}
-          {!!data?.phrases?.length && <Phrases list={data.phrases} busy={busy} call={call} reload={() => void call({ action: "group", key: open }, true)} />}
+          {!!data?.phrases?.length && <Phrases list={data.phrases} papers={data.papers ?? []} file={file} busy={busy} call={call} reload={() => void call({ action: "group", key: open }, true)} />}
           {!data?.papers && <div className="empty">جاري التحميل...</div>}
           {data?.papers?.map((p, i) => <PaperCard key={p.id} pen={pen} setPen={setPen} report={report} p={p} n={i + 1} of={data.papers!.length} file={file} busy={busy} gkey={open} call={call} save={(marks) => call({ action: "save", item: p.id, marks }, true)} />)}
           {/* بالأخير بعد ما يخلص كل الأوراق: نفس الزر */}
@@ -327,11 +328,8 @@ function PaperCard({ p: start, n, of, file, busy, save, gkey, call, report, pen,
           : saveMsg ? <span className="arv-saving">{saveMsg}</span> : null}
       </div>
       {msgNote && <div className="arv-saved adtop">{msgNote}</div>}
-      {handFor && <div className="gk-modal"><div className="arv-handbox" onClick={(e) => e.stopPropagation()}>
-        <div className="exlabel">✍️ اكتب «{handFor}» بخط إيدك. وين ما مكتوبة هاي العبارة بالرقعة (بكل الأوراق) تصير بخطك</div>
-        <Pad kind="note" label={handFor} busy={busy} onCancel={() => setHandFor(null)}
-          onUpload={(s, c, wd) => void call({ action: "handAdd", text: handFor, s, c, wd, ...BOX.note }, true).then((r) => { if (r) { setHandFor(null); setTap(null); void call({ action: "group", key: gkey }, true); } })} />
-      </div></div>}
+      {handFor && <HandBox text={handFor} papers={[p]} file={file} busy={busy} onCancel={() => setHandFor(null)}
+        onUpload={(s, c, wd) => void call({ action: "handAdd", text: handFor, s, c, wd, ...BOX.note }, true).then((r) => { if (r) { setHandFor(null); setTap(null); void call({ action: "group", key: gkey }, true); } })} />}
       {msgOpen !== false && <MessageBox key={msgOpen} quiet start={msgOpen ? `بالسؤال ${msgOpen}: ` : ""} paperId={p.id} name={p.name} onClose={(note) => { setMsgOpen(false); if (note) { setMsgNote(note); void call({ action: "group", key: gkey }, true); } }} />}
       <div className="arv-end">— نهاية أوراق {p.name} —</div>
     </div>
@@ -463,7 +461,30 @@ function SendAll({ g, busy, send, work, compact }: { g: Group; busy: boolean; se
 
 /** ✍️ عبارات أوراق هاي المجموعة اللي بعدك ما كاتبها بخط إيدك (طلبه 2026-12-01): تكتبها مرة، وتصير بخطك بكل الأوراق.
  *  اللي ما تكتبها تنكتب للطالب بخط الرقعة */
-function Phrases({ list, busy, call, reload }: { list: Phrase[]; busy: boolean; call: Call; reload: () => void }) {
+
+/** وين مكتوبة العبارة: أول ورقة وصفحة بيها هاي العبارة بالرقعة، والعلامة محوطة (طلبه 2026-12-01: «الصورة تطلع حتى أفهم شنو قصده») */
+function exampleOf(papers: Paper[], text: string) {
+  for (const p of papers) for (const q of p.questions) for (const pg of q.marked ?? []) {
+    const k = pg.marks.findIndex((m) => m.note === text && !m.hand);
+    if (k >= 0) return { name: p.name.split(" · ")[0], q: q.n, pg, k };
+  }
+  return null;
+}
+/** نافذة «✍️ اكتبها»: العبارة مرة وحدة (مرتبة)، ووين مكتوبة على ورقة الطالب، وبعدها الورقة البيضة */
+function HandBox({ text, papers, file, busy, onCancel, onUpload }: { text: string; papers: Paper[]; file: (ref: string) => string; busy: boolean; onCancel: () => void; onUpload: (s: number[][], c: string, wd: 1 | 2 | 3) => void }) {
+  const ex = exampleOf(papers, text);
+  return (
+    <div className="gk-modal"><div className="arv-handbox" onClick={(e) => e.stopPropagation()}>
+      <div className="exhint">وين ما مكتوبة هاي العبارة بالرقعة (بكل الأوراق) تصير بخطك. تگدر تكتبها بأسلوبك، مو لازم نفس الكلام، بس نفس المعنى.</div>
+      {ex && <div className="adtop">
+        <div className="exhint">📷 مكتوبة هنا على ورقة <b>{ex.name}</b>، السؤال {ex.q} (العبارة محوطة بالأزرق):</div>
+        <MarkedPage src={file(ex.pg.ref)} marks={ex.pg.marks} picked={ex.k} />
+      </div>}
+      <div className="adtop"><Pad kind="note" label={text} busy={busy} onCancel={onCancel} onUpload={onUpload} /></div>
+    </div></div>
+  );
+}
+function Phrases({ list, papers, file, busy, call, reload }: { list: Phrase[]; papers: Paper[]; file: (ref: string) => string; busy: boolean; call: Call; reload: () => void }) {
   const [hand, setHand] = useState<string | null>(null);
   const [open, setOpen] = useState(true);
   return (
@@ -475,16 +496,13 @@ function Phrases({ list, busy, call, reload }: { list: Phrase[]; busy: boolean; 
         <div className="exhint adtop">هاي العبارات مكتوبة على أوراق هاي المجموعة بخط الرقعة. اكتب أي وحدة بخطك مرة، وتتبدل بخطك بكل الأوراق (وبالجاي). الأكثر تكرار فوگ.</div>
         {list.map((x) => (
           <div key={x.t} className="arv-ph">
-            <span><b>«{x.t}»</b><small>{x.n > 1 ? `${x.n} أوراق` : "ورقة وحدة"}: {x.who.join("، ")}{x.n > x.who.length ? "…" : ""}</small></span>
+            <span><b>«<Inline text={x.t} />»</b><small>{x.n > 1 ? `${x.n} أوراق` : "ورقة وحدة"}: {x.who.join("، ")}{x.n > x.who.length ? "…" : ""}</small></span>
             <button type="button" className="exbtn" disabled={busy} onClick={() => setHand(x.t)}>✍️ اكتبها</button>
           </div>
         ))}
       </>}
-      {hand && <div className="gk-modal"><div className="arv-handbox" onClick={(e) => e.stopPropagation()}>
-        <div className="exlabel">✍️ اكتب «{hand}» بخط إيدك. وين ما مكتوبة هاي العبارة بالرقعة (بكل الأوراق) تصير بخطك</div>
-        <Pad kind="note" label={hand} busy={busy} onCancel={() => setHand(null)}
-          onUpload={(s, c, wd) => void call({ action: "handAdd", text: hand, s, c, wd, ...BOX.note }, true).then((r) => { if (r) { setHand(null); reload(); } })} />
-      </div></div>}
+      {hand && <HandBox text={hand} papers={papers} file={file} busy={busy} onCancel={() => setHand(null)}
+        onUpload={(s, c, wd) => void call({ action: "handAdd", text: hand, s, c, wd, ...BOX.note }, true).then((r) => { if (r) { setHand(null); reload(); } })} />}
     </div>
   );
 }

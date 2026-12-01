@@ -86,11 +86,12 @@ async function inkRelease() { return await (await import("./qusayGrade.ts")).rel
 export async function aiFinish(finish: (uid: number, itemId: number) => Promise<unknown>, uid: number, itemId: number) {
   const cfg = await reviewCfg();
   const it = await one("sched_items", { id: itemId });
-  if (cfg.mode !== "before" || !it || it.user_id <= 0) return finish(uid, itemId);
+  // طالب التجربة هم ينحجز مثل الحقيقي (طلبه 2026-12-01: «المفروض ما توصل»)، حتى يجرب الطريق كله
+  if (cfg.mode !== "before" || !it || it.user_id === 0) return finish(uid, itemId);
   const held = await heldMap();
   held[String(itemId)] = stamp();
   await kvSet(HOLD, JSON.stringify(held));
-  await tellReady(it).catch((e) => console.error("ai review ready", e));
+  if (it.user_id > 0) await tellReady(it).catch((e) => console.error("ai review ready", e));
   return "held";
 }
 
@@ -183,7 +184,7 @@ async function groupPapers(key: string, only?: number) {
   for (const it of await find("sched_items", test ? { status: "done" } : { exam_id: Number(exam) })) {
     if (it.status !== "done" || !isAi(it) || (only && Number(it.id) !== only)) continue;
     const w = wait.has(Number(it.id));
-    if (test ? it.user_id >= 0 || (!it.graded_at && !w) : it.user_id <= 0 || String(it.at ?? "").slice(0, 16) !== at) continue;
+    if (test ? it.user_id >= 0 || (!it.graded_at && !w && !held[String(it.id)]) : it.user_id <= 0 || String(it.at ?? "").slice(0, 16) !== at) continue;
     if (!it.graded_at && !held[String(it.id)] && !w) continue;
     if (!test && (await placeOf(it)).key !== place) continue;
     const marks = new Map((await find("question_marks", { item_id: it.id })).map((m) => [Number(m.q), Number(m.mark)]));

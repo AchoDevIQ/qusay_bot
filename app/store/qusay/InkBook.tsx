@@ -105,12 +105,15 @@ export default function InkBook({ exam, call, busy }: { exam: number; call: Call
 const PAD_W: Record<1 | 2 | 3, number> = { 1: 4.5, 2: 7, 3: 11 };
 const SIZES: { wd: 1 | 2 | 3; t: string }[] = [{ wd: 1, t: "رفيع" }, { wd: 2, t: "وسط" }, { wd: 3, t: "ثخين" }];
 /** آخر لون وسمك اختارهم يبقون للمرة الجاية (بهذا الجهاز) */
-const PEN_KEY = "qgInkPen";
+// القلم الرفيع هو الأصل (طلبه 2026-12-01: «الافتراضي هو الخط الرفيع»). المفتاح انبدل حتى «وسط» المحفوظ قبل يرجع رفيع، واللون يبقى
+const PEN_KEY = "qgInkPen2", OLD_PEN_KEY = "qgInkPen";
 function savedPen(): { c: string; wd: 1 | 2 | 3 } {
   try {
     const j = JSON.parse(localStorage.getItem(PEN_KEY) ?? "{}");
-    return { c: INK_COLORS.some((x) => x.c === j.c) ? j.c : RED, wd: [1, 2, 3].includes(j.wd) ? j.wd : 2 };
-  } catch { return { c: RED, wd: 2 }; }
+    const old = JSON.parse(localStorage.getItem(OLD_PEN_KEY) ?? "{}");
+    const c = j.c ?? old.c;
+    return { c: INK_COLORS.some((x) => x.c === c) ? c : RED, wd: [1, 2, 3].includes(j.wd) ? j.wd : 1 };
+  } catch { return { c: RED, wd: 1 }; }
 }
 type TgSwipe = { Telegram?: { WebApp?: { disableVerticalSwipes?: () => void; enableVerticalSwipes?: () => void } } };
 /** داخل تليگرام: سحبة القلم لتحت چانت تسد الصفحة وتقطع الخط. توگف وهو يكتب */
