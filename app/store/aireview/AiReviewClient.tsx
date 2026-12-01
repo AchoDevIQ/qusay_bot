@@ -507,7 +507,7 @@ function HandBox({ text, papers, file, busy, onCancel, onUpload }: { text: strin
         <div className="exhint">📷 مكتوبة هنا على ورقة <b>{ex.name}</b>، السؤال {ex.q} (العبارة محوطة بالأزرق):</div>
         <MarkedPage src={file(ex.pg.ref)} marks={ex.pg.marks} picked={ex.k} />
       </div>}
-      <div className="adtop"><Pad kind="note" label={text} busy={busy} onCancel={onCancel} onUpload={onUpload} /></div>
+      <div className="adtop"><Pad kind="note" label={text} busy={busy} onCancel={onCancel} onUpload={onUpload} onPage={ex ? { src: file(ex.pg.ref), marks: ex.pg.marks, k: ex.k } : undefined} /></div>
     </div></div>
   );
 }

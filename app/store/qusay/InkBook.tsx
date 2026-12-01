@@ -2,7 +2,7 @@
 // «✍️ خط إيدي»: الأستاذ يكتب بقلم الآيباد على ورقة بيضة ✓ و✗ والمدح والملاحظات، يشوفها شلون تطلع على ورقة الطالب،
 // وبعدين يرفعها. التصحيح الأحمر يرسمها بخطه هو بدل الخط. عام لكل المواضيع (exam=0)، وخاص لكل موضوع (طلبه 2026-11-21)
 import { useEffect, useRef, useState } from "react";
-import { INK_COLORS, Inline, InkSvg, inkPath, type InkShape } from "../myexams/AiCompare";
+import { INK_COLORS, Inline, InkSvg, MarkedPage, WORD_W, inkPath, type InkShape, type PaperMark } from "../myexams/AiCompare";
 import VoiceText from "./VoiceText";
 
 type Kind = "tick" | "cross" | "praise" | "note" | "ask";
@@ -128,7 +128,8 @@ function tgSwipes(on: boolean) {
 /** ورقة بيضة للقلم: يكتب، يرجع خط، يمسح الكل، و«👁 شوف» يطلعها على ورقة طالب بحجمها الحقيقي قبل الرفع.
  *  القلم ناعم وما يقطع (طلب الأستاذ 2026-11-22): كل نقاط القلم (حتى اللي بين إطارين)، يرسم بس القطعة الجديدة،
  *  وإذا الجهاز قطع اللمسة يبقى الخط مو ينمسح. ويختار اللون والسمك */
-export function Pad({ kind, label, busy, onCancel, onUpload }: { kind: Kind; label: string; busy: boolean; onCancel: () => void; onUpload: (s: number[][], c: string, wd: 1 | 2 | 3) => void }) {
+/** onPage: ورقة الطالب اللي مكتوبة عليها العبارة (k رقم علامتها): «👁 شوف» يطلعها بخطك بمكانها على هاي الورقة (طلبه 2026-12-01) */
+export function Pad({ kind, label, busy, onCancel, onUpload, onPage }: { kind: Kind; label: string; busy: boolean; onCancel: () => void; onUpload: (s: number[][], c: string, wd: 1 | 2 | 3) => void; onPage?: { src: string; marks: PaperMark[]; k: number } }) {
   const { w, h } = BOX[kind];
   const cv = useRef<HTMLCanvasElement>(null);
   const [strokes, setStrokes] = useState<number[][]>([]);
@@ -193,12 +194,14 @@ export function Pad({ kind, label, busy, onCancel, onUpload }: { kind: Kind; lab
     return (
       <div className="inkbox">
         <div className="exlabel">👁 هيچ تطلع «<Inline text={label} />» على ورقة الطالب</div>
-        <div className="inkpaper">
-          <div className="inkstu">z = 2(cos 23π/12 + i sin 23π/12)</div>
-          <span className="inkon"><InkSvg sh={sh} /></span>
-          <div className="inkstu">= 2(0.96 − 0.25 i)</div>
-        </div>
-        <div className="exhint">بحجمها الحقيقي على ورقة بالتلفون. إذا عاجبتك ارفعها، وإذا لا ارجع وعدلها.</div>
+        {onPage ? <MarkedPage src={onPage.src} marks={onPage.marks.map((m, i) => (i === onPage.k ? { ...m, hand: sh } : m))} picked={onPage.k} /> : (
+          <div className="inkpaper">
+            <div className="inkstu">z = 2(cos 23π/12 + i sin 23π/12)</div>
+            <span className="inkon"><InkSvg sh={sh} width={kind === "note" || kind === "praise" ? WORD_W : undefined} /></span>
+            <div className="inkstu">= 2(0.96 − 0.25 i)</div>
+          </div>
+        )}
+        <div className="exhint">{onPage ? "هيچ تطلع للطالب على ورقته نفسها، بمكانها (محوطة بالأزرق)." : "بحجمها الحقيقي على ورقة بالتلفون."} إذا عاجبتك ارفعها، وإذا لا ارجع وعدلها.</div>
         <div className="aig-logrow">
           <button type="button" className="btn" disabled={busy} onClick={() => onUpload(strokes, pen.c, pen.wd)}>📤 ارفع</button>
           <button type="button" className="btn ghost" disabled={busy} onClick={() => setLook(false)}>✏️ ارجع عدّل</button>

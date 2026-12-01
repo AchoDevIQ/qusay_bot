@@ -30,6 +30,8 @@ const Tick = ({ thin }: { thin?: boolean }) => <svg viewBox="0 0 44 32" width={t
 const Cross = () => <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden><path d="M5 5 Q16 15 27 28 M27 4 Q15 16 5 27" fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" /></svg>;
 /** حجم خط الإيد على الورقة: سطر الكتابة بصفحة «✍️ خط إيدي» (120) يصير 30 بكسل، فكل شي بحجمه مثل ما كتبه */
 export const INK_PX = 0.25;
+/** كلمات خطه على ورقة الطالب رفيعة كلش، مهما كان السمك اللي كتب بيه (طلبه 2026-12-01: «الكلمة تطلع ثخينة، خليها رفيعة كلش») */
+export const WORD_W = 1.3;
 /** الخط الناعم: منتصف كل نقطتين، نفس قلم الآيباد */
 export function inkPath(p: number[]) {
   if (p.length <= 2) return `M${p[0]} ${p[1]}l0.1 0`;
@@ -78,7 +80,7 @@ export function MarkedPage({ src, marks, onTap, picked }: { src: string; marks: 
         // «الحل ناقص» كبيرة وحدة بخطه (لو بالرقعة إذا ما كاتبها) بدل «ما كتبتها» على كل خطوة
         <div key={i} className={"mk mkshort" + (onTap ? " mktap" : "") + (picked === i ? " mkpicked" : "")} style={{ left: `${m.x / 10}%`, top: `${m.y / 10}%`, ...(m.col ? { color: m.col } : {}) }}
           onClick={onTap ? () => onTap(m, i) : undefined}>
-          {m.hand ? <InkSvg sh={m.hand} cap={60} width={4} /> : <b style={m.col ? { color: m.col } : undefined}><Inline text={m.note || "الحل ناقص"} /></b>}
+          {m.hand ? <InkSvg sh={m.hand} cap={60} width={WORD_W} /> : <b style={m.col ? { color: m.col } : undefined}><Inline text={m.note || "الحل ناقص"} /></b>}
         </div>
       ) : (
         <div key={i} className={"mk mk-" + m.kind + (onTap ? " mktap" : "") + (picked === i ? " mkpicked" : "")} style={{ left: `${m.x / 10}%`, top: `${m.y / 10}%`, ...(m.col ? { color: m.col } : {}) }}
@@ -87,11 +89,11 @@ export function MarkedPage({ src, marks, onTap, picked }: { src: string; marks: 
             // خط إيده يميل ويكبر ويصغر شوية بكل علامة، حتى ما تبين نسخة وحدة
             <span className="mkjit" style={m.rot || m.sc ? { transform: `rotate(${m.rot ?? 0}deg) scale(${m.sc ?? 1})` } : undefined}>
               {m.sym ? <InkSvg sh={m.sym} cap={m.big ? 20 : m.thin ? 6 : 9} width={m.thin ? 1.4 : undefined} /> : m.kind === "good" ? null : m.kind === "bad" ? <Cross /> : m.kind === "miss" ? <b className="mkask">؟</b> : m.big ? <span className="mkbig"><Tick /></span> : m.thin ? <Tick thin /> : <Tick />}
-              {m.word ? <InkSvg sh={m.word} cap={30} /> : m.text && <b className={m.kind === "good" ? "mkgood" : "mkhalf"}>{m.text}</b>}
+              {m.word ? <InkSvg sh={m.word} cap={30} width={WORD_W} /> : m.text && <b className={m.kind === "good" ? "mkgood" : "mkhalf"}>{m.text}</b>}
             </span>
           )}
           {/* الملاحظة بآخر الصفحة تنكتب فوك العلامة، لا تنزل برة الورقة وتنخفي (طلبه 2026-11-23) */}
-          {m.hand ? <span className={"mknote mkhand" + (m.x > 500 ? " mkleft" : "") + (m.y > 740 ? " mkup" : "")}><InkSvg sh={m.hand} cap={45} /></span>
+          {m.hand ? <span className={"mknote mkhand" + (m.x > 500 ? " mkleft" : "") + (m.y > 740 ? " mkup" : "")}><InkSvg sh={m.hand} cap={45} width={WORD_W} /></span>
             : m.note && <span className={"mknote" + (m.x > 500 ? " mkleft" : "") + (m.y > 740 ? " mkup" : "")} style={m.col ? { color: m.col } : undefined}><Inline text={m.note} /></span>}
         </div>
       ))}
