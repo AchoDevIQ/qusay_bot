@@ -1086,12 +1086,6 @@ async function prepare(jobs: Job[], effort: QgEffort, onFail: (j: Job, e: unknow
       const vid = Number(job.it.version_id);
       if (!mats.has(vid)) mats.set(vid, await material(vid));
       const mat = mats.get(vid)!;
-      // 🔄 الصورة المدورة تتعدل قبل التصحيح (طلبه 2026-12-01)، مرة وحدة للورقة، وكلفتها على تصحيح قصي
-      try {
-        const { turnPhotos } = await import("./photoTurn.ts");
-        const t = await turnPhotos(Number(job.it.id), apiImpl.create as never, MODEL);
-        if (t.tokens.in || t.tokens.out) await addSpend("qusay", usdOf({ in: t.tokens.in, cw: 0, cr: 0, out: t.tokens.out, m: MODEL }, false));
-      } catch (e) { console.error("photo turn", job.it.id, e); }
       const { req, unanswered, pages } = await buildRequest(job.it, mat, effort, marks, style);
       out.push({ job, req, mat, unanswered, answerOnly: answerOnlyOf(await one("bank_exams", { id: job.it.exam_id })) > 0, pages, marks });
     } catch (e) { await onFail(job, e); }
