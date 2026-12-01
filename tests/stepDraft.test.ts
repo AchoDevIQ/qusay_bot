@@ -54,3 +54,9 @@ test("🧠 يحلل النموذج من الـ PDF: البلوكات ودرجا�
   assert.equal(JSON.parse((await kvGet(`ai_rubric_bak_q_${q1}`))!).steps[0].text, "old", "القديمة نسخة");
   assert.deepEqual(JSON.parse((await kvGet(`ai_rubric_q_${q2}`))!).steps.map((s: any) => s.points), [2, 3]);
 });
+
+test("🧠 «\rightarrow» اللي صار حرف تحكم يرجع أمره، والرياضيات الصح ما تتغير", () => {
+  assert.equal(D.fixTex("a \rightarrow b"), "a \\rightarrow b", "حرف التحكم يرجع أمر");
+  assert.equal(D.fixTex("\times 3 ; \frac{1}{2} ; \x08eta"), "\\times 3 ; \\frac{1}{2} ; \\beta");
+  assert.equal(D.fixTex("$\\frac{1}{2} \\rightarrow x$"), "$\\frac{1}{2} \\rightarrow x$", "الصح ما يتغير");
+});

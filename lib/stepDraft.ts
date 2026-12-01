@@ -34,6 +34,9 @@ const SCHEMA = { type: "object", properties: { questions: { type: "array", items
 type Got = { questions?: { n: number; steps: DraftStep[] }[] };
 type Msg = { content: { type: string; text?: string }[]; usage?: { input_tokens?: number; output_tokens?: number; cache_creation_input_tokens?: number | null; cache_read_input_tokens?: number | null }; model?: string };
 const usdIn = (msg: Msg) => { const u = msg.usage ?? {}; return usdOf({ in: u.input_tokens ?? 0, cw: u.cache_creation_input_tokens ?? 0, cr: u.cache_read_input_tokens ?? 0, out: u.output_tokens ?? 0, m: msg.model }, false); };
+/** الذكاء يكتب «\rightarrow» بالـ JSON بشرطة وحدة أحياناً، فتصير «\r» حرف تحكم وتطلع «ightarrow» (فاينل ف2، 2026-12-01):
+ *  حروف التحكم بنص الرياضيات ترجع أوامرها (\r \t \f \b) */
+export const fixTex = (t: string) => t.replace(/\r(?=[a-z])/g, "\\r").replace(/\t(?=[a-z])/g, "\\t").replace(/\f(?=[a-z])/g, "\\f").replace(/\x08(?=[a-z])/g, "\\b");
 const readGot = (msg: Msg): Got => { try { return JSON.parse(msg.content.find((c) => c.type === "text")?.text ?? "{}"); } catch { return {}; } };
 export async function draftVersion(vid: number): Promise<Draft> {
   const v = await one("bank_versions", { id: vid });
@@ -79,9 +82,9 @@ export async function draftVersion(vid: number): Promise<Draft> {
     const g = got.questions?.find((x) => Number(x.n) === Number(q.n));
     const steps = (g?.steps ?? []).map((s) => {
       const points = Math.max(0, Math.round(Number(s.points) || 0));
-      const parts = (s.parts ?? []).map((p) => ({ text: String(p.text ?? "").trim(), points: Math.max(0, Math.round(Number(p.points) || 0)) })).filter((p) => p.text);
+      const parts = (s.parts ?? []).map((p) => ({ text: fixTex(String(p.text ?? "").trim()), points: Math.max(0, Math.round(Number(p.points) || 0)) })).filter((p) => p.text);
       const partsOk = parts.length > 1 && parts.reduce((t, p) => t + p.points, 0) === points;
-      return { text: String(s.text ?? "").trim(), points, ...(partsOk ? { parts } : {}) };
+      return { text: fixTex(String(s.text ?? "").trim()), points, ...(partsOk ? { parts } : {}) };
     }).filter((s) => s.text);
     const max = Number(q.max_mark) || 0;
     return { n: Number(q.n), max, steps, ok: steps.length > 0 && steps.reduce((t, s) => t + s.points, 0) === max };
