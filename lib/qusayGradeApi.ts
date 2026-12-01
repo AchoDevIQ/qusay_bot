@@ -175,10 +175,12 @@ export async function qusayAction(body: Row) {
     need(e, "الموضوع غير موجود");
     let notice = "";
     if (a === "draft") {
-      let n = 0;
-      for (const v of await find("bank_versions", { exam_id: exam })) if (v.answer_pdf) { await D.draftVersion(Number(v.id)); n++; }
-      need(n, "ماكو نموذج إله ملف حل نموذجي");
-      notice = `🧠 انحلل ${n} نموذج. قارن ويا الخطوات المحفوظة`;
+      // نموذج وحد بس (طلبه 2026-12-01: «يصرف فلوس، خليني أحلل بس A»)
+      const v = await one("bank_versions", { id: Number(body.version) });
+      need(v && Number(v.exam_id) === exam, "اختار النموذج");
+      need(v!.answer_pdf, "هذا النموذج ما إله ملف حل نموذجي");
+      await D.draftVersion(Number(v!.id));
+      notice = `🧠 انحلل النموذج ${v!.model}. قارن ويا الخطوات المحفوظة`;
     }
     if (a === "useDraft") {
       const n = await D.useDraft(Number(body.version));
