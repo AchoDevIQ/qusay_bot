@@ -15,7 +15,10 @@ export type ReviewCfg = { mode: "after" | "before"; hours: number };
 const CFG = "ai_review_cfg";
 const DEF: ReviewCfg = { mode: "after", hours: 24 };
 const HOLD = "ai_review_hold";   // { itemId: وقت الحجز }
-const SEEN = "ai_review_seen";   // المجموعات اللي راجعها
+const SEEN = "ai_review_seen";
+// 🧪 أوراق التجربة اللي وصلت قبل هذا الوقت ما تبين بالمراجعة (طلبه 2026-12-01: «أريد تيست نهائي» نظيف). ما تنمسح
+const TEST_SINCE = "ai_review_test_since";
+const testOld = async (it: Row) => it.user_id < 0 && !!it.graded_at && String(it.graded_at) < String((await kvGet(TEST_SINCE)) ?? "");   // المجموعات اللي راجعها
 const UNSURE_OK = "ai_review_unsure_ok";   // { ورقة: [أسئلة] } «⚠️ ما متأكد» اللي شافها وشالها
 const TOLD = "ai_review_told";   // المجموعات اللي انبلغ إنها جاهزة
 const DAYS = 21;                 // المجموعات اللي تطلع: آخر 3 أسابيع
@@ -153,6 +156,7 @@ async function groups() {
     if (!isAi(it)) continue;
     const h = !!held[String(it.id)], w = wait.has(Number(it.id));
     if (!h && !w && !(it.graded_at && (it.user_id < 0 || String(it.graded_at) >= since))) continue;
+    if (!h && !w && await testOld(it)) continue;
     const key = await keyOf(it);
     const e = exams.get(Number(it.exam_id));
     const g = map.get(key) ?? (key === TEST_KEY
@@ -186,6 +190,7 @@ async function groupPapers(key: string, only?: number) {
     const w = wait.has(Number(it.id));
     if (test ? it.user_id >= 0 || (!it.graded_at && !w && !held[String(it.id)]) : it.user_id <= 0 || String(it.at ?? "").slice(0, 16) !== at) continue;
     if (!it.graded_at && !held[String(it.id)] && !w) continue;
+    if (test && !held[String(it.id)] && !w && await testOld(it)) continue;
     if (!test && (await placeOf(it)).key !== place) continue;
     const marks = new Map((await find("question_marks", { item_id: it.id })).map((m) => [Number(m.q), Number(m.mark)]));
     const qs = await aiReviewShown(it);

@@ -1065,3 +1065,47 @@ test("🔍 فحص الأسبوع: ورقتين من كل موضوع توصلك �
   assert.ok(JSON.stringify(msg!.p.reply_markup).includes("paper="), "أزرار تفتح الورقة");
   assert.equal(await W.weeklyTick(now + 3600_000, 10), null, "مرة بالأسبوع بس");
 });
+
+test("🎬 التجربة النهائية (طلبه 2026-12-01): ورقة طالب تجربة ← تنتظر خطه بالمراجعة ← يكتب العبارة ← تبقى محجوزة بخطه ويا علامة «ما متأكد» ← «📤 دز للطلاب» يوصلها", async () => {
+  Q.setQgApi({ create: async (req) => { sent.push(req); return msg(reply(req)); }, batchCreate: async () => "x", batchGet: async () => ({ ended: false, results: [] }) });
+  await Q.setQgOn(true);
+  await Q.saveQgSettings({ marks: true, wait: true, unsure: "send", batch: false });
+  const { aiReviewAction } = await import("../lib/aiReview.ts");
+  const act = (action: string, x: object = {}) => aiReviewAction({ initData: sign(1), action, ...x }) as Promise<any>;
+  await act("cfg", { mode: "before", hours: 24 });
+  await put("students", { user_id: -7, name: "طالب تجربة نهائي", exam: "حضوري", created: "2026-01-01 00:00" });
+  const id = await paper([1, 2], { user_id: -7, grader_id: QUSAY_GRADER });
+  const phrase = "عبارة التجربة النهائية";
+  reply = () => JSON.parse(JSON.stringify(withMarks).replace("غلط بالإشارة", phrase).replace('"reason":"ناقص"', '"reason":"ما واضح"').replace('"score":0,"sure":true', '"score":0,"sure":false'));
+  const prev = tg.length;
+  await Q.qusayTick(finishByAi);
+  assert.equal((await one("sched_items", { id }))!.graded_at ?? null, null, "ما وصلت للطالب");
+  assert.equal(tg.slice(prev).filter((m) => Number(m.p.chat_id) < 0 || /تنتظر خطك|شلون تريدها|تصحيح الذكاء خلص/.test(String(m.p.text ?? m.p.caption ?? ""))).length, 0, "ولا رسالة");
+  // ١) يفتح «🧪 أوراق التجربة»: فوگ العبارة يكتبها، وتحت الورقة كاملة ويا «تنتظر خطك»
+  const g = (await act("list")).groups.find((x: any) => x.key === "0|test|");
+  assert.ok(g.ink >= 1);
+  let o = await act("group", { key: g.key });
+  assert.ok(o.phrases.some((x: any) => x.t === phrase), "العبارة فوگ");
+  let p = o.papers.find((x: any) => x.id === id);
+  assert.ok(p.inkWait);
+  assert.deepEqual(p.unsure.map((u: any) => u.n), [2], "السؤال اللي ما متأكد منه معلّم");
+  const onPage = p.questions.flatMap((q: any) => q.marked ?? []).flatMap((pg: any) => pg.marks);
+  assert.ok(onPage.some((m: any) => m.note === phrase && !m.hand), "مكتوبة بالرقعة قبل ما يكتبها");
+  // ٢) يكتبها بخطه: الورقة ما تنبعث، تبقى محجوزة، وصارت بخطه
+  const r = await act("handAdd", { text: phrase, w: 1000, h: 360, s: [[10, 10, 50, 50]], c: "#d40000", wd: 1 });
+  assert.match(r.notice, /انحفظت بخطك/);
+  assert.equal((await one("sched_items", { id }))!.graded_at ?? null, null, "بعدها ما وصلت");
+  o = await act("group", { key: g.key });
+  p = o.papers.find((x: any) => x.id === id);
+  assert.ok(p.held && !p.inkWait, "محجوزة تنتظر موافقته");
+  assert.ok(!o.phrases.some((x: any) => x.t === phrase), "العبارة انكتبت");
+  assert.ok(p.questions.flatMap((q: any) => q.marked ?? []).flatMap((pg: any) => pg.marks).some((m: any) => m.note === phrase && m.hand), "صارت بخطه على الورقة");
+  assert.equal(await (await import("../lib/aiReview.ts")).releaseTick("2099-01-01 00:00"), 0, "بيها «ما متأكد»: ما تنبعث وحدها");
+  // ٣) «📤 دز للطلاب»
+  await act("approve", { key: g.key });
+  assert.ok((await one("sched_items", { id }))!.graded_at, "وصلت");
+  await act("cfg", { mode: "after", hours: 24 });
+  for (const x of await Q.inkList(0)) if (x.text === phrase) await Q.removeInk(0, x.id);
+  await Q.saveQgSettings({ marks: false });
+  Q.setQgApi(null);
+});
