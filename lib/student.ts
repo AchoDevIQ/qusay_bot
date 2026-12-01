@@ -105,13 +105,17 @@ async function summary(data: Row, uid: number) {
     if (p) raw.push({ id: Number(pid), name: p.name, qty: q, price: p.price, season: seasonOf(p, here) });
   }
   // خصم طالب العام ينحسب هنا بالسيرفر: أول نسخة من المنتج المخصوم سطر لوحده بسعر الخصم
-  const items = withDiscounts(raw, await discountsFor(uid));
+  // 🎁 خصم التفوق بالسيطرة (مرة وحدة، على المحاضرات والامتحانات بس)
+  const { creditOf, withScoreDisc } = await import("./scoreDisc.ts");
+  const credit = await creditOf(uid);
+  const { items, off: sdOff } = withScoreDisc(withDiscounts(raw, await discountsFor(uid)), credit);
   let sub = 0;
   for (const it of items) {
     lines.push(`• ${esc(itemLabel(it))} × ${it.qty} — ${money(it.qty * it.price)}`);
     sub += it.qty * it.price;
   }
   if (items.some((it) => it.was)) lines.push("", `<b>${RET_DISC_LABEL}</b>`);
+  if (sdOff > 0 && credit) lines.push("", `<b>🎁 خصم التفوق بالسيطرة ${credit.pct}%: نزل ${money(sdOff)}</b> (على المحاضرات والامتحانات)`);
   const fee = await feeOf(data.gov);
   const place = data.gov + (data.side ? " - " + data.side : "");
   lines.push("", `مجموع المنتجات: ${money(sub)}`, `سعر التوصيل (${esc(data.gov)}): ${money(fee)}`, `<b>💰 المبلغ الكلي المطلوب: ${money(sub + fee)}</b>`, "",
@@ -294,6 +298,8 @@ async function finalize(chat: number, uid: number, data: Row, items: Row[], sub:
     phone1: data.phone1, phone2: data.phone2, items: JSON.stringify(items), subtotal: sub, fee, total: sub + fee, created: stamp(),
   });
   await createOrderCode(oid, items);
+  // 🎁 خصم التفوق انستعمل بهذا الطلب: يخلص
+  if (items.some((i) => i.sd)) await (await import("./scoreDisc.ts")).useCredit(uid);
   await (await import("./stock.ts")).takeStock(items, data.curr);
   await logActivity(uid, `🛒 طلب توصيل #${oid}: ${items.map((i) => `${i.name} ×${i.qty}`).join("، ")}`);
   await setSession(uid, "", {});

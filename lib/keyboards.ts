@@ -59,6 +59,16 @@ export async function storeLink(uid?: number) {
     const list = mk.filter((l) => here.has(l)).sort();
     if (list.length) d.mk = list;
   }
+  // 🎁 خصم التفوق بالسيطرة: النسبة والمنتجات اللي عليها (السيرفر يحسبه من جديد ويقارن المجموع)
+  if (uid) {
+    const SD = await import("./scoreDisc.ts");
+    const cr = await SD.creditOf(uid);
+    if (cr) {
+      const ids: number[] = [];
+      for (const ct of await cats()) for (const p of await products(ct.id)) if (!p.hidden && SD.eligible(p.name)) ids.push(Number(p.id));
+      d.sd = { p: cr.pct, ids };
+    }
+  }
   // 📅 موسم كل منتج ظاهر بالمتجر (طلبه 2026-12-01)
   {
     const { seasonOf } = await import("./data.ts");

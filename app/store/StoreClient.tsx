@@ -18,6 +18,8 @@ type Data = {
   rd?: [number, number][];
   // 📅 موسم كل منتج (27، 28…): يطلع جنب اسمه (طلبه 2026-12-01)
   ss?: Record<string, number>;
+  // 🎁 خصم التفوق بالسيطرة: النسبة والمنتجات اللي عليها (المحاضرات والامتحانات). السيرفر يحسبه من جديد
+  sd?: { p: number; ids: number[] };
 };
 
 export default function StoreClient() {
@@ -48,7 +50,12 @@ function Store({ D }: { D: Data }) {
   const [errs, setErrs] = useState<Errs>({});
 
   const entries = Object.entries(cart).map(([id, q]) => [Number(id), q] as const);
-  const sub = entries.reduce((s, [id, q]) => s + lineTotal(prod.get(id)!.p, q, disc.get(id)), 0);
+  // 🎁 خصم التفوق: كل نسخة تنقص p% (نفس حساب السيرفر بالضبط)
+  const sdIds = new Set(D.sd?.ids ?? []);
+  const sdF = (x: number, id: number) => (D.sd && sdIds.has(id) ? x - Math.round((x * D.sd.p) / 100) : x);
+  const line = (id: number, q: number) => { const p = prod.get(id)!.p, d = disc.get(id); return q <= 0 ? 0 : d == null ? q * sdF(p, id) : sdF(d, id) + (q - 1) * sdF(p, id); };
+  const sdOff = entries.reduce((s, [id, q]) => s + lineTotal(prod.get(id)!.p, q, disc.get(id)) - line(id, q), 0);
+  const sub = entries.reduce((s, [id, q]) => s + line(id, q), 0);
   const govIdx = D.g.indexOf(gov);
   const fee = govIdx < 0 ? 0 : D.f[govIdx];
 
@@ -164,6 +171,7 @@ function Store({ D }: { D: Data }) {
         <section className={!gate && page === 1 ? "" : "hide"}>
           {!D.c.length && <div className="empty">لا توجد منتجات حاليا.</div>}
           {!!D.w?.length && <div className="card warn">⚠️ <b>تنبيه:</b> امتحانات <b>{D.w.join("، ")}</b> <b>إلكترونية فقط</b>، لأن فاتك هواية من المادة وما تلحق حضوري.</div>}
+          {D.sd && <div className="card warn">🎉 <b>عندك خصم التفوق بالسيطرة {D.sd.p}%</b> على هذا الطلب، ينحسب وحده على المحاضرات والامتحانات (الملازم والتوصيل بدون خصم).</div>}
           {disc.size > 0 && (
             <div className="card warn">
               <b>{RET_DISC_LABEL}</b> 🌷<br />
@@ -245,7 +253,8 @@ function Store({ D }: { D: Data }) {
             <h2>🧾 ملخص الطلب</h2>
             <table><tbody>
               <tr><th>المنتج</th><th className="p">العدد</th><th className="p">السعر</th></tr>
-              {entries.map(([id, q]) => <tr key={id}><td>{prod.get(id)!.n}{disc.has(id) && <><br /><small>{RET_DISC_LABEL}: بدل {fmt(prod.get(id)!.p)} صار {fmt(disc.get(id)!)}{q > 1 ? " (لنسخة وحدة)" : ""}</small></>}</td><td className="p">{q}</td><td className="p">{fmt(lineTotal(prod.get(id)!.p, q, disc.get(id)))}</td></tr>)}
+              {entries.map(([id, q]) => <tr key={id}><td>{prod.get(id)!.n}{disc.has(id) && <><br /><small>{RET_DISC_LABEL}: بدل {fmt(prod.get(id)!.p)} صار {fmt(disc.get(id)!)}{q > 1 ? " (لنسخة وحدة)" : ""}</small></>}</td><td className="p">{q}</td><td className="p">{fmt(line(id, q))}</td></tr>)}
+              {sdOff > 0 && <tr><td colSpan={2}>🎁 خصم التفوق بالسيطرة {D.sd!.p}% (المحاضرات والامتحانات)</td><td className="p">−{fmt(sdOff)}</td></tr>}
               <tr><td colSpan={2}>مجموع المنتجات</td><td className="p">{fmt(sub)}</td></tr>
               <tr><td colSpan={2}>التوصيل{gov ? ` (${gov})` : ""}</td><td className="p">{gov ? fmt(fee) : "اختر المحافظة"}</td></tr>
               <tr className="tot"><td colSpan={2}>💰 المبلغ الكلي</td><td className="p">{fmt(sub + fee)}</td></tr>

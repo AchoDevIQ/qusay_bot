@@ -21,6 +21,8 @@ const { myExamAction } = await import("../lib/schedApi.ts");
 const { initDb, insert, put } = await import("../lib/db.ts");
 const { homeToken } = await import("../lib/webAuth.ts");
 await initDb();
+// خصم التفوق (2026-12-01) يرسل رسايل زايدة: فحوصات السيطرة القديمة بدونه، وإله فحصه لحاله
+await (await import("../lib/db.ts")).kvSet("score_disc", JSON.stringify({ on: false }));
 const sign = (uid: number) => {
   const params = new URLSearchParams({ auth_date: String(Math.floor(Date.now() / 1000)), user: JSON.stringify({ id: uid }) });
   const check = [...params.entries()].map(([k, v]) => `${k}=${v}`).sort().join("\n");

@@ -217,6 +217,8 @@ export async function runCheckpoints(uid: number) {
     if (!low && !many) {
       await logActivity(uid, `🚦 عبر سيطرة ${g.chapter} بعد ${g.title}: ${score} من ${n * PER_EXAM}، غياب ${absent}`);
       await rewardStudent(uid, st, band, pic, { "الفصل": g.chapter, "العدد": n, "الدرجة": score, "الكلي": n * PER_EXAM, "النسبة": `${pctScore}%` });
+      // 🎁 خصم التفوق: نسبة عالية بالسيطرة = خصم على طلبه الجاي (طلبه 2026-12-01)
+      try { const gd = await guardianOf(uid); await (await import("./scoreDisc.ts")).grantScoreDisc(uid, String(st.name ?? ""), g.chapter, g.exam, pctScore, (to, t) => send(to, t), gd?.guardian_id); } catch (e) { console.error("score disc", e); }
       // 🏆 المتفوق (معدل قائمة المتفوقين، أو 95 إذا ما محددها): صورة المتفوقين ويا تهنئة
       const r = cfg.rules[String(g.exam)];
       if (r?.topImg && score >= (r.honor?.min ?? 95) * n) {
@@ -397,6 +399,8 @@ async function pageData() {
     chapters, student: cfg.student, guardian: cfg.guardian, tags: TAGS, bandTags: BAND_TAGS, stopped, notice: "",
     stopUrl: cpImageUrl(cfg.stopImage), stopBubble: cfg.stopBubble, mode: cfg.mode,
     pct: { min: cfg.pct.min, absent: cfg.pct.absent, bands: bandsView(cfg.pct.bands) },
+    // 🎁 خصم التفوق (طلبه 2026-12-01)
+    sdisc: await (await import("./scoreDisc.ts")).scoreDiscCfg(),
   };
 }
 
@@ -532,6 +536,11 @@ export async function checkpointsAction(raw: Row | FormData) {
       notice = `✅ انحفظت السيطرة بعد ${e.title}`;
     }
     await saveCfg(cfg);
+  } else if (a === "scoreDisc") {
+    // 🎁 خصم التفوق: تشغيل، والنسبة المطلوبة بالسيطرة، ونسبة الخصم
+    const err = await (await import("./scoreDisc.ts")).saveScoreDiscCfg({ on: body.on === true || body.on === "1", pct: body.pct, min: body.min });
+    need(!err, err ?? "");
+    notice = "✅ انحفظ خصم التفوق";
   } else if (a === "saveTexts") {
     const cfg = await loadCfg();
     cfg.student = textOf(body.student);

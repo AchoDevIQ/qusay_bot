@@ -10,7 +10,7 @@ type Exam = { id: number; title: string; since: number; from: string; cp: Cp | n
 type Chapter = { chapter: string; exams: Exam[] };
 type Stop = { id: number; name: string; at: string; reason: string; what: string; chapter: string; score: number; max: number; absent: number };
 type Mode = "marks" | "percent";
-type Data = { chapters: Chapter[]; student: string; guardian: string; tags: string[]; bandTags: string[]; stopUrl: string; stopBubble: string; mode: Mode; pct: { min: number; absent: number; bands: Band[] }; stopped: Stop[]; notice: string };
+type Data = { chapters: Chapter[]; student: string; guardian: string; tags: string[]; bandTags: string[]; stopUrl: string; stopBubble: string; mode: Mode; pct: { min: number; absent: number; bands: Band[] }; stopped: Stop[]; notice: string; sdisc?: { on: boolean; pct: number; min: number } };
 type Call = (b: Record<string, unknown> | FormData) => Promise<Data | null>;
 
 export default function CheckpointsClient() {
@@ -57,6 +57,7 @@ export default function CheckpointsClient() {
             })}
             <Texts key={data.student + data.guardian} data={data} busy={busy} call={call} />
             <StopPicture key={data.stopBubble} url={data.stopUrl} bubble={data.stopBubble} busy={busy} call={call} />
+            {data.sdisc && <ScoreDisc key={JSON.stringify(data.sdisc)} s={data.sdisc} busy={busy} call={call} />}
           </>
         )}
       </div>
@@ -248,6 +249,26 @@ function ModeCard({ data, busy, call }: { data: Data; busy: boolean; call: Call 
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+/** 🎁 خصم التفوق: اللي يجيب النسبة المطلوبة بسيطرة ياخذ خصم على طلبه الجاي (طلبه 2026-12-01) */
+function ScoreDisc({ s, busy, call }: { s: { on: boolean; pct: number; min: number }; busy: boolean; call: (b: Record<string, unknown>) => Promise<unknown> }) {
+  const [on, setOn] = useState(s.on);
+  const [min, setMin] = useState(String(s.min));
+  const [pct, setPct] = useState(String(s.pct));
+  const same = on === s.on && min === String(s.min) && pct === String(s.pct);
+  return (
+    <div className="card expad adtop">
+      <div className="exlabel">🎁 خصم التفوق</div>
+      <div className="exhint">اللي يجيب بسيطرة النسبة المطلوبة أو أكثر، ياخذ خصم على طلبه الجاي من المتجر، وحده بدون كود، مرة وحدة. على المحاضرات والامتحانات بس: الملازم والتوصيل بدون خصم. توصله رسالة، ولولي أمره.</div>
+      <label className="adtop" style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} /> شغال</label>
+      <div className="exline adtop">
+        <label>النسبة المطلوبة بالسيطرة %<input className="exnum ltr" inputMode="numeric" value={min} onChange={(e) => setMin(e.target.value)} /></label>
+        <label>الخصم %<input className="exnum ltr" inputMode="numeric" value={pct} onChange={(e) => setPct(e.target.value)} /></label>
+      </div>
+      <button type="button" className="btn adtop" disabled={busy || same} onClick={() => void call({ action: "scoreDisc", on, min: Number(min), pct: Number(pct) })}>💾 حفظ</button>
     </div>
   );
 }
