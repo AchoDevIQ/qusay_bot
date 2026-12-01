@@ -25,7 +25,7 @@ test("⏰ قبل ساعة وبوقته، والموعد يتبدل فيتبدل 
   await update("sched_items", { id: it }, { at: "2026-12-05 18:00" });
   a = await A.alarmsFor(7, "2026-12-01 10:00");
   assert.equal(a[1].at, "2026-12-05T18:00:00+03:00", "الموعد الجديد");
-  await A.setAlarmCfg({ before: [10], night: true, tone: "bell" });
+  await A.setAlarmCfg({ before: [10], night: true, tone: "bell", pick: "all" });
   a = await A.alarmsFor(7, "2026-12-01 10:00");
   assert.deepEqual(a.map((x) => x.at), ["2026-12-04T21:00:00+03:00", "2026-12-05T17:50:00+03:00"]);
   assert.equal(await A.toneOf(7), "bell", "النغمة الأساسية");
@@ -50,15 +50,17 @@ test("🎵 نغمة يضيفها الأستاذ: WAV أقل من 30 ثانية،
   await assert.rejects(A.addTone("ثانية", wav(3)), /مضافة من قبل/);
   assert.ok((await A.allTones()).some((t) => t.id === id && t.custom && t.url.includes(id)));
   assert.ok((await A.toneFile(id))!.length > 44);
+  await A.setAlarmCfg({ ...(await A.alarmCfg()), pick: "all" });
   await A.setTone(8, id);
   assert.deepEqual(await A.toneFor(8), { tone: id, toneUrl: `/api/alarm/tone?id=${id}`, notifTone: "", notifToneUrl: "" });
-  await A.setAlarmCfg({ before: [0], tone: id });
+  await A.setAlarmCfg({ before: [0], tone: id, pick: "all" });
   await A.delTone(id);
   assert.equal((await A.alarmCfg()).tone, "soft", "الأساسية رجعت");
   assert.deepEqual(await A.toneFor(8), { tone: "soft", toneUrl: "", notifTone: "", notifToneUrl: "" }, "اللي اختارها رجع للأساسية");
 });
 
 test("🔔 نغمة باقي الإشعارات: غير نغمة الامتحان، والامتحان بنغمته المميزة", async () => {
+  await A.setAlarmCfg({ ...(await A.alarmCfg()), pick: "all" });
   await A.setTone(9, "bell");
   await assert.rejects(A.setNotifTone(9, "bell"), /نغمة الامتحان/);
   await A.setNotifTone(9, "beep");
@@ -70,4 +72,21 @@ test("🔔 نغمة باقي الإشعارات: غير نغمة الامتحا�
   assert.equal((await A.toneFor(9)).notifTone, "");
   assert.equal(await A.pushSound(9, "bot_chat"), null);
   await A.setNotifTone(9, "");
+});
+
+test("🔇 اختيار النغمة مخفي إلا للي فتحله (طلبه 2026-12-01): مخفي الكل بالنغمة الأساسية، طلاب معينين، الكل", async () => {
+  const { kvSet } = await import("../lib/db.ts");
+  await A.setAlarmCfg({ before: [0], tone: "soft", pick: "all" });
+  await A.setTone(21, "bell");
+  await A.setNotifTone(21, "beep");
+  await A.setAlarmCfg({ before: [0], tone: "soft", pick: "off" });
+  assert.equal(await A.canPickTone(21), false);
+  assert.deepEqual(await A.toneFor(21), { tone: "soft", toneUrl: "", notifTone: "", notifToneUrl: "" });
+  await assert.rejects(A.setTone(21, "beep"), /مو مفتوح/);
+  await A.setAlarmCfg({ before: [0], tone: "soft", pick: "some" });
+  assert.equal(await A.canPickTone(21), false);
+  await kvSet(A.tonePickKey(21), "1");
+  assert.equal(await A.canPickTone(21), true);
+  assert.equal((await A.toneFor(21)).tone, "bell", "اختياره القديم يرجع");
+  assert.equal(await A.canPickTone(22), false);
 });

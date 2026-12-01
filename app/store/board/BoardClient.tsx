@@ -6,7 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import Splash, { Outro } from "./Splash";
 import { plot } from "../../../lib/board/plot.ts";
 import { BOXES, STAMPS, makeBox, makeCover, makeStamp, type BoxKind } from "./makers";
-import { SLOGAN, CURVES, GRIDS, NOTEBOOK, NAME_FONTS, woodHeadOf, curveOf, type Grid, BOARDS, DEFAULT_BOARD, DEFAULT_FRAME, ERASERS, FRAMES, H, HEADS, QUICK, SHAPES, SOLIDS, WIDTHS, cleanLesson, emptyLesson, eraseAlong, headOf, hitItem, hlWidth, inRect, areaOf, isLight, isPalm, itemBox, moved, palette, scaled, shapeStrokes, unionBox, type Box, type InkStroke, type Item, type Lesson } from "../../../lib/board/engine.ts";
+import { SLOGAN, CURVES, GRIDS, NOTEBOOK, NAME_FONTS, woodHeadOf, curveOf, type Grid, BOARDS, DEFAULT_BOARD, DEFAULT_FRAME, ERASERS, FRAMES, H, HEADS, QUICK, SHAPES, SOLIDS, WIDTHS, cleanLesson, emptyLesson, eraseAlong, headOf, hitItem, hlWidth, inRect, areaOf, isLight, isPalm, snapShape, itemBox, moved, palette, scaled, shapeStrokes, unionBox, type Box, type InkStroke, type Item, type Lesson } from "../../../lib/board/engine.ts";
 import { pageToken } from "../adminPage";
 import { deviceId, deviceNow, platformNow } from "../shared";
 import { pdfClient } from "../pdfClient";
@@ -16,7 +16,9 @@ import { IC } from "./icons";
 
 type Tool = "pen" | "hl" | "eraser" | "shape" | "move";
 type Step = { add: Item[]; remove: Item[] };
-type Contact = { place?: { t: string; s: number }; mode: "ink" | "erase" | "shape" | "ignore" | "select" | "drag" | "resize" | "place"; stroke?: InkStroke; start: [number, number]; last: [number, number]; size: number; pen: boolean; anchor?: [number, number] };
+type Contact = { place?: { t: string; s: number }; mode: "ink" | "erase" | "shape" | "ignore" | "select" | "drag" | "resize" | "place"; stroke?: InkStroke; start: [number, number]; last: [number, number]; size: number; pen: boolean; anchor?: [number, number];
+  /** ✍️ ارسم وابقى ضاغط: مؤقت الوقفة، ووين وگف، والشكل اللي صار (خط لو دائرة) */
+  hold?: ReturnType<typeof setTimeout>; holdAt?: [number, number]; snapped?: "line" | "ellipse" };
 type Meta = { id: string; title: string; at: string; pages: number; chapter?: number; topic?: string; lecture?: number; lt?: string; app?: string };
 const whereOf = (m: Meta) => [`الفصل ${ORD[m.chapter ?? 0]}`, m.topic, m.lt || (m.lecture ? `المحاضرة ${m.lecture}` : "")].filter(Boolean).join(" · ");
 // محاضرات تطبيق قصي (الشرح ينزل بملحقاتها)
@@ -438,6 +440,7 @@ export default function BoardClient() {
     if (t === "move") { startMove(c, p); return; }
     if (t === "shape") { c.mode = "shape"; return; }
     c.stroke = { k: t === "hl" ? "hl" : "ink", c: col, w: t === "hl" ? hlWidth(s.width) : s.width, p: [p[0], p[1]] };
+    c.holdAt = p; armSnap(c);
     redrawLive();
   };
   const maxT = useRef([0, 0]);
@@ -462,13 +465,31 @@ export default function BoardClient() {
     if (c.mode === "select" || c.mode === "drag" || c.mode === "resize") { const p = pts[pts.length - 1]; c.last = p; moveTo(c, p); redrawLive(); return; }
     for (const p of pts) {
       if (c.mode === "erase") eraseAt(c, c.last, p);
+      // صار خط مستقيم: نهايته تمشي ويا القلم (تگدر تطوله وتلفه). صار دائرة: تبقى مثل ما هي لحد ما يرفع
+      else if (c.stroke && c.snapped === "line") c.stroke.p = [c.stroke.p[0], c.stroke.p[1], p[0], p[1]];
+      else if (c.stroke && c.snapped === "ellipse") { /* ثابتة */ }
       else if (c.stroke) { if (Math.hypot(p[0] - c.last[0], p[1] - c.last[1]) < 0.8) continue; c.stroke.p.push(p[0], p[1]); }
       c.last = p;
     }
+    // تحرك أكثر من 3 بكسل: الوقفة تبدي من جديد
+    if (c.stroke && !c.snapped && (!c.holdAt || Math.hypot(c.last[0] - c.holdAt[0], c.last[1] - c.holdAt[1]) > 3 / geo.current.scale)) { c.holdAt = c.last; armSnap(c); }
     redrawLive();
+  };
+  // ✍️ ارسم وابقى ضاغط نص ثانية بلا حركة (طلبه 2026-12-01، مثل Goodnotes): الخط المعوج يصير مستقيم، والدائرة تتعدل
+  const armSnap = (c: Contact) => {
+    if (c.hold) clearTimeout(c.hold);
+    c.hold = setTimeout(() => {
+      if (!c.stroke || c.snapped || ![...contacts.current.values()].includes(c)) return;
+      const r = snapShape(c.stroke.p);
+      if (!r) return;
+      c.stroke.p = r.p; c.snapped = r.kind;
+      try { navigator.vibrate?.(15); } catch { /* */ }
+      redrawLive();
+    }, 450);
   };
   const onUp = (e: React.PointerEvent) => {
     const c = contacts.current.get(e.pointerId);
+    if (c?.hold) clearTimeout(c.hold);
     if (e.pointerType === "pen" && penDown.current > 0) penDown.current--;
     if (e.pointerType === "pen") penUpAt.current = Date.now();
     if (!c) return;

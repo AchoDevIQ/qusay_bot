@@ -64,10 +64,13 @@ export async function delTone(id: unknown) {
   if (cfg.tone === id) await kvSet(CFG, JSON.stringify({ ...cfg, tone: "soft" }));
 }
 /** شوكت يرن: دقايق قبل الامتحان (0 = بوقته)، و«night» = الليلة اللي قبل الساعة 9 */
-export type AlarmCfg = { on: boolean; before: number[]; night: boolean; tone: ToneId };
+/** pick: منو يختار نغمته (طلبه 2026-12-01: «أخفيها، بس اللي يطلبوها أنطيهم»): off مخفي عن الكل (الكل بالنغمة الأساسية
+ *  وصوت التلفون للإشعارات)، some الطلاب اللي فتحتلهم من ملفهم، all الكل */
+export type TonePick = "off" | "some" | "all";
+export type AlarmCfg = { on: boolean; before: number[]; night: boolean; tone: ToneId; pick: TonePick };
 const CFG = "alarm_cfg";
 // الأصل (طلبه 2026-11-25): يرن بوقت الامتحان بس، وهو يگدر يضيف قبله من الصفحة
-const DEF: AlarmCfg = { on: true, before: [0], night: false, tone: "soft" };
+const DEF: AlarmCfg = { on: true, before: [0], night: false, tone: "soft", pick: "off" };
 export const OFFSETS = [0, 10, 30, 60, 120] as const;
 
 export async function alarmCfg(): Promise<AlarmCfg> {
@@ -77,13 +80,23 @@ export async function setAlarmCfg(raw: Row) {
   const before = (Array.isArray(raw.before) ? raw.before : []).map(Number).filter((n: number) => (OFFSETS as readonly number[]).includes(n));
   const tone = (await allTones()).some((t) => t.id === raw.tone) ? String(raw.tone) : DEF.tone;
   need(before.length || raw.night, "اختار وقت واحد على الأقل يرن بيه");
-  const c: AlarmCfg = { on: raw.on !== false, before: [...new Set(before)].sort((a, b) => b - a), night: !!raw.night, tone };
+  const pick: TonePick = raw.pick === "all" || raw.pick === "some" ? raw.pick : "off";
+  const c: AlarmCfg = { on: raw.on !== false, before: [...new Set(before)].sort((a, b) => b - a), night: !!raw.night, tone, pick };
   await kvSet(CFG, JSON.stringify(c));
   return c;
 }
 const toneKey = (uid: number) => `alarm_tone_${uid}`;
+export const tonePickKey = (uid: number) => `tone_pick_${uid}`;
+/** الطالب يگدر يختار نغمته؟ صاحب البوت دائماً */
+export async function canPickTone(uid: number): Promise<boolean> {
+  const { pick } = await alarmCfg();
+  if (pick === "all") return true;
+  const { isAdmin } = await import("./data.ts");
+  if (await isAdmin(uid)) return true;
+  return pick === "some" && (await kvGet(tonePickKey(uid))) === "1";
+}
 export async function toneOf(uid: number): Promise<ToneId> {
-  const all = await allTones(), t = await kvGet(toneKey(uid));
+  const all = await allTones(), t = await canPickTone(uid) ? await kvGet(toneKey(uid)) : null;
   if (all.some((x) => x.id === t)) return t!;
   const def = (await alarmCfg()).tone;
   return all.some((x) => x.id === def) ? def : "soft";
@@ -92,11 +105,14 @@ export async function toneOf(uid: number): Promise<ToneId> {
 // فما يگدر يختارها للإشعارات. "" = صوت التلفون العادي
 const notifKey = (uid: number) => `notif_tone_${uid}`;
 export async function notifToneOf(uid: number): Promise<ToneId> {
+  // ما مسموحله يختار: الإشعارات بصوت التلفون العادي
+  if (!await canPickTone(uid)) return "";
   const t = (await kvGet(notifKey(uid))) ?? "";
   if (!t || !(await allTones()).some((x) => x.id === t) || t === await toneOf(uid)) return "";
   return t;
 }
 export async function setNotifTone(uid: number, t: unknown) {
+  need(await canPickTone(uid), "🔒 اختيار النغمة مو مفتوح إلك");
   const id = String(t ?? "");
   if (id) {
     need((await allTones()).some((x) => x.id === id), "اختار نغمة");
@@ -111,6 +127,7 @@ export async function toneFor(uid: number) {
 }
 /** نغمة الامتحان: إذا جانت نفسها نغمة الإشعارات، الإشعارات ترجع لصوت التلفون (نغمة الامتحان مميزة). يرجع true إذا صار هذا */
 export async function setTone(uid: number, t: unknown) {
+  need(await canPickTone(uid), "🔒 اختيار النغمة مو مفتوح إلك");
   need((await allTones()).some((x) => x.id === t), "اختار نغمة");
   await kvSet(toneKey(uid), String(t));
   if ((await kvGet(notifKey(uid))) === String(t)) { await kvSet(notifKey(uid), ""); return true; }

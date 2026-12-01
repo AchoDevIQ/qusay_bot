@@ -469,3 +469,37 @@ export function scaled(it: Item, ox: number, oy: number, s: number): Item {
   if (it.k === "text") { const [x, y] = f(it.x, it.y); return { ...it, x, y, s: it.s * s, bw: it.bw * s, bh: it.bh * s }; }
   return { ...it, w: Math.max(1, it.w * s), p: it.p.map((v, i) => (i % 2 ? oy + (v - oy) * s : ox + (v - ox) * s)) };
 }
+
+// ---------- ✍️ ارسم وابقى ضاغط (طلبه 2026-12-01، مثل Goodnotes): الخط المعوج يصير مستقيم، والدائرة باليد تصير دائرة لو قطع ناقص مرتب
+/** p: نقاط الخط [x,y,x,y...]. يرجع نقاط الشكل المرتب، لو null إذا ما يشبه خط ولا دائرة */
+export function snapShape(p: number[]): { kind: "line" | "ellipse"; p: number[] } | null {
+  const n = p.length / 2;
+  if (n < 4) return null;
+  const xs: number[] = [], ys: number[] = [];
+  for (let i = 0; i < n; i++) { xs.push(p[2 * i]); ys.push(p[2 * i + 1]); }
+  const [x0, y0, x1, y1] = [xs[0], ys[0], xs[n - 1], ys[n - 1]];
+  let len = 0;
+  for (let i = 1; i < n; i++) len += Math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1]);
+  if (len < 25) return null;
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  const w = maxX - minX, h = maxY - minY, diag = Math.hypot(w, h);
+  // خط: كل النقاط قريبة من الخط بين البداية والنهاية
+  const seg = Math.hypot(x1 - x0, y1 - y0);
+  if (seg > 0.8 * len && seg > 20) {
+    let far = 0;
+    for (let i = 0; i < n; i++) far = Math.max(far, Math.abs((y1 - y0) * xs[i] - (x1 - x0) * ys[i] + x1 * y0 - y1 * x0) / seg);
+    if (far < Math.max(6, 0.08 * seg)) return { kind: "line", p: [x0, y0, x1, y1] };
+  }
+  // دائرة لو قطع ناقص: الخط يرجع قريب من بدايته، ونقاطه على قطع ناقص بحدوده
+  if (Math.hypot(x1 - x0, y1 - y0) > 0.3 * diag || w < 15 || h < 15) return null;
+  const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+  let rx = w / 2, ry = h / 2;
+  let err = 0;
+  for (let i = 0; i < n; i++) err += Math.abs(Math.hypot((xs[i] - cx) / rx, (ys[i] - cy) / ry) - 1);
+  if (err / n > 0.18) return null;
+  // قريبة من دائرة: دائرة مضبوطة
+  if (Math.abs(rx - ry) < 0.12 * Math.max(rx, ry)) rx = ry = (rx + ry) / 2;
+  const out: number[] = [];
+  for (let k = 0; k <= 72; k++) { const a = (k / 72) * 2 * Math.PI; out.push(cx + rx * Math.cos(a), cy + ry * Math.sin(a)); }
+  return { kind: "ellipse", p: out };
+}

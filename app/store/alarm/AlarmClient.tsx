@@ -5,8 +5,8 @@ import { pageToken } from "../adminPage";
 
 type Tone = { id: string; name: string; url: string; custom?: boolean };
 type Alarm = { key: string; at: string; title: string; body: string };
-type Cfg = { on: boolean; before: number[]; night: boolean; tone: string };
-type Data = { tones: Tone[]; tone: string; notifTone?: string; alarms: Alarm[]; admin: boolean; cfg: Cfg | null; notice?: string };
+type Cfg = { on: boolean; before: number[]; night: boolean; tone: string; pick?: "off" | "some" | "all" };
+type Data = { tones: Tone[]; tone: string; notifTone?: string; canPick?: boolean; alarms: Alarm[]; admin: boolean; cfg: Cfg | null; notice?: string };
 const OFF: { m: number; t: string }[] = [{ m: 120, t: "قبل ساعتين" }, { m: 60, t: "قبل ساعة" }, { m: 30, t: "قبل نص ساعة" }, { m: 10, t: "قبل 10 دقايق" }, { m: 0, t: "بوقت الامتحان" }];
 const SR = 22050, MAX_S = 29;
 /** أي صوت (MP3، تسجيل، فيديو…) ← WAV مونو، أقل من 30 ثانية، بعلو مضبوط ويخفت بآخره: هيج يرن بالآيفون والأندرويد */
@@ -67,7 +67,8 @@ export default function AlarmClient() {
       <header><img src="/app-logo.png" alt="" /><div><b>⏰ منبه امتحاناتي</b><small>يرن وحده قبل كل امتحان وبوقته</small></div></header>
       {err && <div className="qa-msg">{err}</div>}
       {d && <>
-        <section>
+        {/* 🎵 اختيار النغمة: يطلع بس للي فتحه إله صاحب البوت (لو للكل)، وإلا الكل بالنغمة الأساسية */}
+        {(d.canPick || d.admin) && <><section>
           <h2>⏰ نغمة الامتحان</h2>
           <p>ترن بوقت امتحانك وقبله. دوس ▶ تسمعها، ودوس الاسم تختارها. هاي النغمة مميزة: ما تنختار لباقي الإشعارات.</p>
           {d.tones.map((t) => (
@@ -94,6 +95,7 @@ export default function AlarmClient() {
             </div>
           ))}
         </section>
+        </>}
         <section>
           <h2>📅 منبهاتك الجاية</h2>
           {!d.alarms.length && <p>ماكو منبهات هسه. من تختار أوقات امتحاناتك تطلع هنا وحدها.</p>}
@@ -105,6 +107,10 @@ export default function AlarmClient() {
           <label className="qa-check"><input type="checkbox" checked={cfg.on} onChange={(e) => setCfg({ ...cfg, on: e.target.checked })} /> المنبه شغّال</label>
           <div className="qa-chips">{OFF.map((o) => <button key={o.m} type="button" className={cfg.before.includes(o.m) ? "on" : ""} onClick={() => setCfg({ ...cfg, before: cfg.before.includes(o.m) ? cfg.before.filter((x) => x !== o.m) : [...cfg.before, o.m] })}>{o.t}</button>)}
             <button type="button" className={cfg.night ? "on" : ""} onClick={() => setCfg({ ...cfg, night: !cfg.night })}>🌙 الليلة اللي قبل (9 م)</button></div>
+          <div className="qa-l">🎵 منو يختار نغمته:</div>
+          <div className="qa-chips">{([["off", "🔇 مخفي عن الكل"], ["some", "👤 طلاب معينين"], ["all", "👥 الكل"]] as const).map(([k, t]) => <button key={k} type="button" className={(cfg.pick ?? "off") === k ? "on" : ""} onClick={() => setCfg({ ...cfg, pick: k })}>{t}</button>)}</div>
+          {(cfg.pick ?? "off") === "some" && <p className="qa-note">تفتحها لطالب من صفحة الطلاب ← ملفه ← «🎵 يختار نغمته».</p>}
+          {(cfg.pick ?? "off") === "off" && <p className="qa-note">الطلاب ما يشوفون اختيار النغمة: الامتحان بالنغمة الأساسية، وباقي الإشعارات بصوت التلفون.</p>}
           <div className="qa-l">النغمة الأساسية (للي ما اختار):</div>
           <div className="qa-chips">{d.tones.map((t) => <button key={t.id} type="button" className={cfg.tone === t.id ? "on" : ""} onClick={() => setCfg({ ...cfg, tone: t.id })}>{t.name}</button>)}</div>
           <button type="button" className="qa-save" onClick={() => void api({ action: "cfg", cfg })}>💾 حفظ</button>
