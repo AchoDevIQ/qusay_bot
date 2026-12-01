@@ -26,7 +26,7 @@ const SECTIONS: [string, string[]][] = [
   ["📚 المحتوى", ["booklets", "board", "curriculum"]],
   ["🏫 الحضوري والمراكز", ["attend", "centers", "rent"]],
   ["🛒 المتجر والمكتبات", ["orders", "sales", "libs", "products", "fees", "online"]],
-  [ADMIN_SEC, ["staff", "spend", "hours", "guide", "features", "fulltest", "tests"]],
+  [ADMIN_SEC, ["staff", "spend", "hours", "guide", "features"]],
 ];
 const openTiles = async () => Object.entries(await visRules()).filter(([k, r]) => k !== "voice" && r.mode !== "off").length;
 async function homeData(uid: number) {
@@ -106,8 +106,6 @@ async function homeData(uid: number) {
     // السيطرة صارت جوه «مساري» (طلبه 2026-11-25): «＋ إنشاء سيطرة» تحت كل امتحان. المربع يبقى بس إذا أكو موقوفين
     if (stopped) people.push({ page: "checkpoints", icon: "⛔", title: "الموقوفين بالسيطرة", note: `${stopped} طالب موقوف`, hot: true });
   }
-  if (await isAdmin(uid)) setup.unshift({ page: "tests", icon: "✅", title: "تست التطبيق", note: "الصح والباقي والمشاكل" });
-  if (await isAdmin(uid)) setup.unshift({ page: "fulltest", icon: "🧭", title: "التست الكامل", note: "كل التطبيق من الطول للطول، خطوة خطوة" });
   if (await isAdmin(uid)) setup.unshift({ page: "guide", icon: "📖", title: "دليل البوت", note: "شرح كل قسم، وترسله للمساعدين" });
   if (await isAdmin(uid)) setup.unshift({ page: "features", icon: "✨", title: "مميزات التطبيق", note: "كل شي يسويه التطبيق، حسب الشخص" });
   // الأقسام مرتبة (طلبه 2026-12-01، على فكرة لوحة صديقه): كل مربع بقسمه، واللي ما إله قسم يروح للإدارة
