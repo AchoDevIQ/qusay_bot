@@ -45,11 +45,13 @@ function normal(v: any): any {
   if (typeof v === "string") {
     for (const [now, old] of RENAMED) if (v === now) return old;
     const u = /^https:\/\/x\.test([^?]*)\?v=\d+&d=(.*)$/.exec(v);
-    if (u) return { page: PAGE[u[1]] ?? u[1], d: normal(JSON.parse(Buffer.from(u[2], "base64url").toString("utf8"))) };
+    // 📅 مواسم المنتجات (ss) ميزة جديدة (2026-12-01) ما موجودة بالبوت القديم
+    if (u) { const d = JSON.parse(Buffer.from(u[2], "base64url").toString("utf8")); if (d && typeof d === "object") delete d.ss; return { page: PAGE[u[1]] ?? u[1], d: normal(d) }; }
     return scrub(v);
   }
   if (Array.isArray(v)) return v.map(normal);
-  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, normal(x)]));
+  // 📅 موسم سطر الطلب ميزة جديدة (2026-12-01)
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).filter(([k]) => !(k === "season" && "qty" in v)).map(([k, x]) => [k, normal(x)]));
   return v;
 }
 // ميزات جديدة ما موجودة بالبوت القديم: جداول الامتحانات وزر لوحة التحكم
@@ -93,7 +95,7 @@ function normalDb(db: Record<string, any[]>) {
     if (NEW_TABLES.includes(t)) continue;
     out[t] = rows.map((r) => {
       const x = { ...r };
-      if (t === "products") { delete x.hidden; delete x.ask; }   // الإخفاء من المتجر وحق السؤال ميزات جديدة
+      if (t === "products") { delete x.hidden; delete x.ask; delete x.season; }   // الإخفاء من المتجر وحق السؤال ميزات جديدة
       if (t === "students" || t === "centers") { delete x.gender; delete x.birth; }   // بنين وبنات والمواليد ميزات جديدة
       if (t === "orders") { delete x.printed_by; delete x.printed_at; }
       if (t === "orders") for (const k of ["co_no", "ret", "ret_at", "ret_got", "ret_got_at"]) delete x[k];   // وصل الشركة والراجع ميزة جديدة

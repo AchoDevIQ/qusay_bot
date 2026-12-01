@@ -16,6 +16,8 @@ type Data = {
   tk?: string;
   // خصم طالب العام: [رقم المنتج، سعر أول نسخة بعد الخصم]. السيرفر يحسبه من جديد ويقارن المجموع
   rd?: [number, number][];
+  // 📅 موسم كل منتج (27، 28…): يطلع جنب اسمه (طلبه 2026-12-01)
+  ss?: Record<string, number>;
 };
 
 export default function StoreClient() {
@@ -182,8 +184,8 @@ function Store({ D }: { D: Data }) {
                 ) : (
                   <tr key={id} className={cart[id] ? "sel" : ""}>
                     {disc.has(id)
-                      ? <><td>{n}<br /><small>{RET_DISC_LABEL}</small></td><td className="p"><s>{fmt(p)}</s><br /><b>{fmt(disc.get(id)!)}</b></td></>
-                      : <><td>{n}</td><td className="p">{fmt(p)}</td></>}
+                      ? <><td>{n}{D.ss?.[id] && <small className="pdseason"> · موسم {D.ss[id]}</small>}<br /><small>{RET_DISC_LABEL}</small></td><td className="p"><s>{fmt(p)}</s><br /><b>{fmt(disc.get(id)!)}</b></td></>
+                      : <><td>{n}{D.ss?.[id] && <small className="pdseason"> · موسم {D.ss[id]}</small>}</td><td className="p">{fmt(p)}</td></>}
                     <td className="q"><span className="qty">
                       <button type="button" onClick={() => chg(id, -1)}>−</button>
                       <b>{cart[id] ?? 0}</b>

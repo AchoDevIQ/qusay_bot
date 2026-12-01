@@ -12,6 +12,10 @@ export const allCats = async () => {
 };
 export const cats = async () => (await allCats()).filter((c) => c.n);
 export const cat = async (cid: number) => await one("cats", { id: cid, active: 1 });
+/** 📅 الموسم الدراسي بسنته (طلبه 2026-12-01): «27» = 2026–2027، «28» = 2027–2028. المنتج بلا موسم ينحسب الحالي.
+ *  خصم طالب العام يمشي على موسم المنتج، مو على تاريخ الشراء، لأن تسجيل الموسم الجاي يبدي بشهر 3 لو 4 والموسمين يتداخلون */
+export const SEASON_NOW = 27;
+export const seasonOf = (p: { season?: unknown } | null | undefined, fallback = SEASON_NOW) => (Number(p?.season) > 0 ? Number(p!.season) : fallback);
 export async function products(cid?: number | null) {
   if (cid != null) return find("products", { active: 1, cat_id: cid }, { order: ["id"] });
   const live = new Set((await find("cats", { active: 1 })).map((c) => c.id));

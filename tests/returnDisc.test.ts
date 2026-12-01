@@ -149,5 +149,21 @@ test("متجر البوت: الصفحة تستلم سعر الخصم، والس�
   await send(15000 + fee);
   const o = (await find("orders", { user_id: uid }, { order: ["-id"] }))[0];
   assert.equal(o.subtotal, 15000);
-  assert.deepEqual(JSON.parse(o.items), [{ name: "الفصل الأول - امتحانات إلكتروني", qty: 1, price: 15000, was: 30000 }]);
+  assert.deepEqual(JSON.parse(o.items), [{ name: "الفصل الأول - امتحانات إلكتروني", qty: 1, price: 15000, season: R.seasonOfYear(Y), was: 30000 }], "📅 الموسم ينحفظ ويا السطر");
+});
+
+test("📅 الموسم على المنتج (2026-12-01): التسجيل للموسم الجاي يبدي بشهر 3، فاللي اشترى بموسم 27 ياخذ الخصم على منتجات 28 حتى قبل حزيران، وطالب الموسم الجاي اللي اشترى بشهر 3 ما ينحسب «سنة فاتت»", async () => {
+  const s = R.seasonOfYear(Y);
+  const ex1n = Number(await insert("products", { name: "الفصل الأول - امتحانات إلكتروني", price: 40000, cat_id: cat, mode: "both", active: 1, hidden: 0, season: s + 1 }));
+  // اشترى امتحانات الفصل الأول بموسم هالسنة (بلا موسم مكتوب: ينحسب بتاريخه)
+  await order(90, NOW, [item("الفصل الأول - امتحانات إلكتروني", 30000)]);
+  // بشهر 3 من نفس السنة الدراسية (قبل حزيران): منتج الموسم الجاي بنص السعر
+  const march = `${Y + 1}-03-10 10:00`;
+  const d = await R.discountsFor(90, undefined, march);
+  assert.deepEqual(d.get(ex1n), { price: 20000, was: 40000 }, "منتج موسم الجاي بالخصم");
+  assert.equal(d.has(ex1), false, "منتج نفس الموسم بلا خصم");
+  // اشترى منتج الموسم الجاي بشهر 3 (السطر مكتوب بيه الموسم): ما ياخذ الخصم مرة ثانية، وما ينحسب على هالموسم
+  await order(91, march, [{ ...item("الفصل الأول - امتحانات إلكتروني", 40000), season: s + 1 }]);
+  assert.equal((await R.boughtInSeason(91, s)).size, 0, "مو من موسم هالسنة");
+  assert.equal((await R.boughtInSeason(91, s + 1)).size, 1, "من الموسم الجاي");
 });

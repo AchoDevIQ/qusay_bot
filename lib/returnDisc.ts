@@ -61,24 +61,28 @@ const key = (ch: string, k: Kind) => `${ch}|${k}`;
 /** اللي اشتراه الطالب بسنة دراسية: «الفصل الأول|exams». البيعة الملغية والراجعة ما تنحسب.
  *  withNew: الطلب الجديد اللي بعده ما تجهز ينحسب، وفصول التطبيق ما تنحسب (هذا فحص «أخذ الخصم هالسنة»: بالبوت بس،
  *  لأن قائمة التطبيق بأول السنة ممكن بعدها بيها فصول السنة اللي فاتت) */
-export async function boughtIn(uid: number, y: number, withNew = false): Promise<Set<string>> {
+/** 📅 الموسم بسنته: السنة الدراسية اللي بدت 2026 هي «موسم 27» (طلبه 2026-12-01) */
+export const seasonOfYear = (y: number) => y + 1 - 2000;
+/** شنو اشترى بموسم (فصل|نوع). موسم كل سطر من المنتج نفسه (ينحفظ ويا الطلب)، والطلب القديم بلا موسم ينحسب بتاريخه */
+export async function boughtInSeason(uid: number, season: number, withNew = false): Promise<Set<string>> {
   const { start } = await retSettings();
-  const [from, to] = range(y, start);
   const out = new Set<string>();
-  const orders = await find("orders", { user_id: uid }, {
-    where: (o) => (o.printed === 1 || o.printed === 3 || (withNew && !o.printed)) && !o.ret && String(o.created) >= from && String(o.created) < to,
-  });
+  const orders = await find("orders", { user_id: uid }, { where: (o) => (o.printed === 1 || o.printed === 3 || (withNew && !o.printed)) && !o.ret });
   for (const o of orders) {
     let items: Row[] = [];
     try { items = JSON.parse(String(o.items || "[]")); } catch { /* */ }
+    const byDate = seasonOfYear(schoolYear(String(o.created), start));
     for (const it of items) {
+      if ((Number(it.season) > 0 ? Number(it.season) : byDate) !== season) continue;
       const k = kindsOf(it.name);
       if (k) for (const kind of k.kinds) out.add(key(k.ch, kind));
     }
   }
-  if (!withNew) for (const r of await find("year_buys", { user_id: uid, year: y })) out.add(key(String(r.chapter), r.kind as Kind));
+  if (!withNew) for (const r of await find("year_buys", { user_id: uid })) if (seasonOfYear(Number(r.year)) === season) out.add(key(String(r.chapter), r.kind as Kind));
   return out;
 }
+/** السنة الدراسية y (2026 = موسم 27) */
+export const boughtIn = (uid: number, y: number, withNew = false) => boughtInSeason(uid, seasonOfYear(y), withNew);
 
 /** فصول التطبيق: تنحفظ لسنة اليوم الدراسية، حتى السنة الجاية نعرف شنو اشترى */
 export async function recordAppBuys(uid: number, exams: string[], lectures: string[]) {
@@ -95,10 +99,16 @@ export async function discountsFor(uid: number | null | undefined, list?: Row[],
   const out = new Map<number, Disc>();
   const set = await retSettings();
   if (!set.on || !uid) return out;
-  const y = schoolYear(now, set.start);
-  const last = await boughtIn(uid, y - 1);
-  if (!last.size) return out;
-  const used = await boughtIn(uid, y, true);
+  // 📅 كل منتج بموسمه: اللي اشترى الفصل بالموسم اللي قبل موسم المنتج ياخذ الخصم، بأي شهر يشتري (التسجيل يبدي بشهر 3 لو 4)
+  // المنتج بلا موسم: موسم تاريخ اليوم (هسه 27)
+  const here = seasonOfYear(schoolYear(now, set.start));
+  const { seasonOf } = await import("./data.ts");
+  const memo = new Map<string, Set<string>>();
+  const bought = async (season: number, withNew: boolean) => {
+    const k = `${season}|${withNew}`;
+    if (!memo.has(k)) memo.set(k, await boughtInSeason(uid, season, withNew));
+    return memo.get(k)!;
+  };
   const all = list ?? await products();
   const single = (kind: Kind) => {
     const m = new Map<string, number>();
@@ -112,6 +122,10 @@ export async function discountsFor(uid: number | null | undefined, list?: Row[],
   for (const p of all) {
     const k = kindsOf(p.name), price = Number(p.price);
     if (!k || !k.kinds.length || !(price > 0)) continue;
+    const S = seasonOf(p, here);
+    const last = await bought(S - 1, false);
+    if (!last.size) continue;
+    const used = await bought(S, true);
     let parts: Partial<Record<Kind, number>>;
     if (k.kinds.length === 1) parts = { [k.kinds[0]]: price };
     else {

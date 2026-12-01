@@ -618,3 +618,4 @@ tr.mxnow .mxkind.mxexam{color:#F9C445!important;border-color:#F9C445!important;b
 /* زر النسخ اللي انداس: أخضر ثانيتين (طلبه 2026-12-01) */
 .adcopied{outline:2px solid #2e9e5b !important;background:rgba(46,158,91,.18) !important;transition:background .2s}
 .adfield.adcopied i{color:#2e9e5b;font-style:normal;font-weight:800}
+.pdseason{color:#c9a227;font-weight:700;white-space:nowrap}

@@ -59,6 +59,13 @@ export async function storeLink(uid?: number) {
     const list = mk.filter((l) => here.has(l)).sort();
     if (list.length) d.mk = list;
   }
+  // 📅 موسم كل منتج ظاهر بالمتجر (طلبه 2026-12-01)
+  {
+    const { seasonOf } = await import("./data.ts");
+    const ss: Record<string, number> = {};
+    for (const ct of await cats()) for (const p of await products(ct.id)) if (!p.hidden) ss[String(p.id)] = seasonOf(p);
+    d.ss = ss;
+  }
   if (s) d.p = { n: s.name, cu: s.curr, g: s.gov, s: s.side || "", a: s.area, p1: s.phone1, p2: s.phone2 };
   // خصم طالب العام: [رقم المنتج، سعر أول نسخة بعد الخصم]
   if (s && uid) {

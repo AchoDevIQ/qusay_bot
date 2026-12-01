@@ -4,7 +4,7 @@ import { useState } from "react";
 import { AdminHeader, Confirm, useAdminApi } from "../adminPage";
 
 type Stock = { out: boolean; count: number | null; low: number | null; waiting: number };
-type Product = { id: number; name: string; price: number; mode: string; hidden: boolean; ask: boolean; stock?: Record<string, Stock> };
+type Product = { id: number; name: string; price: number; mode: string; season?: number; hidden: boolean; ask: boolean; stock?: Record<string, Stock> };
 type Cat = { id: number; name: string; products: Product[] };
 type Ret = { on: boolean; pct: number; start: string };
 type Data = { cats: Cat[]; catId?: number; added?: string[]; bad?: string[]; ret?: Ret };
@@ -93,7 +93,7 @@ function ProductRows({ p, cats, catId, open, toggle, close, busy, call }: { p: P
   return (
     <>
       <tr className={"exrow" + (open ? " sel" : "") + (p.hidden ? " pdhidden" : "")} onClick={toggle}>
-        <td><b>{p.name}</b><small className="pdmode">{modeLabel(p.mode)}</small>{p.stock && Object.entries(p.stock).filter(([, s]) => s.out || s.count !== null).map(([l, s]) => <small key={l} className="pdmode">{s.out ? `⛔ خلص ${l}` : `📦 ${l}: ${s.count}`}{s.waiting ? ` · 🔔 ${s.waiting} ينتظرون` : ""}</small>)}</td>
+        <td><b>{p.name}</b> <small className="adentag">📅 {p.season ?? 27}</small><small className="pdmode">{modeLabel(p.mode)}</small>{p.stock && Object.entries(p.stock).filter(([, s]) => s.out || s.count !== null).map(([l, s]) => <small key={l} className="pdmode">{s.out ? `⛔ خلص ${l}` : `📦 ${l}: ${s.count}`}{s.waiting ? ` · 🔔 ${s.waiting} ينتظرون` : ""}</small>)}</td>
         <td className="p">{fmt(p.price)}</td>
         <td className="p"><button type="button" className="exbtn pdeye" disabled={busy} onClick={(e) => { e.stopPropagation(); void call({ action: "hide", id: p.id, hidden: !p.hidden }); }}>{p.hidden ? "🙈 مخفي" : "👁 ظاهر"}</button>
           <button type="button" className="exbtn pdeye pdask" disabled={busy} onClick={(e) => { e.stopPropagation(); void call({ action: "ask", id: p.id, ask: !p.ask }); }}>{p.ask ? "❓ يسأل" : "🚫 ما يسأل"}</button></td>
@@ -103,6 +103,10 @@ function ProductRows({ p, cats, catId, open, toggle, close, busy, call }: { p: P
   );
 }
 
+/** 📅 الموسم: «27» = السنة الدراسية 2026–2027 (طلبه 2026-12-01) */
+function SeasonPicker({ season, setSeason }: { season: number; setSeason: (s: number) => void }) {
+  return <div className="seg">{[27, 28, 29].map((y) => <button type="button" key={y} className={season === y ? "on" : ""} onClick={() => setSeason(y)}>موسم {y}</button>)}</div>;
+}
 function ModePicker({ mode, setMode }: { mode: string; setMode: (m: string) => void }) {
   return <div className="seg">{MODES.map(([k, l]) => <button type="button" key={k} className={mode === k ? "on" : ""} onClick={() => setMode(k)}>{l}</button>)}</div>;
 }
@@ -112,7 +116,8 @@ function EditProduct({ p, cats, catId, close, busy, call }: { p: Product; cats: 
   const [price, setPrice] = useState(String(p.price));
   const [mode, setMode] = useState(p.mode);
   const [target, setTarget] = useState(catId);
-  const same = name.trim() === p.name && price === String(p.price) && mode === p.mode && target === catId;
+  const [season, setSeason] = useState(p.season ?? 27);
+  const same = name.trim() === p.name && price === String(p.price) && mode === p.mode && target === catId && season === (p.season ?? 27);
   return (
     <div>
       <label>اسم المنتج</label>
@@ -122,12 +127,14 @@ function EditProduct({ p, cats, catId, close, busy, call }: { p: Product; cats: 
       <input className="ltr" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} />
       <label>نوع الطالب اللي يشوفه</label>
       <ModePicker mode={mode} setMode={setMode} />
+      <label>📅 الموسم</label>
+      <SeasonPicker season={season} setSeason={setSeason} />
       <label>القسم</label>
       <select value={target} onChange={(e) => setTarget(Number(e.target.value))}>
         {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
       </select>
       <div className="exline pdactions">
-        <button type="button" className="btn" disabled={busy || same} onClick={async () => { if (await call({ action: "save", id: p.id, name, price, mode, catId: target })) close(); }}>حفظ</button>
+        <button type="button" className="btn" disabled={busy || same} onClick={async () => { if (await call({ action: "save", id: p.id, name, price, mode, catId: target, season })) close(); }}>حفظ</button>
         <Confirm label="🗑 حذف المنتج" disabled={busy} onYes={() => void call({ action: "del", id: p.id })} />
       </div>
     </div>
@@ -138,6 +145,7 @@ function AddProduct({ catId, busy, call }: { catId: number; busy: boolean; call:
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [mode, setMode] = useState("");
+  const [season, setSeason] = useState(27);
   return (
     <div>
       <div className="exlabel">➕ منتج جديد بهذا القسم</div>
@@ -147,8 +155,9 @@ function AddProduct({ catId, busy, call }: { catId: number; busy: boolean; call:
       </div>
       <ModePicker mode={mode} setMode={(m) => setMode(mode === m ? "" : m)} />
       <div className="exhint">إذا ما تختار، النوع ينعرف من الاسم: «حضوري» أو «إلكتروني»، وغيرها كليهما.</div>
+      <SeasonPicker season={season} setSeason={setSeason} />
       <button type="button" className="exbtn" disabled={busy || !name.trim() || !price.trim()} onClick={async () => {
-        if (await call({ action: "add", catId, name, price, mode })) { setName(""); setPrice(""); setMode(""); }
+        if (await call({ action: "add", catId, name, price, mode, season })) { setName(""); setPrice(""); setMode(""); }
       }}>➕ إضافة المنتج</button>
     </div>
   );

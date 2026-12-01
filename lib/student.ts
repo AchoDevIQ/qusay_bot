@@ -95,13 +95,16 @@ export async function openShop(chat: number, uid: number) {
 async function summary(data: Row, uid: number) {
   const cart = await cleanCart(data.cart);
   const lines = ["<b>🧾 ملخص طلبك</b>", "", "<b>المنتجات:</b>"];
-  const raw: { id: number; name: string; qty: number; price: number }[] = [];
+  const raw: { id: number; name: string; qty: number; price: number; season: number }[] = [];
+  // 📅 موسم كل منتج ينحفظ ويا الطلب، حتى خصم طالب العام بالسنة الجاية يعرف شنو اشترى بأي موسم (طلبه 2026-12-01)
+  const { discountsFor, withDiscounts, seasonOfYear, schoolYear, retSettings } = await import("./returnDisc.ts");
+  const { seasonOf } = await import("./data.ts");
+  const here = seasonOfYear(schoolYear(stamp(), (await retSettings()).start));
   for (const [pid, q] of Object.entries(cart)) {
     const p = await product(Number(pid));
-    if (p) raw.push({ id: Number(pid), name: p.name, qty: q, price: p.price });
+    if (p) raw.push({ id: Number(pid), name: p.name, qty: q, price: p.price, season: seasonOf(p, here) });
   }
   // خصم طالب العام ينحسب هنا بالسيرفر: أول نسخة من المنتج المخصوم سطر لوحده بسعر الخصم
-  const { discountsFor, withDiscounts } = await import("./returnDisc.ts");
   const items = withDiscounts(raw, await discountsFor(uid));
   let sub = 0;
   for (const it of items) {
