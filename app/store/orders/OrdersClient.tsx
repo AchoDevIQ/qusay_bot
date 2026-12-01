@@ -234,7 +234,7 @@ function Rows({ o, fresh, pick, open, setOpen, ctl }: {
     <>
       <tr className={"exrow" + (pick?.on || open ? " sel" : "") + (en ? " adenrow" : "")} onClick={setOpen}>
         {pick && <td className="adpick" onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`تحديد ${o.id}`} checked={pick.on} onChange={pick.toggle} /></td>}
-        <td><b>#{o.id} {o.name}</b>{en && <span className="adentag">ENGLISH</span>}<small className="pdmode">{o.place} · {o.created}{o.printedBy ? ` · طبعه: ${o.printedBy}` : ""}{state ? ` · ${state}` : ""}</small></td>
+        <td><b>#{o.id} {o.name}</b>{en && <span className="adentag">ENGLISH</span>}{o.userId < 0 && <span className="adentag">🧪 طالب تجربة</span>}<small className="pdmode">{o.place} · {o.created}{o.printedBy ? ` · طبعه: ${o.printedBy}` : ""}{state ? ` · ${state}` : ""}</small></td>
         <td className="p">{fmt(o.total)}</td>
       </tr>
       {open && (

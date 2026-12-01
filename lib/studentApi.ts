@@ -84,7 +84,9 @@ async function testStudents() {
     const mine = items.filter((i) => i.user_id === x.user_id);
     // الفصول اللي «مشتريها» من 📚، حتى صاحب البوت يعرف منو جاهز يجرب الجدول الخاص
     const chapters = access.filter((r) => r.user_id === x.user_id).map((r) => String(r.chapter));
-    return { id: x.user_id as number, name: x.name as string, curr: String(x.curr ?? "عربي"), papers: mine.length, graded: mine.filter((i) => i.graded_at).length, chapters, link: `/store/myexams?t=${homeToken(x.user_id)}&owner=1` };
+    return { id: x.user_id as number, name: x.name as string, curr: String(x.curr ?? "عربي"), papers: mine.length, graded: mine.filter((i) => i.graded_at).length, chapters, link: `/store/myexams?t=${homeToken(x.user_id)}&owner=1`,
+      // 🏠 رئيسيته كاملة (المتجر وكلشي) باللابتوب، مثل ما يشوفها هو (طلبه 2026-12-01: تلفون التجربة يطلع أسود من الحماية)
+      home: `/store/home?t=${homeToken(x.user_id)}` };
   });
 }
 async function pageData(q: string, f: Filters, uid = 0) {
