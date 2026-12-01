@@ -74,7 +74,7 @@ export function MarkedPage({ src, marks, onTap, picked }: { src: string; marks: 
         // «الحل ناقص» كبيرة وحدة بخطه (لو بالرقعة إذا ما كاتبها) بدل «ما كتبتها» على كل خطوة
         <div key={i} className={"mk mkshort" + (onTap ? " mktap" : "") + (picked === i ? " mkpicked" : "")} style={{ left: `${m.x / 10}%`, top: `${m.y / 10}%`, ...(m.col ? { color: m.col } : {}) }}
           onClick={onTap ? () => onTap(m, i) : undefined}>
-          {m.hand ? <InkSvg sh={m.hand} cap={60} width={4} /> : <b style={m.col ? { color: m.col } : undefined}>{m.note || "الحل ناقص"}</b>}
+          {m.hand ? <InkSvg sh={m.hand} cap={60} width={4} /> : <b style={m.col ? { color: m.col } : undefined}><Inline text={m.note || "الحل ناقص"} /></b>}
         </div>
       ) : (
         <div key={i} className={"mk mk-" + m.kind + (onTap ? " mktap" : "") + (picked === i ? " mkpicked" : "")} style={{ left: `${m.x / 10}%`, top: `${m.y / 10}%`, ...(m.col ? { color: m.col } : {}) }}

@@ -35,7 +35,7 @@ export const QG_MODELS: Record<QgModel, { id: string; p: { in: number; cw: numbe
  *  cap: أكثر شي يصرف باليوم بالدولار. carry: الزايد عن الحد يتأجل لباچر وما يروح للمصححين (الأصل).
  *  unsure: الورقة اللي يشك بيها: «send» يصححها ويبعث درجتها ويكتب السبب بالسجل (الأصل، طلب الأستاذ 2026-11-21)، «graders» ترجع للمصححين */
 /** obj: الاعتراض على أوراقه، «qusay» يراجعه هو أول، «person» يروح لـ objTo (مساعد عنده صلاحية الاعتراضات، 0 = صاحب البوت) */
-export type QgSettings = { live: number[]; model: QgModel; effort: QgEffort; batch: boolean; cap: number; carry: boolean; unsure: "send" | "graders"; marks: boolean; style: string; obj: "qusay" | "person"; objTo: number; wait: boolean; recheck: boolean };
+export type QgSettings = { live: number[]; model: QgModel; effort: QgEffort; batch: boolean; cap: number; carry: boolean; unsure: "send" | "graders"; marks: boolean; style: string; obj: "qusay" | "person"; objTo: number; wait: boolean; recheck: boolean; detail: "short" | "full" };
 /** مكان على صور جواب الطالب: p رقم الصورة (من 1)، x من اليسار و y من فوك، من 0 لـ 1000 من عرضها وطولها */
 export type QgPt = { p: number; x: number; y: number };
 /** at: وين مكتوبة الخطوة على ورقة الطالب، حتى تنرسم عليها ✓ أو ✗ حمرة مثل قلم المدرس (بس إذا «🖍 العلامات» شغالة) */
@@ -95,7 +95,7 @@ export async function qgSettings(): Promise<QgSettings> {
   const cap = Number(s.cap);
   // الإعدادات القديمة (قبل v 2) كانت «هسه» بالأصل: تصير بالدفعة، طلب الأستاذ 2026-11-21
   const v2 = Number(s.v) >= 2;
-  return { live: Array.isArray(s.live) ? s.live.map(Number).filter(Number.isInteger) : [], model: s.model === "sonnet" || s.model === "opus" ? s.model : "haiku", effort: s.effort === "low" ? "low" : "medium", batch: v2 ? !!s.batch : true, cap: cap > 0 ? Math.min(cap, 100) : DEFAULT_CAP, carry: v2 && s.carry !== undefined ? !!s.carry : true, unsure: s.unsure === "graders" ? "graders" : "send", marks: s.marks === true, style: typeof s.style === "string" ? s.style.slice(0, STYLE_MAX) : "", obj: s.obj === "qusay" ? "qusay" : "person", objTo: Number(s.objTo) > 0 ? Number(s.objTo) : 0, wait: s.wait !== false, recheck: s.recheck === true };
+  return { live: Array.isArray(s.live) ? s.live.map(Number).filter(Number.isInteger) : [], model: s.model === "sonnet" || s.model === "opus" ? s.model : "haiku", effort: s.effort === "low" ? "low" : "medium", batch: v2 ? !!s.batch : true, cap: cap > 0 ? Math.min(cap, 100) : DEFAULT_CAP, carry: v2 && s.carry !== undefined ? !!s.carry : true, unsure: s.unsure === "graders" ? "graders" : "send", marks: s.marks === true, style: typeof s.style === "string" ? s.style.slice(0, STYLE_MAX) : "", obj: s.obj === "qusay" ? "qusay" : "person", objTo: Number(s.objTo) > 0 ? Number(s.objTo) : 0, wait: s.wait !== false, recheck: s.recheck === true, detail: s.detail === "full" ? "full" : "short" };
 }
 export async function saveQgSettings(p: Partial<QgSettings>) {
   const s = { ...await qgSettings(), ...p, v: 2 };
@@ -226,10 +226,11 @@ Grade the student's answer question by question:
 - A table of values may use ANY x values: if the y values are right for the x values the student chose, and there are enough points, the table step is full. Never require the teacher's own x values.
 - A step's conclusion must be right: e.g. writing "symmetric about the origin" for a function that is not, loses the symmetry step even if f(-x) was computed.
 - A result that comes from the line before in ONE direct, routine operation needs no written working. Example: from $f'(x)=3x^{2}$ the student writes $f''(x)=6x$ straight away: that is full. The lines in the marking scheme are the teacher's own working; the student does not have to copy each of them. Never take points, and never write a note, asking the student to "write the steps" (خطوات) of something they did correctly. Take points only for a needed result that is missing or wrong.
+- A value the student did not write at its own step but USED correctly in a later step counts as written (e.g. the focus $F_{2}(-2,0)$ is not written on its own, but the student uses $(-2,0)$ correctly afterwards): that step gets its full points and an empty note. The teacher's topic rules below override this when they say a value must be written.
 - Never award more than a step's points, never more than the question's maximum.
 - If a question has no answer anywhere in the student's pages, set answered=false and score 0.
 
-DRAWINGS (graphs of functions, parabola / ellipse / hyperbola sketches, the figure of a word problem): a step that asks for a drawing is graded by looking at the student's drawing itself, compared with the teacher's drawing in the model solution (when given) and with the values found in the earlier steps. Check the main features: the axes; the special points the curve must pass through (intercepts, critical / turning points, inflection points, table points, vertices, foci, centre) placed at about the right places; the asymptotes; and the right shape (where it rises and falls, concave up or down, symmetry, which way it opens). Hand drawings are rough: never take points for neatness or exact scale. Full drawing points when the main features are right, part of them when only some are right, 0 when there is no drawing or it does not match. A drawing step is never earned by written work alone: no drawing means 0 for that step. If you cannot see the drawing clearly in the photo, set sure=false.
+DRAWINGS (graphs of functions, parabola / ellipse / hyperbola sketches, the figure of a word problem): a step that asks for a drawing is graded by looking at the student's drawing itself, compared with the teacher's drawing in the model solution (when given) and with the values found in the earlier steps. Check the main features: the axes; the special points the curve must pass through (intercepts, critical / turning points, inflection points, table points, vertices, foci, centre) placed at about the right places; the asymptotes; and the right shape (where it rises and falls, concave up or down, symmetry, which way it opens). Hand drawings are rough: never take points for neatness or exact scale. Full drawing points when the main features are right, part of them when only some are right, 0 when there is no drawing or it does not match. FIRST check that a drawing exists at all. If the student drew nothing for that step, its "w" is "" and its note is exactly "الرسم ناقص": never comment on points, labels or features of a drawing that is not there. A drawing step is never earned by written work alone: no drawing means 0 for that step. If you cannot see the drawing clearly in the photo, set sure=false.
 
 BENEFIT OF THE DOUBT (the teacher's firm rule: he compared you with his own marks and you were too strict, mostly on drawings, tables, asymptotes, denominators and English-curriculum papers): take points ONLY when you are sure the work is wrong or missing. When a drawing, a table, an asymptote, a sign line or a value is roughly right, written in an unusual but possibly valid way, or you are not sure whether it is wrong (unclear photo, rough sketch, handwriting you cannot read for certain), AWARD the points and set sure=false for that question; in "reason" say briefly what you were not sure about, so the teacher checks it himself. A wrong deduction hurts the student more than a missed one.
 
@@ -250,6 +251,15 @@ HOW A NOTE MUST READ (the teacher's own rules):
 - Words the teacher never uses: "دالة زوجية" / "دالة فردية". Say "متناظرة حول محور الصادات" or "متناظرة حول نقطة الأصل".
 Write every piece of math inside the Arabic text as LaTeX between $ signs, the way an Iraqi math book prints it: fractions as $\\frac{a}{b}$ (never a/b), pi as $\\pi$ (never the word pi), roots as $\\sqrt{x}$, powers as $x^{2}$. Example: "عوّض $x=\\frac{\\pi}{2}$ صح".`;
 
+/** الملاحظات مختصرة (الأصل) لو مفصلة (طلبه 2026-12-01: «عبارات زايدة تتعبني، وين التكملة تشمل أكثر») */
+const notesText = (detail: "short" | "full") => detail === "full" ? `
+
+NOTES IN DETAIL: for each missing or wrong step, write its own short note naming exactly what is missing or what it should be (e.g. the equation or value from the model solution).` : `
+
+SHORT NOTES (the teacher's choice): as few notes as possible, so the teacher writes few phrases by hand and the student reads them easily.
+- When the student stopped part-way and several steps after that are missing, write ONE note on the first missing step only: "وين تكملة الحل" (or "الحل ناقص"); all the other missing steps get an EMPTY note. Never list what each missing step should contain, and never write the equation or value the student did not reach.
+- Prefer short common phrases that fit many papers: "الرسم ناقص"، "وين تكملة الحل"، "الإشارة غلط"، "نسيت تعوض".
+- A wrong step still gets its own short note saying what is wrong.`;
 /** «🖍 العلامات على الورقة»: نفس التصحيح، ويا مكان كل خطوة على صور الطالب حتى نرسم عليها مثل قلم المدرس الأحمر */
 const MARKS_TEXT = `
 
@@ -585,7 +595,7 @@ async function buildRequest(it: Row, mat: VMat, effort: QgEffort, marks = false,
   const req: Req = {
     // ويا العلامات يكتب أكثر (مربع كل سطر)، و12 ألف چانت تنقطع (2026-11-21). ينحسب بس اللي يكتبه فعلاً
     model: await modelId(), max_tokens: 32000,
-    system: [{ type: "text", text: SYSTEM + (marks ? MARKS_TEXT + styleText(style) + await topicRules(Number(it.exam_id)) + handText(await inkFor(Number(it.exam_id))) : ""), cache_control: { type: "ephemeral" } }],
+    system: [{ type: "text", text: SYSTEM + notesText((await qgSettings()).detail) + (marks ? MARKS_TEXT + styleText(style) + await topicRules(Number(it.exam_id)) + handText(await inkFor(Number(it.exam_id))) : ""), cache_control: { type: "ephemeral" } }],
     output_config: { effort, format: { type: "json_schema", schema: schemaOf(marks) as unknown as Record<string, unknown> } },
     messages: [{ role: "user", content: [...head, ...body] }],
   };
@@ -759,13 +769,17 @@ export function marksByPage(qs: QgQuestion[], pages: string[], only?: number, ex
     const allRight = (q.max > 0 && q.score >= q.max) || (q.steps.length ? q.steps.every(full) : false);
     const placed = q.steps.filter((s) => s.at);
     const mid = placed.length ? { p: placed[Math.floor(placed.length / 2)].at!.p, x: Math.round(placed.reduce((t, s) => t + s.at!.x, 0) / placed.length), y: Math.round(placed.reduce((t, s) => t + s.at!.y, 0) / placed.length) } : undefined;
-    const praiseAt = allRight ? mid ?? q.at : undefined;
-    let drawn = 0;
-    const unplaced: QgStep[] = [];
     // الخطوة اللي الطالب ما كتبها: من كتابته (w) إذا انقرت، وبالتصحيح القديم الخطوة اللي ما إلها مكان.
     // خطوتين ناقصات أو أكثر: «الحل ناقص» كبيرة وحدة بخطه، مو «ما كتبتها» على كل وحدة (طلبه 2026-11-24)
     const hasW = q.steps.some((s) => s.w !== undefined);
     const notWritten = (s: QgStep) => s.awarded <= 0 && (hasW ? !s.w : !s.at);
+    // صح طويلة والناقص فوگ (طلبه 2026-12-01): كل اللي كتبه صح، بس ناقص شي (مثلاً الرسم): ✓ كبيرة على شغله حتى يحس ورقته
+    // مصححة، والناقص ينكتب فوگ السؤال (جوة الحل الطالب ما يقراه): خطوة وحدة ناقصة ملاحظتها، وأكثر «الحل ناقص»
+    const lacking = q.steps.filter((s) => !full(s));
+    const onlyMissing = !allRight && hasW && lacking.length > 0 && lacking.every(notWritten) && q.steps.some((s) => s.points > 0 && full(s));
+    const praiseAt = allRight || onlyMissing ? mid ?? q.at : undefined;
+    let drawn = 0;
+    const unplaced: QgStep[] = [];
     const many = q.steps.filter((s) => !full(s) && notWritten(s)).length >= 2;
     for (const [i, s] of q.steps.entries()) {
       if (full(s)) continue;
@@ -777,11 +791,20 @@ export function marksByPage(qs: QgQuestion[], pages: string[], only?: number, ex
     }
     // ماكو مدح ولا ذم على الورقة (طلبه 2026-11-23: المقولة توصله لحالها مع الدرجة): ✓ كبيرة بس
     // ✓ الكبيرة على عرض الصفحة كلها، من الزاوية اليسرى جوة للزاوية اليمنى فوك، على طول شغل السؤال بهاي الصفحة (طلبه 2026-11-24)
-    if (allRight) {
+    if (allRight || onlyMissing) {
       const ys = placed.filter((s) => s.at!.p === praiseAt?.p).map((s) => s.at!.y);
       let y0 = ys.length ? Math.max(0, Math.min(...ys) - 70) : 50, y1 = ys.length ? Math.min(1000, Math.max(...ys) + 30) : 950;
       if (y1 - y0 < 300) { const c = (y0 + y1) / 2; y0 = Math.max(0, c - 150); y1 = Math.min(1000, y0 + 300); y0 = Math.max(0, y1 - 300); }
+      // الناقص فوگ الصح الكبيرة: نزلها شوية حتى يبقى مكان للكتابة فوگها
+      if (onlyMissing && y0 < 90) { y0 = 90; y1 = Math.max(y1, y0 + 200); }
       add(praiseAt, { kind: "ok", text: "", big: true, box: { y0: Math.round(y0), y1: Math.round(y1) }, q: q.n, i: -1 });
+      if (onlyMissing && praiseAt) {
+        const one = lacking.length === 1 ? lacking[0] : null;
+        const hand = one ? handOf(one.hw) : undefined;
+        const word = one ? undefined : (() => { const n = ink.find((x) => x.kind === "note" && /الحل\s*ناقص/.test(x.text)); return n ? shape(n) : undefined; })();
+        add({ p: praiseAt.p, x: 500, y: Math.max(40, Math.round(y0) - 45) }, { kind: "miss", big: true, text: "", q: q.n, i: one ? q.steps.indexOf(one) : -1, note: one ? shortNote(one.note || "الحل ناقص") : "الحل ناقص", ...(hand ?? word ? { hand: hand ?? word } : {}) });
+        continue;
+      }
       // «ممتاز» فوك يسار الصح الكبيرة (الصح تصعد لليمين)
       if (q.n === firstQ && praiseAt) add({ p: praiseAt.p, x: 270, y: Math.round(y0) + 60 }, { kind: "good", text: "ممتاز", q: q.n, i: -2, ...(praiseInk ? { word: praiseInk } : {}) });
       continue;

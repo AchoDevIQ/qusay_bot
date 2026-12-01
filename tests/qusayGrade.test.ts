@@ -1109,3 +1109,24 @@ test("🎬 التجربة النهائية (طلبه 2026-12-01): ورقة طا�
   await Q.saveQgSettings({ marks: false });
   Q.setQgApi(null);
 });
+
+test("✓ طويلة والناقص فوگ (طلبه 2026-12-01): كل اللي كتبه صح بس ما رسم: ✓ كبيرة على شغله و«الرسم ناقص» فوگ السؤال، مو ✗ جوة الحل", () => {
+  const q = { n: 1, max: 15, score: 12, answered: true, sure: true, reason: "", method: 1, at: { p: 1, x: 500, y: 700 }, steps: [
+    { text: "المعادلة", points: 12, awarded: 12, note: "", w: "$x^{2}=8y$", at: { p: 1, x: 600, y: 300 } },
+    { text: "الرسم", points: 3, awarded: 0, note: "الرسم ناقص", w: "" },
+  ] };
+  const [pg] = Q.marksByPage([q], ["a"]);
+  const big = pg.marks.find((m) => m.kind === "ok" && m.big)!;
+  assert.ok(big?.box, "✓ كبيرة");
+  const top = pg.marks.find((m) => m.kind === "miss")!;
+  assert.equal(top.note, "الرسم ناقص");
+  assert.ok(top.big && top.y < big.box!.y0, "فوگ الصح");
+  assert.ok(!pg.marks.some((m) => m.kind === "bad"), "ولا ✗");
+  assert.ok(!pg.marks.some((m) => m.kind === "good"), "بلا مدح");
+  // ناقص أكثر من خطوة: «الحل ناقص» فوگ
+  const q2 = { ...q, steps: [...q.steps, { text: "البؤرة", points: 3, awarded: 0, note: "وين البؤرة", w: "" }] };
+  assert.equal(Q.marksByPage([q2], ["a"])[0].marks.find((m) => m.kind === "miss")!.note, "الحل ناقص");
+  // بيها خطوة غلط: مثل قبل (✗ على الغلط)
+  const q3 = { ...q, steps: [{ ...q.steps[0], awarded: 6, note: "الإشارة غلط" }, q.steps[1]] };
+  assert.ok(Q.marksByPage([q3], ["a"])[0].marks.some((m) => m.kind === "bad"));
+});

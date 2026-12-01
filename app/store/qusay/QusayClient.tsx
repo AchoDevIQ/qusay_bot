@@ -20,7 +20,7 @@ type Paper = { id: number; name: string; exam: string; kind: "trial" | "live"; h
 type TrialRow = { id: number; name: string; exam: string; human: number | null; qusay: number; sure: boolean; iqd: number; at: string };
 type Log = { at: string; kind: "sent" | "unsure" | "failed" | "trial" | "cap" | "obj" | "wait"; item?: number; name?: string; exam?: string; total?: number; iqd: number | null; note?: string; canSend?: boolean };
 type Data = {
-  on: boolean; key: boolean; settings: { live: number[]; model: "haiku" | "sonnet" | "opus"; effort: "low" | "medium"; batch: boolean; cap: number; carry: boolean; unsure: "send" | "graders"; marks: boolean; style: string; obj: "qusay" | "person"; objTo: number; wait: boolean; recheck: boolean }; fileToken: string; objStaff: { id: number; name: string }[];
+  on: boolean; key: boolean; settings: { live: number[]; model: "haiku" | "sonnet" | "opus"; effort: "low" | "medium"; batch: boolean; cap: number; carry: boolean; unsure: "send" | "graders"; marks: boolean; style: string; obj: "qusay" | "person"; objTo: number; wait: boolean; recheck: boolean; detail: "short" | "full" }; fileToken: string; objStaff: { id: number; name: string }[];
   spent: { today: number; month: number; all: number; capIqd: number }; perPaper: number | null; sent: number; unsure: number;
   trialLeft: number; batches: number; inkWait: InkWait[]; chapters: Chapter[]; trials: TrialRow[]; log: Log[]; tidy?: string; paper?: Paper; cmp?: { exam: number; rows: CmpRow[] }; side?: { exam: number; rows: SideRow[] }; notice?: string; inkOf?: { exam: number; items: InkItem[] };
 };
@@ -213,6 +213,7 @@ function Settings({ s, staff, busy, call }: { s: Data["settings"]; staff: Data["
   const [style, setStyle] = useState(s.style);
   const [wait, setWait] = useState(s.wait);
   const [recheck, setRecheck] = useState(s.recheck);
+  const [detail, setDetail] = useState(s.detail ?? "short");
   return (
     <div className="card expad">
       <div className="exlabel">⚙️ الإعدادات</div>
@@ -267,8 +268,13 @@ function Settings({ s, staff, busy, call }: { s: Data["settings"]; staff: Data["
       </select>
       <div className="exhint">⏸ الورقة اللي بيها عبارات بعدك ما كاتبها بخط إيدك</div>
       <select value={wait ? "1" : "0"} onChange={(e) => setWait(e.target.value === "1")}>
-        <option value="1">⏸ تنتظرك: يوصلك تنبيه تكتبها لو تدزها بالرقعة (الأصل)</option>
+        <option value="1">⏸ تنتظرك بمراجعة تصحيح الذكاء: تكتبها لو تدزها بالرقعة (الأصل)</option>
         <option value="0">📤 تنبعث على طول، والعبارات بالرقعة</option>
+      </select>
+      <div className="exhint">📝 الملاحظات على الورقة</div>
+      <select value={detail} onChange={(e) => setDetail(e.target.value === "full" ? "full" : "short")}>
+        <option value="short">✂️ مختصرة (الأصل): عبارات قليلة تشمل هواية، مثل «وين تكملة الحل» و«الرسم ناقص»</option>
+        <option value="full">📋 مفصلة: لكل خطوة ناقصة شنو المفروض، مثل «المفروض تطلع المعادلة …»</option>
       </select>
       <div className="exhint">🔍 السؤال اللي شك بيه: يصححه مرة ثانية لحاله بتركيز. إذا بعده شاك، الدرجة تبقى لمصلحة الطالب ويطلع «⚠️ ما متأكد» حتى تشوفه</div>
       <select value={recheck ? "1" : "0"} onChange={(e) => setRecheck(e.target.value === "1")}>
@@ -277,7 +283,7 @@ function Settings({ s, staff, busy, call }: { s: Data["settings"]; staff: Data["
       </select>
       <div className="exhint">✍️ طريقتك بالكتابة: اكتب أو احچي (🎤 فويس) أمثلة من ملاحظاتك مثل ما تكتبها على ورقة الطالب، كل وحدة بسطر (مثلاً: «المفروض 23π/12» ، «نسيت تعوض» ، «ركز بالإشارة»). يكتب مثلك بالعلامات الحمرة وبـ 🖍 جرب العلامات</div>
       <VoiceText value={style} onChange={setStyle} />
-      <button type="button" className="btn" disabled={busy} onClick={() => void call({ action: "settings", model, effort, batch, cap: Number(cap), carry, unsure, marks, style, obj, objTo, wait, recheck })}>💾 احفظ</button>
+      <button type="button" className="btn" disabled={busy} onClick={() => void call({ action: "settings", model, effort, batch, cap: Number(cap), carry, unsure, marks, style, obj, objTo, wait, recheck, detail })}>💾 احفظ</button>
     </div>
   );
 }

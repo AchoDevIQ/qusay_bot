@@ -149,6 +149,7 @@ export async function qusayAction(body: Row) {
     if (typeof body.marks === "boolean") p.marks = body.marks;
     if (typeof body.wait === "boolean") p.wait = body.wait;
     if (typeof body.recheck === "boolean") p.recheck = body.recheck;
+    if (body.detail === "short" || body.detail === "full") p.detail = body.detail;
     if (typeof body.style === "string") p.style = body.style.slice(0, STYLE_MAX);
     if (body.cap !== undefined) { const c = Number(body.cap); need(c > 0 && c <= 100, "الحد اليومي بين 0.1 و 100 دولار"); p.cap = c; }
     if (body.obj === "qusay" || body.obj === "person") p.obj = body.obj;
