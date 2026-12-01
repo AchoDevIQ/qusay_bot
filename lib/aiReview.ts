@@ -39,6 +39,12 @@ const groupKey = (it: Row, place: string) => `${it.exam_id}|${place}|${String(it
 const TEST_KEY = "0|test|";
 const keyOf = async (it: Row) => (it.user_id < 0 ? TEST_KEY : groupKey(it, (await placeOf(it)).key));
 
+/** كم ورقة محجوزة بيها سؤال ما متأكد منه (للوحة التحكم) */
+export async function unsureHeldCount(): Promise<number> {
+  let n = 0;
+  for (const id of Object.keys(await heldMap())) { const it = await one("sched_items", { id: Number(id) }); if (it && (await unsureOf(it)).length) n++; }
+  return n;
+}
 /** ⚠️ الأسئلة اللي الذكاء ما متأكد منها بهاي الورقة وسببها (طلبه 2026-12-01: حتى يعرف وين يركز وهو يراجع).
  *  تصحيح قصي: «ما متأكد» وسبب الحاسبة 🔢 إذا موجود. مؤمل: السؤال اللي ينراد يراجعه وسببه */
 async function unsureOf(it: Row): Promise<{ n: number; why: string }[]> {

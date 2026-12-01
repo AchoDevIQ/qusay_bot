@@ -19,6 +19,15 @@ import { ensure, need } from "./webApi.ts";
 import { verifyInitData } from "./webAuth.ts";
 
 type Tile = { page: string; icon: string; title: string; note?: string; hot?: boolean };
+const ADMIN_SEC = "⚙️ الإدارة";
+const SECTIONS: [string, string[]][] = [
+  ["📝 الامتحانات والتصحيح", ["grade", "aireview", "objections", "leaves", "exams", "schedule", "aigrade", "qusay", "lectures", "path", "alarm", "checkpoints"]],
+  ["🎓 الطلاب", ["students", "questions", "qareview", "signups", "passwords", "announce", "visibility", "polls", "birthdays", "competition"]],
+  ["📚 المحتوى", ["booklets", "board", "curriculum"]],
+  ["🏫 الحضوري والمراكز", ["attend", "centers", "rent"]],
+  ["🛒 المتجر والمكتبات", ["orders", "sales", "libs", "products", "fees", "online"]],
+  [ADMIN_SEC, ["staff", "spend", "hours", "guide", "features", "fulltest", "tests"]],
+];
 const openTiles = async () => Object.entries(await visRules()).filter(([k, r]) => k !== "voice" && r.mode !== "off").length;
 async function homeData(uid: number) {
   const groups: { title: string; tiles: Tile[] }[] = [];
@@ -47,7 +56,7 @@ async function homeData(uid: number) {
   if (await isAdmin(uid)) people.push({ page: "booklets", icon: "📚", title: "الملازم والجواب الآلي" });
   if (await isAdmin(uid)) people.push({ page: "aigrade", icon: "🤖", title: "نظام التصحيح AI", note: "المواضيع والخطوات والسجل" });
   // 🤖 مراجعة تصحيح الذكاء: أوراق كل مجموعة بصفحة وحدة. «⏳» إذا بيها درجات تنتظر موافقته
-  if (await isAdmin(uid) || await can(uid, "aireview")) { const n = Object.keys(await (await import("./aiReview.ts")).heldMap()).length; people.push({ page: "aireview", icon: "🗂", title: "مراجعة تصحيح الذكاء", note: n ? `⏳ ${n} درجة تنتظرك` : "أوراق كل مجموعة بصفحة وحدة", hot: n > 0 }); }
+  if (await isAdmin(uid) || await can(uid, "aireview")) { const R = await import("./aiReview.ts"); const n = Object.keys(await R.heldMap()).length; const un = n ? await R.unsureHeldCount() : 0; people.push({ page: "aireview", icon: "🗂", title: "مراجعة تصحيح الذكاء", note: n ? `⏳ ${n} درجة تنتظرك${un ? ` · ⚠️ ${un} بيها ما متأكد` : ""}` : "أوراق كل مجموعة بصفحة وحدة", hot: n > 0 }); }
   // 🔎 حلول الذكاء للأسئلة العلمية: يشوفها ويصلحها (طلبه 2026-11-23)
   if (await can(uid, "qareview")) { const { revList } = await import("./qaReview.ts"); const n = (await revList()).filter((x) => !x.state).length; people.push({ page: "qareview", icon: "🔎", title: "حلول الذكاء", note: n ? `${n} حل ما شفته` : "شفت كل الحلول", hot: n > 0 }); }
   // 💰 الصرفية بالمجمل وكل شي لحاله (طلبه 2026-11-23)
@@ -97,9 +106,16 @@ async function homeData(uid: number) {
   if (await isAdmin(uid)) setup.unshift({ page: "fulltest", icon: "🧭", title: "التست الكامل", note: "كل التطبيق من الطول للطول، خطوة خطوة" });
   if (await isAdmin(uid)) setup.unshift({ page: "guide", icon: "📖", title: "دليل البوت", note: "شرح كل قسم، وترسله للمساعدين" });
   if (await isAdmin(uid)) setup.unshift({ page: "features", icon: "✨", title: "مميزات التطبيق", note: "كل شي يسويه التطبيق، حسب الشخص" });
-  if (shop.length) groups.push({ title: "المتجر", tiles: shop });
-  if (people.length) groups.push({ title: "الطلاب والامتحانات", tiles: people });
-  if (setup.length) groups.push({ title: "الإدارة", tiles: setup });
+  // الأقسام مرتبة (طلبه 2026-12-01، على فكرة لوحة صديقه): كل مربع بقسمه، واللي ما إله قسم يروح للإدارة
+  const all = [...shop, ...people, ...setup];
+  const used = new Set<string>();
+  for (const [title, pages] of SECTIONS) {
+    const tiles = pages.map((p) => all.find((t) => t.page === p && !used.has(t.page + t.title))).filter((t): t is Tile => !!t);
+    tiles.forEach((t) => used.add(t.page + t.title));
+    if (tiles.length) groups.push({ title, tiles });
+  }
+  const rest = all.filter((t) => !used.has(t.page + t.title));
+  if (rest.length) { const adm = groups.find((g) => g.title === ADMIN_SEC); if (adm) adm.tiles.push(...rest); else groups.push({ title: ADMIN_SEC, tiles: rest }); }
   // يشوف مثل مساعد معين: اسمه يطلع بالشريط فوك
   const as = await viewedStaff(uid);
   const asName = as ? String((await staffRow(uid))?.name ?? "").replace(/^صاحب البوت \(يشوف مثل (.*)\)$/, "$1") : "";
