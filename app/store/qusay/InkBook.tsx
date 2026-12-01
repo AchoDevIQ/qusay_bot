@@ -129,7 +129,8 @@ function tgSwipes(on: boolean) {
  *  القلم ناعم وما يقطع (طلب الأستاذ 2026-11-22): كل نقاط القلم (حتى اللي بين إطارين)، يرسم بس القطعة الجديدة،
  *  وإذا الجهاز قطع اللمسة يبقى الخط مو ينمسح. ويختار اللون والسمك */
 /** onPage: ورقة الطالب اللي مكتوبة عليها العبارة (k رقم علامتها): «👁 شوف» يطلعها بخطك بمكانها على هاي الورقة (طلبه 2026-12-01) */
-export function Pad({ kind, label, busy, onCancel, onUpload, onPage }: { kind: Kind; label: string; busy: boolean; onCancel: () => void; onUpload: (s: number[][], c: string, wd: 1 | 2 | 3) => void; onPage?: { src: string; marks: PaperMark[]; k: number } }) {
+/** direct: «📤 ارفع العبارة» فوگ الورقة البيضة على طول، بدون «👁 شوف شلون تطلع» (طلبه 2026-12-01: زر الرفع چان جوة وما يوصله بالآيباد) */
+export function Pad({ kind, label, busy, onCancel, onUpload, onPage, direct = false }: { kind: Kind; label: string; busy: boolean; onCancel: () => void; onUpload: (s: number[][], c: string, wd: 1 | 2 | 3) => void; onPage?: { src: string; marks: PaperMark[]; k: number }; direct?: boolean }) {
   const { w, h } = BOX[kind];
   const cv = useRef<HTMLCanvasElement>(null);
   const [strokes, setStrokes] = useState<number[][]>([]);
@@ -213,6 +214,11 @@ export function Pad({ kind, label, busy, onCancel, onUpload, onPage }: { kind: K
     <div className="inkbox">
       <div className="exlabel">✍️ اكتب «<Inline text={label} />» بالقلم</div>
       <div className="exhint">اكتبها على السطر بحجمها الطبيعي، مثل ما تكتبها على دفتر الطالب. ما يهم وين بالمربع: تنقص على قدها وحدها.</div>
+      {direct && <div className="aig-logrow">
+        <button type="button" className="btn" disabled={busy || !strokes.length} onClick={() => onUpload(strokes, pen.c, pen.wd)}>📤 ارفع العبارة</button>
+        <button type="button" className="exbtn" disabled={!strokes.length} onClick={() => setStrokes(strokes.slice(0, -1))}>↩️ رجّع خط</button>
+        <button type="button" className="btn ghost" onClick={onCancel}>✕ سد</button>
+      </div>}
       <canvas ref={cv} width={w} height={h} className="inkpad" style={{ aspectRatio: `${w} / ${h}`, maxWidth: kind === "tick" || kind === "cross" ? 340 : 700 }}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up} />
       <div className="exhint">اللون:</div>
@@ -229,10 +235,10 @@ export function Pad({ kind, label, busy, onCancel, onUpload, onPage }: { kind: K
         <button type="button" className="exbtn" disabled={!strokes.length} onClick={() => setStrokes(strokes.slice(0, -1))}>↩️ رجّع خط</button>
         <button type="button" className="exbtn" disabled={!strokes.length} onClick={() => setStrokes([])}>🗑 امسح الكل</button>
       </div>
-      <div className="aig-logrow">
+      {!direct && <div className="aig-logrow">
         <button type="button" className="btn" disabled={!strokes.length} onClick={() => setLook(true)}>👁 شوف شلون تطلع</button>
         <button type="button" className="btn ghost" onClick={onCancel}>↩️ رجوع</button>
-      </div>
+      </div>}
     </div>
   );
 }

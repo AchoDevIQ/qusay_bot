@@ -505,9 +505,10 @@ function HandBox({ text, papers, file, busy, onCancel, onUpload }: { text: strin
       <div className="exhint">وين ما مكتوبة هاي العبارة بالرقعة (بكل الأوراق) تصير بخطك. تگدر تكتبها بأسلوبك، مو لازم نفس الكلام، بس نفس المعنى.</div>
       {ex && <div className="adtop">
         <div className="exhint">📷 مكتوبة هنا على ورقة <b>{ex.name}</b>، السؤال {ex.q} (العبارة محوطة بالأزرق):</div>
-        <MarkedPage src={file(ex.pg.ref)} marks={ex.pg.marks} picked={ex.k} />
+        {/* صغيرة حتى الورقة البيضة وزر الرفع يبينون بالشاشة بدون نزول */}
+        <div style={{ maxWidth: "min(100%, 30vh)", margin: "0 auto" }}><MarkedPage src={file(ex.pg.ref)} marks={ex.pg.marks} picked={ex.k} /></div>
       </div>}
-      <div className="adtop"><Pad kind="note" label={text} busy={busy} onCancel={onCancel} onUpload={onUpload} onPage={ex ? { src: file(ex.pg.ref), marks: ex.pg.marks, k: ex.k } : undefined} /></div>
+      <div className="adtop"><Pad direct kind="note" label={text} busy={busy} onCancel={onCancel} onUpload={onUpload} /></div>
     </div></div>
   );
 }
