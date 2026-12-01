@@ -35,6 +35,7 @@ function Store({ D }: { D: Data }) {
   const [manyFor, setManyFor] = useState("");
   const [sending, setSending] = useState(false);
   const [sendErr, setSendErr] = useState("");
+  const [sent, setSent] = useState(false);
   const [name, setName] = useState(P?.n ?? "");
   const [curr, setCurr] = useState(P?.cu ?? "");
   const [gov, setGov] = useState(P?.g ?? "");
@@ -111,12 +112,27 @@ function Store({ D }: { D: Data }) {
     try {
       const res = await fetch("/api/home", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: D.tk, action: "order", order, device: await deviceId() }) });
       const j = await res.json();
-      if (res.ok) { closeApp(); return; }
+      if (res.ok) { if (!closeApp()) { setSent(true); setSending(false); window.scrollTo(0, 0); } return; }
       setSendErr(j.error ?? "ما انرسل الطلب، حاول مرة ثانية");
     } catch { setSendErr("ماكو اتصال، ما انرسل الطلب. حاول مرة ثانية"); }
     setSending(false);
   }
 
+  // باللابتوب (متصفح عادي) ماكو شي يتسد: الصفحة تگول وصل، بدل ما تبقى «جاري الإرسال»
+  if (sent) return (
+    <>
+      <header><img src="/logo.png" alt="" /><h1>قصي العميري</h1></header>
+      <div className="wrap">
+        <div className="card agcard agin" style={{ margin: "24px auto" }}>
+          <h2>✅ وصل طلبك</h2>
+          <div className="agbody">
+            <p className="agtext">رقم طلبك وتفاصيله وصلت بمحادثة البوت.</p>
+            {D.tk && <a className="btn agbtn" style={{ textAlign: "center" }} href={`/store/home?t=${encodeURIComponent(D.tk)}`}>🏠 رجوع للرئيسية</a>}
+          </div>
+        </div>
+      </div>
+    </>
+  );
   return (
     <>
       <header>

@@ -113,16 +113,20 @@ export function openOutside(url: string, phoneBrowser = false) {
   } catch { /* نسخة قديمة */ }
   window.open(url, "_blank");
 }
-export function closeApp() {
+/** يسد الصفحة: بالتطبيق يرجع للمحادثة، وبتليگرام يسدها. false: متصفح عادي (اللابتوب) ماكو شي يتسد، فالصفحة تگول هي (طلبه 2026-12-01) */
+export function closeApp(): boolean {
   // جوه التطبيق ماكو «سد»: نرجع لمحادثة البوت، وهناك تطلع رسائله (تأكيد الطلب وغيره)
   const k = appKey();
   if (k) {
     let t = "";
     try { t = new URLSearchParams(location.search).get("t") ?? sessionStorage.getItem("qm_t") ?? ""; } catch { /* */ }
     location.href = `/store/chat?t=${encodeURIComponent(t)}&app=${k}`;
-    return;
+    return true;
   }
-  try { (tg() as unknown as { close?: () => void } | undefined)?.close?.(); } catch { /* مو مدعوم */ }
+  const w = tg() as unknown as { close?: () => void; initData?: string } | undefined;
+  if (!w?.initData) return false;
+  try { w.close?.(); } catch { /* مو مدعوم */ }
+  return true;
 }
 export function sendToBot(o: unknown) {
   const s = JSON.stringify(o);
