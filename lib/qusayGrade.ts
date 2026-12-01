@@ -325,7 +325,8 @@ ${rules.map((r) => `- ${r}`).join("\n")}` : "";
 /** قواعد الموضوع كلها: ملفه، وبعدها اللي علمه من تصحيحاته، وقواعد فصل الامتحان */
 export const topicRules = async (examId: number) => {
   const { examplesOf, examplesText } = await import("./inkHarvest.ts");
-  return topicText(await examStyle(examId)) + lessonsText(await lessonsOf(examId)) + examplesText(await examplesOf(examId)) + await chapterRulesText(examId);
+  const { qusayNotesText } = await import("./gradeNotes.ts");
+  return topicText(await examStyle(examId)) + await qusayNotesText(examId) + lessonsText(await lessonsOf(examId)) + examplesText(await examplesOf(examId)) + await chapterRulesText(examId);
 };
 /** التصحيح اللي ينعرض: «🖍 جرب العلامات» الأحدث، وإلا التصحيح نفسه */
 export async function shownResult(id: number) {

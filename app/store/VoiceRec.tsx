@@ -10,8 +10,8 @@ const pickType = () => {
 };
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
-export default function VoiceRec({ value, onChange, onRecording, btn = "gk-btn", label = "🎙 رسالة صوتية (اختياري، أكثر شي 5 دقايق)" }: {
-  value: Blob | null; onChange: (b: Blob | null) => void; onRecording?: (on: boolean) => void; btn?: string; label?: string;
+export default function VoiceRec({ value, onChange, onRecording, btn = "gk-btn", label = "🎙 رسالة صوتية (اختياري، أكثر شي 5 دقايق)", maxSec = MAX_SEC, onSecs }: {
+  value: Blob | null; onChange: (b: Blob | null) => void; onRecording?: (on: boolean) => void; btn?: string; label?: string; maxSec?: number; onSecs?: (s: number) => void;
 }) {
   const [rec, setRec] = useState(false);
   const [sec, setSec] = useState(0);
@@ -45,7 +45,7 @@ export default function VoiceRec({ value, onChange, onRecording, btn = "gk-btn",
       recorder.current = r;
       r.start(1000);
       setOn(true); setSec(0); onChange(null);
-      timer.current = setInterval(() => setSec((s) => { if (s + 1 >= MAX_SEC) recorder.current?.stop(); return s + 1; }), 1000);
+      timer.current = setInterval(() => setSec((s) => { if (s + 1 >= maxSec) recorder.current?.stop(); onSecs?.(s + 1); return s + 1; }), 1000);
     } catch { setErr("ما گدرت أفتح المايك. اسمح للتلگرام يستعمل المايكروفون وجرب مرة ثانية."); }
   }
   return (

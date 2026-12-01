@@ -16,7 +16,8 @@ export type Q = { n: number; max: number; image: string; answers: string[]; mark
 export type GVoice = { id?: string; name: string; ref: string };
 /** شلون صحح المصحح الآلي كل سؤال: درجة كل خطوة وسببها */
 export type AiQ = { n: number; score: number; max: number; review: boolean; reason: string; lines: string[]; steps: { awarded: number; possible: number; reason: string; expected: string; student: string }[] };
-export type Paper = { editing?: boolean; ai?: AiQ[] | null; errors?: string[]; voices?: GVoice[]; myVoices?: GVoice[]; inPerson?: boolean; id: number; name: string; title: string; chapter: string; model: string; test: boolean; graded: string; total: number | null; answerPdf: string | null; whole: string[]; questions: Q[]; ink: Record<number, string>; slug: string; info: string; lang: "ar" | "en"; sid: number; objections?: Objection[]; answerOnly?: number };
+export type GNoteV = { id: string; text: string; audio?: string; images?: string[] };
+export type Paper = { gnotes?: GNoteV[]; editing?: boolean; ai?: AiQ[] | null; errors?: string[]; voices?: GVoice[]; myVoices?: GVoice[]; inPerson?: boolean; id: number; name: string; title: string; chapter: string; model: string; test: boolean; graded: string; total: number | null; answerPdf: string | null; whole: string[]; questions: Q[]; ink: Record<number, string>; slug: string; info: string; lang: "ar" | "en"; sid: number; objections?: Objection[]; answerOnly?: number };
 /** اعتراض الطالب على سؤال: نصه، وتسجيله إذا موجود، ودرجته قبل الاعتراض */
 // was: رد عليه قبل ورجع فتحه حتى يعدله، فرده السابق يبين والرفض يبقى مأشر بسببه
 export type Objection = { q: number; text: string; voice: string | null; old: number; was?: "accepted" | "rejected"; reason?: string };
@@ -656,6 +657,7 @@ export default function Grader({ paper, url, busy, act, onClose, onSkip, onSave,
         <span>صححت: <b>{today}</b> | متبقي: <b>{papersLeft}</b>{saveErr && <span className="gk-err"> · ⚠️ {saveErr}</span>}</span>
         {!locked && !objMode && !paper.editing && <button type="button" className="gk-skip" disabled={busy} onClick={async () => { await flush(3); onSkip(); }}>⏭ تخطي الورقة</button>}
         {objMode && <b className="gk-objtag">✋ اعتراض</b>}
+        {!!paper.gnotes?.length && <GNotesBar notes={paper.gnotes} url={url} />}
       </div>
       <div className="gk-row gk-bar">
         <div className="gk-tools">
@@ -913,5 +915,30 @@ function AiNote({ a }: { a: AiQ }) {
       {a.reason && <div className="gk-aireason">{a.reason}</div>}
       <ol>{a.steps.map((s, i) => <li key={i}>{mark(s)} <b dir="ltr">{s.awarded}/{s.possible}</b> <span dir="auto">{s.reason}</span></li>)}</ol>
     </details>
+  );
+}
+
+/** 📝 ملاحظات قصي العميري لهذا الامتحان (صفحة «ملاحظات التصحيح»): زر فوگ الورقة، يفتح الكلام والفويس والصور.
+ *  تنفتح وحدها أول مرة بكل امتحان على هذا الجهاز، حتى المصحح ما يفوتها */
+function GNotesBar({ notes, url }: { notes: GNoteV[]; url: (r: string) => string }) {
+  const sig = notes.map((n) => n.id).join(",");
+  const [open, setOpen] = useState(() => { try { return localStorage.getItem("gnotes_seen") !== sig; } catch { return true; } });
+  const close = () => { setOpen(false); try { localStorage.setItem("gnotes_seen", sig); } catch { /* */ } };
+  return (
+    <>
+      <button type="button" className="gk-skip" style={{ background: "#F6C94A", color: "#141F33", fontWeight: 800 }} onClick={() => (open ? close() : setOpen(true))}>📝 ملاحظات الأستاذ ({notes.length})</button>
+      {open && <div className="gk-modal" onClick={close}><div className="gk-dialog" style={{ maxWidth: 640, maxHeight: "85vh", overflow: "auto" }} onClick={(e) => e.stopPropagation()}>
+        <b>📝 ملاحظات قصي العميري لهذا الامتحان</b>
+        <div style={{ fontSize: 13, opacity: 0.8 }}>اقراها قبل ما تصحح: شنو راح يغلطون بيه الطلاب، وشلون تصححه.</div>
+        {notes.map((n) => (
+          <div key={n.id} style={{ borderTop: "1px solid rgba(127,127,127,.3)", paddingTop: 8, marginTop: 8 }}>
+            {n.text && <div style={{ whiteSpace: "pre-wrap", lineHeight: 1.9 }}>{n.text}</div>}
+            {n.audio && <audio controls preload="none" src={url(n.audio)} style={{ width: "100%", marginTop: 6 }} />}
+            {!!n.images?.length && <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 6 }}>{n.images.map((r) => <a key={r} href={url(r)} target="_blank" rel="noreferrer"><img src={url(r)} alt="" style={{ height: 140, borderRadius: 10 }} /></a>)}</div>}
+          </div>
+        ))}
+        <div className="gk-tools"><button type="button" className="gk-finish" onClick={close}>✅ قريتها</button></div>
+      </div></div>}
+    </>
   );
 }

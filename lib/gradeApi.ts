@@ -266,6 +266,8 @@ async function paperView(it: Row, withObj = false, editing = false) {
   const answered = answeredOf(answers);
   return {
     ink, errors, ...voices, ai, inPerson: st?.exam === "حضوري",
+    // 📝 ملاحظات قصي العميري لهذا الامتحان (صفحة «ملاحظات التصحيح»)، اللي اختار توصل للمصححين
+    gnotes: (await (await import("./gradeNotes.ts")).graderNotes(Number(it.exam_id))).map(({ id, text, audio, images }) => ({ id, text, audio, images })),
     objections: objs.sort((a, b) => a.q - b.q).map((o) => ({ q: o.q, text: o.text ?? "", voice: o.voice ?? null, old: o.old_mark, ...(o.reopened ? { was: o.new_mark !== null && o.new_mark !== o.old_mark ? "accepted" : "rejected", reason: o.reason ?? "" } : {}) })),
     ...row, answerPdf: v?.answer_pdf ?? null, ...header,
     whole: answers.filter((a) => !a.q).map((a) => a.file),

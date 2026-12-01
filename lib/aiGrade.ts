@@ -501,7 +501,7 @@ async function gradePaper(it: Row, withExamples = true, photo = false): Promise<
     return await gradeBest(q, rubric, imgs as Buffer[], withExamples ? await examplesFor(it.exam_id, it.version_id, q.n) : [], strict);
   }));
 }
-type Example = { student: string; ai: number; teacher: number };
+type Example = { student: string; ai: number; teacher: number; note?: string };
 /** أمثلة من أول أوراق الموضوع اللي صححها الأستاذ بإيده: شنو قرا نظام التصحيح، شگد كان يعطي، وشگد عطى الأستاذ.
  *  اللي اختلف بيها أول، لأن منها يتعلم */
 export async function examplesFor(_examId: number, versionId: number, n: number): Promise<Example[]> {
@@ -656,6 +656,11 @@ async function examChapter(q: Row): Promise<Chapter> {
  *  وتصحح على الأقرب له (أعلى درجة). method يگول بأي طريقة انحسبت (حتى الاعتراض وعرض الحل يمشون عليها).
  *  خدمة قديمة ما تعرف الطرق (ما ترجع ways): ينصحح بالطريقة الأولى، وإذا ما أخذ الدرجة كاملة بكل طريقة لحالها */
 async function gradeBest(q: Row, rubric: Rubric, imgs: Buffer[], examples: Example[] = [], strict: Strictness = "standard"): Promise<AiQuestion> {
+  // 📝 ملاحظات قصي العميري لهذا الامتحان (صفحة «ملاحظات التصحيح»): محرك مؤمل ما عنده مكان لملاحظات الأستاذ، فتروح
+  // كملاحظته على «مثال» درجة الذكاء بيه تساوي درجته (ما يميل التصحيح لفوگ ولا لجوه)
+  const v = await one("bank_versions", { id: q.version_id });
+  const mn = v ? await (await import("./gradeNotes.ts")).muammalNote(Number(v.exam_id)) : "";
+  if (mn) examples = [{ student: "(مو ورقة طالب: ملاحظة عامة من الأستاذ عن هذا الامتحان)", ai: Number(q.max_mark) || 0, teacher: Number(q.max_mark) || 0, note: mn }, ...examples].slice(0, 8);
   const fig = { figure: rubric.figure, fn: rubric.fn, chapter: rubric.chapter && rubric.chapter !== "auto" ? rubric.chapter : await examChapter(q) };
   let best = await gradeQuestion(q, rubric.steps, imgs, examples, rubric.alts, strict, fig);
   // خدمة جديدة: قارنت كل الطرق بنفس الطلب. خدمة قديمة: تجاهلت الطرق وصححت بالأولى، فنجرب الباقي وحدة وحدة
