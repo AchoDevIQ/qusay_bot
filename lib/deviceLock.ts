@@ -3,6 +3,7 @@
 import { one, put, remove } from "./db.ts";
 import { logActivity } from "./access.ts";
 import { isStaff, student } from "./data.ts";
+import { ADMIN_IDS } from "./config.ts";
 import { stamp } from "./util.ts";
 import { isAppKey } from "./webAuth.ts";
 import { need } from "./webApi.ts";
@@ -16,7 +17,8 @@ const DEVICE_RE = /^[A-Za-z0-9-]{16,64}$/;
 export const PHONE_TEXT = "📱 هاي الصفحة تنفتح بس من تلگرام الموبايل. ما تشتغل بتلگرام الكمبيوتر ولا بالمتصفح.";
 const PHONES = new Set(["android", "android_x", "ios"]);
 export async function checkPhone(uid: number, pf: unknown) {
-  if (uid < 0 || await isStaff(uid)) return;
+  // صاحب البوت دائماً، حتى وهو «👁 يشوف كطالب» (طلبه 2026-12-01: «يقول لي حسابك مفتوح بجهاز ثاني»)
+  if (uid < 0 || ADMIN_IDS.includes(uid) || await isStaff(uid)) return;
   // من التطبيق: التطبيق يمنع تصوير الشاشة ويقفل الحساب على جهاز واحد
   if (typeof pf === "string" && pf.startsWith("app.") && isAppKey(uid, pf.slice(4))) return;
   need(PHONES.has(String(pf ?? "")), PHONE_TEXT, 403);
@@ -24,7 +26,8 @@ export async function checkPhone(uid: number, pf: unknown) {
 
 export async function checkDevice(uid: number, raw: unknown) {
   // طلاب التجربة (أرقام سالبة) يفتحهم صاحب البوت من أي جهاز، مثل checkPhone
-  if (uid < 0 || await isStaff(uid) || !await student(uid)) return;
+  // صاحب البوت دائماً، حتى وهو «👁 يشوف كطالب»: يجرب من اللابتوب والتلفون سوه
+  if (uid < 0 || ADMIN_IDS.includes(uid) || await isStaff(uid) || !await student(uid)) return;
   const dev = String(raw ?? "").trim();
   if (dev.startsWith("app-") && isAppKey(uid, dev.slice(4))) return;
   need(DEVICE_RE.test(dev), "حدّث تلگرام وافتح الصفحة من جديد", 400);

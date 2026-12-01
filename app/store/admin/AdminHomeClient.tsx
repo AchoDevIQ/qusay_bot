@@ -33,7 +33,12 @@ export default function AdminHomeClient() {
       <div className="wrap">
         {!data && error && <div className="card warn exerr">⚠️ {error}</div>}
         {!data && !error && <div className="empty">جاري التحميل...</div>}
-        {data?.closed && <div className="empty">👁 صرت تشوف البوت مثل الطالب. سكر هاي الصفحة.</div>}
+        {/* باللابتوب ماكو بوت يتسد (طلبه 2026-12-01: «شلون أسكرها؟»): يگوله وين يشوف، وزر يرجعه */}
+        {data?.closed && <div className="card expad">
+          <div className="exlabel">👁 صرت تشوف البوت مثل الطالب</div>
+          <div className="exhint adtop">بتليگرام: سد هاي الصفحة وافتح قائمة البوت، تلگاها مثل الطالب. باللابتوب ماكو بوت، فدوس هنا حتى ترجع لحسابك:</div>
+          <button type="button" className="btn adtop" disabled={busy} onClick={() => void call({ action: "endStudent" })}>↩️ ارجع لحسابي</button>
+        </div>}
         {data?.asGrader && (
           <div className="card warn exerr">{data.asStaff ? <>👁 هسه تشوف لوحة التحكم مثل <b>{data.asStaff}</b>، بصلاحياته بالضبط. افتح أي قسم وشوف شنو يطلعله.</> : "✍️ هسه تشوف لوحة التحكم مثل مساعد عنده التصحيح بس."}
             <button type="button" className="exbtn adstudent" disabled={busy} onClick={() => void call({ action: "endGrader" })}>↩️ ارجع لحسابي</button>

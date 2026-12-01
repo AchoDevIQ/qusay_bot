@@ -142,6 +142,12 @@ export async function adminHomeAction(body: Row) {
     await send(uid!, t, { kb });
     return await homeData(uid!);
   }
+  if (body.action === "endStudent") {
+    await setStudentView(uid!, false);
+    await setSession(uid!, "", {});
+    await send(uid!, "✅ رجعت لحسابك الإداري.", { replyKb: await mainKb(uid!) }).catch(() => undefined);
+    return await homeData(uid!);
+  }
   if (body.action === "asStudent") {
     need(await can(uid!, "asstudent"), "ما عندك صلاحية «👁 شوف البوت كطالب»", 403);
     await setGraderView(uid!, false);
