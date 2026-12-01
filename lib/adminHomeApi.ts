@@ -100,7 +100,7 @@ async function homeData(uid: number) {
       { page: "staff", icon: "👥", title: "المساعدين والصلاحيات" }, { page: "hours", icon: "⏰", title: "أوقات الأسئلة ومجموعتها" }, { page: "curriculum", icon: "📚", title: "الفصول والمواضيع" }, { page: "terms", icon: "📜", title: "شروط التسجيل" }, { page: "upload", icon: "📤", title: "رفع الفصول" }, { page: "comments", icon: "💬", title: "تعليقات الدرجات" }, { page: "stickers", icon: "🖼", title: "مكتبة الملصقات" });
     const stopped = await stoppedCount();
     people.push({ page: "lectures", icon: "📺", title: "محاضرات الامتحانات", note: "السكة: المحاضرات قبل كل امتحان" });
-    people.push({ page: "rent", icon: "🏢", title: "المراكز: الحضور والإيجار", note: "التقارير اليومية والشهرية للمعاهد (تليگرام وواتساب) والدفع" });
+    people.push({ page: "rent", icon: "🏢", title: "المراكز: الحضور والإيجار", note: "التقارير اليومية والشهرية للمعاهد بالتليگرام والدفع" });
     people.push({ page: "alarm", icon: "⏰", title: "منبه الامتحانات", note: "يرن وحده بموبايل الطالب قبل كل امتحان وبوقته" });
     people.push({ page: "path", icon: "🛤", title: "مساري والسيطرة", note: "مسار كل فصل مثل الطالب، و«＋ إنشاء سيطرة» تحت كل امتحان" });
     // السيطرة صارت جوه «مساري» (طلبه 2026-11-25): «＋ إنشاء سيطرة» تحت كل امتحان. المربع يبقى بس إذا أكو موقوفين

@@ -1,14 +1,14 @@
 "use client";
-// المراكز (المعاهد): كل معهد إله مستلمين للتقارير، تليگرام واحد أو أكثر وواتساب واحد أو أكثر (طلبه 2026-12-01).
+// المراكز (المعاهد): كل معهد إله مستلمين للتقارير بالتليگرام، واحد أو أكثر (طلبه 2026-12-01).
 // 📋 اليومي يوصل وحده من يخلص آخر جروب، بي الحاضرين بس. 📊 الشهري يوصل وحده يوم 1 بالشهر.
 // وبالشهر: كل طالب امتحن ولو مرة × سعر المعهد، ومن تدفع ينسجل الاستلام باليوم والساعة
+// الواتساب شلناه من الصفحة بطلبه (2026-12-01): نبقى على التليگرام بس. كوده بالسيرفر باقي وما يشتغل.
 import { useState } from "react";
 import { AdminHeader, Confirm, StatusBar, useAdminApi } from "../adminPage";
 
 type Manager = { id: number; name: string };
-type Center = { id: number; name: string; managers: Manager[]; wa: string[]; price: number; students: number; boys: number; girls: number; amount: number; paid: { id: number; students: number; amount: number; created: string }[] };
-type Wa = { ready: boolean; phoneId: string; template: string; lang: string; hasToken: boolean };
-type Data = { month: string; months: string[]; centers: Center[]; wa: Wa; notice: string; link?: string; linkFor?: number };
+type Center = { id: number; name: string; managers: Manager[]; price: number; students: number; boys: number; girls: number; amount: number; paid: { id: number; students: number; amount: number; created: string }[] };
+type Data = { month: string; months: string[]; centers: Center[]; notice: string; link?: string; linkFor?: number };
 type Call = (b: Record<string, unknown>) => Promise<Data | null>;
 const fmt = (n: number) => n.toLocaleString("en-US");
 
@@ -23,16 +23,15 @@ export default function RentClient() {
         {data && (
           <>
             <div className="exhint tmhint">
-              📋 <b>التقرير اليومي</b> يوصل وحده لمستلمين كل معهد من يخلص آخر جروب باليوم (وقته + مدة الامتحان)، وبي الحاضرين بس.
+              📋 <b>التقرير اليومي</b> يوصل وحده لموظفين كل معهد بالتليگرام من يخلص آخر جروب باليوم (وقته + مدة الامتحان)، وبي الحاضرين بس.
               📊 <b>التقرير الشهري</b> يوصل وحده يوم 1 بكل شهر الساعة 9 الصبح: كل طالب امتحن بالمعهد ولو مرة وحدة.
               كل ما يوصل تقرير، يوصلك إشعار «✅ وصل» ويا الملف.
             </div>
-            <WaCard wa={data.wa} busy={busy} call={call} month={data.month} />
             <div className="seg wrap2">
               {data.months.map((m) => <button type="button" key={m} className={m === data.month ? "on" : ""} disabled={busy} onClick={() => void call({ action: "list", month: m })}>{m}</button>)}
             </div>
             {!data.centers.length && <div className="empty">ماكو مراكز.</div>}
-            {data.centers.map((c) => <CenterCard key={`${c.id}|${c.managers.map((x) => x.id).join()}|${c.wa.join()}|${c.price}|${data.month}`} c={c} month={data.month} busy={busy} call={call} waReady={data.wa.ready} link={data.linkFor === c.id ? data.link : undefined} />)}
+            {data.centers.map((c) => <CenterCard key={`${c.id}|${c.managers.map((x) => x.id).join()}|${c.price}|${data.month}`} c={c} month={data.month} busy={busy} call={call} link={data.linkFor === c.id ? data.link : undefined} />)}
           </>
         )}
       </div>
@@ -41,13 +40,12 @@ export default function RentClient() {
   );
 }
 
-function CenterCard({ c, month, busy, call, waReady, link }: { c: Center; month: string; busy: boolean; call: Call; waReady: boolean; link?: string }) {
+function CenterCard({ c, month, busy, call, link }: { c: Center; month: string; busy: boolean; call: Call; link?: string }) {
   const [managers, setManagers] = useState(c.managers.map((x) => x.id).join(" "));
-  const [wa, setWa] = useState(c.wa.join(" "));
   const [price, setPrice] = useState(String(c.price));
   const [copied, setCopied] = useState(false);
-  const changed = managers.trim() !== c.managers.map((x) => x.id).join(" ") || wa.trim() !== c.wa.join(" ") || price !== String(c.price);
-  const who = [c.managers.length ? `${c.managers.length} تليگرام` : "", c.wa.length ? `${c.wa.length} واتساب` : ""].filter(Boolean).join(" · ") || "ماكو مستلمين";
+  const changed = managers.trim() !== c.managers.map((x) => x.id).join(" ") || price !== String(c.price);
+  const who = c.managers.length ? `${c.managers.length} تليگرام` : "ماكو مستلمين";
   return (
     <div className="card">
       <h2>🏫 {c.name}</h2>
@@ -78,52 +76,12 @@ function CenterCard({ c, month, busy, call, waReady, link }: { c: Center; month:
           <label className="stfield">أو اكتب أرقام حساباتهم (إذا أكثر من واحد افصل بمسافة)
             <input className="ltr" inputMode="numeric" value={managers} onChange={(e) => setManagers(e.target.value.replace(/[^\d\s,]/g, ""))} />
           </label>
-          <div className="exlabel">🟢 واتساب</div>
-          <label className="stfield">أرقام الواتساب (07xxxxxxxxx، إذا أكثر من واحد افصل بمسافة)
-            <input className="ltr" inputMode="tel" value={wa} onChange={(e) => setWa(e.target.value.replace(/[^\d\s,+]/g, ""))} />
-          </label>
-          {!waReady && !!wa.trim() && <div className="exhint">⚠️ الواتساب بعده مو مربوط (فوك الصفحة «🟢 ربط الواتساب»)، فلحد ما تربطه التقارير توصل للتليگرام بس.</div>}
           <label className="stfield">سعر الطالب بالشهر (دينار)
             <input className="ltr" type="number" inputMode="numeric" min={0} value={price} onChange={(e) => setPrice(e.target.value)} />
           </label>
-          <button type="button" className="btn adsmallbtn" disabled={busy || !changed} onClick={() => void call({ action: "save", center: c.id, managers, wa, price: Number(price) || 0, month })}>💾 حفظ</button>
+          <button type="button" className="btn adsmallbtn" disabled={busy || !changed} onClick={() => void call({ action: "save", center: c.id, managers, price: Number(price) || 0, month })}>💾 حفظ</button>
         </details>
       </div>
-    </div>
-  );
-}
-
-/** 🟢 ربط الواتساب الرسمي (مرة وحدة): رقم الهاتف من ميتا، والرمز، واسم القالب */
-function WaCard({ wa, busy, call, month }: { wa: Wa; busy: boolean; call: Call; month: string }) {
-  const [phoneId, setPhoneId] = useState(wa.phoneId);
-  const [token, setToken] = useState("");
-  const [template, setTemplate] = useState(wa.template);
-  const [test, setTest] = useState("");
-  return (
-    <div className="card">
-      <details className="sttopics" open={!wa.ready}>
-        <summary>🟢 ربط الواتساب {wa.ready ? "(✅ مربوط)" : "(مو مربوط بعد)"}</summary>
-        <div className="exhint">
-          الواتساب يدز التقارير وحده بس من رقم واتساب رسمي (WhatsApp Business من ميتا). كل تقرير ينرسل بقالب واحد اسمه
-          {" "}<code>{template || "center_report"}</code>، لازم ميتا توافق عليه أول.
-        </div>
-        <label className="stfield">Phone number ID (رقم الهاتف بصفحة ميتا)
-          <input className="ltr" inputMode="numeric" value={phoneId} onChange={(e) => setPhoneId(e.target.value.replace(/\D/g, ""))} />
-        </label>
-        <label className="stfield">Access token (الرمز){wa.hasToken ? " ✅ محفوظ. اكتب واحد جديد بس إذا تريد تبدله" : ""}
-          <input className="ltr" type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value.trim())} />
-        </label>
-        <label className="stfield">اسم القالب
-          <input className="ltr" value={template} onChange={(e) => setTemplate(e.target.value.trim())} />
-        </label>
-        <button type="button" className="btn adsmallbtn" disabled={busy} onClick={() => void call({ action: "waSave", phoneId, template, month, ...(token ? { token } : {}) }).then((d) => { if (d) setToken(""); })}>💾 حفظ الربط</button>
-        {wa.ready && (
-          <div className="atrow adtop">
-            <input className="ltr" inputMode="tel" placeholder="07xxxxxxxxx" value={test} onChange={(e) => setTest(e.target.value)} />
-            <button type="button" className="exbtn" disabled={busy || !test} onClick={() => void call({ action: "waTest", phone: test, month })}>🧪 دز تقرير تجربة</button>
-          </div>
-        )}
-      </details>
     </div>
   );
 }

@@ -190,7 +190,7 @@ export async function rentAction(body: Row) {
   } else if (a === "report") {
     const id = await center();
     const d = await sendMonthly(id, month);
-    notice = `📄 التقرير الشهري وصلك، ووصل لـ ${d.tg} تليگرام و${d.wa} واتساب${d.bad.length ? ` (ما وصل لـ ${d.bad.length})` : ""}`;
+    notice = `📄 التقرير الشهري وصلك، ووصل لـ ${d.tg} تليگرام${d.wa ? ` و${d.wa} واتساب` : ""}${d.bad.length ? ` (ما وصل لـ ${d.bad.length})` : ""}`;
   } else if (a === "pay") {
     const id = await center();
     const m = await monthOf(id, month), cfg = await rentCfg(id);
