@@ -314,16 +314,17 @@ export async function onStoreOrder(chat: number, uid: number, raw: string, user:
   // المسجل: معلوماته المحفوظة هي اللي تنحسب (مقفولة). أرقام الهاتف يگدر يغيرها لهذا الطلب بس
   if (reg) Object.assign(o, { n: reg.name, cu: reg.curr, g: reg.gov, s: reg.side || "", a: reg.area });
   const errs: string[] = [];
+  // المسجل: معلوماته المقفولة ما تنفحص، لأنه ما يگدر يغيرها (طلبه 2026-12-01: طالب مسجل اسمه أو جانبه ناقص چان طلبه ينرفض للأبد)
   const name = words(o.n).join(" ");
-  if (!validName(name)) errs.push("الاسم لازم يكون رباعي وبالحروف العربية فقط");
+  if (!reg && !validName(name)) errs.push("الاسم لازم يكون رباعي وبالحروف العربية فقط");
   const cu = CURRS.includes(o.cu) ? o.cu : null;
-  if (!cu) errs.push("اختر المنهج");
+  if (!cu) errs.push(reg ? "منهجك مو مسجل، تواصل ويا قصي العميري" : "اختر المنهج");
   const g = GOVS.includes(o.g) ? o.g : null;
-  if (!g) errs.push("اختر المحافظة");
+  if (!g) errs.push(reg ? "محافظتك مو مسجلة، تواصل ويا قصي العميري" : "اختر المحافظة");
   const sd = SIDES.includes(o.s) ? o.s : "";
-  if (g === "بغداد" && !sd) errs.push("اختر الرصافة أو الكرخ");
+  if (!reg && g === "بغداد" && !sd) errs.push("اختر الرصافة أو الكرخ");
   const area = String(o.a ?? "").trim();
-  if (area.length < 2) errs.push("اكتب المنطقة");
+  if (!reg && area.length < 2) errs.push("اكتب المنطقة");
   const [p1, e1] = checkPhone(String(o.p1 ?? ""));
   const [p2, e2] = checkPhone(String(o.p2 ?? ""));
   if (e1 || e2 || p1 === p2) errs.push("أرقام الهاتف لازم تكون بالإنجليزي، 11 رقم، ومختلفة");
