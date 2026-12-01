@@ -21,7 +21,7 @@ import { verifyInitData } from "./webAuth.ts";
 type Tile = { page: string; icon: string; title: string; note?: string; hot?: boolean };
 const ADMIN_SEC = "⚙️ الإدارة";
 const SECTIONS: [string, string[]][] = [
-  ["📝 الامتحانات والتصحيح", ["grade", "aireview", "gnotes", "objections", "leaves", "exams", "schedule", "aigrade", "qusay", "lectures", "path", "alarm", "checkpoints"]],
+  ["📝 الامتحانات والتصحيح", ["grade", "gprep", "aireview", "gnotes", "objections", "leaves", "exams", "schedule", "aigrade", "qusay", "lectures", "path", "alarm", "checkpoints"]],
   ["🎓 الطلاب", ["students", "questions", "qareview", "signups", "passwords", "announce", "visibility", "polls", "birthdays", "competition"]],
   ["📚 المحتوى", ["booklets", "board", "curriculum"]],
   ["🏫 الحضوري والمراكز", ["attend", "centers", "rent"]],
@@ -46,6 +46,8 @@ async function homeData(uid: number) {
   if (await can(uid, "online")) shop.push({ page: "online", icon: "💻", title: "فصول إلكترونية فقط" });
   if (await can(uid, EXAM_PERM)) people.push({ page: "exams", icon: "📝", title: "الامتحانات" });
   // 📝 ملاحظات التصحيح لكل امتحان: كتابة، فويس، صورة بخطه، توصل للمصححين وتصحيح قصي ومؤمل (طلبه 2026-12-01)
+  // 📖 نسخ الامتحانات الجاية وأجوبتها: للي عنده الصلاحية بس (طلبه 2026-12-01)
+  if (await (await import("./gradePrep.ts")).canPrep(uid)) people.push({ page: "gprep", icon: "📖", title: "نسخ الامتحانات الجاية", note: "لكل مركز ووقت: النسخة وأسئلتها وجوابها النموذجي" });
   if (await can(uid, EXAM_PERM)) people.push({ page: "gnotes", icon: "🗒", title: "ملاحظات التصحيح", note: "بعد كل امتحان: شنو يغلطون بيه، للمصححين والذكاء" });
   // صاحب البوت: كل الاعتراضات بمربع لحاله
   if (await isAdmin(uid)) { const o = await objectionsWaiting(uid); people.push({ page: "objections", icon: "✋", title: "الاعتراضات", note: o ? `${o} تنتظر رد` : "ماكو اعتراضات", hot: o > 0 }); }

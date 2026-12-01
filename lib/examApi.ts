@@ -438,6 +438,8 @@ export async function examFile(token: unknown, ref: unknown, perm = EXAM_PERM) {
   // صوت الاعتراضات يسمعه المصحح بس، وما ينرفع من صفحات الامتحانات
   const type = TYPES[path.extname(full).toLowerCase()] ?? (/^(objections|gradevoices)\//.test(r) ? AUDIO[path.extname(full).toLowerCase()] : undefined);
   need(type, "ملف غير معروف", 403);
+  // 📖 المصحح بدون صلاحية «النسخ قبل الامتحان» ما يفتح أسئلة نسخة أو جوابها النموذجي قبل ما يبدي امتحانها (طلبه 2026-12-01)
+  if (perm === "grade") { const { graderMayOpen } = await import("./gradePrep.ts"); need(await graderMayOpen(uid!, r), "هذا الملف ينفتح بعد ما يبدي الامتحان", 403); }
   const body = await files().read(path.relative(root, full).replace(/\\/g, "/"));
   need(body, "الملف غير موجود", 404);
   return { body: body!, type };
