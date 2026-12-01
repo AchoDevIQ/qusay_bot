@@ -8,12 +8,13 @@ import { answerFromBooklets, autoReady, bookletCfg, replyText } from "./booklets
 import { qaAnswer, qaCfg, qaReady, saveAnswer, type QaResult } from "./qaBank.ts";
 import { QA_FAIL_PERM, backAlert, failAlertDue, failWhy, noteQaFail, retryFails, type QaFail } from "./qaFails.ts";
 import {
-  can, centerName, chLabel, chapters, groupId, hoursText, qHours, qOpenNow, qWhere, question, setQ, staffIds, student, topic, topics,
+  can, centerName, chLabel, chapters, groupId, hoursText, qHours, qOpenNow, qWhere, question, setQ, staffIds, staffName, student, topic, topics,
 } from "./data.ts";
 import { HOME_PAGE, adminPageLink, flowKb, mainKb } from "./keyboards.ts";
 import { api, edit, send, upload, type Kb } from "./telegram.ts";
 import { btn, chunk, cut, esc, stamp, words } from "./util.ts";
 import { startReg } from "./student.ts";
+import { noteQ, tgPhoto } from "./qThread.ts";
 
 /** فصول الطالب اللي مشتري محاضراتها لو امتحاناتها (طلبه 2026-11-24)، وصاحب البوت كل الفصول */
 const ORDS = ["الاول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس"];
@@ -247,6 +248,8 @@ async function topicTitle(q: Row, done = false, follow = false) {
   const mark = done ? "✅ " : follow ? "🔁 استفسار " : "🔴 ";
   return cut(`${mark}#${q.id} ${name} — ${where}`, 120);
 }
+/** عنوان موضوع السؤال بعد ما انجاوب (لجواب المدرس من التطبيق) */
+export const topicTitleDone = (q: Row) => topicTitle(q, true);
 /** نحفظ رسائل السؤال والجواب حتى نرجعها إذا الطالب استفسر بعدين */
 async function logMsg(qid: number, kind: string, chatId: number, msgId: number | null | undefined) {
   if (msgId) await insert("qmsgs", { qid, kind, chat_id: chatId, msg_id: msgId });
@@ -475,8 +478,13 @@ export async function toTeacher(uid: number, tid: number, lec: number, text: str
   const head = await studentHead(q, s!, `❓ <b>سؤال جديد #${qid}</b>`) +
     "\n\n✍️ اكتب جوابك هنا بهذا الموضوع (كتابة أو صورة أو صوت) ويوصل للطالب مباشرة.\nلمن تخلص جوابك اضغط «✅ خلصت» حتى يختفي السؤال من عندك.";
   await api("sendMessage", { chat_id: g, message_thread_id: th, text: head, parse_mode: "HTML" });
-  if (image) await upload("sendPhoto", { chat_id: String(g), message_thread_id: String(th), ...(text ? { caption: text.slice(0, 1000) } : {}) }, "photo", image, "question.jpg", "image/jpeg");
-  else await api("sendMessage", { chat_id: g, message_thread_id: th, text });
+  if (image) {
+    const up = await upload("sendPhoto", { chat_id: String(g), message_thread_id: String(th), ...(text ? { caption: text.slice(0, 1000) } : {}) }, "photo", image, "question.jpg", "image/jpeg");
+    await noteQ(qid, { who: "s", text, photo: tgPhoto(up) });
+  } else {
+    await api("sendMessage", { chat_id: g, message_thread_id: th, text });
+    await noteQ(qid, { who: "s", text });
+  }
   if (aiFail) await api("sendMessage", { chat_id: g, message_thread_id: th, parse_mode: "HTML", text: `🤖 الذكاء ما گدر يجاوب هذا السؤال (${esc(aiFail)}). جاوبه إنت.` });
   await logActivity(uid, `❓ سأل سؤال علمي #${qid} (من الصفحة)`);
   await send(uid, `✅ <b>وصل سؤالك</b> (رقم <b>#${qid}</b>)\n📍 ${esc(await qWhere(q, isEn(s)))}\n\nراح يوصلك الجواب هنا. وتگدر تشوف أسئلتك من «${BTN_MYQ}».`);
@@ -498,6 +506,7 @@ export async function qNewMessage(chat: number, uid: number, m: Row, data: Row) 
     const q = (await question(data.qid))!;
     await api("copyMessage", { chat_id: g, from_chat_id: chat, message_id: m.message_id, message_thread_id: q.thread_id });
     await logMsg(q.id, "q", chat, m.message_id);
+    await noteQ(q.id, { who: "s", text: String(m.caption ?? "").trim(), photo: tgPhoto(m) });
     return;
   }
   if (!data.t) return;
@@ -519,6 +528,7 @@ export async function qNewMessage(chat: number, uid: number, m: Row, data: Row) 
   await api("sendMessage", { chat_id: g, message_thread_id: tid, text: head, parse_mode: "HTML" });
   await api("copyMessage", { chat_id: g, from_chat_id: chat, message_id: m.message_id, message_thread_id: tid });
   await logMsg(qid, "q", chat, m.message_id);
+  await noteQ(qid, { who: "s", text: String(m.text ?? m.caption ?? "").trim(), photo: tgPhoto(m), voice: !!m.voice });
   if (data.aiFail) {
     await api("sendMessage", { chat_id: g, message_thread_id: tid, parse_mode: "HTML", text: `🤖 الذكاء ما گدر يجاوب هذا السؤال (${esc(String(data.aiFail))}).\nإذا رجع يشتغل خلال يومين، يجاوب الطالب وحده ويكتبلك هنا. وإذا تريد تجاوبه إنت، جاوب عادي.` });
     await noteQaFail({
@@ -563,6 +573,7 @@ export async function qFollowMessage(chat: number, uid: number, m: Row, data: Ro
   await api("sendMessage", { chat_id: g, message_thread_id: tid, parse_mode: "HTML", text: "━━━━━━━━━━━━\n🔁 <b>الاستفسار الجديد (ما فهم):</b>" });
   await api("copyMessage", { chat_id: g, from_chat_id: chat, message_id: m.message_id, message_thread_id: tid });
   await logMsg(q.id, "q", chat, m.message_id);
+  await noteQ(q.id, { who: "s", follow: true, text: String(m.text ?? m.caption ?? "").trim(), photo: tgPhoto(m), voice: !!m.voice });
   await logActivity(uid, `🔁 استفسر على السؤال #${q.id}`);
   await send(chat, `✅ وصل استفسارك على السؤال <b>#${q.id}</b>. راح يوصلك الجواب هنا.`, { replyKb: await mainKb(uid) });
 }
@@ -591,6 +602,7 @@ export async function onGroupMessage(m: Row) {
   });
   if (res) {
     await logMsg(q.id, "a", q.user_id, res.message_id);
+    await noteQ(q.id, { who: "t", text: String(m.text ?? m.caption ?? "").trim(), photo: tgPhoto(m), voice: !!(m.voice || m.audio), by: ADMIN_IDS.includes(uid) ? "" : await staffName(uid) });
     const first = q.status === "open";
     await setQ(q.id, { status: "answered" });
     await api("setMessageReaction", { chat_id: m.chat.id, message_id: m.message_id, reaction: [{ type: "emoji", emoji: "👍" }] });

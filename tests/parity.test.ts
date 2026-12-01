@@ -107,7 +107,8 @@ function normalDb(db: Record<string, any[]>) {
   // kv: المفاتيح اللي بيها وقت أو رمز، وقيم JSON
   // guardian_buys_wait_: وصولات الشراء اللي تنتظر ولي الأمر، ميزة جديدة
   // invfail_: عداد المحاولات الغلط، إضافة أمنية ما موجودة بالبوت القديم
-  out.kv = out.kv.filter((r) => !/_stamp$|^invfail_|^asstudent_|^seeded$|^last_two_done$|^grade_errors_|^comments_seeded$|^guardian_buys_wait_/.test(r.k)).map((r) => {
+  // q_thread_: محادثة السؤال العلمي لصفحة «❓ الأسئلة»، ميزة جديدة (2026-12-01)
+  out.kv = out.kv.filter((r) => !/_stamp$|^invfail_|^q_thread_|^asstudent_|^seeded$|^last_two_done$|^grade_errors_|^comments_seeded$|^guardian_buys_wait_/.test(r.k)).map((r) => {
     let v = r.v;
     if (/^(q_hours|online_only)$/.test(r.k)) v = JSON.parse(v);
     if (/^libinv_/.test(r.k)) v = String(v).split(":")[0];

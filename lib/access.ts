@@ -23,6 +23,8 @@ export const askDefault = (p: Row) => (p.ask === null || p.ask === undefined ? f
 export async function canAsk(uid: number) {
   // صاحب البوت يگدر يسأل دايماً، حتى يجرب بـ«👁 شوف كطالب» بلا ما يشتري (طلبه 2026-11-24)
   if (ADMIN_IDS.includes(uid)) return true;
+  // 🎁 فصل تجربة ببلاش (حسابات التجربة بس)
+  if ((await (await import("./testChapters.ts")).testChapters(uid)).length) return true;
   const names = await liveItems(uid);
   if (!names.length) return false;
   const byName = new Map((await find("products")).map((p) => [String(p.name), p]));

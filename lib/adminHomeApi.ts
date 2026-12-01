@@ -92,7 +92,7 @@ async function homeData(uid: number) {
   }
   if (await can(uid, "q")) {
     const n = await count("questions", { status: "open" });
-    people.push({ page: "questions", icon: "❓", title: "الأسئلة", note: n ? `${n} تنتظر جواب` : "ماكو أسئلة", hot: n > 0 });
+    people.push({ page: "questions", icon: "❓", title: "الأسئلة", note: n ? `${n} تنتظر جواب، جاوبها من هنا` : "ماكو أسئلة تنتظر", hot: n > 0 });
   }
   if (await isAdmin(uid)) {
     const sold = await find("orders", { printed: 3 }, { where: (o) => o.office_id !== null && String(o.created).startsWith(todayStr()) });

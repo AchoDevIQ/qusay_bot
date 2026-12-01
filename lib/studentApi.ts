@@ -99,6 +99,8 @@ async function pageData(q: string, f: Filters, uid = 0) {
     tests: uid && await isAdmin(uid) ? await testStudents() : null,
     // حسابات حقيقية أشّرها «🧪 حساب تجربة»: تطلع بس جوه «🧪 التجريب»
     testAccts: await Promise.all((await testAccountIds()).map((i) => one("students", { user_id: i })).map(async (p) => { const r = await p; return r ? await view(r, !!uid && await isAdmin(uid)) : null; })).then((l) => l.filter(Boolean)),
+    // 🎁 فصول التجربة ببلاش لكل حساب تجربة
+    testCh: Object.fromEntries(await Promise.all((await testAccountIds()).map(async (i) => [String(i), await (await import("./testChapters.ts")).testChapters(i)] as const))),
     canMsg: uid ? await can(uid, MSG_PERM) : false,
     testVersions: uid && await isAdmin(uid) ? await testVersions() : null,
   };
@@ -468,6 +470,16 @@ ${msg.replace("✅ ", "")}. افتح امتحاناتي وشوف المواعي�
     const list = (await testAccountIds()).filter((x) => x !== id);
     await kvSet(TEST_ACCTS, JSON.stringify(body.on ? [...list, id] : list));
     notice = body.on ? "🧪 صار حساب تجربة: ما يطلع بالقائمة، تلگاه جوه «🧪 التجريب» آخر الصفحة" : "✅ رجع حساب حقيقي";
+  } else if (a === "testCh") {
+    // 🎁 فصل تجربة ببلاش: بس لحساب تجربة، حتى يجرب السؤال العلمي والملازم بالتطبيق كطالب
+    need(await isAdmin(uid), "بس صاحب البوت", 403);
+    need(await isTestAccount(id), "أشّره «🧪 حساب تجربة» أول");
+    const ch = Number(body.ch);
+    const { toggleTestChapter, CH_LABELS } = await import("./testChapters.ts");
+    need(ch >= 1 && ch <= CH_LABELS.length, "الفصل غلط");
+    await toggleTestChapter(id, ch, !!body.on);
+    await logActivity(id, body.on ? `🎁 انفتحله ${CH_LABELS[ch - 1]} ببلاش (حساب تجربة)` : `🎁 انسدّ ${CH_LABELS[ch - 1]} التجريبي`);
+    notice = body.on ? `🎁 انفتح ${CH_LABELS[ch - 1]} ببلاش لحساب التجربة: يگدر يسأل سؤال علمي بيه من التطبيق` : `✅ انسدّ ${CH_LABELS[ch - 1]} التجريبي`;
   } else need(a === "list", "أمر غير معروف");
   return { ...await pageData(String(body.q ?? ""), filtersOf(body.filters), uid), notice, tryCode, tryCodes, gdev };
 }

@@ -33,6 +33,8 @@ export async function ownedChapters(uid: number): Promise<string[]> {
   if (!st) return [];
   // اللي شراه بتطبيق قصي يفتحله نفس الفصل هنا
   const out = new Set<string>(await appChapters(uid));
+  // 🎁 فصل تجربة ببلاش (حسابات التجربة بس)
+  for (const c of await (await import("./testChapters.ts")).testChapterLabels(uid)) out.add(c);
   for (const r of await find("exam_access", { user_id: uid })) for (const c of labelChapters(String(r.chapter))) out.add(c);
   const orders = await find("orders", { user_id: uid }, { where: (o) => (o.printed === 1 || o.printed === 3) && String(o.created) >= String(st.created) });
   for (const o of orders) {
