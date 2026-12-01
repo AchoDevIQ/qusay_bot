@@ -323,7 +323,8 @@ function DraftPanel({ exam, data, busy, call }: { exam: number; data: Data; busy
               <div style={{ gridColumn: "1 / -1" }}><b>س{q.n}</b> (من {q.max}){q.mine && !q.mine.ok && <span className="exbad"> ⚠️ مجموع التحليل {sum(q.mine.steps)} مو {q.max}: ما ينطبق على هذا السؤال</span>}</div>
               <div className="exhint" style={{ border: "1px solid rgba(255,255,255,.12)", borderRadius: 8, padding: 6 }}>
                 <b>🤖 المحفوظة هسه (مؤمل)</b>
-                {q.saved.length ? q.saved.map((s, i) => <div key={i}>[{s.points}] <span dir="ltr">{s.text.slice(0, 160)}</span></div>) : <div>ماكو</div>}
+                {/* خطوات مؤمل محفوظة بكتابة الحاسبة (x^2/8): تنرسم مثل الكتاب، نفس عمودنا (طلبه 2026-12-01) */}
+                {q.saved.length ? q.saved.map((s, i) => <div key={i} style={{ marginTop: 4 }}>[{s.points}] <MathText text={s.text} /></div>) : <div>ماكو</div>}
               </div>
               <div className="exhint" style={{ border: "1px solid #7aa2ff", borderRadius: 8, padding: 6 }}>
                 <b>🧠 التحليل مالتنا</b>
