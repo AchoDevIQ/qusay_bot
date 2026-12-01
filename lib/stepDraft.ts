@@ -23,6 +23,7 @@ const SYS = `You read an Iraqi math teacher's MODEL ANSWER (a PDF he wrote, in A
 - "text": the block's content in the teacher's own words and math, in order: Arabic words kept, every math expression as LaTeX between $ signs, one line per equation joined with " ; ". Keep it complete but short (the key equations and results of the block).
 - "parts": for a block worth 4 points or more that contains several separate results, suggest how to split it into smaller parts for partial credit: each part one result from the block, WHOLE-number points, the parts adding up EXACTLY to the block's points. Give more points to the harder/main results. For a small block or one single result, "parts" is [].
 - A drawing block (الرسم) is its own step, text "الرسم" plus what must be drawn.
+- Copy the teacher's abbreviations and short words EXACTLY as written, never expand or explain them: "و هـ م" stays "و هـ م", "LHS" stays "LHS", "ق.ن" stays "ق.ن", "سيني" stays "سيني".
 Answer only the JSON.`;
 const SCHEMA = { type: "object", properties: { questions: { type: "array", items: { type: "object", properties: {
   n: { type: "integer" },
