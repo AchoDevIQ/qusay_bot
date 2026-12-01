@@ -12,7 +12,8 @@ import { Inline } from "../myexams/AiCompare";
 type Cfg = { mode: "after" | "before"; hours: number };
 type Group = { key: string; exam: number; title: string; chapter: string; place: string; at: string; count: number; held: number; seen: boolean; pending?: number; unsure?: number; ink?: number };
 type Q = { n: number; max: number; mark: number; note: string; photos: string[]; marked: MarkedPageT[] | null };
-type Paper = { id: number; name: string; held: boolean; inkWait?: boolean; total: number; by: string; questions: Q[]; pg?: PaperPages; unsure?: { n: number; why: string }[] };
+type MuQ = { n: number; score: number; max: number; lost: { got: number; of: number; exp: string; stu: string; why: string }[] };
+type Paper = { mu?: { total: number; qs: MuQ[] } | null; id: number; name: string; held: boolean; inkWait?: boolean; total: number; by: string; questions: Q[]; pg?: PaperPages; unsure?: { n: number; why: string }[] };
 type Phrase = { t: string; n: number; who: string[] };
 type Data = { cfg?: Cfg; owner?: boolean; groups?: Group[]; notice?: string; group?: Group | null; papers?: Paper[]; phrases?: Phrase[]; fileToken?: string; saved?: { changed: number; total: number }; paper?: Paper | null };
 type Call = (b: Record<string, unknown>, merge?: boolean) => Promise<Data | null>;
@@ -190,6 +191,7 @@ function PaperCard({ p: start, n, of, file, busy, save, gkey, call, report, pen,
   const [tap, setTap] = useState<{ ref: string; m: PaperMark } | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
   const [spot, setSpot] = useState<{ ref: string; x: number; y: number } | null>(null);
+  const [muOpen, setMuOpen] = useState(false);
   const markCall = async (b: Record<string, unknown>) => { const r = await call({ ...b, item: p.id, key2: gkey }, true); if (r?.paper) setP(r.paper); setTap(null); setSpot(null); setAdding(null); };
   // 🧽 المساحة على علامة ذكاء تشيلها (طلبه 2026-11-28)، وحدة ورا الثانية حتى ما يتلاگون. «↩️ رجّع علامات الذكاء» يرجعها
   const eraseQ = useRef<Promise<unknown>>(Promise.resolve());
@@ -236,7 +238,8 @@ function PaperCard({ p: start, n, of, file, busy, save, gkey, call, report, pen,
   return (
     <div id={`p${p.id}`} className={"card arv-paper " + (n % 2 ? "arv-a" : "arv-b")}>
       <div className="arv-start">👤 الطالب {n} من {of}: <b>{p.name}</b></div>
-      <div className="arv-head"><button type="button" className="arv-msg" onClick={() => setMsgOpen(0)}>📩 رسالة للطالب</button><span className="arv-by">{p.by}</span><span className="arv-total">{total} من 100</span>{p.held && <span className="adentag">⏳ بعدها ما وصلت</span>}{p.inkWait && <span className="adentag arv-unsure">✍️ تنتظر خطك</span>}{!!p.unsure?.length && <span className="adentag arv-unsure">⚠️ ما متأكد: {p.unsure.map((u) => `س${u.n}`).join("، ")}</span>}</div>
+      <div className="arv-head"><button type="button" className="arv-msg" onClick={() => setMsgOpen(0)}>📩 رسالة للطالب</button><span className="arv-by">{p.by}</span><span className="arv-total">{total} من 100</span>{p.held && <span className="adentag">⏳ بعدها ما وصلت</span>}{p.inkWait && <span className="adentag arv-unsure">✍️ تنتظر خطك</span>}{p.mu && <button type="button" className="arv-msg" onClick={() => setMuOpen(!muOpen)}>{muOpen ? "▲" : "▼"} 🤖 تصحيح مؤمل: {p.mu.total}</button>}{!!p.unsure?.length && <span className="adentag arv-unsure">⚠️ ما متأكد: {p.unsure.map((u) => `س${u.n}`).join("، ")}</span>}</div>
+      {p.mu && muOpen && <MuSide mu={p.mu} qs={p.questions} />}
       {/* ✍️ تنتظر خطه (طلبه 2026-12-01: «كل شي بالمراجعة، مو بالبوت») */}
       {p.inkWait && <div className="arv-unsure-big">
         <div className="arv-unsure-t">✍️ هاي الورقة تنتظر خطك، بعدها ما وصلت للطالب</div>
@@ -461,6 +464,30 @@ function SendAll({ g, busy, send, work, compact }: { g: Group; busy: boolean; se
 
 /** ✍️ عبارات أوراق هاي المجموعة اللي بعدك ما كاتبها بخط إيدك (طلبه 2026-12-01): تكتبها مرة، وتصير بخطك بكل الأوراق.
  *  اللي ما تكتبها تنكتب للطالب بخط الرقعة */
+
+/** 🤖 تصحيح مؤمل لنفس الورقة (المقارنة السرية): كل سؤال درجته جنب درجة تصحيح قصي، واللي يختلفون بيه ملوّن، ويا اللي نقصه مؤمل */
+function MuSide({ mu, qs }: { mu: NonNullable<Paper["mu"]>; qs: Q[] }) {
+  return (
+    <div className="card expad adtop" style={{ border: "1.5px solid #7aa2ff" }}>
+      <div className="exlabel">🤖 تصحيح مؤمل لنفس الورقة (بالسر، ما وصل للطالب): {mu.total}</div>
+      <div className="exhint">جنب كل سؤال درجة مؤمل ودرجة تصحيح قصي. السؤال اللي يختلفون بيه بالأصفر: باوع عليه بعينك. سبب مؤمل يكتبه محركه بالإنگليزي.</div>
+      {mu.qs.map((q) => {
+        const mine = qs.find((x) => x.n === q.n);
+        const diff = !!mine && Math.abs(Number(mine.mark) - q.score) >= 1;
+        return (
+          <div key={q.n} className="adtop" style={{ padding: 8, borderRadius: 10, background: diff ? "rgba(246,201,74,.18)" : "transparent", border: diff ? "1px solid #F6C94A" : "1px solid rgba(255,255,255,.08)" }}>
+            <div><b>س{q.n}</b> · مؤمل <b>{q.score}</b> من {q.max} · تصحيح قصي <b>{mine ? mine.mark : "—"}</b>{diff ? " ⚠️ يختلفون" : ""}</div>
+            {q.lost.map((s, i) => (
+              <div key={i} className="exhint" style={{ marginTop: 4 }}>
+                ➖ نقص {s.of - s.got} من {s.of}{s.exp && <> · المفروض: <span dir="ltr">{s.exp}</span></>}{s.stu && <> · الطالب كاتب: <span dir="ltr">{s.stu}</span></>}{s.why && <><br /><small dir="ltr">{s.why}</small></>}
+              </div>
+            ))}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 /** وين مكتوبة العبارة: أول ورقة وصفحة بيها هاي العبارة بالرقعة، والعلامة محوطة (طلبه 2026-12-01: «الصورة تطلع حتى أفهم شنو قصده») */
 function exampleOf(papers: Paper[], text: string) {

@@ -176,6 +176,19 @@ async function waitTotal(it: Row) {
   const mine = new Map((await find("question_marks", { item_id: it.id })).map((m) => [Number(m.q), Number(m.mark)]));
   return (r?.qs ?? []).reduce((t, q) => t + Math.max(0, mine.get(q.n) ?? q.score), 0);
 }
+/** 🤖 تصحيح مؤمل لورقة صححها تصحيح قصي (المقارنة السرية «🔬»): يقرا اللي صححه محركه بس، ما يمسه (طلبه 2026-12-01: «أريد أشوف مؤمل شلون صحح») */
+type MuStep = { awarded?: number; possible?: number; expected?: string; student?: string; reason?: string };
+async function muSideOf(it: Row) {
+  if (it.grader_id !== QUSAY_GRADER) return null;
+  let r: { n: number; score: number; max: number; steps?: MuStep[] }[] | null = null;
+  try { r = JSON.parse((await kvGet(`ai_photo_${it.id}`)) ?? "null"); } catch { r = null; }
+  if (!Array.isArray(r) || !r.length) return null;
+  return {
+    total: Math.round(r.reduce((t, q) => t + Number(q.score || 0), 0) * 10) / 10,
+    qs: r.map((q) => ({ n: Number(q.n), score: Number(q.score || 0), max: Number(q.max || 0),
+      lost: (q.steps ?? []).filter((s) => Number(s.awarded ?? 0) < Number(s.possible ?? 0)).map((s) => ({ got: Number(s.awarded ?? 0), of: Number(s.possible ?? 0), exp: String(s.expected ?? "").slice(0, 300), stu: String(s.student ?? "").slice(0, 300), why: String(s.reason ?? "").slice(0, 300) })) })),
+  };
+}
 /** أوراق المجموعة: طالب ورا طالب */
 async function groupPapers(key: string, only?: number) {
   const [exam, place, at] = key.split("|");
@@ -212,6 +225,7 @@ async function groupPapers(key: string, only?: number) {
       questions: qs.map((q) => ({ n: q.n, max: max.get(q.n) ?? q.max, mark: marks.get(q.n) ?? q.score, note: q.note ?? "", photos: q.photos, marked: (q as { marked?: unknown }).marked ?? null })),
       pg,
       unsure: await unsureOf(it),
+      mu: await muSideOf(it),
     });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name, "ar"));
@@ -278,7 +292,8 @@ export async function aiReviewAction(body: Row) {
     // ويا الرسائل اللي تنتظر (📩 للأوراق اللي وصلت قبل)
     const { queuedPapers } = await import("./reviewMsgs.ts");
     const pending = papers.filter((p) => pend[String(p.id)] !== undefined).length + await queuedPapers(papers.filter((p) => !p.held && pend[String(p.id)] === undefined).map((p) => p.id));
-    return { group: g ? { ...g, pending } : null, papers, phrases: await groupPhrases(papers), fileToken: (await import("./webAuth.ts")).fileToken(uid) };
+    // 🧪 أوراق التجربة: العبارات من الأوراق اللي بعدها تنتظره بس (الواصلة قبل ما تنسأل مرة ثانية)
+    return { group: g ? { ...g, pending } : null, papers, phrases: await groupPhrases(key === TEST_KEY ? papers.filter((p) => p.held || p.inkWait) : papers), fileToken: (await import("./webAuth.ts")).fileToken(uid) };
   } else if (a === "save") {
     const r = await saveMarks(Number(body.item), body.marks);
     return { saved: r, notice: r.changed ? `✅ انحفظ، الدرجة ${r.total}` : "ما تغير شي" };
