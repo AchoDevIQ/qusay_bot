@@ -331,8 +331,12 @@ function DraftPanel({ exam, data, busy, call }: { exam: number; data: Data; busy
               <div className="exhint" style={{ border: "1px solid #7aa2ff", borderRadius: 8, padding: 6 }}>
                 <b>🧠 التحليل مالتنا</b>
                 {q.mine?.steps.map((s, i) => (
-                  <div key={i} style={STEP_BOX}><b>[{s.points}]</b> <MathText text={s.text} />
-                    {s.parts && <div style={{ paddingInlineStart: 12 }}>{s.parts.map((p, j) => <div key={j}>↳ [{p.points}] <MathText text={p.text} /></div>)}</div>}
+                  <div key={i} style={STEP_BOX}>
+                    {/* البلوك المقسم: كل جزء بدرجته، وبين الأجزاء خط أفقي منقط (طلبه 2026-12-01) */}
+                    {s.parts ? <>
+                      <b>[{s.points}] بلوك مقسم:</b>
+                      {s.parts.map((p, j) => <div key={j} style={{ padding: "4px 0", borderTop: j ? "2px dashed rgba(122,162,255,.7)" : undefined }}><b>[{p.points}]</b> <MathText text={p.text} /></div>)}
+                    </> : <><b>[{s.points}]</b> <MathText text={s.text} /></>}
                   </div>
                 )) ?? <div>ماكو</div>}
               </div>
