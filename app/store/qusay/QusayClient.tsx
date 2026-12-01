@@ -304,6 +304,8 @@ function InkCard({ busy, call }: { busy: boolean; call: Call }) {
 
 
 type DraftPart = { text: string; points: number };
+/** كل خطوة بمربعها: الخطوة الطويلة اللي تنزل سطرين تبقى وحدة، ما تبين خطوتين (طلبه 2026-12-01) */
+const STEP_BOX = { marginTop: 6, padding: "4px 6px", border: "1px solid rgba(255,255,255,.18)", borderRadius: 6 } as const;
 type DraftV = { id: number; model: string; hasPdf: boolean; at: string; iqd: number | null; qs: { n: number; max: number; saved: DraftPart[]; mine: { steps: (DraftPart & { parts?: DraftPart[] })[]; ok: boolean } | null }[] };
 /** 🧠 تحليل الخطوات مالتنا جنب الخطوات المحفوظة (مؤمل)، وزر «امشي عليها» */
 function DraftPanel({ exam, data, busy, call }: { exam: number; data: Data; busy: boolean; call: Call }) {
@@ -324,12 +326,12 @@ function DraftPanel({ exam, data, busy, call }: { exam: number; data: Data; busy
               <div className="exhint" style={{ border: "1px solid rgba(255,255,255,.12)", borderRadius: 8, padding: 6 }}>
                 <b>🤖 المحفوظة هسه (مؤمل)</b>
                 {/* خطوات مؤمل محفوظة بكتابة الحاسبة (x^2/8): تنرسم مثل الكتاب، نفس عمودنا (طلبه 2026-12-01) */}
-                {q.saved.length ? q.saved.map((s, i) => <div key={i} style={{ marginTop: 4 }}>[{s.points}] <MathText text={s.text} /></div>) : <div>ماكو</div>}
+                {q.saved.length ? q.saved.map((s, i) => <div key={i} style={STEP_BOX}><b>[{s.points}]</b> <MathText text={s.text} /></div>) : <div>ماكو</div>}
               </div>
               <div className="exhint" style={{ border: "1px solid #7aa2ff", borderRadius: 8, padding: 6 }}>
                 <b>🧠 التحليل مالتنا</b>
                 {q.mine?.steps.map((s, i) => (
-                  <div key={i} style={{ marginTop: 4 }}>[{s.points}] <MathText text={s.text} />
+                  <div key={i} style={STEP_BOX}><b>[{s.points}]</b> <MathText text={s.text} />
                     {s.parts && <div style={{ paddingInlineStart: 12 }}>{s.parts.map((p, j) => <div key={j}>↳ [{p.points}] <MathText text={p.text} /></div>)}</div>}
                   </div>
                 )) ?? <div>ماكو</div>}
