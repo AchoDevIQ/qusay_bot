@@ -1,6 +1,6 @@
-// 📖 نسخ الامتحانات الجاية وأجوبتها النموذجية للمصحح (طلبه 2026-12-01): المصحح يشوف لكل مركز ووقت شنو النسخة اللي راح يمتحنون بيها،
-// ويفتح أسئلتها وجوابها النموذجي حتى يتحضر. بس للي عنده صلاحية «📖 النسخ قبل الامتحان»، لأن «اكو مصححين ما اقدر اعطيهم اياه
-// قبل الامتحان خاف يعطوها للطلاب». والمصحح بدونها ما يگدر يفتح أسئلة نسخة أو جوابها قبل ما يبدي امتحانها، حتى لو عنده الرابط
+// 🗺 خريطة الامتحان للمصحح (طلبه 2026-12-01): لكل مركز وفترة شنو النسخة، ويفتح أسئلتها وجوابها النموذجي حتى يعرف «من برا»
+// شنو يمتحنون وما يظل يدور. بس للي عنده الصلاحية، لأن «اكو مصححين ما اقدر اعطيهم اياه قبل الامتحان خاف يعطوها للطلاب».
+// والمصحح بدونها ما يگدر يفتح أسئلة نسخة أو جوابها قبل ما يبدي امتحانها، حتى لو عنده الرابط
 import { find, one } from "./db.ts";
 import { can, centerName, isAdmin } from "./data.ts";
 import { files } from "./files.ts";
@@ -9,11 +9,16 @@ import { stamp } from "./util.ts";
 import { authed, need } from "./webApi.ts";
 import type { Row } from "./db.ts";
 
-export const PREP_PERM = "gprep";
-// أسبوع واحد، وبكل مركز الامتحان الحالي والجاي بعده بس (طلبه 2026-12-01: «هسه 1&2، له حق يشوف أبعد شي 3&4،
-// من نطب 3&4 يشوف 5&6»)
-const DAYS = 7, AHEAD = 2;
-export const canPrep = async (uid: number) => (await isAdmin(uid)) || (await can(uid, PREP_PERM));
+// ثلث فئات مصححين (طلبه 2026-12-01): بلا صلاحية ما يشوف شي، «🗺 الامتحان الحالي» يشوف خريطة الامتحان اللي بدا،
+// و«🗺 الحالي والجاي» يشوف خريطته وخريطة الامتحان الجاي بعده. الخريطة: المركز، الفترة، النسخة، وجوابها النموذجي. بدون أعداد
+export const PREP_PERM = "gprep", NOW_PERM = "gnow";
+const NEXT_DAYS = 7;
+/** 0 ما يشوف، 1 الحالي بس، 2 الحالي والجاي */
+export async function prepLevel(uid: number): Promise<0 | 1 | 2> {
+  if (await isAdmin(uid) || await can(uid, PREP_PERM)) return 2;
+  return (await can(uid, NOW_PERM)) ? 1 : 0;
+}
+export const canPrep = async (uid: number) => (await prepLevel(uid)) > 0;
 
 /** صفحات أسئلة النسخة: الصور اللي رفعها بإيده، وإلا صفحات الطالب المحفوظة بمجلد النموذج */
 async function pagesOf(e: Row, v: Row): Promise<string[]> {
@@ -26,61 +31,82 @@ async function pagesOf(e: Row, v: Row): Promise<string[]> {
   const re = /student_ar_(\d+)\.png$/;
   return (await files().list(dir)).filter((f) => re.test(f)).sort((a, b) => Number(re.exec(a)![1]) - Number(re.exec(b)![1]));
 }
+const versionsIn = (d: Row): Record<string, number> => { try { return JSON.parse(String(d.versions || "{}")); } catch { return {}; } };
+type MapExam = { exam: number; which: "now" | "next"; rows: Row[] };
 
-/** أيام الامتحان اللي تنكشف: بكل مركز أقرب يومين امتحان من اليوم (اليوم إذا بيه امتحان، والجاي بعده)، ضمن أسبوع */
-export async function openRows(today = stamp().slice(0, 10)): Promise<Row[]> {
-  const until = addMinutes(`${today} 00:00`, DAYS * 24 * 60).slice(0, 10);
+/** الامتحانات اللي بالخريطة: الحالي (بدا بأول مركز وما خلص بآخر مركز)، وللفئة الثانية الجاي بعده بكل فصل (يبدي خلال أسبوع) */
+export async function mapExams(level: 0 | 1 | 2, today = stamp().slice(0, 10)): Promise<MapExam[]> {
+  if (!level) return [];
   const by = new Map<number, Row[]>();
-  for (const d of await find("place_dates")) {
-    const day = String(d.day ?? "");
-    if (day < today || day > until) continue;
-    by.set(Number(d.center_id), [...(by.get(Number(d.center_id)) ?? []), d]);
-  }
-  const out: Row[] = [];
-  for (const rows of by.values()) {
-    const days = [...new Set(rows.map((d) => String(d.day)))].sort().slice(0, AHEAD);
-    out.push(...rows.filter((d) => days.includes(String(d.day))));
+  for (const d of await find("place_dates")) if (Object.keys(versionsIn(d)).length) by.set(Number(d.exam_id), [...(by.get(Number(d.exam_id)) ?? []), d]);
+  const span = (rows: Row[]) => { const days = rows.map((d) => String(d.day)).sort(); return { first: days[0], last: days[days.length - 1] }; };
+  const out: MapExam[] = [];
+  for (const [exam, rows] of by) { const s = span(rows); if (s.first <= today && today <= s.last) out.push({ exam, which: "now", rows }); }
+  if (level >= 2) {
+    const until = addMinutes(`${today} 00:00`, NEXT_DAYS * 24 * 60).slice(0, 10);
+    const exams = new Map((await find("bank_exams")).map((e) => [Number(e.id), e]));
+    const best = new Map<string, { exam: number; first: string; rows: Row[] }>();
+    for (const [exam, rows] of by) {
+      const s = span(rows);
+      if (s.first <= today || s.first > until) continue;
+      const ch = String(exams.get(exam)?.chapter ?? exams.get(exam)?.slug ?? "");
+      const b = best.get(ch);
+      if (!b || s.first < b.first) best.set(ch, { exam, first: s.first, rows });
+    }
+    for (const b of best.values()) out.push({ exam: b.exam, which: "next", rows: b.rows });
   }
   return out;
 }
-/** النسخ المكشوفة هسه (للحماية: حتى اللي عنده الصلاحية ما يفتح نسخة أبعد) */
-let openCache: { at: number; ids: Set<number> } | null = null;
-async function openVersions(): Promise<Set<number>> {
-  if (openCache && Date.now() - openCache.at < 60_000) return openCache.ids;
+/** النسخ المكشوفة لكل فئة (للحماية) */
+const openCache = new Map<number, { at: number; ids: Set<number> }>();
+async function openVersions(level: 0 | 1 | 2, fresh = false): Promise<Set<number>> {
+  const hit = openCache.get(level);
+  if (!fresh && hit && Date.now() - hit.at < 60_000) return hit.ids;
   const ids = new Set<number>();
-  for (const d of await openRows()) { try { for (const v of Object.values(JSON.parse(String(d.versions || "{}")))) ids.add(Number(v)); } catch { /* */ } }
-  openCache = { at: Date.now(), ids };
+  for (const m of await mapExams(level)) for (const d of m.rows) for (const v of Object.values(versionsIn(d))) ids.add(Number(v));
+  openCache.set(level, { at: Date.now(), ids });
   return ids;
 }
 
-/** الجروبات اللي راح تمتحن: اليوم، الامتحان، المركز، وكل وقت ونسخته */
+const DAY_NAMES = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+const dayName = (d: string) => { const t = new Date(`${d}T12:00:00Z`); return isNaN(t.getTime()) ? d : DAY_NAMES[t.getUTCDay()]; };
+/** 🗺 الخريطة: لكل امتحان، كل مركز وفترة ونسختها (مثل جدول «ملخص الفترات والنسخ»، بدون أعداد) */
 export async function prepAction(body: Row) {
   const uid = await authed(body?.initData, "grade");
-  need(await canPrep(uid), "ما عندك صلاحية «📖 نسخ الامتحانات الجاية»", 403);
+  const level = await prepLevel(uid);
+  need(level > 0, "ما عندك صلاحية «🗺 خريطة الامتحان»", 403);
   const exams = new Map((await find("bank_exams")).map((e) => [Number(e.id), e]));
   const versions = new Map((await find("bank_versions")).map((v) => [Number(v.id), v]));
-  const groups: { day: string; exam: number; title: string; chapter: string; center: string; slots: { time: string; version: number; model: string }[] }[] = [];
+  const names = new Map<number, string>();
+  const nameOf = async (cid: number) => {
+    if (!cid) return "💻 الإلكتروني";
+    if (!names.has(cid)) names.set(cid, (await centerName(cid)) || String((await one("centers", { id: cid }))?.name ?? "مركز"));
+    return names.get(cid)!;
+  };
   const used = new Set<number>();
-  for (const d of await openRows()) {
-    const day = String(d.day ?? "");
-    const e = exams.get(Number(d.exam_id));
+  const maps = [];
+  for (const m of await mapExams(level)) {
+    const e = exams.get(m.exam);
     if (!e) continue;
-    let map: Record<string, number> = {};
-    try { map = JSON.parse(String(d.versions || "{}")); } catch { map = {}; }
-    const slots = Object.entries(map).map(([time, vid]) => ({ time, version: Number(vid), model: String(versions.get(Number(vid))?.model ?? "") }))
-      .filter((s) => versions.has(s.version)).sort((a, b) => a.time.localeCompare(b.time));
-    if (!slots.length) continue;
-    slots.forEach((s) => used.add(s.version));
-    groups.push({ day, exam: Number(e.id), title: String(e.title ?? ""), chapter: String(e.chapter ?? ""), center: Number(d.center_id) ? (await centerName(Number(d.center_id))) || String((await one("centers", { id: Number(d.center_id) }))?.name ?? "مركز") : "💻 الإلكتروني", slots });
+    const mins = Number(e.minutes) || 90;
+    const rows = [];
+    for (const d of m.rows) for (const [time, vid] of Object.entries(versionsIn(d))) {
+      if (!versions.has(Number(vid))) continue;
+      used.add(Number(vid));
+      const day = String(d.day);
+      rows.push({ center: await nameOf(Number(d.center_id)), day, dayName: dayName(day), from: time, to: addMinutes(`${day} ${time}`, mins).slice(11, 16), version: Number(vid), model: String(versions.get(Number(vid))!.model ?? "") });
+    }
+    rows.sort((a, b) => a.day.localeCompare(b.day) || a.from.localeCompare(b.from) || a.center.localeCompare(b.center, "ar"));
+    maps.push({ exam: m.exam, which: m.which, title: String(e.title ?? ""), chapter: String(e.chapter ?? ""), rows });
   }
-  groups.sort((a, b) => a.day.localeCompare(b.day) || a.chapter.localeCompare(b.chapter, "ar") || a.center.localeCompare(b.center, "ar"));
+  maps.sort((a, b) => (a.which === b.which ? a.chapter.localeCompare(b.chapter, "ar") : a.which === "now" ? -1 : 1));
   const vers = [];
   for (const id of used) {
     const v = versions.get(id)!, e = exams.get(Number(v.exam_id));
     vers.push({ id, model: String(v.model ?? ""), title: String(e?.title ?? ""), pages: e ? await pagesOf(e, v) : [], answer: v.answer_pdf ? String(v.answer_pdf) : null });
   }
   const { fileToken } = await import("./webAuth.ts");
-  return { groups, versions: vers, fileToken: fileToken(uid), notice: "" };
+  return { level, maps, versions: vers, fileToken: fileToken(uid), notice: "" };
 }
 
 // ---------- 🔒 الحماية: ملف أسئلة نسخة أو جوابها النموذجي ما ينفتح للمصحح قبل ما يبدي امتحانها، إلا إذا عنده الصلاحية
@@ -124,10 +150,10 @@ export async function graderMayOpen(uid: number, ref: string) {
   const vid = await versionOfRef(ref);
   if (vid === null) return true;
   if (await examBegan(vid)) return true;
-  // بالصلاحية: صاحب البوت كلشي، والمصحح بس الامتحان الحالي والجاي بعده
+  // بالصلاحية: صاحب البوت كلشي، والمصحح بس نسخ خريطته (الحالي، أو الحالي والجاي)
   if (await isAdmin(uid)) return true;
-  if (!(await can(uid, PREP_PERM))) return false;
-  if ((await openVersions()).has(vid)) return true;
-  openCache = null; // يمكن الجدول تغير هسه: نقرا من جديد مرة
-  return (await openVersions()).has(vid);
+  const level = await prepLevel(uid);
+  if (!level) return false;
+  if ((await openVersions(level)).has(vid)) return true;
+  return (await openVersions(level, true)).has(vid); // يمكن الجدول تغير هسه: نقرا من جديد مرة
 }

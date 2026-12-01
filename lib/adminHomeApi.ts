@@ -47,7 +47,7 @@ async function homeData(uid: number) {
   if (await can(uid, EXAM_PERM)) people.push({ page: "exams", icon: "📝", title: "الامتحانات" });
   // 📝 ملاحظات التصحيح لكل امتحان: كتابة، فويس، صورة بخطه، توصل للمصححين وتصحيح قصي ومؤمل (طلبه 2026-12-01)
   // 📖 نسخ الامتحانات الجاية وأجوبتها: للي عنده الصلاحية بس (طلبه 2026-12-01)
-  if (await (await import("./gradePrep.ts")).canPrep(uid)) people.push({ page: "gprep", icon: "📖", title: "نسخ الامتحانات الجاية", note: "لكل مركز ووقت: النسخة وأسئلتها وجوابها النموذجي" });
+  if (await (await import("./gradePrep.ts")).canPrep(uid)) people.push({ page: "gprep", icon: "🗺", title: "خريطة الامتحان", note: "لكل مركز وفترة: النسخة وجوابها النموذجي" });
   if (await can(uid, EXAM_PERM)) people.push({ page: "gnotes", icon: "🗒", title: "ملاحظات التصحيح", note: "بعد كل امتحان: شنو يغلطون بيه، للمصححين والذكاء" });
   // صاحب البوت: كل الاعتراضات بمربع لحاله
   if (await isAdmin(uid)) { const o = await objectionsWaiting(uid); people.push({ page: "objections", icon: "✋", title: "الاعتراضات", note: o ? `${o} تنتظر رد` : "ماكو اعتراضات", hot: o > 0 }); }
