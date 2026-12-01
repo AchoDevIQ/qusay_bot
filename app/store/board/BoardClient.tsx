@@ -410,8 +410,31 @@ export default function BoardClient() {
     eraserMark.current = { x: b[0], y: b[1], s: c.size };
     redrawLive();
   };
+  // 📄 إصبعين (طلبه 2026-12-01، مثل Goodnotes): اسحب لفوگ للصفحة الجاية، وبآخر صفحة «اترك حتى تنضاف صفحة جديدة»؛ لجوه للسابقة
+  const gTouch = useRef(new Map<number, { x0: number; y0: number; x: number; y: number }>());
+  const gOn = useRef(false);
+  const [pull, setPull] = useState<"" | "next" | "add" | "prev">("");
+  const pullOf = (): "" | "next" | "add" | "prev" => {
+    const l = [...gTouch.current.values()];
+    if (!l.length) return "";
+    const dy = l.reduce((t, g) => t + (g.y - g.y0), 0) / l.length;
+    if (dy < -110) return pageIx.current >= lesson.current.pages.length - 1 ? "add" : "next";
+    if (dy > 110 && pageIx.current > 0) return "prev";
+    return "";
+  };
   const onDown = (e: React.PointerEvent) => {
     if (pop) { setPop(""); return; }
+    if (e.pointerType === "touch") {
+      gTouch.current.set(e.pointerId, { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY });
+      if (gTouch.current.size >= 2) {
+        // إصبع ثاني نزل: هاي حركة صفحات، مو كتابة. الخط اللي بداه الإصبع الأول ينشال
+        gOn.current = true;
+        for (const id of gTouch.current.keys()) { const c = contacts.current.get(id); if (c) { if (c.hold) clearTimeout(c.hold); contacts.current.delete(id); } }
+        redrawLive();
+        return;
+      }
+      if (gOn.current) return;
+    }
     const pen = e.pointerType === "pen";
     // القلم نازل: اليد اللي على الشاشة ما تكتب
     if (e.pointerType === "touch" && penDown.current > 0) return;
@@ -446,6 +469,9 @@ export default function BoardClient() {
   const maxT = useRef([0, 0]);
   const track = (w: number, h: number, reset = false) => { if (reset) maxT.current = [0, 0]; maxT.current = [Math.max(maxT.current[0], w), Math.max(maxT.current[1], h)]; };
   const onMove = (e: React.PointerEvent) => {
+    const g = e.pointerType === "touch" ? gTouch.current.get(e.pointerId) : undefined;
+    if (g) { g.x = e.clientX; g.y = e.clientY; }
+    if (gOn.current && g) { const p = pullOf(); if (p !== pull) setPull(p); return; }
     const c = contacts.current.get(e.pointerId);
     if (!c) return;
     const [sw, sh] = sizeOf(e);
@@ -488,6 +514,17 @@ export default function BoardClient() {
     }, 450);
   };
   const onUp = (e: React.PointerEvent) => {
+    if (e.pointerType === "touch" && gTouch.current.has(e.pointerId)) {
+      if (gOn.current) {
+        // أول إصبع يترك: نسوي اللي طالع بالشاشة، والحركة تخلص
+        const p = pullOf();
+        gTouch.current.clear(); gOn.current = false; setPull("");
+        contacts.current.delete(e.pointerId);
+        if (p === "add") addPage(); else if (p === "next") goTo(pageIx.current + 1); else if (p === "prev") goTo(pageIx.current - 1);
+        return;
+      }
+      gTouch.current.delete(e.pointerId);
+    }
     const c = contacts.current.get(e.pointerId);
     if (c?.hold) clearTimeout(c.hold);
     if (e.pointerType === "pen" && penDown.current > 0) penDown.current--;
@@ -997,6 +1034,7 @@ export default function BoardClient() {
         <canvas ref={frameC} className="qb-c" />
         <canvas ref={inkC} className="qb-c" />
         <canvas ref={liveC} className="qb-c qb-live" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onLostPointerCapture={onUp} />
+        {pull && <div className="qb-hint qb-pull">{pull === "add" ? "⬆️ اترك حتى تنضاف صفحة جديدة" : pull === "next" ? "⬆️ اترك للصفحة الجاية" : "⬇️ اترك للصفحة السابقة"}</div>}
         {placing && <div className="qb-hint">دوس بالمكان اللي تريد تبدي منه، واسحب لليسار لو لليمين: يطلع مربع بحدود الكتابة، ومن ترفع إصبعك تنحط</div>}
         {newVer && <button type="button" className="qb-upd" onClick={() => { if (!solve) keepDraft(); location.reload(); }}>🔄 أكو تحديث جديد للسبورة. دوس هنا حتى يتحدث (كتابتك تبقى)</button>}
         {tool === "move" && !selN && <div className="qb-hint">دوس على كتابة أو صورة، أو اسحب مربع حوالين اللي تريد تحركه. الكتابة تگدر تعدلها بـ«✏️ عدّل الكتابة»</div>}

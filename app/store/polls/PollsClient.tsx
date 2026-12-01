@@ -85,9 +85,13 @@ function NewPoll({ data, busy, call }: { data: Data; busy: boolean; call: Call }
       ))}
       {options.length < 10 && <button type="button" className="exbtn" onClick={() => { setOptions([...options, ""]); setActs([...acts, ""]); }}>➕ اختيار ثاني</button>}
       <div className="exhint">«بلا شغل» = بس تصويت. لو تختار شغل على اختيار، بعد ما تنهي التصويت يطلعلك «⚡ طبّق على المصوتين» ويتسوى لكل اللي اختاروه (وتگدر تستثني أي واحد). «🚀 يبدي الفصل الجاي هسه»: لازم «ويا المراجعات» على اختيار و«بدون المراجعات» على اختيار ثاني، واختيار بلا شغل للي يبقى ويا جماعته. «📝 يمتحن بالآيباد»: الطالب الحضوري يصير يمتحن بالمركز بالآيباد والقلم بدل الورقة.</div>
-      <div className="exadd">
-        <button type="button" className="exbtn" onClick={earlyExample}>🚀 عبّيه مثال التكامل (3 اختيارات)</button>
-        <button type="button" className="exbtn" onClick={ipadExample}>📝 عبّيه مثال الآيباد</button>
+      {/* 📋 تصويتات جاهزة (طلبه 2026-12-01: الاسم القديم «عبّيه مثال» ما چان مفهوم): تعبي النموذج بس، وما يوصل شي إلا من تدز */}
+      <div className="card expad" style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 10 }}>
+        <div className="exlabel">📋 تصويت جاهز (يعبي النموذج فوگ، وإنت تراجعه وتدزه)</div>
+        <button type="button" className="exbtn" onClick={earlyExample}>🚀 منو يبدي التكامل (الفصل الرابع) هسه</button>
+        <div className="exhint">3 اختيارات: هسه ويا المراجعات، هسه بدون المراجعات، بعد العطلة. بعد ما تنهيه، «⚡ طبّق» يفتح الفصل الرابع مبكر للي اختاروا «هسه».</div>
+        <button type="button" className="exbtn" onClick={ipadExample}>📝 منو يمتحن بالآيباد بالمركز</button>
+        <div className="exhint">اختيارين: إي عندي آيباد، لا أبقى على الورقة. بعد ما تنهيه، «⚡ طبّق» يحول اللي اختاروا «إي» لامتحان الآيباد.</div>
       </div>
       {usesAct && !actsOk && <div className="card warn exerr">⚠️ حط «ويا المراجعات» على اختيار، و«بدون المراجعات» على اختيار ثاني، وخلي اختيار بلا شغل.</div>}
       <div className="exlabel">منو يصوت: المراكز</div>

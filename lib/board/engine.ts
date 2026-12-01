@@ -493,19 +493,38 @@ export function snapShape(p: number[]): { kind: "line" | "ellipse" | "poly"; p: 
   // شكل مسكّر: الخط يرجع قريب من بدايته
   if (Math.hypot(x1 - x0, y1 - y0) > 0.3 * diag || w < 15 || h < 15) return null;
   // مثلث، مربع، مستطيل (طلبه 2026-12-01): زوايا واضحة بعد ما نبسط الخط
+  // الشكلين (مضلع وقطع ناقص): ناخذ الأقرب للرسمة
   const poly = polyOf(xs, ys, diag);
-  if (poly) return { kind: "poly", p: dense(poly) };
-  // دائرة لو قطع ناقص: نقاطه على قطع ناقص بحدوده
-  const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
-  let rx = w / 2, ry = h / 2;
+  const ell = ellipseOf(xs, ys);
+  if (poly && (!ell || poly.err <= ell.err * 0.85)) return { kind: "poly", p: dense(poly.p) };
+  return ell ? { kind: "ellipse", p: ell.p } : null;
+}
+/** أقرب قطع ناقص (مستقيم لو مايل) ومعدل بعد نقاط الرسمة عنه. null إذا مو قطع */
+function ellipseOf(xs: number[], ys: number[]): { p: number[]; err: number } | null {
+  const n = xs.length;
+  // دائرة لو قطع ناقص، مستقيم لو مايل (طلبه 2026-12-01 من فيديو Goodnotes): اتجاه القطع من انتشار النقاط
+  const mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n;
+  let sxx = 0, syy = 0, sxy = 0;
+  for (let i = 0; i < n; i++) { const dx = xs[i] - mx, dy = ys[i] - my; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; }
+  let th = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+  // قريب من المستقيم (أقل من 8 درجات): نخليه مستقيم ويا الصفحة
+  if (Math.abs(Math.sin(th)) < 0.14) th = 0; else if (Math.abs(Math.cos(th)) < 0.14) th = Math.PI / 2;
+  const c = Math.cos(th), sn = Math.sin(th);
+  let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+  for (let i = 0; i < n; i++) { const u = (xs[i] - mx) * c + (ys[i] - my) * sn, v = -(xs[i] - mx) * sn + (ys[i] - my) * c; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+  let rx = (u1 - u0) / 2, ry = (v1 - v0) / 2;
+  if (rx < 8 || ry < 8) return null;
+  const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2;
+  const cx = mx + cu * c - cv * sn, cy = my + cu * sn + cv * c;
   let err = 0;
-  for (let i = 0; i < n; i++) err += Math.abs(Math.hypot((xs[i] - cx) / rx, (ys[i] - cy) / ry) - 1);
+  for (let i = 0; i < n; i++) { const u = (xs[i] - cx) * c + (ys[i] - cy) * sn, v = -(xs[i] - cx) * sn + (ys[i] - cy) * c; err += Math.abs(Math.hypot(u / rx, v / ry) - 1); }
   if (err / n > 0.18) return null;
+  const dist = (err / n) * Math.min(rx, ry);
   // قريبة من دائرة: دائرة مضبوطة
   if (Math.abs(rx - ry) < 0.12 * Math.max(rx, ry)) rx = ry = (rx + ry) / 2;
   const out: number[] = [];
-  for (let k = 0; k <= 72; k++) { const a = (k / 72) * 2 * Math.PI; out.push(cx + rx * Math.cos(a), cy + ry * Math.sin(a)); }
-  return { kind: "ellipse", p: out };
+  for (let k = 0; k <= 72; k++) { const a = (k / 72) * 2 * Math.PI, u = rx * Math.cos(a), v = ry * Math.sin(a); out.push(cx + u * c - v * sn, cy + u * sn + v * c); }
+  return { p: out, err: dist };
 }
 
 /** السبورة تنعّم الخط بين نقاطه، فالضلع ينقسم نقاط متقاربة (كل 3) حتى الزوايا تبقى حادة */
@@ -532,7 +551,7 @@ function rdp(pts: [number, number][], eps: number): [number, number][] {
   return [...rdp(pts.slice(0, at + 1), eps).slice(0, -1), ...rdp(pts.slice(at), eps)];
 }
 /** شكل مسكّر بثلاث لو أربع زوايا: مثلث، مستطيل لو مربع (مستقيم ويا الصفحة إذا قريب)، لو رباعي. null إذا مو هيچ */
-function polyOf(xs: number[], ys: number[], diag: number): number[] | null {
+function polyOf(xs: number[], ys: number[], diag: number): { p: number[]; err: number } | null {
   const pts = xs.map((x, i) => [x, ys[i]] as [number, number]);
   let v = rdp(pts, 0.07 * diag);
   if (v.length > 2 && Math.hypot(v[0][0] - v[v.length - 1][0], v[0][1] - v[v.length - 1][1]) < 0.25 * diag) v = v.slice(0, -1);
@@ -559,6 +578,7 @@ function polyOf(xs: number[], ys: number[], diag: number): number[] | null {
   let err = 0;
   for (const p of pts) err += Math.min(...v.map((a, i) => segDist(p, a, v[(i + 1) % v.length])));
   if (err / pts.length > 0.045 * diag) return null;
+  const perr = err / pts.length;
   if (v.length === 4) {
     const right = v.every((p, i) => Math.abs(turn(v[(i - 1 + 4) % 4], p, v[(i + 1) % 4]) - 90) < 22);
     const flat = v.every((p, i) => { const q = v[(i + 1) % 4]; const a = Math.abs(Math.atan2(q[1] - p[1], q[0] - p[0]) * 180 / Math.PI) % 90; return a < 12 || a > 78; });
@@ -567,8 +587,8 @@ function polyOf(xs: number[], ys: number[], diag: number): number[] | null {
       let [x0, x1] = [Math.min(...v.map((p) => p[0])), Math.max(...v.map((p) => p[0]))], [y0, y1] = [Math.min(...v.map((p) => p[1])), Math.max(...v.map((p) => p[1]))];
       const w = x1 - x0, h = y1 - y0;
       if (Math.abs(w - h) < 0.12 * Math.max(w, h)) { const m = (w + h) / 2, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; [x0, x1, y0, y1] = [cx - m / 2, cx + m / 2, cy - m / 2, cy + m / 2]; }
-      return [x0, y0, x1, y0, x1, y1, x0, y1, x0, y0];
+      return { p: [x0, y0, x1, y0, x1, y1, x0, y1, x0, y0], err: perr };
     }
   }
-  return [...v.flat(), v[0][0], v[0][1]];
+  return { p: [...v.flat(), v[0][0], v[0][1]], err: perr };
 }
