@@ -320,7 +320,7 @@ function DraftPanel({ exam, data, busy, call }: { exam: number; data: Data; busy
           {v.hasPdf && <button type="button" className={v.at ? "exbtn" : "btn"} style={{ width: "auto" }} disabled={busy} onClick={() => { if (confirm(`يحلل النموذج ${v.model} بس من ملف حله النموذجي؟ (تقريباً 10 دنانير)`)) void call({ action: "draft", exam, version: v.id }); }}>🧠 {v.at ? `حلّل النموذج ${v.model} من جديد` : `حلّل النموذج ${v.model}`}</button>}
           {v.at && v.qs.map((q) => (
             <div key={q.n} className="adtop" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-              <div style={{ gridColumn: "1 / -1" }}><b>س{q.n}</b> (من {q.max}){q.mine && !q.mine.ok && <span className="exbad"> ⚠️ مجموع التحليل {sum(q.mine.steps)} مو {q.max}: ما ينطبق على هذا السؤال</span>}</div>
+              <div style={{ gridColumn: "1 / -1" }}><b>س{q.n}</b> (من {q.max}){q.mine && !q.mine.ok && <span className="exbad"> ⚠️ 🧠 التحليل مالتنا مجموعه {sum(q.mine.steps)} مو {q.max}، فهذا السؤال يبقى على خطوات مؤمل{sum(q.saved) === q.max ? ` (مجموعها ${q.max} ✅)` : ""}</span>}</div>
               <div className="exhint" style={{ border: "1px solid rgba(255,255,255,.12)", borderRadius: 8, padding: 6 }}>
                 <b>🤖 المحفوظة هسه (مؤمل)</b>
                 {/* خطوات مؤمل محفوظة بكتابة الحاسبة (x^2/8): تنرسم مثل الكتاب، نفس عمودنا (طلبه 2026-12-01) */}
