@@ -509,6 +509,7 @@ const CSS = `
 .qp-form input,.qp-form select,.qp-dlgin input{background:#0b1424;color:#fff;border:1px solid #2c4470;border-radius:10px;padding:8px;font:inherit}
 .qp-dlg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
 .qp-dlgin{background:#141f33;border-radius:16px;padding:16px;width:100%;max-width:520px;display:flex;flex-direction:column;gap:10px;max-height:90vh;overflow:auto}
+.qp-dlgin{color:#fff}.qp-dlgin>b{color:#f5c04a;font-size:16px;border-top:1px solid #2c4470;padding-top:10px}.qp-dlgin>b:first-child{border-top:0;padding-top:0}.qp-dlgin small{color:#c8d3e6}.qp-dlgin label{color:#c8d3e6}
 .qp-dlgin label{display:flex;flex-direction:column;gap:4px;font-size:13px}
 .qp{min-height:100vh;background:#F5F6FA;color:#141F33;font-family:QAppAr,Cairo,Tahoma,sans-serif;padding-bottom:40px}
 .qp header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;background:linear-gradient(#1F2E4A,#121C2F);color:#fff;padding:10px 16px;border-bottom:3px solid #F6C94A}
