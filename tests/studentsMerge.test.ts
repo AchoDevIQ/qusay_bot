@@ -149,3 +149,22 @@ test("📱 جهاز التطبيق من ملف الطالب: الحالة، إع
     assert.equal((await studentAction({ initData: sign(1), action: "appDevice", id: 13 })).appDev, null);
   } finally { globalThis.fetch = old; }
 });
+
+test("✍️ المصححين: إضافة مصحح، تقرير بفترة، والاسم يبقى على أوراقه بعد ما ينمسح", async () => {
+  const { staffAction } = await import("../lib/staffApi.ts");
+  const { find, one } = await import("../lib/db.ts");
+  const { staffName } = await import("../lib/data.ts");
+  await staffAction({ initData: sign(1), action: "add", id: "77777", name: "علي أحمد حسين", grader: true });
+  assert.equal((await one("staff", { user_id: 77777 }))!.perms, "grade,objections");
+  const ex = (await find("bank_exams"))[0];
+  const a = Number(await insert("sched_items", { user_id: 11, exam_id: ex.id, at: "2026-03-01 10:00", status: "done", grader_id: 77777, graded_at: "2026-03-02 09:00", total: 80 }));
+  await insert("sched_items", { user_id: 12, exam_id: ex.id, at: "2026-03-01 10:00", status: "done", grader_id: 77777, graded_at: "2026-03-03 09:00", total: 70 });
+  await insert("sched_items", { user_id: -3, exam_id: ex.id, at: "2026-03-01 10:00", status: "done", grader_id: 77777, graded_at: "2026-03-03 09:00", total: 70 });
+  await insert("objections", { item_id: a, user_id: 11, q: 1, status: "accepted", created: "2026-03-04 10:00" });
+  const r = (await staffAction({ initData: sign(1), action: "report", from: "2026-03-01", to: "2026-03-10" })).report;
+  const row = r.rows.find((x: any) => x.id === 77777);
+  assert.deepEqual([row.name, row.papers, row.objections, row.accepted, row.acceptedPct, row.perDay], ["علي أحمد حسين", 2, 1, 1, 50, 0.2]);
+  await staffAction({ initData: sign(1), action: "del", id: 77777 });
+  assert.equal(await one("staff", { user_id: 77777 }), null);
+  assert.equal(await staffName(77777), "علي أحمد حسين");
+});

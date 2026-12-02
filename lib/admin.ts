@@ -519,6 +519,9 @@ export async function onAdminCb(chat: number, uid: number, mid: number, d: strin
     }
     await editV(await staffOne(Number(sid)));
   } else if (d.startsWith("a:sfd:")) {
+    // اسمه يبقى على أوراقه (طلبه 2026-12-02)
+    const gone = await one("staff", { user_id: Number(d.slice(6)) });
+    if (gone?.name) await kvSet(`former_staff_${d.slice(6)}`, String(gone.name));
     await remove("staff", { user_id: Number(d.slice(6)) });
     await editV(await staffView());
   } else if (d === "a:sfa") {

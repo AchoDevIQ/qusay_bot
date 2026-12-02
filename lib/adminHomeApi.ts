@@ -21,7 +21,7 @@ import { verifyInitData } from "./webAuth.ts";
 type Tile = { page: string; icon: string; title: string; note?: string; hot?: boolean };
 const ADMIN_SEC = "⚙️ الإدارة";
 const SECTIONS: [string, string[]][] = [
-  ["📝 الامتحانات والتصحيح", ["grade", "gprep", "aireview", "gnotes", "objections", "leaves", "exams", "schedule", "aigrade", "qusay", "lectures", "path", "alarm", "checkpoints"]],
+  ["📝 الامتحانات والتصحيح", ["grade", "graders", "gprep", "aireview", "gnotes", "objections", "leaves", "exams", "schedule", "aigrade", "qusay", "lectures", "path", "alarm", "checkpoints"]],
   ["🎓 الطلاب", ["students", "questions", "qareview", "signups", "passwords", "announce", "visibility", "polls", "birthdays", "competition"]],
   ["📚 المحتوى", ["booklets", "board", "curriculum"]],
   ["🏫 الحضوري والمراكز", ["attend", "centers", "rent"]],
@@ -97,7 +97,7 @@ async function homeData(uid: number) {
   if (await isAdmin(uid)) {
     const sold = await find("orders", { printed: 3 }, { where: (o) => o.office_id !== null && String(o.created).startsWith(todayStr()) });
     setup.push({ page: "libs", icon: "🏬", title: "المكتبات", note: `اليوم: ${sold.length} بيعة · ${sumOf(sold, "total").toLocaleString("en-US")}` },
-      { page: "staff", icon: "👥", title: "المساعدين والصلاحيات" }, { page: "hours", icon: "⏰", title: "أوقات الأسئلة ومجموعتها" }, { page: "curriculum", icon: "📚", title: "الفصول والمواضيع" }, { page: "terms", icon: "📜", title: "شروط التسجيل" }, { page: "upload", icon: "📤", title: "رفع الفصول" }, { page: "comments", icon: "💬", title: "تعليقات الدرجات" }, { page: "stickers", icon: "🖼", title: "مكتبة الملصقات" });
+      { page: "graders", icon: "✍️", title: "المصححين", note: "تقرير المصححين، وإضافتهم وحساباتهم" }, { page: "staff", icon: "👥", title: "المساعدين والصلاحيات" }, { page: "hours", icon: "⏰", title: "أوقات الأسئلة ومجموعتها" }, { page: "curriculum", icon: "📚", title: "الفصول والمواضيع" }, { page: "terms", icon: "📜", title: "شروط التسجيل" }, { page: "upload", icon: "📤", title: "رفع الفصول" }, { page: "comments", icon: "💬", title: "تعليقات الدرجات" }, { page: "stickers", icon: "🖼", title: "مكتبة الملصقات" });
     const stopped = await stoppedCount();
     people.push({ page: "lectures", icon: "📺", title: "محاضرات الامتحانات", note: "السكة: المحاضرات قبل كل امتحان" });
     people.push({ page: "rent", icon: "🏢", title: "المراكز: الحضور والإيجار", note: "التقارير اليومية والشهرية للمعاهد بالتليگرام والدفع" });

@@ -224,7 +224,10 @@ export async function staffName(uid: number | null | undefined) {
   const u = await one("office_users", { user_id: uid });
   const of = u && await one("offices", { id: u.office_id });
   if (of) return u!.name ? `${of.name} (${u!.name})` : of.name;
-  return (await one("staff", { user_id: uid }))?.name || "مساعد";
+  const st = await one("staff", { user_id: uid });
+  if (st) return st.name || "مساعد";
+  // مساعد انمسح: اسمه يبقى على الأوراق اللي صححها (طلبه 2026-12-02)
+  return (await kvGet(`former_staff_${uid}`)) || "مساعد";
 }
 /** البائع بالوصل: اسم المكتبة بس، أو اسمك */
 export async function sellerLabel(o: Row) {

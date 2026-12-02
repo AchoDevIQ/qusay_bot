@@ -73,10 +73,11 @@ export async function staffAction(body: Row) {
     need(Number.isSafeInteger(nid) && nid >= 10000, "رقم الحساب لازم أرقام بس. خلي المساعد يكتب /myid بالبوت");
     need(!ADMIN_IDS.includes(nid), "هذا حساب المدير");
     need(!await one("staff", { user_id: nid }), "هذا المساعد موجود");
-    await put("staff", { user_id: nid, name: nameOf(body.name), perms: "q" });
+    // ✍️ من صفحة المصححين: ينضاف مصحح (التصحيح والاعتراضات)
+    await put("staff", { user_id: nid, name: nameOf(body.name), perms: body.grader ? "grade,objections" : "q" });
     await kvSet(`staff_since_${nid}`, stamp());
     await send(nid, "✅ تمت إضافتك مساعد بالبوت. اضغط الزر جوة 👇", { replyKb: await mainKb(nid) });
-    notice = "✅ انضاف المساعد بصلاحية الأسئلة بس. لازم تضيفه هم لمجموعة الأسئلة";
+    notice = body.grader ? "✅ انضاف المصحح بصلاحية التصحيح والاعتراضات" : "✅ انضاف المساعد بصلاحية الأسئلة بس. لازم تضيفه هم لمجموعة الأسئلة";
   } else if (a === "viewAs") {
     // صاحب البوت يشوف اللوحة والبوت بصلاحيات هذا المساعد، لحد ما يدوس «↩️ ارجع لحسابي»
     await liveStaff(id);
@@ -104,6 +105,9 @@ export async function staffAction(body: Row) {
     notice = "✅ انحفظت الصلاحيات";
   } else if (a === "del") {
     await liveStaff(id);
+    // اسمه يبقى على أوراقه وحساباته، بس يختفي من القائمة (طلبه 2026-12-02: «يبقى اسمه يم انه صحح هاي الورقة»)
+    const gone = await one("staff", { user_id: id });
+    if (gone?.name) await kvSet(`former_staff_${id}`, String(gone.name));
     await remove("staff", { user_id: id });
     await (await import("./doorLink.ts")).revokeDoor(id);
     // يختفي زر اللوحة من عنده هسه، مو لحد ما يكتب /start
@@ -122,13 +126,16 @@ export async function staffAction(body: Row) {
   } else if (a === "gradePay" || a === "gradeRate") {
     await liveStaff(id);
     notice = await payAction(me, { ...body, grader: id, action: a === "gradePay" ? "settle" : "setRate" });
+  } else if (a === "report") {
+    // 📊 تقرير المصححين بفترة
+    return { ...await pageData(), report: await (await import("./gradersReport.ts")).gradersReport(body.from, body.to) };
   } else if (a === "addNoTg") {
     // مساعد ما عنده تليگرام: رقم جديد، وياخذ رابط دخول ورمز
     const door = await import("./doorLink.ts");
     const nid = await door.newStaffId();
     const name = nameOf(body.name);
     // يبدي بلا أي صلاحية (طلبه 2026-11-28: «شعلي بالأسئلة العلمية؟»): صاحب البوت يختارله صلاحياته
-    await put("staff", { user_id: nid, name, perms: "" });
+    await put("staff", { user_id: nid, name, perms: body.grader ? "grade,objections" : "" });
     await kvSet(`staff_since_${nid}`, stamp());
     const link = await door.makeDoor(nid, name);
     const QR = (await import("qrcode")).default;

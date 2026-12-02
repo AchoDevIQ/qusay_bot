@@ -12,34 +12,40 @@ type Area = { id: number; name: string; centers: { id: number; name: string; slo
 const DAYS = ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"];
 type Grade = { chapters: string[]; off: number[]; places: Places; rate: Rate; mand: number; opt: number; obj: number; fines?: { day: string; target: number; done: number }[]; contract?: { v: number; at: string; current: boolean } | null; amount: number; archive: { id: number; mand: number; opt: number; obj: number; forgiven?: boolean; amount: number; created: string }[] };
 type Staff = { id: number; name: string; perms: string[]; door?: boolean; labelCenters?: number[] | null; work: { today: number; last: string } | null; account: Account; grade: Grade | null; pays: { id: number; amount: number; created: string }[] };
-type Data = { chapters: string[]; topics: Topic[]; tree: Area[]; perms: { key: string; label: string }[]; staff: Staff[]; notice: string; door?: { id: number; name: string; link: string; qr: string } };
+type Data = { chapters: string[]; topics: Topic[]; tree: Area[]; perms: { key: string; label: string }[]; staff: Staff[]; notice: string; door?: { id: number; name: string; link: string; qr: string }; report?: { from: string; to: string; days: number; total: number; rows: { id: number; name: string; papers: number; objections: number; accepted: number; acceptedPct: number; perDay: number; last: string }[] } };
 type Call = (b: Record<string, unknown>) => Promise<Data | null>;
 const fmt = (n: number) => n.toLocaleString("en-US");
 
-export default function StaffClient() {
-  const { data, error, busy, call } = useAdminApi<Data>("/api/staff", "👥 المساعدين");
+/** mode="graders": «✍️ المصححين» لحالهم (طلبه 2026-12-02: «نقسمهم قسمين، مصححين ومساعدين»)، ويا تقرير المصححين.
+ *  غيرها: المساعدين (اللي ما يصححون) */
+export default function StaffClient({ mode = "staff" }: { mode?: "staff" | "graders" }) {
+  const gr = mode === "graders";
+  const { data, error, busy, call } = useAdminApi<Data>("/api/staff", gr ? "✍️ المصححين" : "👥 المساعدين");
   const [open, setOpen] = useState<number | null>(null);
+  const list = (data?.staff ?? []).filter((s) => (gr ? !!s.grade : !s.grade));
   return (
     <>
-      <AdminHeader title="👥 المساعدين والصلاحيات" />
+      <AdminHeader title={gr ? "✍️ المصححين" : "👥 المساعدين والصلاحيات"} />
       <div className="wrap">
         {!data && error && <div className="card warn exerr">⚠️ {error}</div>}
         {!data && !error && <div className="empty">جاري التحميل...</div>}
         {data && (
           <>
+            {gr && <Report report={data.report} busy={busy} call={call} />}
             <div className="card">
-              <h2>المساعدين: {data.staff.length}</h2>
-              {data.staff.length ? (
+              <h2>{gr ? "المصححين" : "المساعدين"}: {list.length}</h2>
+              {!gr && <div className="exhint expad">المصححين صاروا بمربع لحالهم: «✍️ المصححين».</div>}
+              {list.length ? (
                 <table className="extable"><tbody>
-                  {data.staff.map((s) => (
+                  {list.map((s) => (
                     <Rows key={s.id} s={s} perms={data.perms} chapters={data.chapters} topics={data.topics} tree={data.tree} open={open === s.id} toggle={() => setOpen(open === s.id ? null : s.id)} busy={busy} call={call} />
                   ))}
                 </tbody></table>
-              ) : <div className="empty">لا يوجد مساعدين بعد.</div>}
+              ) : <div className="empty">{gr ? "ماكو مصححين بعد." : "لا يوجد مساعدين بعد."}</div>}
             </div>
             {data.door && <DoorCard door={data.door} />}
-            <Add busy={busy} call={call} />
-            <NoTg busy={busy} call={call} />
+            <Add busy={busy} call={call} grader={gr} />
+            <NoTg busy={busy} call={call} grader={gr} />
           </>
         )}
       </div>
@@ -276,17 +282,53 @@ function PlacesPicker({ tree, pl, setPl }: { tree: Area[]; pl: Places; setPl: (p
   );
 }
 
-function Add({ busy, call }: { busy: boolean; call: Call }) {
+/** 📊 تقرير المصححين: كل المصححين بجدول واحد بفترة تختارها */
+function Report({ report, busy, call }: { report?: Data["report"]; busy: boolean; call: Call }) {
+  const today = new Date().toISOString().slice(0, 10);
+  const month = new Date(Date.now() - 29 * 86_400_000).toISOString().slice(0, 10);
+  const [from, setFrom] = useState(report?.from ?? month);
+  const [to, setTo] = useState(report?.to ?? today);
+  return (
+    <div className="card">
+      <h2>📊 تقرير المصححين</h2>
+      <div className="expad exline">
+        <label className="exhint">من <input type="date" className="ltr" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+        <label className="exhint">إلى <input type="date" className="ltr" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+        <button type="button" className="exbtn" disabled={busy || !from || !to} onClick={() => void call({ action: "report", from, to })}>📊 اعرض</button>
+      </div>
+      {report && (report.rows.length ? (
+        <>
+          <div className="exhint expad">من {report.from} إلى {report.to} ({report.days} يوم): {report.total} ورقة</div>
+          <table className="extable"><tbody>
+            <tr><td><b>المصحح</b></td><td className="p"><b>أوراق</b></td><td className="p"><b>باليوم</b></td><td className="p"><b>اعتراض</b></td><td className="p"><b>انقبل</b></td></tr>
+            {report.rows.map((r) => (
+              <tr key={r.id}>
+                <td>{r.name}<small className="pdmode">آخر تصحيح {r.last}</small></td>
+                <td className="p">{r.papers}</td>
+                <td className="p">{r.perDay}</td>
+                <td className="p">{r.objections}</td>
+                <td className="p">{r.accepted}{r.papers ? <small className="pdmode">{r.acceptedPct}%</small> : null}</td>
+              </tr>
+            ))}
+          </tbody></table>
+          <div className="exhint expad">«انقبل» = الاعتراضات اللي انقبلت على أوراقه، والنسبة من كل أوراقه. كل ما قلت، تصحيحه أدق.</div>
+        </>
+      ) : <div className="empty">ماكو أوراق انصححت بهاي الفترة.</div>)}
+    </div>
+  );
+}
+
+function Add({ busy, call, grader = false }: { busy: boolean; call: Call; grader?: boolean }) {
   const [id, setId] = useState("");
   const [name, setName] = useState("");
   return (
     <div className="card expad adform">
-      <div className="exlabel">➕ إضافة مساعد</div>
+      <div className="exlabel">{grader ? "➕ إضافة مصحح (بتليگرام)" : "➕ إضافة مساعد"}</div>
       <div className="exhint">خلي المساعد يفتح البوت ويكتب <code>/myid</code>، وينطيك الرقم.</div>
       <div className="exhint">🏬 صاحب المكتبة مو مساعد: تضيفه من مربع <Link href="/store/libs" className="adlinkin">المكتبات</Link>، وهو يبيع ويطبع من صفحته.</div>
       <input inputMode="numeric" className="ltr" placeholder="رقم حسابه" value={id} onChange={(e) => setId(e.target.value)} />
       <input placeholder="اسمه" value={name} onChange={(e) => setName(e.target.value)} />
-      <button type="button" className="btn" disabled={busy || !id.trim() || !name.trim()} onClick={async () => { if (await call({ action: "add", id, name })) { setId(""); setName(""); } }}>إضافة</button>
+      <button type="button" className="btn" disabled={busy || !id.trim() || !name.trim()} onClick={async () => { if (await call({ action: "add", id, name, grader })) { setId(""); setName(""); } }}>إضافة</button>
     </div>
   );
 }
@@ -303,14 +345,14 @@ function DoorCard({ door }: { door: { id: number; name: string; link: string; qr
   );
 }
 /** مساعد جديد ما عنده تليگرام، ورابطي أنا */
-function NoTg({ busy, call }: { busy: boolean; call: Call }) {
+function NoTg({ busy, call, grader = false }: { busy: boolean; call: Call; grader?: boolean }) {
   const [name, setName] = useState("");
   return (
     <div className="card"><div className="form">
       <h2>📱 الدخول بدون تليگرام</h2>
-      <label>مساعد أو مصحح جديد ما عنده تليگرام</label>
+      <label>{grader ? "مصحح جديد ما عنده تليگرام (ينضاف بصلاحية التصحيح والاعتراضات)" : "مساعد جديد ما عنده تليگرام"}</label>
       <input value={name} placeholder="اسمه" onChange={(e) => setName(e.target.value)} />
-      <button type="button" className="btn" disabled={busy || !name.trim()} onClick={() => void call({ action: "addNoTg", name }).then((r) => { if (r) setName(""); })}>➕ ضيفه وسويله رابط</button>
+      <button type="button" className="btn" disabled={busy || !name.trim()} onClick={() => void call({ action: "addNoTg", name, grader }).then((r) => { if (r) setName(""); })}>➕ ضيفه وسويله رابط</button>
       <button type="button" className="exbtn adtop" disabled={busy} onClick={() => void call({ action: "doorMine" })}>🔗 رابطي أنا: لوحة التحكم بدون تليگرام</button>
       <div className="exhint">رابطك ثابت: كل دوسة تطلع نفس الرابط، وتگدر تستعمله بكل أجهزتك.</div>
       <Confirm label="🔄 رابطي الجديد (القديم يبطل بكل الأجهزة)" disabled={busy} onYes={() => void call({ action: "doorMine", fresh: true })} />
