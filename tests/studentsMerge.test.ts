@@ -83,3 +83,27 @@ test("🔗 افتح حسابه بتلفوني: صاحب البوت بس، وال
   await checkDevice(12, "abcdefabcdefabcdef12");
   await assert.rejects(checkDevice(12, `own-${ov}`));
 });
+
+test("🔁 الإعادة: النسخة والمصحح، والمصحح الثابت للإعادات", async () => {
+  const { find, kvGet } = await import("../lib/db.ts");
+  const ex = Number(await insert("bank_exams", { slug: "c1", ord: 1, title: "امتحان تجربة", chapter: "الفصل الأول" }));
+  const v1 = Number(await insert("bank_versions", { exam_id: ex, model: "A", kind: "mandatory", ok: 1 }));
+  const v2 = Number(await insert("bank_versions", { exam_id: ex, model: "B", kind: "mandatory", ok: 1 }));
+  const it = Number(await insert("sched_items", { user_id: 11, exam_id: ex, at: "2026-01-10 10:00", status: "missed" }));
+  const r = await studentAction({ initData: sign(1), action: "sched", id: 11 });
+  assert.deepEqual(r.sched.retake.versions[String(ex)].map((v: any) => v.model), ["A", "B"]);
+  assert.ok(r.sched.retake.graders.some((g: any) => g.id === 1));
+  await assert.rejects(studentAction({ initData: sign(1), action: "examRetake", id: 11, item: it, at: "2030-01-01T10:00", version: 999 }), /مو من هذا الامتحان/);
+  await studentAction({ initData: sign(1), action: "examRetake", id: 11, item: it, at: "2030-01-01T10:00", version: v2, grader: 1, keep: true });
+  const row = (await find("sched_items", { retake_of: it }))[0];
+  assert.equal(row.grader_id, 1);
+  assert.equal(await kvGet(`item_ver_${row.id}`), String(v2));
+  const { versionOf } = await import("../lib/examRoom.ts");
+  assert.equal(await versionOf(row, { id: ex, group_versions: null }), v2);
+  // المصحح الثابت: الإعادة الجاية بدون اختيار تاخذه
+  await studentAction({ initData: sign(1), action: "examRetake", id: 11, item: it, at: "2030-01-02T10:00" });
+  const rows = await find("sched_items", { retake_of: it });
+  assert.equal(rows.length, 2);
+  assert.ok(rows.every((x) => x.grader_id === 1));
+  assert.equal(v1 > 0, true);
+});

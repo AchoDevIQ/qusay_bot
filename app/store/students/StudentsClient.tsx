@@ -13,7 +13,7 @@ type TestStudent = { id: number; name: string; curr?: string; papers: number; gr
 type TestVersion = { id: number; exam: number; slug: string; title: string; chapter: string; model: string; qs: { n: number; max: number }[] };
 type Paper = { id: number; title: string; chapter: string; model: string; optional: boolean; submitted: string; graded: string; total: number | null; grader: string; ai: boolean; place?: string; marks: { n: number; max: number; mark: number | null; skip?: boolean }[]; objections: { open: number; ok: number; no: number }; pages: string[]; gradedPages: boolean };
 type StudentFile = { id: number; canEdit: boolean; fileToken: string; papers: Paper[]; orders: { id: number; created: string; state: string; cancelled: boolean; total: number; items: string[] }[]; spent: number; absences: { id: number; title: string; chapter: string; at: string }[]; attended: { id: number; title: string; at: string }[]; stops: { id: number; chapter: string; score: number; max: number; absent: number; reason: string; created: string; lifted: string }[]; questions: { id: number; status: string; created: string }[]; lectures?: { title: string; subject: string; times: number; percent: number; last: string }[]; crashes?: { at: string; model: string; os: string; ver: string; screen: string; error: string }[]; log: { what: string; created: string }[]; average: number | null; retDisc?: { on: boolean; pct: number; year: string; lastYear: string; last: string[]; now: string[] } };
-type Data = { gdev?: { id: number; link: string; qr: string; pin?: string }; doorLink?: string; doorFor?: number; canMsg?: boolean; file?: StudentFile; papers?: { id: number; list: Paper[]; fileToken: string }; tests?: TestStudent[] | null; testVersions?: TestVersion[] | null; stats: Record<string, number>; results: S[]; found: number; limit: number; govs: string[]; areas: Area[]; notice: string; tryCode?: { k: number; img: string }; tryCodes?: { k: number; kind: string; img: string }[]; log?: { id: number; rows: { what: string; created: string }[] }; sched?: { id: number; view?: string; way: string; inPerson?: boolean; items: { id: number; title: string; at: string; state: string; status?: string; retake?: boolean; optional?: boolean; away?: boolean; ipad?: boolean }[]; perDay: number; general: number; times?: { picks: Record<string, string>; days: { d: number; name: string; times: { t: string; label: string; full?: boolean }[] }[] } | null; hol?: { from: string; to: string } | null; holReq?: { from: string; to: string } | null }; testAccts?: S[]; testCh?: Record<string, number[]>; viewLink?: { id: number; link: string; qr: string } };
+type Data = { gdev?: { id: number; link: string; qr: string; pin?: string }; doorLink?: string; doorFor?: number; canMsg?: boolean; file?: StudentFile; papers?: { id: number; list: Paper[]; fileToken: string }; tests?: TestStudent[] | null; testVersions?: TestVersion[] | null; stats: Record<string, number>; results: S[]; found: number; limit: number; govs: string[]; areas: Area[]; notice: string; tryCode?: { k: number; img: string }; tryCodes?: { k: number; kind: string; img: string }[]; log?: { id: number; rows: { what: string; created: string }[] }; sched?: { id: number; view?: string; way: string; inPerson?: boolean; items: { id: number; exam?: number; title: string; at: string; state: string; status?: string; retake?: boolean; optional?: boolean; away?: boolean; ipad?: boolean }[]; perDay: number; general: number; times?: { picks: Record<string, string>; days: { d: number; name: string; times: { t: string; label: string; full?: boolean }[] }[] } | null; hol?: { from: string; to: string } | null; holReq?: { from: string; to: string } | null; retake?: RetakeOpts }; testAccts?: S[]; testCh?: Record<string, number[]>; viewLink?: { id: number; link: string; qr: string } };
 type Call = (b: Record<string, unknown>) => Promise<Data | null>;
 
 const GRADE_OPTS = [{ v: "السادس العلمي", label: "السادس" }, { v: "الخامس العلمي", label: "الخامس" }];
@@ -510,6 +510,42 @@ function AtPicker({ label, busy, onSave, places }: { label: string; busy: boolea
   );
 }
 
+type RetakeOpts = { versions: Record<string, { id: number; model: string; optional: boolean }[]>; graders: { id: number; name: string }[]; def: number };
+/** 🔁 محاولة امتحان (طلبه 2026-12-02): الموعد، ووين يمتحن، والنسخة، والمصحح (أو المصحح الثابت للإعادات) */
+function RetakePicker({ busy, onSave, places, opts, exam }: { busy: boolean; onSave: (at: string, where: string, version: number, grader: number, keep: boolean) => void; places?: boolean; opts?: RetakeOpts; exam: number }) {
+  const [open, setOpen] = useState(false);
+  const [at, setAt] = useState("");
+  const [where, setWhere] = useState("");
+  const [version, setVersion] = useState(0);
+  const [grader, setGrader] = useState(opts?.def ?? 0);
+  const [keep, setKeep] = useState(false);
+  if (!open) return <button type="button" className="exbtn adsmall" disabled={busy} onClick={() => { setGrader(opts?.def ?? 0); setOpen(true); }}>🔁 إعادة بموعد</button>;
+  const vs = opts?.versions[String(exam)] ?? [];
+  return (
+    <div className="exadd">
+      <input type="datetime-local" className="ltr" aria-label="اليوم والساعة" value={at} onChange={(e) => setAt(e.target.value)} />
+      {places && (
+        <select aria-label="وين يمتحن" value={where} onChange={(e) => setWhere(e.target.value)}>
+          <option value="">وين يمتحن؟</option>
+          <option value="online">💻 إلكتروني من بيته</option>
+          <option value="ipad">🏫 بمركزه بالآيباد (آيباد وقلم ونت)</option>
+        </select>
+      )}
+      <select aria-label="النسخة" value={version} onChange={(e) => setVersion(Number(e.target.value))}>
+        <option value={0}>النسخة: مثل العادة</option>
+        {vs.map((v) => <option key={v.id} value={v.id}>النسخة {v.model}{v.optional ? " (اختيارية)" : ""}</option>)}
+      </select>
+      <select aria-label="المصحح" value={grader} onChange={(e) => setGrader(Number(e.target.value))}>
+        <option value={0}>المصحح: مثل العادة</option>
+        {(opts?.graders ?? []).map((g) => <option key={g.id} value={g.id}>{g.name}{g.id === opts?.def ? " (الثابت للإعادات)" : ""}</option>)}
+      </select>
+      <label className="exhint"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> خلي هذا المصحح ثابت لكل الإعادات</label>
+      <button type="button" className="exbtn" disabled={busy || !at || (places && !where)} onClick={() => onSave(at, where, version, grader, keep)}>💾 حفظ</button>
+      <button type="button" className="exbtn" disabled={busy} onClick={() => setOpen(false)}>✖</button>
+    </div>
+  );
+}
+
 /** الإدارة تغير وقت يوم من أيام طالب «ويا الطلاب» بأي وقت. المكتمل يحتاج تأكيد «فوك العدد» */
 function PickTimes({ times, id, busy, call }: { times: NonNullable<NonNullable<Data["sched"]>["times"]>; id: number; busy: boolean; call: Call }) {
   const [sel, setSel] = useState<Record<string, string>>({});
@@ -566,7 +602,7 @@ function SchedPanel({ sched, id, busy, call }: { sched: NonNullable<Data["sched"
         <div key={i.id} className="adsale">{i.retake ? "🔁 " : ""}{i.title}<small dir="ltr">{i.at}</small><small>{SCHED_STATE[i.state]}{i.away ? " · 💻 من بيته" : sched.inPerson && i.ipad ? " · 📱 بالآيباد" : ""}</small>
           {i.state === "missed" && <Confirm label={sched.inPerson ? "🔓 افتحه هسه إلكتروني من بيته" : "🔓 افتحه هسه باستثناء"} disabled={busy} onYes={() => void call({ action: "examException", id, item: i.id })} />}
           {(i.state === "locked" || i.state === "center") && <button type="button" className="exbtn adsmall" disabled={busy} onClick={() => void call({ action: "examNow", id, item: i.id })}>▶️ جربه هسه</button>}
-          {!i.optional && (i.status === "done" || i.status === "missed") && <AtPicker label="🔁 إعادة بموعد" busy={busy} places={sched.inPerson} onSave={(at, where) => void call({ action: "examRetake", id, item: i.id, at, where })} />}
+          {!i.optional && (i.status === "done" || i.status === "missed") && <RetakePicker busy={busy} places={sched.inPerson} opts={sched.retake} exam={i.exam ?? 0} onSave={(at, where, version, grader, keep) => void call({ action: "examRetake", id, item: i.id, at, where, version, grader, keep })} />}
           {i.status === "waiting" && i.state === "locked" && <AtPicker label="⏩ قدّم الموعد" busy={busy} onSave={(at) => void call({ action: "examMove", id, item: i.id, at })} />}
         </div>
       )) : <div className="exhint">ما رتب جدوله بعد.</div>}

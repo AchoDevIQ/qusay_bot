@@ -59,6 +59,9 @@ export function roomState(it: Row, s: SchedSettings, now = stamp()) {
   return itemState(it.status, it.at, s.window, now);
 }
 export async function versionOf(it: Row, e: Row) {
+  // 🔁 إعادة اختارلها صاحب البوت نسخة معينة
+  const pickedV = Number(await kvGet(`item_ver_${it.id}`)) || 0;
+  if (pickedV && await one("bank_versions", { id: pickedV, exam_id: e.id })) return pickedV;
   const sc = await one("schedules", { user_id: it.user_id });
   let wanted: number | null = null;
   // 🚀 الفصل المبكر ينقدم قبل جماعته: ياخذ نسخة الجدول الخاص، مو نسخة وقت مكانه

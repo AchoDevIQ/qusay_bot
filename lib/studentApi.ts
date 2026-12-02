@@ -121,6 +121,11 @@ export async function studentsCsv(uid: number, q: string, rawFilters: unknown) {
   await logActivity(uid, `📊 صدّر قائمة الطلاب Excel (${rows.length})`);
   return { name: `students_${new Date().toISOString().slice(0, 10)}.csv`, body: "\uFEFF" + lines.join("\r\n") };
 }
+/** جدول الطالب بملفه، ويا اختيارات الإعادة (نسخ امتحاناته والمصححين والمصحح الثابت) */
+async function schedOut(id: number) {
+  const sc = await studentSchedule(id);
+  return { id, ...sc, view: `/store/myexams?t=${viewToken(id)}&view=1`, retake: await (await import("./retakeOpts.ts")).retakeOptions(sc.items.map((i: { exam: number }) => Number(i.exam))) };
+}
 /** طلاب التجربة: كل واحد ويا رابط يفتح صفحة امتحاناته كأنه هو */
 async function testStudents() {
   const items = await find("sched_items"), access = await find("exam_access");
@@ -282,7 +287,7 @@ export async function studentAction(body: Row) {
     return { ...await pageData(String(body.q ?? ""), filtersOf(body.filters), uid), notice, papers: { id, list: await studentPapers(id), fileToken: fileToken(uid) } };
   } else if (a === "sched") {
     need(await one("students", { user_id: id }), "الطالب غير موجود");
-    return { ...await pageData(String(body.q ?? ""), filtersOf(body.filters), uid), notice, sched: { id, ...await studentSchedule(id), view: `/store/myexams?t=${viewToken(id)}&view=1` } };
+    return { ...await pageData(String(body.q ?? ""), filtersOf(body.filters), uid), notice, sched: await schedOut(id) };
   } else if (a === "schedHol") {
     // الإدارة تغير عطلة طالب الجدول الخاص مباشرة، وجدوله ينعاد من باجر
     need(await isAdmin(uid) || await can(uid, SCHED_PERM), "ما عندك صلاحية الجدول", 403);
@@ -290,7 +295,7 @@ export async function studentAction(body: Row) {
     const t = await setStudentHoliday(id, { from, to });
     await (await import("./telegram.ts")).send(id, `🏖 <b>تغيرت عطلتك</b>: ${t}، وانعاد جدولك من باجر. افتح امتحاناتي وشوف المواعيد.`);
     notice = `🏖 تغيرت عطلته: ${t}`;
-    return { ...await pageData(String(body.q ?? ""), filtersOf(body.filters), uid), notice, sched: { id, ...await studentSchedule(id), view: `/store/myexams?t=${viewToken(id)}&view=1` } };
+    return { ...await pageData(String(body.q ?? ""), filtersOf(body.filters), uid), notice, sched: await schedOut(id) };
   } else if (a === "schedPick") {
     // الإدارة تغير وقت يوم من أيام طالب «ويا الطلاب» بأي وقت. إذا الوقت مكتمل، تنبيه وبعدها تگدر تثبته فوك العدد
     need(await isAdmin(uid) || await can(uid, SCHED_PERM), "ما عندك صلاحية الجدول", 403);
@@ -298,16 +303,16 @@ export async function studentAction(body: Row) {
     await (await import("./telegram.ts")).send(id, `🕐 <b>تغير وقت امتحاناتك</b>
 ${msg.replace("✅ ", "")}. افتح امتحاناتي وشوف المواعيد.`);
     notice = `${msg.replace("وقتك", "وقته").replace("امتحاناتك", "امتحاناته")}، ووصله خبر`;
-    return { ...await pageData(String(body.q ?? ""), filtersOf(body.filters), uid), notice, sched: { id, ...await studentSchedule(id), view: `/store/myexams?t=${viewToken(id)}&view=1` } };
+    return { ...await pageData(String(body.q ?? ""), filtersOf(body.filters), uid), notice, sched: await schedOut(id) };
   } else if (a === "examException") {
     await openException(uid, body.item);
     notice = "🔓 انفتح الامتحان للطالب، ووصله الخبر";
   } else if (a === "examRetake") {
-    notice = `🔁 انحطت الإعادة ${prettyAt(await retakeExam(uid, body.item, body.at, body.where))}، ووصل الطالب خبر`;
-    return { ...await pageData(String(body.q ?? ""), filtersOf(body.filters), uid), notice, sched: { id, ...await studentSchedule(id), view: `/store/myexams?t=${viewToken(id)}&view=1` } };
+    notice = `🔁 انحطت الإعادة ${prettyAt(await retakeExam(uid, body.item, body.at, body.where, { version: body.version, grader: body.grader, keep: body.keep }))}، ووصل الطالب خبر`;
+    return { ...await pageData(String(body.q ?? ""), filtersOf(body.filters), uid), notice, sched: await schedOut(id) };
   } else if (a === "examMove") {
     notice = `⏩ صار موعده ${prettyAt(await moveExam(uid, body.item, body.at))}، ووصل الطالب خبر`;
-    return { ...await pageData(String(body.q ?? ""), filtersOf(body.filters), uid), notice, sched: { id, ...await studentSchedule(id), view: `/store/myexams?t=${viewToken(id)}&view=1` } };
+    return { ...await pageData(String(body.q ?? ""), filtersOf(body.filters), uid), notice, sched: await schedOut(id) };
   } else if (a === "makeTests" || a === "deleteTests") {
     need(await isAdmin(uid), "هذا لصاحب البوت بس", 403);
     if (a === "makeTests") { const n = await makeTests(); need(n, "ماكو نسخة إجبارية جاهزة بيها صور أسئلة"); notice = `🧪 انضافوا ${TEST_STUDENTS} طلاب تجربة، و${n} ورقة تنتظر التصحيح`; }
