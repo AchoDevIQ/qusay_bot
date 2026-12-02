@@ -252,7 +252,8 @@ function ExamPlaceBox({ exam, edit, teach }: { exam: { id: number }; edit: Edit;
   );
 }
 
-type Lec = { id: string; title: string; track: string; order: number; state: string; youtube: string; private: string; bunny: string };
+type Att = { id: string; type: string; url: string; title: string };
+type Lec = { id: string; title: string; track: string; order: number; state: string; youtube: string; private: string; bunny: string; attachments: Att[] };
 /** ✏️ تعديل محاضرة من السكة: العنوان، الفيديو، منشورة لو مسودة (العربي والإنگليزي سوه) */
 function LecEdit({ at, env, onClose, teach }: { at: { id: string; topicId: string }; env: string; onClose: () => void; teach: (b: Record<string, unknown>) => Promise<void> }) {
   const [group, setGroup] = useState<Lec[] | null>(null);
@@ -261,15 +262,35 @@ function LecEdit({ at, env, onClose, teach }: { at: { id: string; topicId: strin
   const [yt, setYt] = useState("");
   const [pv, setPv] = useState("");
   const [state, setState] = useState("");
+  // 📎 المرفقات و📝 شرح السبورة
+  const [aTitle, setATitle] = useState("");
+  const [aUrl, setAUrl] = useState("");
+  const [aType, setAType] = useState("pdf");
+  const [lessons, setLessons] = useState<{ id: string; title: string }[] | null>(null);
+  const [lesson, setLesson] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const fill = (lectures: Lec[], first = false) => {
+    const me = lectures.find((l) => l.id === at.id);
+    if (!me) { setErr("المحاضرة مو موجودة"); return; }
+    setGroup(lectures.filter((l) => l.order === me.order));
+    if (first) { setTitle(me.title); setYt(me.youtube); setPv(me.private); setState(me.state === "published" || me.state === "draft" ? me.state : ""); }
+  };
   useEffect(() => {
-    void api({ action: "topicLecs", subjectId: at.topicId, env }).then((j: { topic: { lectures: Lec[] } }) => {
-      const me = j.topic.lectures.find((l) => l.id === at.id);
-      if (!me) { setErr("المحاضرة مو موجودة"); return; }
-      const g = j.topic.lectures.filter((l) => l.order === me.order);
-      setGroup(g); setTitle(me.title); setYt(me.youtube); setPv(me.private);
-      setState(me.state === "published" || me.state === "draft" ? me.state : "");
-    }).catch((e) => setErr((e as Error).message));
-  }, [at.id, at.topicId, env]);
+    void api({ action: "topicLecs", subjectId: at.topicId, env }).then((j: { topic: { lectures: Lec[] } }) => fill(j.topic.lectures, true)).catch((e) => setErr((e as Error).message));
+    void api({ action: "boardLessons", env }).then((j: { lessons: { id: string; title: string }[] }) => setLessons(j.lessons)).catch(() => setLessons([]));
+  }, [at.id, at.topicId, env]); // eslint-disable-line react-hooks/exhaustive-deps
+  const attAct = async (body: Record<string, unknown>) => {
+    setBusy(true); setNote("");
+    try {
+      const j: { topic: { lectures: Lec[] }; notice?: string } = await api({ env, subjectId: at.topicId, ids: group?.map((l) => l.id), ...body });
+      fill(j.topic.lectures); setNote(j.notice ?? "✅");
+      return true;
+    } catch (e) { setNote(`⚠️ ${(e as Error).message}`); return false; } finally { setBusy(false); }
+  };
+  // نفس المرفق بالعربي والإنگليزي يطلع مرة وحدة
+  const atts = new Map<string, { a: Att; ids: string[] }>();
+  for (const x of group ?? []) for (const a of x.attachments ?? []) { const k = `${a.type}|${a.url}|${a.title}`; const v = atts.get(k); if (v) v.ids.push(a.id); else atts.set(k, { a, ids: [a.id] }); }
   const me = group?.find((l) => l.id === at.id);
   const yid = /(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/.exec(yt)?.[1];
   const src = yid ? `https://www.youtube.com/embed/${yid}` : me?.bunny ? `https://iframe.mediadelivery.net/embed/646046/${me.bunny}` : "";
@@ -293,6 +314,31 @@ function LecEdit({ at, env, onClose, teach }: { at: { id: string; topicId: strin
             <button type="button" className="qp-mini on" disabled={!title.trim()} onClick={() => void teach({ action: "saveLec", ids: group.map((l) => l.id), title, youtube: yt, private: pv, state })}>💾 حفظ</button>
             <button type="button" className="qp-mini" onClick={onClose}>سد</button>
           </div>
+          <b style={{ marginTop: 6 }}>📎 المرفقات</b>
+          {[...atts.values()].map(({ a, ids }) => (
+            <div key={a.id} style={{ display: "flex", gap: 6, alignItems: "center" }}>
+              <a className="qp-mini" style={{ flex: 1, textDecoration: "none" }} href={a.url} target="_blank" rel="noreferrer">{a.type === "board" ? "📝" : a.type === "pdf" ? "📄" : a.type === "audio" ? "🎧" : a.type === "image" ? "🖼" : a.type === "video" ? "🎬" : "🔗"} {a.title || "افتح"}</a>
+              <button type="button" className="qp-mini" disabled={busy} onClick={() => { if (window.confirm("تشيل هذا المرفق؟")) void attAct({ action: "delAtt", attIds: ids }); }}>🗑</button>
+            </div>
+          ))}
+          {!atts.size && <small>ماكو مرفقات بعد.</small>}
+          <div className="qp-form">
+            <select value={aType} onChange={(e) => setAType(e.target.value)}><option value="pdf">📄 ملف PDF</option><option value="video">🎬 فيديو</option><option value="link">🔗 رابط</option><option value="image">🖼 صورة</option><option value="audio">🎧 صوت</option></select>
+            <input placeholder="اسم المرفق" value={aTitle} onChange={(e) => setATitle(e.target.value)} />
+            <input dir="ltr" placeholder="https://..." value={aUrl} onChange={(e) => setAUrl(e.target.value)} />
+            <button type="button" className="qp-mini on" disabled={busy || !aUrl.trim()} onClick={() => void attAct({ action: "addAtt", type: aType, title: aTitle, url: aUrl }).then((ok) => { if (ok) { setATitle(""); setAUrl(""); } })}>📎 ضيف المرفق</button>
+          </div>
+          <b style={{ marginTop: 6 }}>📝 شرح السبورة</b>
+          {lessons === null ? <small>جاري التحميل...</small> : lessons.length ? (
+            <div className="qp-form">
+              <select value={lesson} onChange={(e) => setLesson(e.target.value)}>
+                <option value="">اختار شرح من شروحاتك المحفوظة</option>
+                {lessons.map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}
+              </select>
+              <button type="button" className="qp-mini on" disabled={busy || !lesson} onClick={() => void attAct({ action: "attachBoard", lesson }).then((ok) => { if (ok) setLesson(""); })}>📝 اربطه بالمحاضرة</button>
+            </div>
+          ) : <small>ماكو شروحات محفوظة. اكتب شرح بالسبورة واحفظه، وبعدين اربطه من هنا.</small>}
+          {note && <small>{note}</small>}
         </>}
       </div>
     </div>
