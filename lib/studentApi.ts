@@ -72,7 +72,7 @@ async function matching(q: string, f: Filters) {
   const s = toLatinDigits(q.trim()).toLowerCase();
   const has = (v: unknown) => v !== null && String(v).toLowerCase().includes(s);
   const test = new Set(await testAccountIds());
-  const serials = await (await import("./serials.ts")).ensureBotSerials();
+  const serials = await (await import("./serials.ts")).ensureSerials();
   const sx = f.sex === "بنين" || f.sex === "بنات" ? f.sex : "";
   const { genderWord } = await import("./basics.ts");
   // أزرار الحالة: مين عنده ولي أمر، مين موقوف، مين مستقيل

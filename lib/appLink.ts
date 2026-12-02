@@ -135,8 +135,6 @@ export async function linkAppStudent(env: AppEnv, s: AppStudent): Promise<number
     for (const ch of s.examChapters) await insertIgnore("exam_access", { user_id: uid, chapter: ch }, { order_id: null, created: stamp() });
     return uid;
   });
-  // 🔢 تسلسله بالتطبيق ينحفظ ويطلع بصفحة الطلاب
-  if (s.serial) await (await import("./serials.ts")).setAppSerial(uid, s.serial).catch((e) => console.error("serial", e));
   // مشتريات التطبيق لهالسنة الدراسية: السنة الجاية ياخذ عليها خصم طالب العام
   await (await import("./returnDisc.ts")).recordAppBuys(uid, s.examChapters, s.lessonChapters ?? []);
   return uid;

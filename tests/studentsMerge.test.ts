@@ -13,7 +13,7 @@ globalThis.fetch = (async () => new Response(JSON.stringify({ ok: true, result: 
 const { initDb, put, insert } = await import("../lib/db.ts");
 await initDb();
 const { studentAction, studentsCsv } = await import("../lib/studentApi.ts");
-const { setAppSerial, serialsMap } = await import("../lib/serials.ts");
+const { serialsMap } = await import("../lib/serials.ts");
 const { isWithdrawn } = await import("../lib/withdrawn.ts");
 const sign = (uid: number) => {
   const params = new URLSearchParams({ auth_date: String(Math.floor(Date.now() / 1000)), user: JSON.stringify({ id: uid }) });
@@ -47,13 +47,15 @@ test("فلتر الجنس وأزرار الحالة", async () => {
   assert.equal(await needsSchedule(14), false);
 });
 
-test("التسلسل: طالب التطبيق برقمه، وطلاب البوت 6 أرقام بالترتيب، والبحث بيه", async () => {
-  await setAppSerial(12, 23044);
+test("التسلسل منا لكل الطلاب (التطبيق والبوت) بترتيب التسجيل، والبحث بيه، ورقم التطبيق القديم ينشال", async () => {
+  const { kvSet } = await import("../lib/db.ts");
+  await kvSet("stu_serials", JSON.stringify({ "12": 23044 }));
+  await kvSet("stu_serial_ours", "");
+  await kvSet("stu_serial_next", "100000");
   await list({});
   const m = await serialsMap();
-  assert.equal(m["12"], 23044);
-  assert.deepEqual([m["11"], m["13"], m["14"]], [100000, 100001, 100002]);
-  assert.deepEqual(await list({}, "23044"), [12]);
+  assert.deepEqual([m["11"], m["12"], m["13"], m["14"]], [100000, 100001, 100002, 100003]);
+  assert.deepEqual(await list({}, "100001"), [12]);
   await list({});
   assert.equal((await serialsMap())["11"], 100000); // ما يتغير
 });
@@ -110,8 +112,8 @@ test("🔁 الإعادة: النسخة والمصحح، والمصحح الثا
 
 test("🔢 التسلسل ما يتكرر: لو انطلب سوه بنفس اللحظة", async () => {
   for (let i = 0; i < 20; i++) await put("students", { user_id: 500 + i, name: "ط" + i, curr: "عربي", grade: "السادس العلمي", gov: "بغداد", side: "", area: "x", phone1: "07711111" + String(100 + i), phone2: "", exam: "إلكتروني", center_id: null, gender: "بنين", created: `2026-02-01 10:${String(i).padStart(2, "0")}`, updated: "" });
-  const { ensureBotSerials } = await import("../lib/serials.ts");
-  await Promise.all([ensureBotSerials(), ensureBotSerials(), ensureBotSerials()]);
+  const { ensureSerials } = await import("../lib/serials.ts");
+  await Promise.all([ensureSerials(), ensureSerials(), ensureSerials()]);
   const vals = Object.values(await serialsMap());
   assert.equal(new Set(vals).size, vals.length);
 });
