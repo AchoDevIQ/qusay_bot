@@ -22,6 +22,8 @@ export default function DoorClient() {
     const g = new URLSearchParams(location.search).get("go");
     const w = new URLSearchParams(location.search).get("win") === "1" ? "&win=1" : "";
     if (g === "board" && r.admin && !r.pin) location.replace(`/store/board?t=${encodeURIComponent(r.t)}${w}`);
+    // ?go=admin: «⚙️ لوحة قصي» جوه لوحة صديقه (طلبه 2026-12-02): يدخل للوحة التحكم على طول
+    if (g === "admin" && r.admin && !r.pin) location.replace(`/store/admin?t=${encodeURIComponent(r.t)}`);
   };
 
   async function call(body: Record<string, unknown>, key = d) {
