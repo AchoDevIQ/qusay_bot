@@ -126,16 +126,24 @@ export default function PathClient() {
   };
   const stepView = (s: Step, k: number, sec?: Section) => s.kind === "lec" ? (
     <Fragment key={k}>
-    {p?.teacher && sec && !sec.general && topicOf(sec.name) && <div style={{ display: "flex", gap: 6, justifyContent: "flex-end", margin: "6px 0 -4px" }}>
-      {p.edit?.drafts.includes(s.id) && <span style={{ fontSize: 12, color: "#f5c04a", marginInlineEnd: "auto" }}>📝 مسودة: الطالب ما يشوفها</span>}
-      <button type="button" className="qp-mini" onClick={() => void teach({ action: "moveLec", subjectId: topicOf(sec.name)!.id, id: s.id, dir: "up" })}>▲</button>
-      <button type="button" className="qp-mini" onClick={() => void teach({ action: "moveLec", subjectId: topicOf(sec.name)!.id, id: s.id, dir: "down" })}>▼</button>
-      <button type="button" className="qp-mini" onClick={() => openLec(s, sec.name)}>✏️ عدّل</button>
-    </div>}
+    {/* 🛤 الأستاذ: المحاضرة نفسها، والأسهم و«✏️ عدّل» جوه بطاقتها على الجنب (طلبه 2026-12-02)، مثل «＋ إنشاء سيطرة» بالامتحان */}
+    {p?.teacher && sec && !sec.general && topicOf(sec.name) ? (
+      <div role="button" tabIndex={0} className={`qp-step lec ${s.state}`} onClick={() => openLec(s, sec.name)}>
+      <span className={`qp-ic${s.state === "open" ? " play" : ""}`}>{s.state === "done" ? "✓" : s.state === "open" ? "▶" : "🔒"}</span>
+      <span className="qp-t"><b>🎬 {s.title}</b>{(s.state !== "open" || s.pct > 0) && <small>{s.state === "done" ? "كملتها" : s.state === "open" ? `وصلت ${s.pct}٪، كمّلها للآخر` : s.state === "buy" ? "اشتري المحاضرات" : "تنفتح بعد اللي قبلها"}</small>}</span>
+        <span style={{ display: "flex", gap: 4, flex: "none", alignItems: "center" }} onClick={(e) => e.stopPropagation()}>
+          {p.edit?.drafts.includes(s.id) && <span style={{ fontSize: 11, color: "#f5c04a" }}>📝 مسودة</span>}
+          <button type="button" className="qp-mini" aria-label="فوك" onClick={() => void teach({ action: "moveLec", subjectId: topicOf(sec.name)!.id, id: s.id, dir: "up" })}>▲</button>
+          <button type="button" className="qp-mini" aria-label="جوه" onClick={() => void teach({ action: "moveLec", subjectId: topicOf(sec.name)!.id, id: s.id, dir: "down" })}>▼</button>
+          <button type="button" className="qp-mini" onClick={() => openLec(s, sec.name)}>✏️ عدّل</button>
+        </span>
+      </div>
+    ) : (
     <button type="button" className={`qp-step lec ${s.state}`} onClick={() => openLec(s, sec?.name)}>
       <span className={`qp-ic${s.state === "open" ? " play" : ""}`}>{s.state === "done" ? "✓" : s.state === "open" ? "▶" : "🔒"}</span>
       <span className="qp-t"><b>🎬 {s.title}</b>{(s.state !== "open" || s.pct > 0) && <small>{s.state === "done" ? "كملتها" : s.state === "open" ? `وصلت ${s.pct}٪، كمّلها للآخر` : s.state === "buy" ? "اشتري المحاضرات" : "تنفتح بعد اللي قبلها"}</small>}</span>
     </button>
+    )}
     </Fragment>
   ) : s.kind === "exam" ? (
     <Fragment key={k}>
