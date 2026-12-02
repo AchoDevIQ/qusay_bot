@@ -99,6 +99,15 @@ export default function PathClient() {
     } catch (e) { say((e as Error).message); return false; }
   };
   const topicOf = (name: string) => p?.edit?.topics.find((t) => t.name === name);
+  // ⬅️ رجوع: النافذة المفتوحة تنحفظ بالتاريخ، فزر الرجوع (التلفون لو المتصفح) يسدها ويبقيك بنفس الموضوع
+  useEffect(() => {
+    if (!editLec) return;
+    history.pushState({ qpDlg: 1 }, "");
+    const back = () => setEditLec(null);
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, [editLec?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const closeEdit = () => { if (history.state?.qpDlg) history.back(); else setEditLec(null); };
   const openLec = (s: Extract<Step, { kind: "lec" }>, secName?: string) => {
     if (p?.teacher && secName) { const t = topicOf(secName); if (t) setEditLec({ id: s.id, topicId: t.id }); return; }
     if (s.state === "locked") { say("🔒 كمّل المحاضرة اللي قبلها للآخر، وبعدها تنفتح هاي"); return; }
@@ -192,7 +201,7 @@ export default function PathClient() {
         <button type="button" className="qp-tryhead" onClick={() => setTryOpen(!tryOpen)}><b>🧪 التجريب</b><span>{tryOpen ? "▴" : "▾"}</span></button>
         {tryOpen && <button type="button" className="qp-trybtn" onClick={() => setEnv("staging")}>🧪 شوف المسار بداتا التجربة</button>}
       </div>}
-      {editLec && <LecEdit key={editLec.id} at={editLec} env={envNow()} onClose={() => setEditLec(null)} teach={async (b) => { const ok = await teach(b); if (ok) setEditLec(null); }} />}
+      {editLec && <LecEdit key={editLec.id} at={editLec} env={envNow()} onClose={closeEdit} teach={async (b) => { const ok = await teach(b); if (ok) closeEdit(); }} />}
       {cpFor && <CpDialog key={cpFor.id} step={cpFor} onClose={() => setCpFor(null)} onSaved={(t) => { setCpFor(null); say(t); load(p?.ch); }} onPic={(t) => { say(t); load(p?.ch, cpFor.id); }} />}
       {msg && <div className="qp-toast">{msg}</div>}
     </div>
@@ -297,7 +306,10 @@ function LecEdit({ at, env, onClose, teach }: { at: { id: string; topicId: strin
   return (
     <div className="qp-dlg" onClick={onClose}>
       <div className="qp-dlgin" onClick={(e) => e.stopPropagation()}>
-        <b>✏️ المحاضرة</b>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <button type="button" className="qp-mini" onClick={onClose}>⬅️ رجوع</button>
+          <b style={{ color: "#f5c04a" }}>✏️ المحاضرة</b>
+        </div>
         {err && <div className="qp-msg">{err}</div>}
         {!group && !err && <div className="qp-msg">جاري التحميل...</div>}
         {group && <>

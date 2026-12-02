@@ -200,8 +200,9 @@ export async function pathFor(uid: number, chArg?: unknown, envArg?: unknown) {
       if (x.kind === "lec") {
         const pct = views.get(x.lec.id) ?? 0;
         const done = pct >= DONE_PCT;
-        const state = !lecturesBought ? "buy" : done ? "done" : blocked ? "locked" : "open";
-        if (lecturesBought && !done) blocked = true;
+        // الأستاذ: كل المحاضرات مفتوحة عنده، ما تنقفل (طلبه 2026-12-02: «أنا مدرس لازم مفتوح كل شيء»)
+        const state = admin ? "open" : !lecturesBought ? "buy" : done ? "done" : blocked ? "locked" : "open";
+        if (!admin && lecturesBought && !done) blocked = true;
         return [{ kind: "lec", id: x.lec.id, title: x.lec.title, n: x.lec.n, state, pct }];
       }
       since++;
