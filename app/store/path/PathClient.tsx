@@ -13,7 +13,9 @@ type SelfTest = { state: "open" | "locked" | "used"; total?: number | null; goin
 type Section = { name: string; general?: boolean; steps: Step[] };
 type Honor = { min: number; bday?: boolean; addr?: boolean };
 type Cp = { min: number; absent: number; honor: Honor | null; stopImg?: string; topImg?: string };
-type Path = { ch: number; chapters: { ch: number; name: string }[]; lecturesBought: boolean; sections: Section[]; stopped: boolean; pickTimes?: boolean; teacher?: boolean };
+/** 🛤 السكة للأستاذ: مواضيع التطبيق بأرقامها، المسودات، وامتحانات الفصل وأماكنها */
+type Edit = { topics: { id: string; name: string; lectures: number }[]; drafts: string[]; exams: { id: number; title: string }[]; places: Record<string, { topic: string; after: number }> };
+type Path = { ch: number; chapters: { ch: number; name: string }[]; lecturesBought: boolean; sections: Section[]; stopped: boolean; pickTimes?: boolean; teacher?: boolean; edit?: Edit; notice?: string };
 
 // الرمز من الرابط، أو المحفوظ بالصفحة (لوحة التحكم تفتح صفحاتها بدون الرمز بالرابط)
 const token = () => pageToken();
@@ -85,7 +87,20 @@ export default function PathClient() {
   };
   useEffect(() => { load(); const f = () => { if (document.visibilityState === "visible") load(p?.ch); }; document.addEventListener("visibilitychange", f); return () => document.removeEventListener("visibilitychange", f); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const say = (t: string) => { setMsg(t); window.setTimeout(() => setMsg((x) => (x === t ? "" : x)), 3500); };
-  const openLec = (s: Extract<Step, { kind: "lec" }>) => {
+  // 🛤 السكة: أوامر الأستاذ، وترجع المسار من جديد
+  const [editLec, setEditLec] = useState<{ id: string; topicId: string } | null>(null);
+  const envNow = () => new URLSearchParams(location.search).get("env") === "staging" ? "staging" : "prod";
+  const teach = async (body: Record<string, unknown>) => {
+    try {
+      const j: Path = await api({ ch: p?.ch, env: envNow(), ...body });
+      setP(j);
+      if (j.notice) say(j.notice);
+      return true;
+    } catch (e) { say((e as Error).message); return false; }
+  };
+  const topicOf = (name: string) => p?.edit?.topics.find((t) => t.name === name);
+  const openLec = (s: Extract<Step, { kind: "lec" }>, secName?: string) => {
+    if (p?.teacher && secName) { const t = topicOf(secName); if (t) setEditLec({ id: s.id, topicId: t.id }); return; }
     if (s.state === "locked") { say("🔒 كمّل المحاضرة اللي قبلها للآخر، وبعدها تنفتح هاي"); return; }
     if (s.state === "buy") { say("🔒 اشتري محاضرات هذا الفصل من المتجر"); return; }
     void api({ action: "open", lec: s.id }).then(() => {
@@ -104,15 +119,24 @@ export default function PathClient() {
           {lecs.length > 0 && <small>{lecs.filter((x) => x.state === "done").length}/{lecs.length}</small>}
           <span className="qp-arr">{open[i] ? "▴" : "▾"}</span>
         </button>
-        {open[i] && <div className="qp-steps">{sec.steps.map((s, k) => stepView(s, k))}</div>}
+        {open[i] && <div className="qp-steps">{sec.steps.map((s, k) => stepView(s, k, sec))}</div>}
+        {open[i] && p?.teacher && p.edit && !sec.general && topicOf(sec.name) && <TeachAdd topic={topicOf(sec.name)!} edit={p.edit} lecCount={lecs.length} teach={teach} />}
       </section>
     );
   };
-  const stepView = (s: Step, k: number) => s.kind === "lec" ? (
-    <button key={k} type="button" className={`qp-step lec ${s.state}`} onClick={() => openLec(s)}>
+  const stepView = (s: Step, k: number, sec?: Section) => s.kind === "lec" ? (
+    <Fragment key={k}>
+    {p?.teacher && sec && !sec.general && topicOf(sec.name) && <div style={{ display: "flex", gap: 6, justifyContent: "flex-end", margin: "6px 0 -4px" }}>
+      {p.edit?.drafts.includes(s.id) && <span style={{ fontSize: 12, color: "#f5c04a", marginInlineEnd: "auto" }}>📝 مسودة: الطالب ما يشوفها</span>}
+      <button type="button" className="qp-mini" onClick={() => void teach({ action: "moveLec", subjectId: topicOf(sec.name)!.id, id: s.id, dir: "up" })}>▲</button>
+      <button type="button" className="qp-mini" onClick={() => void teach({ action: "moveLec", subjectId: topicOf(sec.name)!.id, id: s.id, dir: "down" })}>▼</button>
+      <button type="button" className="qp-mini" onClick={() => openLec(s, sec.name)}>✏️ عدّل</button>
+    </div>}
+    <button type="button" className={`qp-step lec ${s.state}`} onClick={() => openLec(s, sec?.name)}>
       <span className={`qp-ic${s.state === "open" ? " play" : ""}`}>{s.state === "done" ? "✓" : s.state === "open" ? "▶" : "🔒"}</span>
       <span className="qp-t"><b>🎬 {s.title}</b>{(s.state !== "open" || s.pct > 0) && <small>{s.state === "done" ? "كملتها" : s.state === "open" ? `وصلت ${s.pct}٪، كمّلها للآخر` : s.state === "buy" ? "اشتري المحاضرات" : "تنفتح بعد اللي قبلها"}</small>}</span>
     </button>
+    </Fragment>
   ) : s.kind === "exam" ? (
     <Fragment key={k}>
     {/* الاختبار الذاتي فوك الرسمي: يجي قبله (طلبه 2026-11-26) */}
@@ -124,6 +148,7 @@ export default function PathClient() {
         {s.at && s.state === "locked" && left(s.at, now) && <span className="qp-left">⏳ {left(s.at, now)}</span>}</span>
       {p?.teacher && <button type="button" className="qp-addcp" onClick={(e) => { e.preventDefault(); setCpFor(s); }}>{s.cp ? "✏️ السيطرة" : "＋ إنشاء سيطرة"}</button>}
     </a>
+    {p?.teacher && p.edit && <ExamPlaceBox exam={s} edit={p.edit} teach={teach} />}
     </Fragment>
   ) : null;
   const progress = p ? (() => { const l = p.sections.flatMap((s) => s.steps.filter((x) => x.kind === "lec")) as Extract<Step, { kind: "lec" }>[]; return { done: l.filter((x) => x.state === "done").length, all: l.length }; })() : null;
@@ -159,8 +184,109 @@ export default function PathClient() {
         <button type="button" className="qp-tryhead" onClick={() => setTryOpen(!tryOpen)}><b>🧪 التجريب</b><span>{tryOpen ? "▴" : "▾"}</span></button>
         {tryOpen && <button type="button" className="qp-trybtn" onClick={() => setEnv("staging")}>🧪 شوف المسار بداتا التجربة</button>}
       </div>}
+      {editLec && <LecEdit key={editLec.id} at={editLec} env={envNow()} onClose={() => setEditLec(null)} teach={async (b) => { const ok = await teach(b); if (ok) setEditLec(null); }} />}
       {cpFor && <CpDialog key={cpFor.id} step={cpFor} onClose={() => setCpFor(null)} onSaved={(t) => { setCpFor(null); say(t); load(p?.ch); }} onPic={(t) => { say(t); load(p?.ch, cpFor.id); }} />}
       {msg && <div className="qp-toast">{msg}</div>}
+    </div>
+  );
+}
+
+/** ➕ تحت كل موضوع بالسكة: محاضرة جديدة (عربي، إنگليزي، لو كلاهما) لو امتحان بعد محاضرة معينة */
+function TeachAdd({ topic, edit, lecCount, teach }: { topic: { id: string; name: string }; edit: Edit; lecCount: number; teach: (b: Record<string, unknown>) => Promise<boolean> }) {
+  const [mode, setMode] = useState<"" | "lec" | "exam">("");
+  const [title, setTitle] = useState("");
+  const [track, setTrack] = useState("both");
+  const [yt, setYt] = useState("");
+  const [exam, setExam] = useState(0);
+  const [after, setAfter] = useState(Math.max(1, lecCount));
+  return (
+    <div className="qp-teach">
+      <div style={{ display: "flex", gap: 8 }}>
+        <button type="button" className={`qp-mini${mode === "lec" ? " on" : ""}`} onClick={() => setMode(mode === "lec" ? "" : "lec")}>➕ محاضرة</button>
+        <button type="button" className={`qp-mini${mode === "exam" ? " on" : ""}`} onClick={() => setMode(mode === "exam" ? "" : "exam")}>➕ امتحان</button>
+      </div>
+      {mode === "lec" && <div className="qp-form">
+        <input placeholder="عنوان المحاضرة (مثلاً المحاضرة 3)" value={title} onChange={(e) => setTitle(e.target.value)} />
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          {([["both", "عربي وإنگليزي"], ["arabic", "عربي بس"], ["english", "إنگليزي بس"]] as const).map(([v, l]) => <button key={v} type="button" className={`qp-mini${track === v ? " on" : ""}`} onClick={() => setTrack(v)}>{l}</button>)}
+        </div>
+        <input dir="ltr" placeholder="رابط يوتيوب (اختياري)" value={yt} onChange={(e) => setYt(e.target.value)} />
+        <button type="button" className="qp-mini on" disabled={!title.trim()} onClick={() => void teach({ action: "addLec", subjectId: topic.id, title, track, youtube: yt }).then((ok) => { if (ok) { setTitle(""); setYt(""); setMode(""); } })}>➕ ضيفها بآخر «{topic.name}»</button>
+      </div>}
+      {mode === "exam" && <div className="qp-form">
+        <select value={exam} onChange={(e) => setExam(Number(e.target.value))}>
+          <option value={0}>اختار الامتحان من امتحانات الفصل</option>
+          {edit.exams.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
+        </select>
+        <label style={{ fontSize: 13 }}>بعد المحاضرة رقم <input type="number" min={1} value={after} onChange={(e) => setAfter(Number(e.target.value) || 1)} style={{ width: 70 }} /></label>
+        <button type="button" className="qp-mini on" disabled={!exam} onClick={() => void teach({ action: "placeExam", examId: exam, topic: topic.name, after }).then((ok) => { if (ok) setMode(""); })}>📝 حطه بـ«{topic.name}»</button>
+      </div>}
+    </div>
+  );
+}
+
+/** ↕️ مكان الامتحان بالسكة (الأستاذ): ينقله لموضوع ثاني أو بعد محاضرة ثانية */
+function ExamPlaceBox({ exam, edit, teach }: { exam: { id: number }; edit: Edit; teach: (b: Record<string, unknown>) => Promise<boolean> }) {
+  const own = edit.places[String(exam.id)];
+  const [open, setOpen] = useState(false);
+  const [topic, setTopic] = useState(own?.topic ?? edit.topics[0]?.name ?? "");
+  const [after, setAfter] = useState(own?.after ?? 1);
+  return (
+    <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end", margin: "4px 0 8px" }}>
+      <button type="button" className="qp-mini" onClick={() => setOpen(!open)}>↕️ مكانه{own ? " (حطيته إنت)" : ""}</button>
+      {open && <>
+        <select value={topic} onChange={(e) => setTopic(e.target.value)}>{edit.topics.map((t) => <option key={t.id} value={t.name}>{t.name}</option>)}</select>
+        <label style={{ fontSize: 13 }}>بعد المحاضرة <input type="number" min={1} value={after} onChange={(e) => setAfter(Number(e.target.value) || 1)} style={{ width: 60 }} /></label>
+        <button type="button" className="qp-mini on" onClick={() => void teach({ action: "placeExam", examId: exam.id, topic, after })}>💾</button>
+        {own && <button type="button" className="qp-mini" onClick={() => void teach({ action: "unplaceExam", examId: exam.id })}>↩️ حسب اسمه</button>}
+      </>}
+    </div>
+  );
+}
+
+type Lec = { id: string; title: string; track: string; order: number; state: string; youtube: string; private: string; bunny: string };
+/** ✏️ تعديل محاضرة من السكة: العنوان، الفيديو، منشورة لو مسودة (العربي والإنگليزي سوه) */
+function LecEdit({ at, env, onClose, teach }: { at: { id: string; topicId: string }; env: string; onClose: () => void; teach: (b: Record<string, unknown>) => Promise<void> }) {
+  const [group, setGroup] = useState<Lec[] | null>(null);
+  const [err, setErr] = useState("");
+  const [title, setTitle] = useState("");
+  const [yt, setYt] = useState("");
+  const [pv, setPv] = useState("");
+  const [state, setState] = useState("");
+  useEffect(() => {
+    void api({ action: "topicLecs", subjectId: at.topicId, env }).then((j: { topic: { lectures: Lec[] } }) => {
+      const me = j.topic.lectures.find((l) => l.id === at.id);
+      if (!me) { setErr("المحاضرة مو موجودة"); return; }
+      const g = j.topic.lectures.filter((l) => l.order === me.order);
+      setGroup(g); setTitle(me.title); setYt(me.youtube); setPv(me.private);
+      setState(me.state === "published" || me.state === "draft" ? me.state : "");
+    }).catch((e) => setErr((e as Error).message));
+  }, [at.id, at.topicId, env]);
+  const me = group?.find((l) => l.id === at.id);
+  const yid = /(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/.exec(yt)?.[1];
+  const src = yid ? `https://www.youtube.com/embed/${yid}` : me?.bunny ? `https://iframe.mediadelivery.net/embed/646046/${me.bunny}` : "";
+  return (
+    <div className="qp-dlg" onClick={onClose}>
+      <div className="qp-dlgin" onClick={(e) => e.stopPropagation()}>
+        <b>✏️ المحاضرة</b>
+        {err && <div className="qp-msg">{err}</div>}
+        {!group && !err && <div className="qp-msg">جاري التحميل...</div>}
+        {group && <>
+          <small>{group.map((l) => (l.track === "english" ? "إنگليزي" : "عربي")).join(" + ")}</small>
+          <label>العنوان<input value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+          <label>رابط يوتيوب<input dir="ltr" value={yt} onChange={(e) => setYt(e.target.value)} /></label>
+          <label>رابط خاص (m3u8)<input dir="ltr" value={pv} onChange={(e) => setPv(e.target.value)} /></label>
+          {src && <div style={{ position: "relative", paddingTop: "56.25%", borderRadius: 10, overflow: "hidden", background: "#000" }}><iframe src={src} title={title} allow="autoplay; encrypted-media; fullscreen" allowFullScreen style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: 0 }} /></div>}
+          {state && <div style={{ display: "flex", gap: 6 }}>
+            <button type="button" className={`qp-mini${state === "draft" ? " on" : ""}`} onClick={() => setState("draft")}>📝 مسودة (مخفية)</button>
+            <button type="button" className={`qp-mini${state === "published" ? " on" : ""}`} onClick={() => setState("published")}>✅ منشورة</button>
+          </div>}
+          <div style={{ display: "flex", gap: 8 }}>
+            <button type="button" className="qp-mini on" disabled={!title.trim()} onClick={() => void teach({ action: "saveLec", ids: group.map((l) => l.id), title, youtube: yt, private: pv, state })}>💾 حفظ</button>
+            <button type="button" className="qp-mini" onClick={onClose}>سد</button>
+          </div>
+        </>}
+      </div>
     </div>
   );
 }
@@ -321,6 +447,15 @@ function splitAtCp(sections: Section[]): { sec?: Section; i?: number; band?: Ext
 }
 
 const CSS = `
+.qp-mini{background:#1b2a44;color:#fff;border:1px solid #2c4470;border-radius:10px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer}
+.qp-mini.on{background:#f5c04a;color:#0b1424;border-color:#f5c04a;font-weight:700}
+.qp-mini:disabled{opacity:.5}
+.qp-teach{margin:8px 0 4px;padding:10px;border:1px dashed #2c4470;border-radius:12px}
+.qp-form{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.qp-form input,.qp-form select,.qp-dlgin input{background:#0b1424;color:#fff;border:1px solid #2c4470;border-radius:10px;padding:8px;font:inherit}
+.qp-dlg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.qp-dlgin{background:#141f33;border-radius:16px;padding:16px;width:100%;max-width:520px;display:flex;flex-direction:column;gap:10px;max-height:90vh;overflow:auto}
+.qp-dlgin label{display:flex;flex-direction:column;gap:4px;font-size:13px}
 .qp{min-height:100vh;background:#F5F6FA;color:#141F33;font-family:QAppAr,Cairo,Tahoma,sans-serif;padding-bottom:40px}
 .qp header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;background:linear-gradient(#1F2E4A,#121C2F);color:#fff;padding:10px 16px;border-bottom:3px solid #F6C94A}
 .qp header img{width:46px;height:46px;object-fit:cover;object-position:52% 54%;transform:scale(1.5)}

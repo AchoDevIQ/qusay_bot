@@ -58,12 +58,24 @@ export type Section = { name: string; general?: boolean; steps: Step[] };
 export type SelfTest = { state: "open" | "locked" | "used"; total?: number | null; going?: boolean; item?: number };
 
 /** يرتب محاضرات الفصل (بالمواضيع) وامتحاناته (بترتيب الجدول) بمسار واحد، كل موضوع قسم لحاله */
-export function buildPath(topics: PathTopic[], exams: PathExam[]): { sections: { name: string; general?: boolean; items: ({ kind: "lec"; lec: PathLec } | { kind: "exam"; exam: PathExam })[] }[] } {
+/** 🛤 مكان الامتحان اللي حطه الأستاذ بالسكة (طلبه 2026-12-02): بموضوع (اسمه) بعد المحاضرة رقم after */
+export type ExamPlace = { topic: string; after: number };
+export function buildPath(topics: PathTopic[], exams: PathExam[], places: Record<string, ExamPlace> = {}): { sections: { name: string; general?: boolean; items: ({ kind: "lec"; lec: PathLec } | { kind: "exam"; exam: PathExam })[] }[] } {
   const flat: { ti: number; lec: PathLec }[] = topics.flatMap((t, ti) => t.lectures.map((lec) => ({ ti, lec })));
   const names = topics.map((t) => t.name);
   // مكان كل امتحان: بعد أي محاضرة (رقمها بالقائمة الكلية، -1 = قبل كل المحاضرات). ما يرجع لورا عن اللي قبله
   let prev = -1;
   const placed = exams.map((exam) => {
+    // حطه الأستاذ بمكان: بعد المحاضرة رقم after بموضوعه، بلا ما يأثر على ترتيب الباقين
+    const own = places[String(exam.id)];
+    const oti = own ? names.indexOf(own.topic) : -1;
+    if (own && oti >= 0) {
+      const mine = flat.map((x, i) => ({ ...x, i })).filter((x) => x.ti === oti);
+      if (mine.length) {
+        const upto = mine.filter((x) => x.lec.n <= own.after);
+        return { exam, ti: oti, at: (upto.length ? upto[upto.length - 1] : mine[0]).i };
+      }
+    }
     const { ti, nums } = examPlace(exam.title, names);
     let at = prev;
     if (ti >= 0) {
@@ -104,8 +116,20 @@ export function buildPath(topics: PathTopic[], exams: PathExam[]): { sections: {
   return { sections: out };
 }
 
+const PLACES = "path_places";
+export async function examPlaces(): Promise<Record<string, ExamPlace>> {
+  try { const m = JSON.parse((await kvGet(PLACES)) || "{}"); return m && typeof m === "object" ? m : {}; } catch { return {}; }
+}
+export async function setExamPlace(examId: number, place: ExamPlace | null) {
+  const m = await examPlaces();
+  if (place) m[String(examId)] = place; else delete m[String(examId)];
+  await kvSet(PLACES, JSON.stringify(m));
+}
+
 // ---------- محاضرات التطبيق (من داتا التطبيق، تنحفظ عدنا حتى إذا التطبيق ما رد يبقى المسار يشتغل)
 const memo = new Map<AppEnv, { at: number; chs: AppChapter[] }>();
+/** بعد ما الأستاذ يعدل بالسكة: المحاضرات تنقرا من جديد */
+export const forgetAppLectures = () => memo.clear();
 async function appChs(env: AppEnv): Promise<AppChapter[]> {
   const hit = memo.get(env);
   if (hit && Date.now() - hit.at < 10 * 60_000) return hit.chs;
@@ -144,12 +168,13 @@ export async function pathFor(uid: number, chArg?: unknown, envArg?: unknown) {
   const appCh2 = (await appChs(env)).find((c) => c.ch === ch);
   const topics: PathTopic[] = (appCh2?.topics ?? []).map((t) => ({
     name: t.name,
-    lectures: t.lectures.filter((l) => l.track === lang && !l.draft).map((l, k) => ({ id: l.id, title: l.title, n: lecNumber(l.title) || k + 1, ...(/مراجع|review/i.test(l.title) ? { review: true } : {}) })),
-  })).filter((t) => t.lectures.length);
+    lectures: t.lectures.filter((l) => l.track === lang && (admin || !l.draft)).map((l, k) => ({ id: l.id, title: l.title, n: lecNumber(l.title) || k + 1, ...(/مراجع|review/i.test(l.title) ? { review: true } : {}) })),
+  })).filter((t) => t.lectures.length || admin);
   // الامتحانات بترتيب الجدول (اللي تدخل الجدول بس)
   const { bookExams, loadCfg, cpImageUrl } = await import("./checkpoints.ts");
   const exams: PathExam[] = ((await bookExams()).get(chapterOf(ch)) ?? []).map((e) => ({ id: Number(e.id), title: String(e.title ?? "") }));
-  const { sections } = buildPath(topics, exams);
+  const places = await examPlaces();
+  const { sections } = buildPath(topics, exams, places);
   // حالة الطالب
   const views = new Map((await find("lecture_views", { user_id: uid })).map((v) => [String(v.lecture), Number(v.percent ?? 0)]));
   const items = new Map<number, Row>();
@@ -208,7 +233,13 @@ export async function pathFor(uid: number, chArg?: unknown, envArg?: unknown) {
   // ما اختار أوقات امتحاناته: أول خطوة بمساري
   const { needsSchedule } = await import("./schedApi.ts");
   const pickTimes = admin ? false : await needsSchedule(uid);
-  return { ch, chapters: chs.map((c) => ({ ch: c, name: `الفصل ${ORD[c]}` })), env, lang, lecturesBought, sections: out, stopped: !!stop, pickTimes, teacher: admin };
+  // 🛤 السكة للأستاذ: أرقام المواضيع بالتطبيق، والمسودات، وامتحانات الفصل حتى يحطها بمكانها
+  const edit = admin ? {
+    topics: (appCh2?.topics ?? []).map((t) => ({ id: t.id, name: t.name, lectures: t.lectures.filter((l) => l.track === lang).length })),
+    drafts: (appCh2?.topics ?? []).flatMap((t) => t.lectures.filter((l) => l.draft).map((l) => l.id)),
+    exams, places,
+  } : undefined;
+  return { ch, chapters: chs.map((c) => ({ ch: c, name: `الفصل ${ORD[c]}` })), env, lang, lecturesBought, sections: out, stopped: !!stop, pickTimes, teacher: admin, edit };
 }
 
 /** قبل ما تنفتح محاضرة من المسار: لازم تكون مفتوحة إله (كمّل اللي قبلها) */

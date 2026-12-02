@@ -12,7 +12,8 @@ export async function POST(req: Request) {
     const b = await req.json().catch(() => ({}));
     const uid = verifyHomeToken(b.t);
     need(uid !== null, "الرابط انتهى. افتح مساري من جديد", 401);
-    const out = b.action === "open" ? await pathOpen(uid!, b.lec) : await pathFor(uid!, b.ch, b.env);
+    const { PATH_EDITS, pathEditAction } = await import("../../../lib/pathEdit.ts");
+    const out = PATH_EDITS.has(String(b.action)) ? await pathEditAction(uid!, b) : b.action === "open" ? await pathOpen(uid!, b.lec) : await pathFor(uid!, b.ch, b.env);
     return Response.json(out, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     if (!(e instanceof ApiError)) console.error("path", e);
