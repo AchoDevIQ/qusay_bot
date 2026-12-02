@@ -13,6 +13,8 @@ export async function appLecturesAction(body: Row) {
   if (a === "save") { await L.saveLecture(env, body); notice = "✅ انحفظت المحاضرة"; }
   else if (a === "add") { await L.addLecture(env, body); notice = "✅ انضافت المحاضرة (مسودة: الطالب ما يشوفها لحد ما تخليها منشورة)"; }
   else if (a === "move") await L.moveLecture(env, body);
+  else if (a === "addAtt") { await L.addAttachment(env, body); notice = "📎 انضاف المرفق"; }
+  else if (a === "delAtt") { await L.deleteAttachment(env, body); notice = "🗑 انشال المرفق"; }
   else if (a === "addChapter") { await L.addChapter(env, body); notice = "✅ انضاف الفصل"; }
   else if (a === "addTopic") { await L.addTopic(env, body); notice = "✅ انضاف الموضوع"; }
   else if (a === "clone") {

@@ -78,7 +78,7 @@ export async function topicLectures(env: AppEnv, subjectId: unknown) {
   const d = await dc(env, `query ($id: UUID!) {
     subject(id: $id) { id arabicTitle
       lectures_on_subject(orderBy: [{ orderPosition: ASC }], limit: 500) { id title track orderPosition state youtubeUrl privateVideoUrl bunnyVideoId
-        lectureAttachments_on_lecture(limit: 50) { id } } }
+        lectureAttachments_on_lecture(orderBy: [{ orderPosition: ASC }], limit: 50) { id type url title orderPosition } } }
   }`, { id }, false);
   const s = d.subject as Row | null;
   need(s, "الموضوع غير موجود");
@@ -86,7 +86,8 @@ export async function topicLectures(env: AppEnv, subjectId: unknown) {
     id, title: String(s!.arabicTitle),
     lectures: ((s!.lectures_on_subject ?? []) as Row[]).map((l) => ({
       id: String(l.id), title: String(l.title), track: String(l.track), order: Number(l.orderPosition), state: String(l.state),
-      youtube: String(l.youtubeUrl ?? ""), private: String(l.privateVideoUrl ?? ""), bunny: !!l.bunnyVideoId, attachments: ((l.lectureAttachments_on_lecture ?? []) as Row[]).length,
+      youtube: String(l.youtubeUrl ?? ""), private: String(l.privateVideoUrl ?? ""), bunny: String(l.bunnyVideoId ?? ""),
+      attachments: ((l.lectureAttachments_on_lecture ?? []) as Row[]).map((a) => ({ id: String(a.id), type: String(a.type), url: String(a.url), title: String(a.title ?? ""), order: Number(a.orderPosition) })),
     })),
   };
 }
@@ -94,6 +95,11 @@ export async function topicLectures(env: AppEnv, subjectId: unknown) {
 const STATES = new Set(["draft", "published"]);
 /** تعديل محاضرة: العنوان، يوتيوب، الرابط الخاص، الحالة */
 export async function saveLecture(env: AppEnv, b: Row) {
+  // «كلاهما»: نفس المحاضرة بالعربي والإنگليزي تنحفظ سوه (طلبه 2026-12-02: «ما أريد هوسة»)
+  const ids = Array.isArray(b.ids) && b.ids.length ? (b.ids as unknown[]).map((x) => uuid(x, "المحاضرة")) : [uuid(b.id, "المحاضرة")];
+  for (const id of ids) await saveOne(env, { ...b, id });
+}
+async function saveOne(env: AppEnv, b: Row) {
   const id = uuid(b.id, "المحاضرة");
   const title = text(b.title);
   need(title, "اكتب عنوان المحاضرة");
@@ -109,29 +115,53 @@ export async function addLecture(env: AppEnv, b: Row) {
   const sid = uuid(b.subjectId, "الموضوع");
   const title = text(b.title);
   need(title, "اكتب عنوان المحاضرة");
-  const track = b.track === "english" ? "english" : "arabic";
+  // عربي، لو إنگليزي، لو «كلاهما» (تنكتب مرة وحدة وتطلع للمسارين بنفس الترتيب)
+  const tracks = b.track === "both" ? ["arabic", "english"] : [b.track === "english" ? "english" : "arabic"];
   const t = await topicLectures(env, sid);
   const order = t.lectures.reduce((m, l) => Math.max(m, l.order), -1) + 1;
-  await dc(env, `mutation ($s: UUID!, $t: String!, $k: String!, $o: Int!, $y: String) {
-    lecture_insert(data: { subject: { id: $s }, title: $t, track: $k, orderPosition: $o, youtubeUrl: $y, state: "draft" })
-  }`, { s: sid, t: title, k: track, o: order, y: url(b.youtube) }, true);
+  for (const track of tracks) {
+    await dc(env, `mutation ($s: UUID!, $t: String!, $k: String!, $o: Int!, $y: String) {
+      lecture_insert(data: { subject: { id: $s }, title: $t, track: $k, orderPosition: $o, youtubeUrl: $y, state: "draft" })
+    }`, { s: sid, t: title, k: track, o: order, y: url(b.youtube) }, true);
+  }
 }
 
-/** يرفع المحاضرة فوك لو ينزلها جوه: يبدل ترتيبها ويا اللي جنبها */
+/** يرفع المحاضرة فوك لو ينزلها جوه. المحاضرات بنفس الترتيب (عربي + إنگليزي) تنحسب وحدة وتتحرك سوه */
 export async function moveLecture(env: AppEnv, b: Row) {
   const sid = uuid(b.subjectId, "الموضوع"), id = uuid(b.id, "المحاضرة");
   const list = (await topicLectures(env, sid)).lectures;
-  const i = list.findIndex((l) => l.id === id);
-  need(i >= 0, "المحاضرة مو بهذا الموضوع");
-  const j = b.dir === "up" ? i - 1 : i + 1;
-  if (j < 0 || j >= list.length) return;
-  const a = list[i], c = list[j];
-  // إذا الترتيب نفسه، نعطيهم أرقام مختلفة
-  const [oa, oc] = a.order === c.order ? [j, i] : [c.order, a.order];
-  await dc(env, `mutation ($a: UUID!, $oa: Int!, $c: UUID!, $oc: Int!) {
-    x: lecture_update(key: { id: $a }, data: { orderPosition: $oa })
-    y: lecture_update(key: { id: $c }, data: { orderPosition: $oc })
-  }`, { a: a.id, oa, c: c.id, oc }, true);
+  const orders = [...new Set(list.map((l) => l.order))].sort((x, y) => x - y);
+  const me = list.find((l) => l.id === id);
+  need(me, "المحاضرة مو بهذا الموضوع");
+  const i = orders.indexOf(me!.order), j = b.dir === "up" ? i - 1 : i + 1;
+  if (j < 0 || j >= orders.length) return;
+  const a = list.filter((l) => l.order === orders[i]), c = list.filter((l) => l.order === orders[j]);
+  const parts: string[] = [], vars: Row = {};
+  [...a.map((l) => [l.id, orders[j]] as const), ...c.map((l) => [l.id, orders[i]] as const)].forEach(([lid, o], k) => {
+    parts.push(`m${k}: lecture_update(key: { id: $i${k} }, data: { orderPosition: $o${k} })`);
+    vars[`i${k}`] = lid; vars[`o${k}`] = o;
+  });
+  const sig = Object.keys(vars).map((k) => `$${k}: ${k.startsWith("i") ? "UUID!" : "Int!"}`).join(", ");
+  await dc(env, `mutation (${sig}) { ${parts.join("\n")} }`, vars, true);
+}
+
+/** 📎 مرفق للمحاضرة (لو للعربي والإنگليزي سوه): رابط ملف أو صفحة */
+export async function addAttachment(env: AppEnv, b: Row) {
+  const ids = (Array.isArray(b.ids) ? b.ids as unknown[] : [b.id]).map((x) => uuid(x, "المحاضرة"));
+  const link = url(b.url);
+  need(link, "حط رابط المرفق");
+  const type = /^(pdf|link|image|audio|video)$/.test(String(b.type)) ? String(b.type) : "link";
+  for (const id of ids) {
+    const d = await dc(env, `query ($id: UUID!) { lecture(id: $id) { lectureAttachments_on_lecture(limit: 50) { orderPosition } } }`, { id }, false);
+    const order = (((d.lecture as Row | null)?.lectureAttachments_on_lecture ?? []) as Row[]).reduce((m, a) => Math.max(m, Number(a.orderPosition)), -1) + 1;
+    await dc(env, `mutation ($l: UUID!, $y: String!, $u: String!, $t: String, $o: Int!) {
+      lectureAttachment_insert(data: { lecture: { id: $l }, type: $y, url: $u, title: $t, orderPosition: $o })
+    }`, { l: id, y: type, u: link, t: text(b.title) || null, o: order }, true);
+  }
+}
+export async function deleteAttachment(env: AppEnv, b: Row) {
+  const ids = (Array.isArray(b.attIds) ? b.attIds as unknown[] : [b.attId]).map((x) => uuid(x, "المرفق"));
+  for (const id of ids) await dc(env, `mutation ($id: UUID!) { lectureAttachment_delete(key: { id: $id }) }`, { id }, true);
 }
 
 /** فصل جديد بآخر المنهج، وموضوع جديد بآخر الفصل */

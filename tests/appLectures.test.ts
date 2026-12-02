@@ -29,7 +29,8 @@ L.setLecturesDcForTest(async (env, q, v, write) => {
   calls.push({ env, q, v, write });
   if (q.includes("academicYears")) return { academicYears: [{ id: U(5), name: "2026-2027", isActive: true, curricula_on_academicYear: [{ id: C26, arabicTitle: "المنهج 26", englishTitle: "c26", status: "published" }] }, { id: U(6), name: "2027-2028", isActive: false, curricula_on_academicYear: [{ id: C27, arabicTitle: "المنهج 27", englishTitle: "c27", status: "draft" }] }] };
   if (q.includes("curriculum(id")) return { curriculum: v.id === C26 ? { id: C26, arabicTitle: "المنهج 26", status: "published", chapters_on_curriculum: [{ id: CH, arabicTitle: "الفصل الثالث", englishTitle: "Ch3", orderPosition: 3, isTestChapter: false, subjects_on_chapter: [{ id: S1, arabicTitle: "الاشتقاقات", englishTitle: "Derivatives", orderPosition: 0, lectures_on_subject: [{ id: L1 }, { id: L2 }] }] }] } : { id: C27, arabicTitle: "المنهج 27", status: "draft", chapters_on_curriculum: [] } };
-  if (q.includes("subject(id")) return { subject: { id: S1, arabicTitle: "الاشتقاقات", lectures_on_subject: [{ id: L1, title: "م1", track: "arabic", orderPosition: 0, state: "published", youtubeUrl: "https://youtu.be/a", privateVideoUrl: null, bunnyVideoId: null, lectureAttachments_on_lecture: [] }, { id: L2, title: "م2", track: "arabic", orderPosition: 1, state: "draft", youtubeUrl: null, privateVideoUrl: null, bunnyVideoId: "bn1", lectureAttachments_on_lecture: [{ id: U(40) }] }] } };
+  if (q.includes("subject(id")) return { subject: { id: S1, arabicTitle: "الاشتقاقات", lectures_on_subject: [{ id: L1, title: "م1", track: "arabic", orderPosition: 0, state: "published", youtubeUrl: "https://youtu.be/a", privateVideoUrl: null, bunnyVideoId: null, lectureAttachments_on_lecture: [] }, { id: L2, title: "م2", track: "arabic", orderPosition: 1, state: "draft", youtubeUrl: null, privateVideoUrl: null, bunnyVideoId: "bn1", lectureAttachments_on_lecture: [{ id: U(40), type: "pdf", url: "https://x/a.pdf", title: "ملزمة", orderPosition: 0 }] }] } };
+  if (q.includes("lecture(id")) return { lecture: { lectureAttachments_on_lecture: [{ orderPosition: 0 }] } };
   if (q.includes("chapter(id") && q.includes("lectures_on_subject")) return { chapter: { id: CH, arabicTitle: "الفصل الثالث", englishTitle: "Ch3", orderPosition: 3, isPurchasable: true, isReturnable: false, isTestChapter: false, priceLessons: 15000, priceExams: null, priceBoth: 25000, curriculum: { id: C26 }, subjects_on_chapter: [{ arabicTitle: "الاشتقاقات", englishTitle: "Derivatives", orderPosition: 0, lectures_on_subject: [{ title: "م1", track: "arabic", orderPosition: 0, bunnyVideoId: null, privateVideoUrl: null, youtubeUrl: "https://youtu.be/a", questionThresholdPercent: 80, state: "published", lectureAttachments_on_lecture: [{ type: "pdf", url: "https://x/a.pdf", title: "ملزمة", orderPosition: 0 }] }, { title: "م2", track: "arabic", orderPosition: 1, bunnyVideoId: "bn1", privateVideoUrl: null, youtubeUrl: null, questionThresholdPercent: 0, state: "draft", lectureAttachments_on_lecture: [] }] }] } };
   if (q.includes("_insert")) { const k = /(\w+)_insert/.exec(q)![1]; return { [`${k}_insert`]: { id: U(++seq) } }; }
   return {};
@@ -42,7 +43,7 @@ test("التصفح: السنوات، المنهج، الموضوع، ويبدي 
   assert.deepEqual(r.years.map((y: any) => y.name), ["2026-2027", "2027-2028"]);
   assert.equal(r.tree!.chapters[0].topics[0].lectures, 2);
   const t = await appLecturesAction({ initData: sign(1), action: "topic", curriculumId: C26, subjectId: S1 });
-  assert.deepEqual(t.topic!.lectures.map((l: any) => [l.title, l.bunny, l.attachments]), [["م1", false, 0], ["م2", true, 1]]);
+  assert.deepEqual(t.topic!.lectures.map((l: any) => [l.title, l.bunny, l.attachments.length]), [["م1", "", 0], ["م2", "bn1", 1]]);
   assert.ok(calls.every((c) => c.env === "staging"));
 });
 
@@ -53,13 +54,22 @@ test("التعديل والإضافة والترتيب", async () => {
   const up = calls.find((c) => c.write && c.q.includes("lecture_update"))!;
   assert.deepEqual([up.v.t, up.v.y, up.v.p, up.v.s], ["المحاضرة 1", "https://youtu.be/new", null, "published"]);
   calls.length = 0;
-  await appLecturesAction({ initData: sign(1), action: "add", subjectId: S1, title: "م3", track: "english" });
-  const ins = calls.find((c) => c.q.includes("lecture_insert"))!;
-  assert.deepEqual([ins.v.o, ins.v.k], [2, "english"]);
+  await appLecturesAction({ initData: sign(1), action: "add", subjectId: S1, title: "م3", track: "both" });
+  const ins = calls.filter((c) => c.q.includes("lecture_insert"));
+  assert.deepEqual(ins.map((c) => [c.v.o, c.v.k]), [[2, "arabic"], [2, "english"]]);
+  calls.length = 0;
+  await appLecturesAction({ initData: sign(1), action: "save", ids: [L1, L2], title: "سوه", youtube: "", private: "", state: "" });
+  assert.equal(calls.filter((c) => c.q.includes("lecture_update")).length, 2);
+  calls.length = 0;
+  await appLecturesAction({ initData: sign(1), action: "addAtt", ids: [L1, L2], type: "pdf", title: "ملزمة", url: "https://x/b.pdf" });
+  assert.deepEqual(calls.filter((c) => c.q.includes("lectureAttachment_insert")).map((c) => [c.v.l, c.v.o]), [[L1, 1], [L2, 1]]);
+  calls.length = 0;
+  await appLecturesAction({ initData: sign(1), action: "delAtt", attIds: [U(40)] });
+  assert.ok(calls.some((c) => c.q.includes("lectureAttachment_delete") && c.v.id === U(40)));
   calls.length = 0;
   await appLecturesAction({ initData: sign(1), action: "move", subjectId: S1, id: L2, dir: "up" });
   const mv = calls.find((c) => c.write)!;
-  assert.deepEqual([mv.v.a, mv.v.oa, mv.v.c, mv.v.oc], [L2, 0, L1, 1]);
+  assert.deepEqual([mv.v.i0, mv.v.o0, mv.v.i1, mv.v.o1], [L2, 0, L1, 1]);
 });
 
 test("📋 الاستنساخ: الفصل ومواضيعه ومحاضراته بفيديواتها ومرفقاتها لمنهج السنة الجاية", async () => {
