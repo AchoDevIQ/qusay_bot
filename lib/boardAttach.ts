@@ -113,46 +113,57 @@ export async function removeBoardAttachment(env: AppEnv, id: string) {
   await dc(env, `mutation ($id: UUID!) { lectureAttachment_delete(key: { id: $id }) }`, { id }, true);
 }
 
-// ---------- 📘✍️ أزرار «الملزمة» و«حلّي» بكل محاضرات التطبيق (lib/lectureQs.ts)
+// ---------- 📗📙 «الوزاريات» و«الإثرائيات» بملحقات كل محاضرة بالتطبيق (lib/lectureQs.ts)، طلبه 2026-12-02،
+// بدل الزرين القدام «📘 الملزمة» و«✍️ حلّي» (ينشالن وحدهن). النوع «qbook» حتى نسخة التطبيق الحالية تفتحهن
 export const QBOOK_TYPE = "qbook", QSOLVE_TYPE = "qsolve";
-type LqAtt = { lec: string; qbook: string; solve: string };
+type LqAtt = { lec: string; qbook?: string; solve?: string; wz?: string; ith?: string };
 const lqKey = (env: AppEnv) => `lq_atts_${env}`;
 async function lqList(env: AppEnv): Promise<LqAtt[]> { try { const j = JSON.parse((await kvGet(lqKey(env))) ?? "[]"); return Array.isArray(j) ? j : []; } catch { return []; } }
+export const QPARTS = [{ sec: "wz", title: "📗 الوزاريات: كل سؤال وتحته فراغ تحل بيه، والحل النموذجي ويا الفيديو" }, { sec: "ith", title: "📙 الإثرائيات: كل سؤال وتحته فراغ تحل بيه، والحل النموذجي ويا الفيديو" }] as const;
 
-/** يمر على كل محاضرات التطبيق: يحفظ معلوماتها، واللي إلها أسئلة بالملازم وما بيها الزرين يضيفهن آخر ملحقاتها */
-export async function syncLectureAtts(env: AppEnv, base: string) {
+/** يمر على محاضرات التطبيق (أو اللي بـ only بس): يحفظ معلوماتها، واللي إلها أسئلة وزارية / إثرائية بالملازم
+ *  تنضاف إلها «📗 الوزاريات» / «📙 الإثرائيات» آخر ملحقاتها، والزرين القدام ينشالن */
+export async function syncLectureAtts(env: AppEnv, base: string, only?: string[]) {
   const { find } = await import("./db.ts");
   const { lecNumber, lectureQs, saveLecInfo } = await import("./lectureQs.ts");
   const books = await find("note_books");
   const done = await lqList(env);
-  const have = new Set(done.map((x) => x.lec));
+  const byLec = new Map(done.map((x) => [x.lec, x]));
+  const want = only ? new Set(only.map((x) => x.replace(/-/g, "").toLowerCase())) : null;
   let added = 0, already = 0, none = 0;
+  const save = () => kvSet(lqKey(env), JSON.stringify([...byLec.values()]));
   for (const c of await appLectures(env)) {
     const topics = c.topics.map((t) => t.name);
     for (const [ti, t] of c.topics.entries()) {
       for (const track of ["arabic", "english"] as const) {
         const lecs = t.lectures.filter((l) => l.track === track);
         for (const [k, l] of lecs.entries()) {
+          if (want && !want.has(l.id.replace(/-/g, "").toLowerCase())) continue;
           const info = { id: l.id, env, ch: c.ch, lang: track === "english" ? "en" as const : "ar" as const, topics, ti, lec: lecNumber(l.title) || k + 1, title: l.title, topic: t.name };
           await saveLecInfo(info);
-          if (!(await lectureQs(books, info, true)).length) { none++; continue; }
-          if (have.has(l.id)) { already++; continue; }
-          const n = (await appLecture(env, l.id)).count;
-          const qbook = await addBoardAttachment(env, l.id, `${base}/store/qbook?lec=${l.id}`, "📘 ملزمة المحاضرة: الأسئلة وحلولها", n, QBOOK_TYPE);
-          const solve = await addBoardAttachment(env, l.id, `${base}/store/board?solve=${l.id}`, "✍️ حلّي: اكتب حلك تحت كل سؤال", n + 1, QSOLVE_TYPE);
-          done.push({ lec: l.id, qbook, solve }); have.add(l.id);
-          await kvSet(lqKey(env), JSON.stringify(done));
-          added++;
+          const secs = new Set((await lectureQs(books, info)).map((q) => q.sec));
+          const x: LqAtt = byLec.get(l.id) ?? { lec: l.id };
+          const missing = QPARTS.filter((p) => secs.has(p.sec) && !x[p.sec]);
+          if (!missing.length && !x.qbook && !x.solve) { if (secs.size) already++; else none++; continue; }
+          // الزرين القدام ينشالن
+          if (x.qbook) await removeBoardAttachment(env, x.qbook);
+          if (x.solve) await removeBoardAttachment(env, x.solve);
+          delete x.qbook; delete x.solve;
+          let n = (await appLecture(env, l.id)).count;
+          for (const p of missing) x[p.sec] = await addBoardAttachment(env, l.id, `${base}/store/qbook?lec=${l.id}.${p.sec}`, p.title, n++, QBOOK_TYPE);
+          byLec.set(l.id, x);
+          await save();
+          if (missing.length) added++; else none++;
         }
       }
     }
   }
   return { added, already, none };
 }
-/** يشيل الزرين من كل المحاضرات */
+/** يشيل الأزرار من كل المحاضرات */
 export async function clearLectureAtts(env: AppEnv) {
   const done = await lqList(env);
-  for (const x of done) { await removeBoardAttachment(env, x.qbook); await removeBoardAttachment(env, x.solve); }
+  for (const x of done) for (const id of [x.qbook, x.solve, x.wz, x.ith]) if (id) await removeBoardAttachment(env, id);
   await kvSet(lqKey(env), "[]");
   return done.length;
 }

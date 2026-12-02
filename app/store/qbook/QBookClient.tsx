@@ -15,6 +15,13 @@ async function notesPost(body: Record<string, unknown>) {
 }
 
 type Q = { book: number; page: number; sec: "book" | "wz" | "ith" };
+/** 📗 الوزاريات و📙 الإثرائيات (طلبه 2026-12-02): رقم المحاضرة وراه «.wz» لو «.ith» (هيج تنفتح بنسخة التطبيق الحالية بلا تحديث).
+ *  كل سؤال صفحته الفارغة («حلي»: السؤال وتحته فراغ يحل بيه)، وتحته زر «📘 الحل النموذجي» وأزرار الفيديو */
+const lecParam = () => {
+  const [id, part] = (new URLSearchParams(location.search).get("lec") ?? "").split(".");
+  return { id, part: part === "wz" || part === "ith" ? part : "" } as { id: string; part: "" | "wz" | "ith" };
+};
+const PART = { wz: { title: "📗 الوزاريات", word: "سؤال وزاري" }, ith: { title: "📙 الإثرائيات", word: "سؤال إثرائي" } } as const;
 type Lec = { id: string; title: string; topic: string; ch: number; items: Q[]; sol?: boolean };
 const SEC = { book: "📘 أمثلة وأسئلة الكتاب", wz: "📗 وزاري", ith: "📙 إثرائي" } as const;
 const ORD = ["", "الأول", "الثاني", "الثالث", "الرابع", "الخامس"];
@@ -31,6 +38,7 @@ export default function QBookClient({ mode, embedded }: { mode?: "q" | "sol"; em
   const [marks, setMarks] = useState<Record<number, VMark[]>>({});
   const [vid, setVid] = useState<{ title: string; yt?: string; src?: string; book: number; kind: string } | null>(null);
   const [vmsg, setVmsg] = useState("");
+  const [part] = useState(() => (typeof location === "undefined" ? "" : lecParam().part));
   // علامات الفيديو لكل ملزمة بيها أسئلة هاي المحاضرة (مرة وحدة لكل ملزمة)
   useEffect(() => {
     if (!lec) return;
@@ -51,10 +59,16 @@ export default function QBookClient({ mode, embedded }: { mode?: "q" | "sol"; em
     void (async () => {
       try {
         await deviceId(); setReady(true);
-        const q = new URLSearchParams(location.search);
-        const r = await fetch("/api/board", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ t: token(), action: "lq", lec: q.get("lec") }) });
+        const { id, part } = lecParam();
+        const r = await fetch("/api/board", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ t: token(), action: "lq", lec: id }) });
         const j = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(j.error || "صار خطأ");
+        // الوزاريات لو الإثرائيات: أسئلة هذا القسم بس، وكل سؤال يبدي فارغ (الحل بزر)
+        if (part) {
+          j.items = (j.items as Q[]).filter((x) => x.sec === part);
+          if (!j.items.length) throw new Error(`ماكو ${part === "wz" ? "أسئلة وزارية" : "أسئلة إثرائية"} لهاي المحاضرة بالملازم`);
+          setLec(j); return;
+        }
         setLec(j);
         // الملزمة كاملة: كل سؤال وحله ظاهر، ويگدر يخفي الحلول حتى يحاول بنفسه. الحل النموذجي مسدود: الأسئلة بس
         setOpen(mode === "q" || j.sol === false ? {} : Object.fromEntries((j.items as Q[]).map((_, i) => [i, true])));
@@ -75,24 +89,26 @@ export default function QBookClient({ mode, embedded }: { mode?: "q" | "sol"; em
       <style>{CSS}</style>
       {!embedded && <header>
         <img src="/app-logo.png" alt="" />
-        <div><b>ملزمة المحاضرة</b>{lec && <small>الفصل {ORD[lec.ch]} · {lec.topic} · {lec.title} · {lec.items.filter((x) => x.sec !== "book").length} سؤال</small>}</div>
-        {lec && !mode && lec.sol !== false && <button type="button" onClick={() => setOpen(all ? {} : Object.fromEntries(lec.items.map((_, i) => [i, true])))}>{all ? "اخفي الحلول" : "كل الحلول"}</button>}
+        <div><b>{part ? PART[part].title : "ملزمة المحاضرة"}</b>{lec && <small>الفصل {ORD[lec.ch]} · {lec.topic} · {lec.title} · {lec.items.filter((x) => x.sec !== "book").length} سؤال</small>}</div>
+        {lec && !mode && !part && lec.sol !== false && <button type="button" onClick={() => setOpen(all ? {} : Object.fromEntries(lec.items.map((_, i) => [i, true])))}>{all ? "اخفي الحلول" : "كل الحلول"}</button>}
       </header>}
       {embedded && lec && <div className="qq-top">{mode === "sol" ? "✅ الحل النموذجي" : "📘 أسئلة المحاضرة"} · {lec.topic} · {lec.title}{mode === "q" ? <small>حلها على «✍️ سبورة الحل»{lec.sol !== false ? "، وشوف حلي بـ«✅ الحل النموذجي»" : ""}</small> : null}</div>}
+      {part && lec && <div className="qq-top"><small>حل كل سؤال بالفراغ اللي تحته{lec.sol !== false ? "، وبعدين شوف «📘 الحل النموذجي»" : ""}. فيديو الحل تحت كل سؤال.</small></div>}
       {err && <div className="qq-msg">{err}</div>}
       {!err && !lec && <div className="qq-msg">جاري التحميل...</div>}
       {/* 📘 الحل النموذجي مسدود هسه: تبويبه يگول هيج بس، بلا أسئلة */}
       {lec && mode === "sol" && lec.sol === false && <div className="qq-msg">🔒 الحل النموذجي مسدود هسه. حل الأسئلة على «✍️ سبورة الحل».</div>}
       {ready && !(mode === "sol" && lec?.sol === false) && lec?.items.map((q, i) => (
         <section key={`${q.book}-${q.page}`}>
-          <div className="qq-tag">{SEC[q.sec]}{q.sec === "book" ? "" : ` · سؤال ${lec.items.slice(0, i + 1).filter((x) => x.sec === q.sec).length}`}</div>
+          <div className="qq-tag">{part ? `${PART[part].word} ${i + 1}` : <>{SEC[q.sec]}{q.sec === "book" ? "" : ` · سؤال ${lec.items.slice(0, i + 1).filter((x) => x.sec === q.sec).length}`}</>}</div>
           {/* الكتاب: الصفحة نفسها (الشرح والأمثلة والأسئلة). الوزاري والإثرائي: صفحة الحل بيها السؤال فوك وحله تحته، و«اخفي الحلول» يطلع السؤال بس */}
           {q.sec === "book"
             ? <img className="qq-pg" src={src(q, false)} alt="صفحة الكتاب" loading={i < 2 ? "eager" : "lazy"} />
             : open[i]
-            ? <><img className="qq-pg sol" src={src(q, true)} alt={`السؤال ${i + 1} وحله`} loading={i < 2 ? "eager" : "lazy"} />{vids(q)}</>
+            ? <><img className="qq-pg sol" src={src(q, true)} alt={`السؤال ${i + 1} وحله`} loading={i < 2 ? "eager" : "lazy"} />{vids(q)}
+              {part && <button type="button" className="qq-sol" onClick={() => setOpen((o) => ({ ...o, [i]: false }))}>📝 رجعني لصفحتي الفارغة</button>}</>
             : <><img className="qq-pg" src={src(q, false)} alt={`سؤال ${i + 1}`} loading="lazy" />{vids(q)}
-              {mode !== "q" && lec.sol !== false && <button type="button" className="qq-sol" onClick={() => setOpen((o) => ({ ...o, [i]: true }))}>📘 الحل</button>}</>}
+              {mode !== "q" && lec.sol !== false && <button type="button" className="qq-sol" onClick={() => setOpen((o) => ({ ...o, [i]: true }))}>{part ? "📘 الحل النموذجي" : "📘 الحل"}</button>}</>}
         </section>
       ))}
       {vmsg && <div className="qq-vmsg">{vmsg}</div>}

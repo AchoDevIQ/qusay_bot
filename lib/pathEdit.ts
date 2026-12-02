@@ -6,7 +6,7 @@ import { isAdmin } from "./data.ts";
 import { need } from "./webApi.ts";
 import type { AppEnv } from "./appLink.ts";
 
-export const PATH_EDITS = new Set(["addLec", "moveLec", "saveLec", "topicLecs", "placeExam", "unplaceExam", "addAtt", "delAtt", "boardLessons", "attachBoard"]);
+export const PATH_EDITS = new Set(["addLec", "moveLec", "saveLec", "topicLecs", "placeExam", "unplaceExam", "addAtt", "delAtt", "boardLessons", "attachBoard", "syncQs"]);
 export async function pathEditAction(uid: number, b: Row) {
   need(await isAdmin(uid), "هذا لصاحب البوت بس", 403);
   const env: AppEnv = b.env === "staging" ? "staging" : "prod";
@@ -20,6 +20,15 @@ export async function pathEditAction(uid: number, b: Row) {
     const { boardAction } = await import("./boardApi.ts");
     const st = await boardAction({ t: b.t, action: "state" }) as { lessons?: { id: string; title: string }[]; appEnv?: string };
     return { lessons: (st.lessons ?? []).map((x) => ({ id: x.id, title: x.title })), boardEnv: st.appEnv ?? "" };
+  }
+  // 📗📙 الوزاريات والإثرائيات لهاي المحاضرة (وتوأمها) من الملازم
+  if (a === "syncQs") {
+    const { syncLectureAtts } = await import("./boardAttach.ts");
+    const { siteBase } = await import("./keyboards.ts");
+    const ids = (Array.isArray(b.ids) ? b.ids : [b.id]).map(String);
+    const r = await syncLectureAtts(env, siteBase(), ids);
+    notice = r.added ? "✅ انضافت «📗 الوزاريات» و«📙 الإثرائيات» من ملازمك" : r.already ? "✅ موجودات من قبل" : "⚠️ ما لگينا أسئلة وزارية لو إثرائية لهاي المحاضرة بملازمك (لازم فهرس الملزمة يطابق اسم الموضوع ورقم المحاضرة)";
+    return { topic: await L.topicLectures(env, b.subjectId), notice };
   }
   if (a === "addAtt" || a === "delAtt" || a === "attachBoard") {
     if (a === "addAtt") { await L.addAttachment(env, b); notice = "📎 انضاف المرفق"; }

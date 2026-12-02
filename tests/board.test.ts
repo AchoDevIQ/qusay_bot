@@ -269,12 +269,19 @@ test("📘✍️ أسئلة المحاضرة بالملحقات: صفحاتها 
   });
   const T = homeToken(1);
   await boardAction({ t: T, action: "appmode", env: "staging" });
+  // محاضرة بيها الزرين القدام «📘 الملزمة» و«✍️ حلّي»: ينشالن وتنضاف الوزاريات والإثرائيات بدالهن
+  const { kvSet } = await import("../lib/db.ts");
+  await kvSet("lq_atts_staging", JSON.stringify([{ lec: SQ, qbook: "eeeeeeee111122223333444455556666", solve: "ffffffff111122223333444455556666" }]));
   const r = await boardAction({ t: T, action: "lqSync" });
+  assert.deepEqual(del, ["eeeeeeee111122223333444455556666", "ffffffff111122223333444455556666"], "القدام انشالن");
+  del.length = 0;
   // 3 محاضرات انگليزي إلها أسئلة، العربي ملزمته ما بيها فهرس → ما إلها
   assert.match(r.notice, /لـ 3 محاضرة/);
   assert.equal(r.lqCount, 3);
-  assert.deepEqual(ins.filter((x) => x.l === L2).map((x) => [x.y, x.o]), [["qbook", 2], ["qsolve", 3]], "آخر الملحقات");
-  assert.ok(ins.find((x) => x.l === L2 && x.y === "qsolve").u.endsWith(`/store/board?solve=${L2}`));
+  // 📗 الوزاريات و📙 الإثرائيات آخر الملحقات، نوعهن qbook حتى نسخة التطبيق الحالية تفتحهن
+  assert.deepEqual(ins.filter((x) => x.l === L2).map((x) => [x.y, x.o]), [["qbook", 2], ["qbook", 3]], "آخر الملحقات");
+  assert.deepEqual(ins.filter((x) => x.l === L2).map((x) => x.u.split("/store/")[1]), [`qbook?lec=${L2}.wz`, `qbook?lec=${L2}.ith`]);
+  assert.match(ins.filter((x) => x.l === L2)[0].t, /^📗 الوزاريات/);
   assert.ok(!ins.some((x) => x.l === AR));
   // مرة ثانية: ما يكرر
   assert.match((await boardAction({ t: T, action: "lqSync" })).notice, /لـ 0 محاضرة، و3 كانت بيها/);

@@ -1153,7 +1153,7 @@ export default function BoardClient() {
             {st?.appEnv && <>
               <div className="qb-ptitle">📘✍️ أسئلة المحاضرات بالملحقات</div>
               <div className="qb-row qb-wrap">
-                <button type="button" className="qb-chip gold" onClick={() => lqRun("lqSync")}>حط «📘 الملزمة» و«✍️ حلّي» بكل محاضرة إلها أسئلة</button>
+                <button type="button" className="qb-chip gold" onClick={() => lqRun("lqSync")}>حط «📗 الوزاريات» و«📙 الإثرائيات» بكل محاضرة إلها أسئلة</button>
                 {!!st.lqCount && <button type="button" className="qb-chip" onClick={() => setAsk({ text: `تشيل الزرين من ${st.lqCount} محاضرة؟ حلول الطلاب تبقى محفوظة.`, buttons: [{ t: "شيلهن", kind: "bad", run: () => { setAsk(null); lqRun("lqClear"); } }, { t: "رجوع", kind: "gray", run: () => setAsk(null) }] })}>🗑 شيلهن ({st.lqCount})</button>}
               </div>
               <div className="qb-note">الأسئلة من «📚 ملازمي» (الوزاري والإثرائي)، كل محاضرة أسئلتها حسب فهرس الملزمة. إذا بدلت ملزمة تتبدل وحدها. المحاضرات الجديدة: دوس الزر مرة ثانية.</div>

@@ -131,7 +131,7 @@ export async function boardAction(body: any) {
     if (a === "lqClear") { const n = await BA.clearLectureAtts(env!); return { ...await state(), notice: `🗑 انشالت أزرار الأسئلة من ${n} محاضرة` }; }
     const { siteBase } = await import("./keyboards.ts");
     const r = await BA.syncLectureAtts(env!, siteBase());
-    return { ...await state(), notice: `✅ انضافت «📘 الملزمة» و«✍️ حلّي» لـ ${r.added} محاضرة${r.already ? `، و${r.already} كانت بيها من قبل` : ""}${r.none ? `، و${r.none} محاضرة ما لگيت إلها أسئلة بالملازم` : ""}${env === "staging" ? " (داتا التجربة)" : ""}` };
+    return { ...await state(), notice: `✅ انضافت «📗 الوزاريات» و«📙 الإثرائيات» لـ ${r.added} محاضرة${r.already ? `، و${r.already} كانت بيها من قبل` : ""}${r.none ? `، و${r.none} محاضرة ما لگيت إلها أسئلة بالملازم` : ""}${env === "staging" ? " (داتا التجربة)" : ""}` };
   }
   if (a === "save") {
     const raw = JSON.stringify(body.lesson ?? null);

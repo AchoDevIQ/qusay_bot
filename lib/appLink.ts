@@ -176,7 +176,9 @@ export async function enterFromApp(form: { id?: unknown; env?: unknown; page?: u
   const att = page === "board" && /^[\w-]{8,64}$/.test(String(form.att ?? "")) ? `&att=${String(form.att)}` : "";
   // أسئلة المحاضرة: «📘 الملزمة» (qbook?lec=) و«✍️ حلّي» (board?solve=)
   const id = (v: unknown) => /^[0-9a-f-]{32,36}$/i.test(String(v ?? "")) ? String(v) : "";
-  const lec = (page === "qbook" || page === "lec") && id(form.lec) ? `&lec=${id(form.lec)}` : "";
+  // 📗📙 الوزاريات والإثرائيات: رقم المحاضرة وراه «.wz» لو «.ith»
+  const part = page === "qbook" ? /^([0-9a-f-]{32,36})\.(wz|ith)$/i.exec(String(form.lec ?? "")) : null;
+  const lec = part ? `&lec=${part[1]}.${part[2]}` : (page === "qbook" || page === "lec") && id(form.lec) ? `&lec=${id(form.lec)}` : "";
   // تبويبات المحاضرة بالتطبيق (lec): الأسئلة، الحل النموذجي، سبورة الحل، سبورة الشرح، أسئلتي
   const view = page === "lec" && /^(q|sol|solve|board|myq)$/.test(String(form.view ?? "")) ? `&view=${String(form.view)}` : "";
   const solve = page === "board" && id(form.solve) ? `&solve=${id(form.solve)}` : "";

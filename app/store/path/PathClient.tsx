@@ -355,11 +355,13 @@ function LecEdit({ at, env, onClose, teach }: { at: { id: string; topicId: strin
           {tab === "atts" && <>
           {[...atts.values()].map(({ a, ids, tracks }) => (
             <div key={a.id} style={{ display: "flex", gap: 6, alignItems: "center" }}>
-              <a className="qp-mini" style={{ flex: 1, textDecoration: "none" }} href={ownUrl(a.url)} target="_blank" rel="noreferrer">{a.type === "board" ? "📝" : a.type === "pdf" ? "📄" : a.type === "audio" ? "🎧" : a.type === "image" ? "🖼" : a.type === "video" ? "🎬" : "🔗"} {a.title || "افتح"} <small style={{ color: "#f5c04a" }}>({trackLabel(tracks)})</small></a>
+              <a className="qp-mini" style={{ flex: 1, textDecoration: "none" }} href={ownUrl(a.url)} target="_blank" rel="noreferrer">{a.type === "qbook" || a.type === "qsolve" ? "" : a.type === "board" ? "📝" : a.type === "pdf" ? "📄" : a.type === "audio" ? "🎧" : a.type === "image" ? "🖼" : a.type === "video" ? "🎬" : "🔗"} {a.title || "افتح"} <small style={{ color: "#f5c04a" }}>({trackLabel(tracks)})</small></a>
               <button type="button" className="qp-mini" disabled={busy} onClick={() => { if (window.confirm("تشيل هذا المرفق؟")) void attAct({ action: "delAtt", attIds: ids }); }}>🗑</button>
             </div>
           ))}
           {!atts.size && <small>ماكو مرفقات بعد.</small>}
+          {/* 📗📙 الوزاريات والإثرائيات من ملازمك: كل سؤال وتحته فراغ، والحل النموذجي ويا الفيديو */}
+          <button type="button" className="qp-mini on" disabled={busy} onClick={() => void attAct({ action: "syncQs" })}>📗📙 حط «الوزاريات» و«الإثرائيات» من ملازمي</button>
           <div className="qp-form">
             <select value={aType} onChange={(e) => setAType(e.target.value)}><option value="pdf">📄 ملف PDF</option><option value="video">🎬 فيديو</option><option value="link">🔗 رابط</option><option value="image">🖼 صورة</option><option value="audio">🎧 صوت</option></select>
             <input placeholder="اسم المرفق" value={aTitle} onChange={(e) => setATitle(e.target.value)} />

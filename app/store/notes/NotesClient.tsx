@@ -53,6 +53,9 @@ export default function NotesClient() {
   const [tocOf, setTocOf] = useState<Book | null>(null);
   const [chapter, setChapter] = useState("");
   const [viewLang, setViewLang] = useState("en");
+  // 📝 الراصد قسم لحاله، مو ويا ملازم المحاضرات (طلبه 2026-12-02). ?part=rasid يفتح عليه مباشرة
+  const [part, setPart] = useState<"" | "rasid">("");
+  useEffect(() => { if (new URLSearchParams(location.search).get("part") === "rasid") setPart("rasid"); }, []);
   useEffect(() => { try { const l = localStorage.getItem("ntlang"); if (l) setViewLang(l); } catch { /* ما ينقرا */ } }, []);
   useEffect(() => { post({ action: "list" }).then((j) => setBooks(j.books)).catch((e) => setError((e as Error).message)); }, []);
   // الشاشة كلها للملزمة، والضغط المطول ما يطلع قائمة حفظ
@@ -66,17 +69,27 @@ export default function NotesClient() {
   // صاحب البوت يشوف ملازم المنهجين: يختار عربي لو إنجليزي، فيطلعله بكل فصل نفس اللي يطلع للطالب
   const langs = [...new Set((books ?? []).map((b) => b.lang ?? "all").filter((l) => l !== "all"))];
   const pickLang = langs.length > 1 ? (langs.includes(viewLang) ? viewLang : langs[0]) : "";
-  const shown = (books ?? []).filter((b) => !pickLang || (b.lang ?? "all") === "all" || b.lang === pickLang);
+  const hasRasid = (books ?? []).some((b) => b.kind === "rasid"), hasOther = (books ?? []).some((b) => b.kind !== "rasid");
+  // ماكو غير الراصد؟ يطلع الراصد مباشرة
+  const sect = part || (hasRasid && !hasOther ? "rasid" : "");
+  const shown = (books ?? []).filter((b) => (sect === "rasid") === (b.kind === "rasid") && (!pickLang || (b.lang ?? "all") === "all" || b.lang === pickLang));
   const chapters = [...new Set(shown.map((b) => b.chapter))];
   // فصل واحد: يفتح أقسامه مباشرة. أكثر من فصل: يختار الفصل أول
   const ch = chapter || (chapters.length === 1 ? chapters[0] : "");
   return (
     <>
-      <header><img src="/logo.png" alt="" /><h1>قصي العميري</h1><p>📘 ملازمي{ch ? ` · ${ch}` : ""}</p></header>
+      <header><img src="/logo.png" alt="" /><h1>قصي العميري</h1><p>{sect === "rasid" ? "📝 الراصد" : "📘 ملازمي"}{ch ? ` · ${ch}` : ""}</p></header>
       <div className="wrap">
         {error && <div className="card warn exerr">⚠️ {error}</div>}
         {!books && !error && <div className="empty">جاري التحميل...</div>}
         {books && !books.length && <div className="empty">ماكو ملازم لفصولك بعد.</div>}
+        {hasRasid && hasOther && (
+          <div className="card ntlang">
+            <button type="button" className={"btn" + (sect === "" ? " on" : "")} onClick={() => { haptic(); setPart(""); setChapter(""); }}>📚 ملازمي</button>
+            <button type="button" className={"btn" + (sect === "rasid" ? " on" : "")} onClick={() => { haptic(); setPart("rasid"); setChapter(""); }}>📝 الراصد</button>
+          </div>
+        )}
+        {sect === "rasid" && !!shown.length && <div className="exhint" style={{ margin: "0 4px 10px" }}>كل الأسئلة الوزارية: حل كل سؤال بالفراغ اللي تحته، وبعدين شوف «📘 الحل النموذجي» وفيديو الحل.</div>}
         {pickLang && (
           <div className="card ntlang">
             {langs.map((l) => <button type="button" key={l} className={"btn" + (l === pickLang ? " on" : "")} onClick={() => { haptic(); setViewLang(l); setChapter(""); try { localStorage.setItem("ntlang", l); } catch { /* ما ينحفظ */ } }}>{l === "en" ? "🇬🇧 إنجليزي" : "🇮🇶 عربي"}</button>)}
