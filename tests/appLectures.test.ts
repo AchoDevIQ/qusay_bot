@@ -21,7 +21,8 @@ const sign = (uid: number) => {
   return params.toString();
 };
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const C26 = U(1), C27 = U(2), CH = U(10), S1 = U(20), L1 = U(30), L2 = U(31);
+// داتا التطبيق ترجع الأرقام بلا شخوط
+const C26 = U(1).replace(/-/g, ""), C27 = U(2), CH = U(10), S1 = U(20), L1 = U(30), L2 = U(31);
 const calls: { env: string; q: string; v: any; write: boolean }[] = [];
 let seq = 100;
 L.setLecturesDcForTest(async (env, q, v, write) => {

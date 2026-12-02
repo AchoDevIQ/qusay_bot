@@ -34,7 +34,8 @@ let dc: Dc = dcAdmin;
 /** للفحوصات بس */
 export const setLecturesDcForTest = (f: Dc | null) => { dc = f ?? dcAdmin; };
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// داتا التطبيق ترجع الرقم بلا شخوط (32 حرف)، وتقبله بالشكلين
+const UUID = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i;
 const uuid = (v: unknown, what: string) => { const s = String(v ?? "").trim(); need(UUID.test(s), `${what} غير معروف`); return s; };
 const text = (v: unknown, max = 200) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const url = (v: unknown) => { const s = String(v ?? "").trim(); need(!s || /^https:\/\/\S+$/.test(s), "الرابط لازم يبدي بـ https://"); return s || null; };
