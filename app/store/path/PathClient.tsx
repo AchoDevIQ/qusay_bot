@@ -284,6 +284,7 @@ function LecEdit({ at, env, onClose, teach }: { at: { id: string; topicId: strin
   const [lesson, setLesson] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState<"video" | "atts" | "board">("video");
   const fill = (lectures: Lec[], first = false) => {
     const me = lectures.find((l) => l.id === at.id);
     if (!me) { setErr("المحاضرة مو موجودة"); return; }
@@ -322,6 +323,13 @@ function LecEdit({ at, env, onClose, teach }: { at: { id: string; topicId: strin
         {err && <div className="qp-msg">{err}</div>}
         {!group && !err && <div className="qp-msg">جاري التحميل...</div>}
         {group && <>
+          {/* تبويبات فوك النافذة (طلبه 2026-12-02: «دلني بالضبط وين القاهن»): الفيديو، المرفقات، السبورة */}
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+            <button type="button" className={`qp-mini${tab === "video" ? " on" : ""}`} onClick={() => setTab("video")}>🎬 الفيديو والعنوان</button>
+            <button type="button" className={`qp-mini${tab === "atts" ? " on" : ""}`} onClick={() => setTab("atts")}>📎 المرفقات ({atts.size})</button>
+            <button type="button" className={`qp-mini${tab === "board" ? " on" : ""}`} onClick={() => setTab("board")}>📝 السبورة</button>
+          </div>
+          {tab === "video" && <>
           <small>{group.map((l) => (l.track === "english" ? "إنگليزي" : "عربي")).join(" + ")}</small>
           <label>العنوان<input value={title} onChange={(e) => setTitle(e.target.value)} /></label>
           <label>رابط يوتيوب<input dir="ltr" value={yt} onChange={(e) => setYt(e.target.value)} /></label>
@@ -335,7 +343,8 @@ function LecEdit({ at, env, onClose, teach }: { at: { id: string; topicId: strin
             <button type="button" className="qp-mini on" disabled={!title.trim()} onClick={() => void teach({ action: "saveLec", ids: group.map((l) => l.id), title, youtube: yt, private: pv, state })}>💾 حفظ</button>
             <button type="button" className="qp-mini" onClick={onClose}>سد</button>
           </div>
-          <b style={{ marginTop: 6 }}>📎 المرفقات</b>
+          </>}
+          {tab === "atts" && <>
           {[...atts.values()].map(({ a, ids }) => (
             <div key={a.id} style={{ display: "flex", gap: 6, alignItems: "center" }}>
               <a className="qp-mini" style={{ flex: 1, textDecoration: "none" }} href={ownUrl(a.url)} target="_blank" rel="noreferrer">{a.type === "board" ? "📝" : a.type === "pdf" ? "📄" : a.type === "audio" ? "🎧" : a.type === "image" ? "🖼" : a.type === "video" ? "🎬" : "🔗"} {a.title || "افتح"}</a>
@@ -349,7 +358,8 @@ function LecEdit({ at, env, onClose, teach }: { at: { id: string; topicId: strin
             <input dir="ltr" placeholder="https://..." value={aUrl} onChange={(e) => setAUrl(e.target.value)} />
             <button type="button" className="qp-mini on" disabled={busy || !aUrl.trim()} onClick={() => void attAct({ action: "addAtt", type: aType, title: aTitle, url: aUrl }).then((ok) => { if (ok) { setATitle(""); setAUrl(""); } })}>📎 ضيف المرفق</button>
           </div>
-          <b style={{ marginTop: 6 }}>📝 شرح السبورة</b>
+          </>}
+          {tab === "board" && <>
           {lessons === null ? <small>جاري التحميل...</small> : lessons.length ? (
             <div className="qp-form">
               <select value={lesson} onChange={(e) => setLesson(e.target.value)}>
@@ -359,6 +369,7 @@ function LecEdit({ at, env, onClose, teach }: { at: { id: string; topicId: strin
               <button type="button" className="qp-mini on" disabled={busy || !lesson} onClick={() => void attAct({ action: "attachBoard", lesson }).then((ok) => { if (ok) setLesson(""); })}>📝 اربطه بالمحاضرة</button>
             </div>
           ) : <small>ماكو شروحات محفوظة. اكتب شرح بالسبورة واحفظه، وبعدين اربطه من هنا.</small>}
+          </>}
           {note && <small>{note}</small>}
         </>}
       </div>
