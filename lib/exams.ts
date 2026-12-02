@@ -52,7 +52,7 @@ export async function createOrderCode(oid: number, items: Row[]) {
   await insert("order_codes", { code, order_id: oid, chapters: JSON.stringify(chapters) });
   return code;
 }
-/** زر رسالة «تم تجهيز طلبك»، إذا الطلب بيه امتحانات */
+/** زر رسالة «تم إرسال طلبك إلى شركة التوصيل»، إذا الطلب بيه امتحانات */
 export async function readyExtras(oid: number): Promise<{ text: string; kb?: Kb }> {
   const code = await one("order_codes", { order_id: oid, used_at: null });
   if (!code) return { text: "" };
@@ -94,12 +94,12 @@ export async function redeemCode(chat: number, uid: number, raw: string) {
     await update("order_codes", { code: r.code }, { used_at: stamp() });
   });
   if (!chapters.length) {
-    await logActivity(uid, "🔓 فتح ملازمه برمز الوصل");
-    await send(chat, "🔓 <b>انفتحت ملازمك</b>\nتلگاها بمربع «ملازمي» بالقائمة الرئيسية.", { replyKb: await mainKb(uid) });
+    await logActivity(uid, `✅ استلم الطلب #${r.order_id} وفتح ملازمه برمز الوصل`);
+    await send(chat, `✅ <b>تم استلام طلبك #${r.order_id}</b>\n\n` + "🔓 <b>انفتحت ملازمك</b>\nتلگاها بمربع «ملازمي» بالقائمة الرئيسية.", { replyKb: await mainKb(uid) });
     return;
   }
-  await logActivity(uid, `🔓 فتح امتحانات ${chapters.join("، ")} برمز الوصل`);
-  await send(chat, `🔓 <b>انفتحت امتحاناتك</b>\n${chaptersText(chapters)}`, { replyKb: await mainKb(uid) });
+  await logActivity(uid, `✅ استلم الطلب #${r.order_id} وفتح امتحانات ${chapters.join("، ")} برمز الوصل`);
+  await send(chat, `✅ <b>تم استلام طلبك #${r.order_id}</b>\n\n🔓 <b>انفتحت امتحاناتك</b>\n${chaptersText(chapters)}`, { replyKb: await mainKb(uid) });
   await examsMenu(chat, uid);
 }
 

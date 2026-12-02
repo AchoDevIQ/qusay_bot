@@ -6,15 +6,16 @@ import { itemLabel } from "./orderRules.ts";
 import { ensure, need } from "./webApi.ts";
 import { verifyHomeToken } from "./webAuth.ts";
 
-const STATUS = (o: Row) => ({ 1: "📦 تجهز وانسلم للتوصيل", 2: "❌ ملغي", 3: "🏪 اشتريته من المكتبة" } as Record<number, string>)[Number(o.printed)] ?? "⏳ يتجهز";
+const STATUS = async (o: Row) => Number(o.printed) === 1 ? (await (await import("./orderStatus.ts")).deliveryState(o)).text
+  : ({ 2: "❌ ملغي", 3: "🏪 اشتريته من المكتبة" } as Record<number, string>)[Number(o.printed)] ?? "⏳ يتجهز";
 
 async function myOrders(uid: number) {
   const rows = (await find("orders", { user_id: uid })).sort((a, b) => Number(b.id) - Number(a.id)).slice(0, 50);
-  return rows.map((o) => {
+  return await Promise.all(rows.map(async (o) => {
     let items: { name: string; qty: number }[] = [];
     try { items = (JSON.parse(String(o.items || "[]")) as Row[]).map((i) => ({ name: itemLabel(i), qty: Number(i.qty ?? 1) })); } catch { items = []; }
-    return { id: Number(o.id), at: String(o.created ?? "").slice(0, 16), items, total: Number(o.total ?? 0), status: STATUS(o), cancel: !Number(o.printed), receipt: Number(o.printed) === 3 || Number(o.printed) === 1, where: Number(o.printed) === 3 ? String(o.gov ?? "") : "" };
-  });
+    return { id: Number(o.id), at: String(o.created ?? "").slice(0, 16), items, total: Number(o.total ?? 0), status: await STATUS(o), cancel: !Number(o.printed), receipt: Number(o.printed) === 3 || Number(o.printed) === 1, where: Number(o.printed) === 3 ? String(o.gov ?? "") : "" };
+  }));
 }
 /** شنو عنده هسه (الفصول اللي انفتحتله، من المكتبة لو المتجر لو التطبيق) */
 async function myOwned(uid: number) {
@@ -37,7 +38,7 @@ export async function myAction(body: Row) {
   if (a === "cancel") {
     const o = await one("orders", { id: Number(body.id), user_id: uid! });
     need(o, "الطلب غير موجود", 404);
-    need(!Number(o!.printed), Number(o!.printed) === 1 ? "الطلب تجهز وانسلم للتوصيل، فما يمكن إلغاؤه" : Number(o!.printed) === 2 ? "الطلب ملغي من قبل" : "هذا مشترى من المكتبة");
+    need(!Number(o!.printed), Number(o!.printed) === 1 ? "الطلب انرسل لشركة التوصيل، فما يمكن إلغاؤه" : Number(o!.printed) === 2 ? "الطلب ملغي من قبل" : "هذا مشترى من المكتبة");
     const { cancelOrder } = await import("./student.ts");
     need(await cancelOrder(uid!, o!), "الطلب تجهز هسه، فما يمكن إلغاؤه");
     return await listOut(uid!, `❌ انلغى طلبك #${o!.id}`);

@@ -168,7 +168,7 @@ test("إلغاء الطلب، وبعد الطباعة ما ينلغي", async ()
   flush();
   await cb(1, `a:done:${bid}`);
   assert.equal((await get("SELECT printed FROM orders WHERE id=?", b))!.printed, 1);
-  assert.match(texts(), /تم تجهيز طلبك/);
+  assert.match(texts(), /تم إرسال طلبك/);
   flush();
   await cb(2, `ocy:${b}`);
   assert.equal((await get("SELECT printed FROM orders WHERE id=?", b))!.printed, 1);

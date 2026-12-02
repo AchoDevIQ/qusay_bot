@@ -155,7 +155,7 @@ test("رسالة التجهيز بيها زر الكود، والمسح يفتح
   await cb(1, "a:none");
   flush();
   await markPrinted(oid);
-  const ready = calls.find((c) => c.p.chat_id === 3 && /تم تجهيز طلبك/.test(c.p.text ?? ""))!;
+  const ready = calls.find((c) => c.p.chat_id === 3 && /تم إرسال طلبك/.test(c.p.text ?? ""))!;
   assert.deepEqual(buttons(ready), [`xs:${oid}`]);
   assert.match(ready.p.text, /لمن يوصلك الطلب/);
   flush();

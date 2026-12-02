@@ -176,13 +176,13 @@ export async function orderCancelCb(chat: number, uid: number, mid: number, d: s
   const p = o.printed ?? 0;
   if (p === 2) { await edit(chat, mid, `❌ الطلب #${oid} ملغي.`); return null; }
   if (p === 1) {
-    await edit(chat, mid, `📦 الطلب #${oid} تجهز وانسلم لمندوب التوصيل، فما يمكن إلغاؤه.`);
+    await edit(chat, mid, `🚚 الطلب #${oid} انرسل لشركة التوصيل، فما يمكن إلغاؤه.`);
     return "ما يمكن إلغاؤه، الطلب تجهز";
   }
   if (d.startsWith("oc:")) {
     await edit(chat, mid, `⚠️ متأكد تريد تلغي الطلب <b>#${oid}</b>؟`, [[btn("✅ نعم، ألغِ الطلب", `ocy:${oid}`)], [btn("↩️ لا، خليه", `ocn:${oid}`)]]);
   } else if (d.startsWith("ocn:")) {
-    await edit(chat, mid, `تمام، طلبك #${oid} باقي ✅\n↩️ تگدر تلغيه <b>لحد ما توصلك رسالة «تم تجهيز طلبك»</b>.`, [[btn(`❌ إلغاء الطلب #${oid}`, `oc:${oid}`)]]);
+    await edit(chat, mid, `تمام، طلبك #${oid} باقي ✅\n↩️ تگدر تلغيه <b>لحد ما توصلك رسالة «تم إرسال طلبك إلى شركة التوصيل»</b>.`, [[btn(`❌ إلغاء الطلب #${oid}`, `oc:${oid}`)]]);
   } else if (d.startsWith("ocy:")) {
     await cancelOrder(uid, o, () => edit(chat, mid, `❌ تم إلغاء طلبك <b>#${oid}</b>.
 تگدر تطلب من جديد بأي وقت من 🛒 المتجر.`));
@@ -305,7 +305,7 @@ async function finalize(chat: number, uid: number, data: Row, items: Row[], sub:
   await setSession(uid, "", {});
   // الكلام مكتوب داخل صورة النجاح، والنص يطلع بس إذا الصورة ما وصلت
   await sendImage(chat, SUCCESS, "success", "", await mainKb(uid), successText(oid));
-  const r: any = await send(chat, `↩️ <b>طلبك رقم #${oid}</b>\nيمكنك إلغاء الطلب ما دامت رسالة إلغاء الطلب ظاهرة، وعندما تختفي لا يمكن بعدها إلغاء الطلب، لأنه تم تجهيز الطلب.`,
+  const r: any = await send(chat, `↩️ <b>طلبك رقم #${oid}</b>\nيمكنك إلغاء الطلب ما دامت رسالة إلغاء الطلب ظاهرة، وعندما تختفي لا يمكن بعدها إلغاء الطلب، لأنه انرسل لشركة التوصيل.`,
     { kb: [[btn(`❌ إلغاء الطلب #${oid}`, `oc:${oid}`)]] });
   if (r) await kvSet(`ocmsg_${oid}`, String(r.message_id ?? ""));
   await notifyAdmins(oid);

@@ -57,7 +57,7 @@ export const WORD_CHECK = process.env.NO_WORD_CHECK !== "1";
 export const successText = (id: number) => `✅ <b>تم استلام طلبك بنجاح</b>  (رقم الطلب <b>#${id}</b>)\n\n` +
   "🚚 سيصلك الطلب خلال مدة من <b>12 ساعة إلى 48 ساعة</b>.\n\n" +
   "⚠️ وللتذكير: جميع المشتريات <b>غير قابلة للإرجاع إطلاقاً ولأي سبب كان</b>.";
-export const orderReady = (id: number) => `📦 <b>تم تجهيز طلبك #${id}</b> وتسليمه إلى مندوب التوصيل.\n\n` +
+export const orderReady = (id: number) => `🚚 <b>تم إرسال طلبك #${id} إلى شركة التوصيل.</b>\n\n` +
   "📞 سيتم الاتصال بك بأقرب وقت.";
 export const WELCOME = "أهلا بك في <b>QMath</b> 🌷\n\n" +
   "🛒 <b>المتجر</b>: محاضرات، امتحانات، ملازم\n" +

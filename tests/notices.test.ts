@@ -62,7 +62,7 @@ test("طلباتي: الطلب وحالته، والإلغاء قبل ما يت�
   const l = (await my("orders")).list;
   assert.deepEqual(l.map((o: any) => [o.id, o.cancel]), [[b, false], [a, true]]);
   assert.equal(l[1].items[0].qty, 2);
-  await assert.rejects(my("cancel", { id: b }), /تجهز/);
+  await assert.rejects(my("cancel", { id: b }), /انرسل لشركة التوصيل/);
   const r = await my("cancel", { id: a });
   assert.match(r.notice, /انلغى/);
   assert.equal(Number((await one("orders", { id: a }))!.printed), 2);

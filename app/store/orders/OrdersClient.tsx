@@ -15,7 +15,7 @@ const openOrdersFile = (ids: number[], re = false) => {
 type Order = {
   id: number; created: string; name: string; curr: string; place: string; area: string; phone1: string; phone2: string; username: string; userId: number;
   items: { name: string; qty: number; price: number }[]; subtotal: number; fee: number; total: number; printedBy: string; settled: boolean; printed: number;
-  coNo: string; ret: boolean; retAt: string; retGot: boolean; retGotAt: string;
+  coNo: string; ret: boolean; retAt: string; retGot: boolean; retGotAt: string; state?: string;
 };
 type Open = { id: number; coNo: string; name: string; total: number; fee: number; parts: MoneyParts; items: { name: string; qty: number; price: number }[] };
 type RetLite = { id: number; coNo: string; name: string; retAt: string; retGot: boolean; retGotAt: string; items: string };
@@ -246,7 +246,7 @@ function Rows({ o, fresh, pick, open, setOpen, ctl }: {
     <>
       <tr className={"exrow" + (pick?.on || open ? " sel" : "") + (en ? " adenrow" : "")} onClick={setOpen}>
         {pick && <td className="adpick" onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`تحديد ${o.id}`} checked={pick.on} onChange={pick.toggle} /></td>}
-        <td><b>#{o.id} {o.name}</b>{en && <span className="adentag">ENGLISH</span>}{o.userId < 0 && <span className="adentag">🧪 طالب تجربة</span>}<small className="pdmode">{o.place} · {o.created}{o.printedBy ? ` · طبعه: ${o.printedBy}` : ""}{state ? ` · ${state}` : ""}</small></td>
+        <td><b>#{o.id} {o.name}</b>{en && <span className="adentag">ENGLISH</span>}{o.userId < 0 && <span className="adentag">🧪 طالب تجربة</span>}<small className="pdmode">{o.place} · {o.created}{o.state ? ` · ${o.state}` : ""}{o.printedBy ? ` · طبعه: ${o.printedBy}` : ""}{state ? ` · ${state}` : ""}</small></td>
         <td className="p">{fmt(o.total)}</td>
       </tr>
       {open && (

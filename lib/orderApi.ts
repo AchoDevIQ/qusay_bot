@@ -17,6 +17,8 @@ const orderView = async (o: Row) => ({
   items: orderItems(o).map((i) => ({ name: itemLabel(i), qty: i.qty, price: i.price })), subtotal: o.subtotal, fee: o.fee, total: o.total,
   printedBy: o.printed_by ? await staffName(o.printed_by) : "", settled: !!o.settle_id, printed: o.printed ?? 0,
   coNo: o.co_no ?? "", ret: !!o.ret, retAt: o.ret_at ?? "", retGot: !!o.ret_got, retGotAt: o.ret_got_at ?? "",
+  // 🚚 انرسل للشركة، لو ✅ استلمه الطالب (قرا الكيو آر)
+  state: await (async () => { const d = await (await import("./orderStatus.ts")).deliveryState(o); return d.text && !o.ret ? `${d.text}${d.at ? ` ${String(d.at).slice(5, 16)}` : ""}` : ""; })(),
 });
 const list = async (rows: Row[]) => await Promise.all(rows.map(orderView));
 
