@@ -177,8 +177,14 @@ function Rows({ s, data, picked, pick, open, toggle, close, busy, call }: { s: S
     <>
       <tr className={"exrow" + (open || picked ? " sel" : "")} onClick={toggle}>
         <td className="adpick" onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`تحديد ${s.name}`} checked={picked} onChange={pick} /></td>
-        <td><b>{s.name}</b>{s.withdrawn && <span className="adentag">🚪 مستقيل</span>}{s.stopped && <span className="adentag">⛔ موقوف</span>}<small className="pdmode">{s.serial ? `🔢 ${s.serial} · ` : ""}{s.grade} · {s.exam || "بدون امتحان"}{s.center ? ` · ${s.center}` : ""}</small></td>
-        <td className="adphone">{s.phone1}</td>
+        {/* معلوماته برا بلا ما يفتحه (طلبه 2026-12-02، مثل جدول صديقه): التسلسل، المحافظة، المنهج، المركز، والحالة. التلفون ما يحتاجه */}
+        <td>
+          <b>{s.name}</b>
+          <small className="pdmode">{[s.serial ? `🔢 ${s.serial}` : "", s.gov, s.curr, s.grade, s.exam === "حضوري" ? `🏫 ${s.center || "حضوري"}` : s.exam ? "💻 إلكتروني" : "بدون امتحان"].filter(Boolean).join(" · ")}</small>
+        </td>
+        <td className="p">
+          <span className="adentag">{s.withdrawn ? "🚪 مستقيل" : s.stopped ? "⛔ موقوف" : s.guardian ? "✅ نشط" : "👨‍👧 غير مكتمل"}</span>
+        </td>
       </tr>
       {open && <tr><td colSpan={3} className="expanel"><Form key={s.updated + s.id} s={s} data={data} close={close} busy={busy} call={call} /></td></tr>}
     </>
