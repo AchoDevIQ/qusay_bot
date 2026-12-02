@@ -222,10 +222,20 @@ export function appKey(): string {
     return sessionStorage.getItem("qm_app") ?? "";
   } catch { return ""; }
 }
+/** 👁 صاحب البوت فاتح حساب الطالب برابط «افتح حسابه بتلفوني» (?ov=): ينحفظ بالتبويب حتى يبقى بكل صفحاته */
+export function ownerView(): string {
+  try {
+    const q = new URLSearchParams(location.search).get("ov") ?? "";
+    if (/^\d{9,11}\.[0-9a-f]{64}$/.test(q)) { sessionStorage.setItem("qm_ov", q); return q; }
+    return sessionStorage.getItem("qm_ov") ?? "";
+  } catch { return ""; }
+}
 /** نوع الجهاز هسه، للروابط: من تلگرام، أو app.<مفتاح> إذا الصفحة جوه التطبيق */
 export function platformNow(): string {
   const k = appKey();
   if (k) return `app.${k}`;
+  const ov = ownerView();
+  if (ov) return `own.${ov}`;
   return (window as unknown as { Telegram?: { WebApp?: { platform?: string } } }).Telegram?.WebApp?.platform ?? "";
 }
 
@@ -235,6 +245,8 @@ let platformPromise: Promise<string> | null = null;
 export function platform(): Promise<string> {
   const k = appKey();
   if (k) return Promise.resolve(`app.${k}`);
+  const ov = ownerView();
+  if (ov) return Promise.resolve(`own.${ov}`);
   platformPromise ??= new Promise((ok) => {
     let tries = 0;
     const read = () => (window as unknown as { Telegram?: { WebApp?: { platform?: string } } }).Telegram?.WebApp?.platform ?? "";
@@ -255,6 +267,8 @@ export function deviceId(): Promise<string> {
   // جوه التطبيق: التطبيق نفسه يقفل الحساب على جهاز واحد، فنرسل مفتاحه بدل رقم الجهاز
   const ak = appKey();
   if (ak) { deviceKnown = `app-${ak}`; return (devicePromise = Promise.resolve(deviceKnown)); }
+  const ov = ownerView();
+  if (ov) { deviceKnown = `own-${ov}`; return (devicePromise = Promise.resolve(deviceKnown)); }
   devicePromise = (async () => {
     const KEY = "qm_device";
     const ds = (window as unknown as { Telegram?: { WebApp?: { DeviceStorage?: Store } } }).Telegram?.WebApp?.DeviceStorage;

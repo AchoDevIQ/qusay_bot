@@ -11,9 +11,9 @@ type S = { serial?: number | null; stopped?: boolean; withdrawn?: boolean; trave
 type Area = { id: number; gov: string; name: string; centers: { id: number; name: string }[] };
 type TestStudent = { id: number; name: string; curr?: string; papers: number; graded: number; chapters?: string[]; link: string; home?: string };
 type TestVersion = { id: number; exam: number; slug: string; title: string; chapter: string; model: string; qs: { n: number; max: number }[] };
-type Paper = { id: number; title: string; chapter: string; model: string; optional: boolean; submitted: string; graded: string; total: number | null; grader: string; ai: boolean; marks: { n: number; max: number; mark: number | null; skip?: boolean }[]; objections: { open: number; ok: number; no: number }; pages: string[]; gradedPages: boolean };
+type Paper = { id: number; title: string; chapter: string; model: string; optional: boolean; submitted: string; graded: string; total: number | null; grader: string; ai: boolean; place?: string; marks: { n: number; max: number; mark: number | null; skip?: boolean }[]; objections: { open: number; ok: number; no: number }; pages: string[]; gradedPages: boolean };
 type StudentFile = { id: number; canEdit: boolean; fileToken: string; papers: Paper[]; orders: { id: number; created: string; state: string; cancelled: boolean; total: number; items: string[] }[]; spent: number; absences: { id: number; title: string; chapter: string; at: string }[]; attended: { id: number; title: string; at: string }[]; stops: { id: number; chapter: string; score: number; max: number; absent: number; reason: string; created: string; lifted: string }[]; questions: { id: number; status: string; created: string }[]; lectures?: { title: string; subject: string; times: number; percent: number; last: string }[]; crashes?: { at: string; model: string; os: string; ver: string; screen: string; error: string }[]; log: { what: string; created: string }[]; average: number | null; retDisc?: { on: boolean; pct: number; year: string; lastYear: string; last: string[]; now: string[] } };
-type Data = { gdev?: { id: number; link: string; qr: string; pin?: string }; doorLink?: string; doorFor?: number; canMsg?: boolean; file?: StudentFile; papers?: { id: number; list: Paper[]; fileToken: string }; tests?: TestStudent[] | null; testVersions?: TestVersion[] | null; stats: Record<string, number>; results: S[]; found: number; limit: number; govs: string[]; areas: Area[]; notice: string; tryCode?: { k: number; img: string }; tryCodes?: { k: number; kind: string; img: string }[]; log?: { id: number; rows: { what: string; created: string }[] }; sched?: { id: number; view?: string; way: string; inPerson?: boolean; items: { id: number; title: string; at: string; state: string; status?: string; retake?: boolean; optional?: boolean; away?: boolean; ipad?: boolean }[]; perDay: number; general: number; times?: { picks: Record<string, string>; days: { d: number; name: string; times: { t: string; label: string; full?: boolean }[] }[] } | null; hol?: { from: string; to: string } | null; holReq?: { from: string; to: string } | null }; testAccts?: S[]; testCh?: Record<string, number[]> };
+type Data = { gdev?: { id: number; link: string; qr: string; pin?: string }; doorLink?: string; doorFor?: number; canMsg?: boolean; file?: StudentFile; papers?: { id: number; list: Paper[]; fileToken: string }; tests?: TestStudent[] | null; testVersions?: TestVersion[] | null; stats: Record<string, number>; results: S[]; found: number; limit: number; govs: string[]; areas: Area[]; notice: string; tryCode?: { k: number; img: string }; tryCodes?: { k: number; kind: string; img: string }[]; log?: { id: number; rows: { what: string; created: string }[] }; sched?: { id: number; view?: string; way: string; inPerson?: boolean; items: { id: number; title: string; at: string; state: string; status?: string; retake?: boolean; optional?: boolean; away?: boolean; ipad?: boolean }[]; perDay: number; general: number; times?: { picks: Record<string, string>; days: { d: number; name: string; times: { t: string; label: string; full?: boolean }[] }[] } | null; hol?: { from: string; to: string } | null; holReq?: { from: string; to: string } | null }; testAccts?: S[]; testCh?: Record<string, number[]>; viewLink?: { id: number; link: string; qr: string } };
 type Call = (b: Record<string, unknown>) => Promise<Data | null>;
 
 const GRADE_OPTS = [{ v: "السادس العلمي", label: "السادس" }, { v: "الخامس العلمي", label: "الخامس" }];
@@ -55,6 +55,16 @@ export default function StudentsClient() {
         <div className="wrap">
           <button type="button" className="exbtn" style={{ marginBottom: 10 }} onClick={() => { setFileOf(null); setFileData(null); }}>⬅️ رجوع لقائمة الطلاب</button>
           <FileView s={data.results.find((x) => x.id === fileOf.id) ?? fileOf} file={fileData} data={data} busy={busy} call={act} close={() => { setFileOf(null); setFileData(null); }} />
+          {/* 🔗 «افتح حسابه بتلفوني» (صاحب البوت بس): يشوف صفحات الطالب كأنه هو، وحساب الطالب ما يتقفل على تلفونه */}
+          {data.tests && fileOf.id > 0 && <div className="card expad">
+            <div className="exhint">تشوف شنو يطلع للطالب بالضبط (رئيسيته، امتحاناته، ملازمه، أسئلته) بتلفونك، والطالب ما يطلع من حسابه. الرابط يشتغل يوم واحد. ⚠️ أي شي تسويه بيه ينحسب على الطالب.</div>
+            <button type="button" className="exbtn" disabled={busy} onClick={() => void act({ action: "viewLink", id: fileOf.id })}>🔗 افتح حسابه بتلفوني</button>
+            {data.viewLink?.id === fileOf.id && <div className="adtop">
+              <div style={{ width: 200, background: "#fff", padding: 8, borderRadius: 10 }} dangerouslySetInnerHTML={{ __html: data.viewLink.qr }} />
+              <div className="ltr adtop" style={{ wordBreak: "break-all", fontSize: 12 }}>{data.viewLink.link}</div>
+              <button type="button" className="exbtn" onClick={() => void navigator.clipboard?.writeText(data.viewLink!.link)}>📋 انسخ الرابط</button>
+            </div>}
+          </div>}
           {/* 🚪 مستقيل (طلبه 2026-12-02): بطّل بنص الفصل، كوده يبقى، وما ينحسب عليه غياب ولا امتحانات */}
           {fileOf.id > 0 && (() => {
             const cur = data.results.find((x) => x.id === fileOf.id) ?? fileOf;
@@ -467,6 +477,11 @@ function Form({ s, data, close, busy, call, inFile }: { s: S; data: Data; close:
       <div className="exline pdactions">
         <button type="button" className="btn" disabled={busy} onClick={() => void save()}>حفظ</button>
         <Confirm label="🔑 دز له كلمة مرور جديدة" disabled={busy} onYes={() => void call({ action: "pass", id: s.id })} />
+      </div>
+      {/* ⚠️ منطقة خطرة (مثل لوحة صديقه، طلبه 2026-12-02): الحذف بآخر الملف، بصندوق أحمر، ويسأل «متأكد؟» */}
+      <div className="card warn exerr adtop">
+        <b>⚠️ منطقة خطرة</b>
+        <div className="exhint">حذف تسجيل الطالب يمسح معلوماته من البوت نهائياً، وما يرجع.</div>
         <Confirm label="🗑 حذف تسجيله" disabled={busy} onYes={() => void call({ action: "del", id: s.id })} />
       </div>
     </div>
@@ -841,7 +856,8 @@ function PapersPanel({ papers, canEdit }: { papers: NonNullable<Data["papers"]>;
           </summary>
           <div className="exhint">
             {p.chapter} · النموذج {p.model} · سلّم {p.submitted.slice(0, 16)}
-            {p.graded && <> · صححه {p.ai ? "🤖 " : ""}{p.grader || "مصحح"} {p.graded.slice(0, 16)}</>}
+            {p.place && <> · {p.place}</>}
+            {p.graded && <> · صححه {p.ai && !String(p.grader).includes("🤖") ? "🤖 " : ""}{p.grader || "مصحح"} {p.graded.slice(0, 16)}</>}
           </div>
           {canEdit && p.graded && <a className="exbtn" style={{ textDecoration: "none", display: "inline-block", margin: "6px 0" }} href={`/store/grade?edit=${p.id}`}>✏️ عدل التصحيح والدرجة</a>}
           <div className="stp-marks">{p.marks.map((m) => <span key={m.n}>س{m.n}: {m.skip ? "⏭ ترك" : <><b>{m.mark ?? "-"}</b>/{m.max}</>}</span>)}</div>

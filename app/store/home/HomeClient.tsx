@@ -1,7 +1,7 @@
 "use client";
 // الصفحة الرئيسية للطالب: مربعات بإطارات وألوان QMath
 import { useEffect, useState, type ReactNode } from "react";
-import { closeApp, haptic, openOutside, deviceId } from "../shared";
+import { closeApp, haptic, openOutside, deviceId, ownerView } from "../shared";
 import BasicsCard, { type Basics } from "../BasicsCard";
 
 type List = { name: string; exams: boolean; ask: boolean; myq: boolean; notes?: boolean; board?: boolean; vote?: number; fresh?: boolean; link?: string | null; linkText?: string | null; linkCopy?: string | null; children?: string[]; viewAs?: boolean; show?: string[]; needSched?: boolean; appGuard?: boolean; code?: string; lock?: string; basics?: Basics | null };
@@ -118,6 +118,8 @@ export default function HomeClient() {
       <div className="wrap">
         {error && <div className="card warn exerr">⚠️ {error}</div>}
         {!data && !error && <div className="empty">جاري التحميل...</div>}
+        {/* 🔗 صاحب البوت فاتح حساب طالب برابط «افتح حسابه بتلفوني» */}
+        {data && ownerView() && <div className="card warn exerr">👁 هذا حساب الطالب مفتوح عندك للفحص. ⚠️ أي شي تسويه هنا ينحسب على الطالب.</div>}
         {/* 👁 صاحب البوت يجرب كطالب: شريط يرجعه مدرس بدوسة */}
         {data?.viewAs && (
           <div className="card warn exerr">

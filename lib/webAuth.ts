@@ -68,6 +68,22 @@ export function verifyBrowserToken(t: unknown, now = Date.now() / 1000): number 
   const want = Buffer.from(browserSig(uid, exp), "hex"), got = Buffer.from(sig, "hex");
   return got.length === want.length && timingSafeEqual(got, want) ? uid : null;
 }
+// 👁 «افتح حسابه بتلفوني» (طلبه 2026-12-02، مثل لوحة صديقه): صاحب البوت يفتح صفحات الطالب كأنه هو حتى يشوف مشكلته،
+// بدون ما يتقفل حساب الطالب على تلفون صاحب البوت. المفتاح يومي، وموقّع بنفس رقم الطالب
+const OV_TTL_S = 24 * 3600;
+const ovSig = (uid: number, exp: number) => hmac(hmac("QMathOwnerView", TOKEN), `${uid}.${exp}`).toString("hex");
+export function ownerViewKey(uid: number, now = Date.now() / 1000) {
+  const exp = Math.floor(now) + OV_TTL_S;
+  return `${exp}.${ovSig(uid, exp)}`;
+}
+export function verifyOwnerView(uid: number, key: unknown, now = Date.now() / 1000) {
+  if (typeof key !== "string" || !TOKEN) return false;
+  const [e, sig] = key.split(".");
+  const exp = Number(e);
+  if (!Number.isFinite(exp) || exp < now || exp - now > OV_TTL_S + 60 || !sig || !/^[0-9a-f]{64}$/.test(sig)) return false;
+  const want = Buffer.from(ovSig(uid, exp), "hex"), got = Buffer.from(sig, "hex");
+  return got.length === want.length && timingSafeEqual(got, want);
+}
 export function homeToken(uid: number, now = Date.now() / 1000) {
   const exp = Math.floor(now) + HOME_TTL_S;
   return `${uid}.${exp}.${homeSig(uid, exp)}`;

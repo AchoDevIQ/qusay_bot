@@ -514,6 +514,16 @@ ${msg.replace("✅ ", "")}. افتح امتحاناتي وشوف المواعي�
     const list = (await testAccountIds()).filter((x) => x !== id);
     await kvSet(TEST_ACCTS, JSON.stringify(body.on ? [...list, id] : list));
     notice = body.on ? "🧪 صار حساب تجربة: ما يطلع بالقائمة، تلگاه جوه «🧪 التجريب» آخر الصفحة" : "✅ رجع حساب حقيقي";
+  } else if (a === "viewLink") {
+    // 🔗 «افتح حسابه بتلفوني»: صاحب البوت بس، رابط يوم واحد يفتح صفحات الطالب كأنه هو، وحساب الطالب ما يتقفل على تلفونه
+    need(await isAdmin(uid), "بس صاحب البوت", 403);
+    need(await student(id), "الطالب غير موجود");
+    const { homeToken, ownerViewKey } = await import("./webAuth.ts");
+    const { siteBase } = await import("./keyboards.ts");
+    const link = `${siteBase()}/store/home?t=${encodeURIComponent(homeToken(id))}&ov=${ownerViewKey(id)}`;
+    const qr = await (await import("qrcode")).default.toString(link, { type: "svg", margin: 1, errorCorrectionLevel: "M" });
+    await logActivity(id, "👁 صاحب البوت فتح حسابه بتلفونه (رابط يوم واحد)");
+    return { ...await pageData(String(body.q ?? ""), filtersOf(body.filters), uid), notice: "🔗 الرابط جاهز: صوّره بتلفونك لو انسخه. يشتغل يوم واحد", viewLink: { id, link, qr } };
   } else if (a === "withdrawn") {
     // 🚪 مستقيل: كوده وأشياءه تبقى مفتوحة، بس ما ينحسب عليه غياب ولا سيطرة ولا ينجبر يسوي جدول
     need(await student(id), "الطالب غير موجود");

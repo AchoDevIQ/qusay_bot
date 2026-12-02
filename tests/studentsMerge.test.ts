@@ -67,3 +67,19 @@ test("تصدير Excel: كل طالب بسطر ويا تسلسله وحالته"
   assert.ok(lines.some((l) => l.includes("حسن") && l.includes(",موقوف,")));
   await assert.rejects(studentsCsv(5, "", {}), (e: any) => e.status === 403);
 });
+
+test("🔗 افتح حسابه بتلفوني: صاحب البوت بس، والقفل ما يتسجل على تلفونه", async () => {
+  await assert.rejects(studentAction({ initData: sign(5), action: "viewLink", id: 11 }));
+  const r = await studentAction({ initData: sign(1), action: "viewLink", id: 11 });
+  assert.equal(r.viewLink.id, 11);
+  const ov = new URL(r.viewLink.link, "https://x.test").searchParams.get("ov")!;
+  const { checkDevice, checkPhone } = await import("../lib/deviceLock.ts");
+  const { find } = await import("../lib/db.ts");
+  await checkDevice(11, `own-${ov}`);
+  await checkPhone(11, `own.${ov}`);
+  assert.equal((await find("student_devices", { user_id: 11 })).length, 0);
+  // مفتاح طالب ثاني ما يشتغل
+  await assert.rejects(checkPhone(12, `own.${ov}`));
+  await checkDevice(12, "abcdefabcdefabcdef12");
+  await assert.rejects(checkDevice(12, `own-${ov}`));
+});
