@@ -56,10 +56,10 @@ export async function studentFromQr(raw: unknown): Promise<number | null> {
   const l = (await find("app_links")).find((r) => String(r.app_id ?? "").toLowerCase() === t.toLowerCase());
   return l ? Number(l.uid) : null;
 }
-/** الكيو آر اللي يطلّعه الطالب: نفس بطاقة التطبيق إذا مربوط بالتطبيق، وإلا كيو آرنا */
+/** الكيو آر اللي يطلّعه الطالب: كيو آرنا إحنا لكل الطلاب (طلبه 2026-12-02: «الكيو آر خليه من عندنا»).
+ *  كيو آر بطاقة التطبيق القديم يبقى ينقرا بالمحطة والمكتبة حتى ما يتعطل طالب طالعه من التطبيق */
 export async function qrOf(uid: number): Promise<string> {
-  const l = (await find("app_links", { uid })).find((r) => r.app_id);
-  return l ? String(l.app_id) : studentCode(uid);
+  return studentCode(uid);
 }
 export function verifyStudentCode(raw: unknown): number | null {
   const t = String(raw ?? "").trim();

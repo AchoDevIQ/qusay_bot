@@ -418,7 +418,7 @@ test("⏩ طالب التسريع: امتحانين بنفس اليوم، الق
   assert.equal(b.already, false);
 });
 
-test("🪪 كيو آر بطاقة التطبيق: الجهاز يعرف الطالب برقمه بقاعدة التطبيق، والرئيسية تطلّع نفس الكيو آر", async () => {
+test("🪪 الكيو آر منا لكل الطلاب، وكيو آر بطاقة التطبيق القديم بعده ينقرا بالجهاز", async () => {
   const { put } = await import("../lib/db.ts");
   const { studentFromQr, qrOf, studentCode } = await import("../lib/inPerson.ts");
   const { addTestStudent } = await import("../lib/gradeApi.ts");
@@ -429,7 +429,7 @@ test("🪪 كيو آر بطاقة التطبيق: الجهاز يعرف الطا
   assert.equal(await studentFromQr(appId.toUpperCase()), -k);
   assert.equal(await studentFromQr(studentCode(-k)), -k, "الكيو آر القديم بعده يشتغل");
   assert.equal(await studentFromQr("0b5f2c1e-0000-4abc-9def-001122334455"), null);
-  assert.equal(await qrOf(-k), appId, "مربوط بالتطبيق: نفس كيو آر بطاقته");
+  assert.equal(await qrOf(-k), studentCode(-k), "حتى لو مربوط بالتطبيق: كيو آرنا (طلبه 2026-12-02)");
 });
 
 test("🔒 ولي الأمر ما استلم 3 درجات: الدراسة تنقفل، ومن يستلم تنفتح", async () => {
