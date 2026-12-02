@@ -53,9 +53,20 @@ export async function lecturePages(b: Row, info: Pick<LecInfo, "topics" | "ti" |
 export async function lectureQs(books: Row[], info: LecInfo, withBook = false): Promise<QRef[]> {
   const { hasSol, sectionOf } = await import("./notes.ts");
   const out: QRef[] = [];
+  // ما يتكرر سؤال (طلبه 2026-12-02: «الأسئلة متكررة بالجذور التربيعية»): نفس الصفحة مرة وحدة،
+  // وإذا نفس الملزمة مرفوعة مرتين (نفس القسم والفصل واللغة والاسم) تنحسب الأحدث بس
+  const seen = new Set<string>();
   for (const sec of (withBook ? ["book", "wz", "ith"] : ["wz", "ith"]) as ("book" | "wz" | "ith")[]) {
-    for (const b of books.filter((x) => sectionOf(x) === sec && (sec === "book" || hasSol(x)) && x.chapter === chapterOf(info.ch) && (x.lang === info.lang || x.lang === "all"))) {
-      for (const page of await lecturePages(b, info)) out.push({ book: Number(b.id), page, sec });
+    const list = books.filter((x) => sectionOf(x) === sec && (sec === "book" || hasSol(x)) && x.chapter === chapterOf(info.ch) && (x.lang === info.lang || x.lang === "all"));
+    const newest = new Map<string, Row>();
+    for (const b of list) { const k = `${String(b.name ?? b.title ?? "").trim()}|${b.lang}`; const old = newest.get(k); if (!old || Number(b.id) > Number(old.id)) newest.set(k, b); }
+    for (const b of [...newest.values()].sort((a, c) => Number(a.id) - Number(c.id))) {
+      for (const page of await lecturePages(b, info)) {
+        const k = `${b.id}|${page}`;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        out.push({ book: Number(b.id), page, sec });
+      }
     }
   }
   return out;

@@ -280,6 +280,7 @@ function LecEdit({ at, env, onClose, teach }: { at: { id: string; topicId: strin
   const [aTitle, setATitle] = useState("");
   const [aUrl, setAUrl] = useState("");
   const [aType, setAType] = useState("pdf");
+  const [aTrack, setATrack] = useState("both");
   const [lessons, setLessons] = useState<{ id: string; title: string }[] | null>(null);
   const [lesson, setLesson] = useState("");
   const [note, setNote] = useState("");
@@ -308,8 +309,15 @@ function LecEdit({ at, env, onClose, teach }: { at: { id: string; topicId: strin
     } catch (e) { setNote(`⚠️ ${(e as Error).message}`); return false; } finally { setBusy(false); }
   };
   // نفس المرفق بالعربي والإنگليزي يطلع مرة وحدة
-  const atts = new Map<string, { a: Att; ids: string[] }>();
-  for (const x of group ?? []) for (const a of x.attachments ?? []) { const k = `${a.type}|${a.url}|${a.title}`; const v = atts.get(k); if (v) v.ids.push(a.id); else atts.set(k, { a, ids: [a.id] }); }
+  // كل مرفق ويا مساره: عربي، إنگليزي، لو الثنين (نفس المرفق بالمحاضرتين يطلع مرة وحدة)
+  const atts = new Map<string, { a: Att; ids: string[]; tracks: Set<string> }>();
+  for (const x of group ?? []) for (const a of x.attachments ?? []) {
+    // «الملزمة» و«حلّي» رابطها بيه رقم المحاضرة، فتطلع سطر للعربي وسطر للإنگليزي، وجنب كل وحدة مسارها
+    const k = `${a.type}|${a.url}|${a.title}`;
+    const v = atts.get(k);
+    if (v) { v.ids.push(a.id); v.tracks.add(x.track); } else atts.set(k, { a, ids: [a.id], tracks: new Set([x.track]) });
+  }
+  const trackLabel = (t: Set<string>) => (t.size > 1 ? "عربي + إنگليزي" : t.has("english") ? "إنگليزي" : "عربي");
   const me = group?.find((l) => l.id === at.id);
   const yid = /(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/.exec(yt)?.[1];
   const src = yid ? `https://www.youtube.com/embed/${yid}` : me?.bunny ? `https://iframe.mediadelivery.net/embed/646046/${me.bunny}` : "";
@@ -345,9 +353,9 @@ function LecEdit({ at, env, onClose, teach }: { at: { id: string; topicId: strin
           </div>
           </>}
           {tab === "atts" && <>
-          {[...atts.values()].map(({ a, ids }) => (
+          {[...atts.values()].map(({ a, ids, tracks }) => (
             <div key={a.id} style={{ display: "flex", gap: 6, alignItems: "center" }}>
-              <a className="qp-mini" style={{ flex: 1, textDecoration: "none" }} href={ownUrl(a.url)} target="_blank" rel="noreferrer">{a.type === "board" ? "📝" : a.type === "pdf" ? "📄" : a.type === "audio" ? "🎧" : a.type === "image" ? "🖼" : a.type === "video" ? "🎬" : "🔗"} {a.title || "افتح"}</a>
+              <a className="qp-mini" style={{ flex: 1, textDecoration: "none" }} href={ownUrl(a.url)} target="_blank" rel="noreferrer">{a.type === "board" ? "📝" : a.type === "pdf" ? "📄" : a.type === "audio" ? "🎧" : a.type === "image" ? "🖼" : a.type === "video" ? "🎬" : "🔗"} {a.title || "افتح"} <small style={{ color: "#f5c04a" }}>({trackLabel(tracks)})</small></a>
               <button type="button" className="qp-mini" disabled={busy} onClick={() => { if (window.confirm("تشيل هذا المرفق؟")) void attAct({ action: "delAtt", attIds: ids }); }}>🗑</button>
             </div>
           ))}
@@ -355,8 +363,11 @@ function LecEdit({ at, env, onClose, teach }: { at: { id: string; topicId: strin
           <div className="qp-form">
             <select value={aType} onChange={(e) => setAType(e.target.value)}><option value="pdf">📄 ملف PDF</option><option value="video">🎬 فيديو</option><option value="link">🔗 رابط</option><option value="image">🖼 صورة</option><option value="audio">🎧 صوت</option></select>
             <input placeholder="اسم المرفق" value={aTitle} onChange={(e) => setATitle(e.target.value)} />
+            {(group?.length ?? 0) > 1 && <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              {([["both", "عربي وإنگليزي (كلاهما)"], ["arabic", "عربي بس"], ["english", "إنگليزي بس"]] as const).map(([v, l]) => <button key={v} type="button" className={`qp-mini${aTrack === v ? " on" : ""}`} onClick={() => setATrack(v)}>{l}</button>)}
+            </div>}
             <input dir="ltr" placeholder="https://..." value={aUrl} onChange={(e) => setAUrl(e.target.value)} />
-            <button type="button" className="qp-mini on" disabled={busy || !aUrl.trim()} onClick={() => void attAct({ action: "addAtt", type: aType, title: aTitle, url: aUrl }).then((ok) => { if (ok) { setATitle(""); setAUrl(""); } })}>📎 ضيف المرفق</button>
+            <button type="button" className="qp-mini on" disabled={busy || !aUrl.trim()} onClick={() => void attAct({ action: "addAtt", ids: (group ?? []).filter((l) => aTrack === "both" || (aTrack === "english") === (l.track === "english")).map((l) => l.id), type: aType, title: aTitle, url: aUrl }).then((ok) => { if (ok) { setATitle(""); setAUrl(""); } })}>📎 ضيف المرفق</button>
           </div>
           </>}
           {tab === "board" && <>
