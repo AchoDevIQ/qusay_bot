@@ -107,3 +107,11 @@ test("🔁 الإعادة: النسخة والمصحح، والمصحح الثا
   assert.ok(rows.every((x) => x.grader_id === 1));
   assert.equal(v1 > 0, true);
 });
+
+test("🔢 التسلسل ما يتكرر: لو انطلب سوه بنفس اللحظة", async () => {
+  for (let i = 0; i < 20; i++) await put("students", { user_id: 500 + i, name: "ط" + i, curr: "عربي", grade: "السادس العلمي", gov: "بغداد", side: "", area: "x", phone1: "07711111" + String(100 + i), phone2: "", exam: "إلكتروني", center_id: null, gender: "بنين", created: `2026-02-01 10:${String(i).padStart(2, "0")}`, updated: "" });
+  const { ensureBotSerials } = await import("../lib/serials.ts");
+  await Promise.all([ensureBotSerials(), ensureBotSerials(), ensureBotSerials()]);
+  const vals = Object.values(await serialsMap());
+  assert.equal(new Set(vals).size, vals.length);
+});
