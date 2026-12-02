@@ -10,7 +10,7 @@ import { listPdf } from "./documents.ts";
 import { deliverPassword } from "./password.ts";
 import { saveStudent, studentFromForm } from "./student.ts";
 import { api } from "./telegram.ts";
-import { esc } from "./util.ts";
+import { esc, stamp } from "./util.ts";
 import { openException, startNowForTest } from "./examRoom.ts";
 import { TEST_STUDENTS, addTestPaper, addTestStudent, clearInPersonTests, giveTestChapter, deleteTests, inPersonTests, makeInPersonOne, makeInPersonSet, makeTests, startInPersonTest, startTestExam } from "./gradeApi.ts";
 import { fileToken, homeToken, viewToken } from "./webAuth.ts";
@@ -120,6 +120,17 @@ export async function studentsCsv(uid: number, q: string, rawFilters: unknown) {
   }
   await logActivity(uid, `📊 صدّر قائمة الطلاب Excel (${rows.length})`);
   return { name: `students_${new Date().toISOString().slice(0, 10)}.csv`, body: "\uFEFF" + lines.join("\r\n") };
+}
+const resetsOf = (raw: unknown): string[] => { try { const l = JSON.parse(String(raw ?? "[]")); return Array.isArray(l) ? l.map(String) : []; } catch { return []; } };
+/** 📱 جهاز التطبيق يطلع وحده من ينفتح ملف طالب التطبيق، ويا كم مرة انعاد تعيين جهازه. لو التطبيق ما رد: الغلط بس */
+async function appDevOf(id: number) {
+  if (!await one("app_links", { uid: id })) return null;
+  const resets = resetsOf(await kvGet(`appdev_resets_${id}`));
+  try {
+    return { id, ...await (await import("./appDevice.ts")).appDeviceState(id), resets: resets.length, lastReset: resets.at(-1) ?? "" };
+  } catch (e) {
+    return { id, error: (e as Error).message || "ما گدرنا نوصل للتطبيق", resets: resets.length, lastReset: resets.at(-1) ?? "" };
+  }
 }
 /** جدول الطالب بملفه، ويا اختيارات الإعادة (نسخ امتحاناته والمصححين والمصحح الثابت) */
 async function schedOut(id: number) {
@@ -281,7 +292,7 @@ export async function studentAction(body: Row) {
     return { ...await pageData(String(body.q ?? ""), filtersOf(body.filters), uid), notice, log: { id, rows: await activityOf(id) } };
   } else if (a === "file") {
     need(await one("students", { user_id: id }), "الطالب غير موجود");
-    return { ...await pageData(String(body.q ?? ""), filtersOf(body.filters), uid), notice, file: { id, fileToken: fileToken(uid), canEdit: await can(uid, "editgrade") && await can(uid, "grade"), ...await studentFile(id) } };
+    return { ...await pageData(String(body.q ?? ""), filtersOf(body.filters), uid), notice, file: { id, fileToken: fileToken(uid), canEdit: await can(uid, "editgrade") && await can(uid, "grade"), ...await studentFile(id) }, appDev: await appDevOf(id) };
   } else if (a === "papers") {
     need(await one("students", { user_id: id }), "الطالب غير موجود");
     return { ...await pageData(String(body.q ?? ""), filtersOf(body.filters), uid), notice, papers: { id, list: await studentPapers(id), fileToken: fileToken(uid) } };
@@ -446,6 +457,8 @@ ${msg.replace("✅ ", "")}. افتح امتحاناتي وشوف المواعي�
     const d = await import("./appDevice.ts");
     if (a === "appDeviceReset") {
       await d.resetAppDevice(id);
+      // كم مرة انعاد تعيين جهازه (من لوحتنا)
+      await kvSet(`appdev_resets_${id}`, JSON.stringify([...resetsOf(await kvGet(`appdev_resets_${id}`)), stamp()].slice(-50)));
       await logActivity(id, "🔄 انعاد تعيين جهازه بالتطبيق: أول جهاز يدخل منه ينقفل عليه");
       notice = "🔄 انعاد تعيين جهازه: يگدر يدخل من جهازه الجديد";
     } else if (a === "appDeviceSet") {
@@ -454,7 +467,7 @@ ${msg.replace("✅ ", "")}. افتح امتحاناتي وشوف المواعي�
       await logActivity(id, multi ? (body.on ? "📲 صار يگدر يدخل التطبيق من أكثر من جهاز" : "📲 رجع جهاز واحد بالتطبيق") : (body.on ? "🛡 حماية الشاشة رجعت شغالة" : "🛡 انطفت حماية الشاشة: يگدر يصوّر الشاشة"));
       notice = "✅ انحفظ";
     }
-    return { ...await pageData(String(body.q ?? ""), filtersOf(body.filters), uid), notice, appDev: { id, ...await d.appDeviceState(id) } };
+    return { ...await pageData(String(body.q ?? ""), filtersOf(body.filters), uid), notice, appDev: await appDevOf(id) };
   } else if (a === "unlockDevice") {
     await unlockDevice(id);
     notice = "🔓 انفك قفل الجهاز. أول جهاز يفتح صفحاته ينقفل عليه";

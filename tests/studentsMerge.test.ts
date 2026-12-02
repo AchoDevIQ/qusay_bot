@@ -134,14 +134,18 @@ test("📱 جهاز التطبيق من ملف الطالب: الحالة، إع
   }) as typeof fetch;
   try {
     const r = await studentAction({ initData: sign(1), action: "appDevice", id: 11 });
-    assert.deepEqual(r.appDev, { id: 11, locked: true, platform: "android", lockedAt: "2026-12-01 10:00", multi: false, protect: true });
+    assert.deepEqual(r.appDev, { id: 11, locked: true, platform: "android", lockedAt: "2026-12-01 10:00", multi: false, protect: true, resets: 0, lastReset: "" });
+    // يطلع وحده من ينفتح الملف
+    assert.equal((await studentAction({ initData: sign(1), action: "file", id: 11 })).appDev.locked, true);
     assert.ok(seen.some((x) => x.u.includes("/databases/(default)/documents/device_locks/fuX")));
     await studentAction({ initData: sign(1), action: "appDeviceReset", id: 11 });
     assert.ok(seen.some((x) => x.m === "DELETE" && x.u.endsWith("/device_locks/fuX")));
+    assert.equal((await studentAction({ initData: sign(1), action: "appDevice", id: 11 })).appDev.resets, 1);
     await studentAction({ initData: sign(1), action: "appDeviceSet", id: 11, field: "protect", on: false });
     const p = seen.find((x) => x.m === "PATCH")!;
     assert.match(p.u, /student_settings\/fuX\?updateMask\.fieldPaths=disableScreenRecording/);
     assert.equal(p.b.fields.disableScreenRecording.booleanValue, false);
-    await assert.rejects(studentAction({ initData: sign(1), action: "appDevice", id: 13 }), /ما عنده حساب بالتطبيق/);
+    // طالب بلا حساب تطبيق: ما يطلعله مربع الجهاز
+    assert.equal((await studentAction({ initData: sign(1), action: "appDevice", id: 13 })).appDev, null);
   } finally { globalThis.fetch = old; }
 });

@@ -13,7 +13,7 @@ type TestStudent = { id: number; name: string; curr?: string; papers: number; gr
 type TestVersion = { id: number; exam: number; slug: string; title: string; chapter: string; model: string; qs: { n: number; max: number }[] };
 type Paper = { id: number; title: string; chapter: string; model: string; optional: boolean; submitted: string; graded: string; total: number | null; grader: string; ai: boolean; place?: string; marks: { n: number; max: number; mark: number | null; skip?: boolean }[]; objections: { open: number; ok: number; no: number }; pages: string[]; gradedPages: boolean };
 type StudentFile = { id: number; canEdit: boolean; fileToken: string; papers: Paper[]; orders: { id: number; created: string; state: string; cancelled: boolean; total: number; items: string[] }[]; spent: number; absences: { id: number; title: string; chapter: string; at: string }[]; attended: { id: number; title: string; at: string }[]; stops: { id: number; chapter: string; score: number; max: number; absent: number; reason: string; created: string; lifted: string }[]; questions: { id: number; status: string; created: string }[]; lectures?: { title: string; subject: string; times: number; percent: number; last: string }[]; crashes?: { at: string; model: string; os: string; ver: string; screen: string; error: string }[]; log: { what: string; created: string }[]; average: number | null; retDisc?: { on: boolean; pct: number; year: string; lastYear: string; last: string[]; now: string[] } };
-type Data = { gdev?: { id: number; link: string; qr: string; pin?: string }; doorLink?: string; doorFor?: number; canMsg?: boolean; file?: StudentFile; papers?: { id: number; list: Paper[]; fileToken: string }; tests?: TestStudent[] | null; testVersions?: TestVersion[] | null; stats: Record<string, number>; results: S[]; found: number; limit: number; govs: string[]; areas: Area[]; notice: string; tryCode?: { k: number; img: string }; tryCodes?: { k: number; kind: string; img: string }[]; log?: { id: number; rows: { what: string; created: string }[] }; sched?: { id: number; view?: string; way: string; inPerson?: boolean; items: { id: number; exam?: number; title: string; at: string; state: string; status?: string; retake?: boolean; optional?: boolean; away?: boolean; ipad?: boolean }[]; perDay: number; general: number; times?: { picks: Record<string, string>; days: { d: number; name: string; times: { t: string; label: string; full?: boolean }[] }[] } | null; hol?: { from: string; to: string } | null; holReq?: { from: string; to: string } | null; retake?: RetakeOpts }; testAccts?: S[]; testCh?: Record<string, number[]>; viewLink?: { id: number; link: string; qr: string }; appDev?: { id: number; locked: boolean; platform: string; lockedAt: string; multi: boolean; protect: boolean } };
+type Data = { gdev?: { id: number; link: string; qr: string; pin?: string }; doorLink?: string; doorFor?: number; canMsg?: boolean; file?: StudentFile; papers?: { id: number; list: Paper[]; fileToken: string }; tests?: TestStudent[] | null; testVersions?: TestVersion[] | null; stats: Record<string, number>; results: S[]; found: number; limit: number; govs: string[]; areas: Area[]; notice: string; tryCode?: { k: number; img: string }; tryCodes?: { k: number; kind: string; img: string }[]; log?: { id: number; rows: { what: string; created: string }[] }; sched?: { id: number; view?: string; way: string; inPerson?: boolean; items: { id: number; exam?: number; title: string; at: string; state: string; status?: string; retake?: boolean; optional?: boolean; away?: boolean; ipad?: boolean }[]; perDay: number; general: number; times?: { picks: Record<string, string>; days: { d: number; name: string; times: { t: string; label: string; full?: boolean }[] }[] } | null; hol?: { from: string; to: string } | null; holReq?: { from: string; to: string } | null; retake?: RetakeOpts }; testAccts?: S[]; testCh?: Record<string, number[]>; viewLink?: { id: number; link: string; qr: string }; appDev?: { id: number; locked?: boolean; platform?: string; lockedAt?: string; multi?: boolean; protect?: boolean; error?: string; resets: number; lastReset: string } | null };
 type Call = (b: Record<string, unknown>) => Promise<Data | null>;
 
 const GRADE_OPTS = [{ v: "السادس العلمي", label: "السادس" }, { v: "الخامس العلمي", label: "الخامس" }];
@@ -70,13 +70,15 @@ export default function StudentsClient() {
             const d = data.appDev?.id === fileOf.id ? data.appDev : null;
             return <div className="card expad">
               <b>📱 جهاز التطبيق</b>
-              {!d ? <div className="adtop"><button type="button" className="exbtn" disabled={busy} onClick={() => void act({ action: "appDevice", id: fileOf.id })}>📱 شوف جهازه</button></div> : <>
+              {!d ? <div className="exhint">جاري التحميل...</div> : d.error ? <div className="exhint">⚠️ {d.error}</div> : <>
                 <div className="exhint">{d.locked ? `🔒 مقفول على جهاز ${d.platform === "ios" ? "آيفون" : d.platform === "android" ? "أندرويد" : d.platform || ""}${d.lockedAt ? ` من ${d.lockedAt}` : ""}` : "🔓 مو مقفول على جهاز: أول جهاز يدخل منه ينقفل عليه"}</div>
                 <div className="exline adtop">
-                  <Confirm label="🔄 إعادة تعيين الجهاز" disabled={busy} onYes={() => void act({ action: "appDeviceReset", id: fileOf.id })} />
-                  <button type="button" className={`exbtn${d.multi ? " on" : ""}`} disabled={busy} onClick={() => void act({ action: "appDeviceSet", id: fileOf.id, field: "multi", on: !d.multi })}>📲 أكثر من جهاز: {d.multi ? "شغال" : "طافي"}</button>
-                  <button type="button" className={`exbtn${d.protect ? " on" : ""}`} disabled={busy} onClick={() => void act({ action: "appDeviceSet", id: fileOf.id, field: "protect", on: !d.protect })}>🛡 حماية الشاشة: {d.protect ? "شغالة" : "طافية"}</button>
+                  <Confirm label={`🔄 إعادة تعيين الجهاز${d.resets ? ` (انعاد ${d.resets} مرة)` : ""}`} disabled={busy} onYes={() => void act({ action: "appDeviceReset", id: fileOf.id })} />
                 </div>
+                {/* مفاتيح تشغيل (طلبه 2026-12-02): أخضر شغال، رمادي طافي، حتى يبين إنه انداس */}
+                <Toggle label="📲 يدخل من أكثر من جهاز" on={!!d.multi} busy={busy} onChange={(v) => void act({ action: "appDeviceSet", id: fileOf.id, field: "multi", on: v })} />
+                <Toggle label="🛡 حماية الشاشة (يمنع تصوير الشاشة)" on={!!d.protect} busy={busy} onChange={(v) => void act({ action: "appDeviceSet", id: fileOf.id, field: "protect", on: v })} />
+                {d.resets > 0 && <div className="exhint">🔄 انعاد تعيين جهازه {d.resets} مرة، آخرها {d.lastReset.slice(0, 16)}</div>}
                 <div className="exhint">إعادة التعيين: إذا بدّل تلفونه. أكثر من جهاز: ما ينقفل على جهاز واحد. حماية الشاشة: إذا طافية يگدر يصوّر الشاشة.</div>
               </>}
             </div>;
@@ -531,6 +533,19 @@ function AtPicker({ label, busy, onSave, places }: { label: string; busy: boolea
       <button type="button" className="exbtn" disabled={busy || !at || (places && !where)} onClick={() => onSave(at, where)}>💾 حفظ</button>
       <button type="button" className="exbtn" disabled={busy} onClick={() => setOpen(false)}>✖</button>
     </div>
+  );
+}
+
+/** مفتاح تشغيل: أخضر شغال، رمادي طافي، والكلمة جنبه */
+function Toggle({ label, on, busy, onChange }: { label: string; on: boolean; busy: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} disabled={busy} onClick={() => onChange(!on)}
+      style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, width: "100%", background: "transparent", border: 0, color: "inherit", padding: "10px 0", font: "inherit", cursor: "pointer" }}>
+      <span style={{ textAlign: "right" }}>{label}<small style={{ display: "block", opacity: 0.75 }}>{on ? "✅ شغال" : "⛔ طافي"}</small></span>
+      <span aria-hidden style={{ flex: "none", width: 54, height: 30, borderRadius: 15, background: on ? "#2fb36d" : "#55607a", position: "relative", transition: "background .2s" }}>
+        <span style={{ position: "absolute", top: 3, width: 24, height: 24, borderRadius: 12, background: "#fff", transition: "inset-inline-start .2s", insetInlineStart: on ? 27 : 3 }} />
+      </span>
+    </button>
   );
 }
 
