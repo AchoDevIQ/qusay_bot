@@ -7,7 +7,7 @@ import Thumbs from "../Thumbs";
 import { AdminHeader, Confirm, StatusBar, pageAuth, useAdminApi } from "../adminPage";
 import { CURR_OPTS, DateInput, SIDE_OPTS, Seg, cleanPhone } from "../shared";
 
-type S = { travel?: boolean; tonePick?: boolean; id: number; username: string; name: string; curr: string; grade: string; gov: string; side: string; area: string; phone1: string; phone2: string; exam: string; gender: string; guardian: boolean; pin?: boolean; gcode?: string; pilot?: boolean; app?: boolean; sos?: boolean; door?: boolean; gw: { lastSeen: string | null; unseen: number; blockedAt: string | null } | null; wa: string | null; device: { at: string; tried: string } | null; stop: { at: string; reason: string; what: string; chapter: string; score: number; max: number; absent: number } | null; centerId: number; center: string; created: string; updated: string };
+type S = { serial?: number | null; stopped?: boolean; withdrawn?: boolean; travel?: boolean; tonePick?: boolean; id: number; username: string; name: string; curr: string; grade: string; gov: string; side: string; area: string; phone1: string; phone2: string; exam: string; gender: string; guardian: boolean; pin?: boolean; gcode?: string; pilot?: boolean; app?: boolean; sos?: boolean; door?: boolean; gw: { lastSeen: string | null; unseen: number; blockedAt: string | null } | null; wa: string | null; device: { at: string; tried: string } | null; stop: { at: string; reason: string; what: string; chapter: string; score: number; max: number; absent: number } | null; centerId: number; center: string; created: string; updated: string };
 type Area = { id: number; gov: string; name: string; centers: { id: number; name: string }[] };
 type TestStudent = { id: number; name: string; curr?: string; papers: number; graded: number; chapters?: string[]; link: string; home?: string };
 type TestVersion = { id: number; exam: number; slug: string; title: string; chapter: string; model: string; qs: { n: number; max: number }[] };
@@ -29,7 +29,7 @@ export default function StudentsClient() {
   const [open, setOpen] = useState<number | null>(null);
   const [fileOf, setFileOf] = useState<S | null>(null);
   const [fileData, setFileData] = useState<StudentFile | null>(null);
-  const [filters, setFilters] = useState({ curr: "", grade: "", exam: "", gov: "" });
+  const [filters, setFilters] = useState({ curr: "", grade: "", exam: "", gov: "", sex: "", st: "" });
   const [picked, setPicked] = useState<number[]>([]);
   const [printing, setPrinting] = useState(false);
   const act = (b: Record<string, unknown>) => call({ q: shown, filters, ...b });
@@ -55,6 +55,12 @@ export default function StudentsClient() {
         <div className="wrap">
           <button type="button" className="exbtn" style={{ marginBottom: 10 }} onClick={() => { setFileOf(null); setFileData(null); }}>⬅️ رجوع لقائمة الطلاب</button>
           <FileView s={data.results.find((x) => x.id === fileOf.id) ?? fileOf} file={fileData} data={data} busy={busy} call={act} close={() => { setFileOf(null); setFileData(null); }} />
+          {/* 🚪 مستقيل (طلبه 2026-12-02): بطّل بنص الفصل، كوده يبقى، وما ينحسب عليه غياب ولا امتحانات */}
+          {fileOf.id > 0 && (() => {
+            const cur = data.results.find((x) => x.id === fileOf.id) ?? fileOf;
+            return <div className="card expad exline"><span className="exhint">{cur.withdrawn ? "🚪 هذا الطالب مستقيل: أشياءه مفتوحة، بس ما ينحسب عليه غياب ولا سيطرة ولا ينجبر يسوي جدول." : "الطالب بطّل بنص الفصل ويريد كوده يبقى؟ خليه مستقيل حتى ما ينحسب عليه غياب ولا امتحانات."}</span>
+              <Confirm label={cur.withdrawn ? "↩️ رجّعه طالب عادي" : "🚪 خليه مستقيل"} disabled={busy} onYes={() => void act({ action: "withdrawn", id: fileOf.id, on: !cur.withdrawn })} /></div>;
+          })()}
           {data.tests && fileOf.id > 0 && (() => {
             const isTest = !!data.testAccts?.some((x) => x.id === fileOf.id);
             return <div className="card expad exline"><span className="exhint">{isTest ? "🧪 هذا حساب تجربة: ما يطلع بقائمة الطلاب، يطلع جوه «🧪 التجريب»." : "حساب تستعمله للتجربة؟ أشّره حتى ما يطلع بقائمة الطلاب الحقيقية."}</span>
@@ -98,6 +104,10 @@ export default function StudentsClient() {
                   <button type="button" className="exbtn" disabled={busy || !picked.length} onClick={() => void act({ action: "pdf", kind: "picked", ids: picked })}>📄 المحددين ({picked.length})</button>
                 </div>
               )}
+              <div className="expad exline">
+                {/* 📊 تصدير Excel: نتيجة البحث والفلاتر الحالية (أو الكل) بملف ينزل بالجهاز */}
+                <a className="exbtn" href={`/api/students/export?t=${encodeURIComponent(pageAuth().replace(/^tk:/, ""))}&q=${encodeURIComponent(shown)}&f=${encodeURIComponent(JSON.stringify(filters))}`} download>📊 تصدير Excel ({data.found})</a>
+              </div>
             </div>
             <form className="exadd adsearch" onSubmit={(e) => { e.preventDefault(); setShown(q); setOpen(null); void call({ action: "list", q, filters }); }}>
               <input placeholder="🔍 اسم الطالب أو رقم هاتفه" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -108,7 +118,15 @@ export default function StudentsClient() {
               <select aria-label="الصف" value={filters.grade} onChange={(e) => filter("grade", e.target.value)}><option value="">كل الصفوف</option>{GRADE_OPTS.map((o) => <option key={o.v} value={o.v}>{o.label}</option>)}</select>
               <select aria-label="الامتحان" value={filters.exam} onChange={(e) => filter("exam", e.target.value)}><option value="">كل الامتحانات</option>{EXAM_OPTS.map((o) => <option key={o.v} value={o.v}>{o.label}</option>)}</select>
               <select aria-label="المحافظة" value={filters.gov} onChange={(e) => filter("gov", e.target.value)}><option value="">كل المحافظات</option>{data.govs.map((g) => <option key={g} value={g}>{g}</option>)}</select>
+              <select aria-label="الجنس" value={filters.sex} onChange={(e) => filter("sex", e.target.value)}><option value="">بنين وبنات</option><option value="بنين">بنين</option><option value="بنات">بنات</option></select>
             </div>
+            {/* أزرار الحالة (طلبه 2026-12-02) */}
+            <div className="seg wrap2">
+              {([["", "الكل"], ["active", "✅ نشط"], ["incomplete", "👨‍👧 غير مكتمل"], ["stopped", "⛔ موقوف"], ["withdrawn", "🚪 مستقيل"]] as const).map(([v, l]) => (
+                <button type="button" key={v} className={filters.st === v ? "on" : ""} disabled={busy} onClick={() => filter("st", v)}>{l}</button>
+              ))}
+            </div>
+            {filters.st === "incomplete" && <div className="exhint">غير مكتمل: ما مسوي حساب لولي أمره بعد.</div>}
             <div className="card">
               <h2>{shown.trim() || Object.values(filters).some(Boolean) ? `النتائج: ${data.found}` : "آخر المسجلين"}</h2>
               {data.results.length ? (
@@ -149,7 +167,7 @@ function Rows({ s, data, picked, pick, open, toggle, close, busy, call }: { s: S
     <>
       <tr className={"exrow" + (open || picked ? " sel" : "")} onClick={toggle}>
         <td className="adpick" onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`تحديد ${s.name}`} checked={picked} onChange={pick} /></td>
-        <td><b>{s.name}</b><small className="pdmode">{s.grade} · {s.exam || "بدون امتحان"}{s.center ? ` · ${s.center}` : ""}</small></td>
+        <td><b>{s.name}</b>{s.withdrawn && <span className="adentag">🚪 مستقيل</span>}{s.stopped && <span className="adentag">⛔ موقوف</span>}<small className="pdmode">{s.serial ? `🔢 ${s.serial} · ` : ""}{s.grade} · {s.exam || "بدون امتحان"}{s.center ? ` · ${s.center}` : ""}</small></td>
         <td className="adphone">{s.phone1}</td>
       </tr>
       {open && <tr><td colSpan={3} className="expanel"><Form key={s.updated + s.id} s={s} data={data} close={close} busy={busy} call={call} /></td></tr>}

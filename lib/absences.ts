@@ -49,6 +49,8 @@ export async function sweepAbsences(force = false) {
     const uid = Number(i.user_id);
     const st = await student(uid);
     if (!st) continue;
+    // 🚪 المستقيل ما ينحسب عليه غياب
+    if (await (await import("./withdrawn.ts")).isWithdrawn(uid)) continue;
     const e = await one("bank_exams", { id: i.exam_id });
     const title = String(e?.title ?? "الامتحان"), at = String(i.at);
     const safe = async (to: number, text: string) => { try { await send(to, text); } catch (x) { console.error("absence msg", x); } };

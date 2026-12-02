@@ -454,6 +454,8 @@ export async function studentFromForm(o: any, byAdmin: boolean): Promise<{ errs:
   const g = GOVS.includes(o.g) ? o.g : null;
   if (!cu) errs.push("اختر المنهج");
   if (!gr) errs.push("اختر الصف");
+  // بنين لو بنات إجباري (طلبه 2026-12-02): ما يكمل التسجيل بدونه. الإدارة تگدر تعدل بدونه
+  if (!byAdmin && !GENDERS.includes(o.sx)) errs.push("اختار بنين لو بنات");
   if (!g) errs.push("اختر المحافظة");
   let sd = SIDES.includes(o.s) ? o.s : "";
   if (g === "بغداد" && !sd) errs.push("اختر الرصافة أو الكرخ");

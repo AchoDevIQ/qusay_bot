@@ -76,7 +76,7 @@ async function accessDoc(env: AppEnv, idToken: string, fu: string): Promise<Row>
 }
 const strings = (f: Row | undefined): string[] => ((f?.arrayValue?.values ?? []) as Row[]).map((v) => String(v.stringValue ?? "")).filter(Boolean);
 
-export type AppStudent = { appId?: string; fu: string; telegramId: string; name: string; phone: string; parentPhone: string; province: string; grade: string; lang: "ar" | "en"; gender: string; birth: string; chapters: string[]; examChapters: string[]; lessonChapters?: string[] };
+export type AppStudent = { appId?: string; fu: string; telegramId: string; name: string; phone: string; parentPhone: string; province: string; grade: string; lang: "ar" | "en"; gender: string; birth: string; chapters: string[]; examChapters: string[]; lessonChapters?: string[]; serial?: number };
 
 /** معلومات الطالب من التطبيق وفصوله المشتراة: chapters محاضرات أو امتحانات (للملازم)، examChapters امتحانات بس. الفصول التجريبية ما تنحسب */
 export async function readAppStudent(env: AppEnv, idToken: string, fu: string): Promise<AppStudent | null> {
@@ -99,7 +99,7 @@ export async function readAppStudent(env: AppEnv, idToken: string, fu: string): 
   return {
     appId: String(st.id ?? "").trim().toLowerCase(), fu, telegramId: String(st.telegramId ?? "").trim(), name: String(st.fullName ?? ""), phone: String(st.phone ?? ""), parentPhone: String(st.parentPhone ?? ""),
     province: String(st.province ?? ""), grade: String(st.gradeLevel ?? ""), lang: st.curriculumLanguage === "en" ? "en" : "ar",
-    gender: String(st.gender ?? ""), birth: String(st.birthDate ?? ""), chapters, examChapters, lessonChapters,
+    gender: String(st.gender ?? ""), birth: String(st.birthDate ?? ""), chapters, examChapters, lessonChapters, serial: Number(st.serial) || 0,
   };
 }
 
@@ -135,6 +135,8 @@ export async function linkAppStudent(env: AppEnv, s: AppStudent): Promise<number
     for (const ch of s.examChapters) await insertIgnore("exam_access", { user_id: uid, chapter: ch }, { order_id: null, created: stamp() });
     return uid;
   });
+  // 🔢 تسلسله بالتطبيق ينحفظ ويطلع بصفحة الطلاب
+  if (s.serial) await (await import("./serials.ts")).setAppSerial(uid, s.serial).catch((e) => console.error("serial", e));
   // مشتريات التطبيق لهالسنة الدراسية: السنة الجاية ياخذ عليها خصم طالب العام
   await (await import("./returnDisc.ts")).recordAppBuys(uid, s.examChapters, s.lessonChapters ?? []);
   return uid;

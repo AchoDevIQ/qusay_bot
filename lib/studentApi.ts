@@ -58,24 +58,68 @@ const view = async (s: Row, admin = false) => ({
   travel: admin ? await (await import("./guardianLock.ts")).travelAllowed(s.user_id) : false,
   tonePick: admin ? (await kvGet((await import("./examAlarm.ts")).tonePickKey(s.user_id))) === "1" : false,
   id: s.user_id, username: s.username ?? "", name: s.name, curr: s.curr, grade: s.grade, gov: s.gov, side: s.side ?? "", area: s.area,
-  phone1: s.phone1, phone2: s.phone2, exam: s.exam ?? "", gender: s.gender ?? "", guardian: !!await guardianOf(s.user_id), pilot: await (await import("./appLink.ts")).isPilot(s.user_id), sos: (await (await import("./studentVis.ts")).sosIds()).includes(s.user_id), door: !!await one("door_links", { user_id: s.user_id }), app: !!await one("app_links", { uid: s.user_id }), pin: !!await one("guardian_pins", { user_id: s.user_id }) && !!await (await import("./guardianPin.ts")).issuedCode(s.user_id), gw: await guardianOf(s.user_id) ? await guardianState(s.user_id) : null, wa: whatsappOf(s.phone2), device: await deviceOf(s.user_id), stop: stopView(await activeStop(s.user_id)), centerId: s.center_id ?? 0, center: await centerName(s.center_id), created: s.created, updated: s.updated ?? "",
+  phone1: s.phone1, phone2: s.phone2, exam: s.exam ?? "", gender: s.gender ?? "", guardian: !!await guardianOf(s.user_id),
+  // 🔢 التسلسل، و⛔ موقوف (السيطرة)، و🚪 مستقيل
+  serial: (await (await import("./serials.ts")).serialsMap())[String(s.user_id)] ?? null,
+  stopped: !!await (await import("./checkpoints.ts")).activeStop(s.user_id),
+  withdrawn: await (await import("./withdrawn.ts")).isWithdrawn(s.user_id), pilot: await (await import("./appLink.ts")).isPilot(s.user_id), sos: (await (await import("./studentVis.ts")).sosIds()).includes(s.user_id), door: !!await one("door_links", { user_id: s.user_id }), app: !!await one("app_links", { uid: s.user_id }), pin: !!await one("guardian_pins", { user_id: s.user_id }) && !!await (await import("./guardianPin.ts")).issuedCode(s.user_id), gw: await guardianOf(s.user_id) ? await guardianState(s.user_id) : null, wa: whatsappOf(s.phone2), device: await deviceOf(s.user_id), stop: stopView(await activeStop(s.user_id)), centerId: s.center_id ?? 0, center: await centerName(s.center_id), created: s.created, updated: s.updated ?? "",
 });
 
-type Filters = { curr?: string; grade?: string; exam?: string; gov?: string };
+// sex: بنين / بنات. st (أزرار الحالة، طلبه 2026-12-02): active نشط، incomplete غير مكتمل (ما مسوي حساب لولي أمره)، stopped موقوف، withdrawn مستقيل
+type Filters = { curr?: string; grade?: string; exam?: string; gov?: string; sex?: string; st?: string };
 /** البحث والفلاتر سوية. يرجع كل المطابقين، والصفحة تعرض أولهم */
 async function matching(q: string, f: Filters) {
   const s = toLatinDigits(q.trim()).toLowerCase();
   const has = (v: unknown) => v !== null && String(v).toLowerCase().includes(s);
   const test = new Set(await testAccountIds());
-  return await find("students", {}, {
-    where: (r) => r.user_id > 0 && !test.has(Number(r.user_id)) && (!s || has(r.name) || has(r.phone1) || has(r.phone2)) && (!f.curr || r.curr === f.curr) && (!f.grade || r.grade === f.grade) && (!f.exam || r.exam === f.exam) && (!f.gov || r.gov === f.gov),
-    order: s || f.curr || f.grade || f.exam || f.gov ? ["name"] : ["-created"],
+  const serials = await (await import("./serials.ts")).ensureBotSerials();
+  const sx = f.sex === "بنين" || f.sex === "بنات" ? f.sex : "";
+  const { genderWord } = await import("./basics.ts");
+  // أزرار الحالة: مين عنده ولي أمر، مين موقوف، مين مستقيل
+  const guarded = f.st ? new Set((await find("guardians")).map((g) => Number(g.student_id))) : null;
+  const stopped = f.st ? new Set((await find("student_stops", {}, { where: (x) => !x.lifted })).map((x) => Number(x.user_id))) : null;
+  const gone = f.st ? new Set(await (await import("./withdrawn.ts")).withdrawnIds()) : null;
+  const stOk = (id: number) => {
+    if (!f.st) return true;
+    const w = gone!.has(id), stp = stopped!.has(id), g = guarded!.has(id);
+    if (f.st === "withdrawn") return w;
+    if (f.st === "stopped") return stp && !w;
+    if (f.st === "incomplete") return !g && !stp && !w;
+    if (f.st === "active") return g && !stp && !w;
+    return true;
+  };
+  const rows = await find("students", {}, {
+    where: (r) => r.user_id > 0 && !test.has(Number(r.user_id)) && (!s || has(r.name) || has(r.phone1) || has(r.phone2) || String(serials[String(r.user_id)] ?? "") === s) && (!f.curr || r.curr === f.curr) && (!f.grade || r.grade === f.grade) && (!f.exam || r.exam === f.exam) && (!f.gov || r.gov === f.gov) && (!sx || genderWord(r.gender) === sx),
+    order: s || f.curr || f.grade || f.exam || f.gov || sx || f.st ? ["name"] : ["-created"],
   });
+  return rows.filter((r) => stOk(Number(r.user_id)));
 }
-const filtersOf = (raw: unknown): Filters => { const f = (raw ?? {}) as Row; return { curr: f.curr || "", grade: f.grade || "", exam: f.exam || "", gov: f.gov || "" }; };
+const filtersOf = (raw: unknown): Filters => { const f = (raw ?? {}) as Row; return { curr: f.curr || "", grade: f.grade || "", exam: f.exam || "", gov: f.gov || "", sex: f.sex || "", st: f.st || "" }; };
 async function sendPicked(chat: number, title: string, rows: Row[]) {
   return await listPdf(chat, title, ["الاسم", "الصف", "المنهج", "المحافظة", "الهاتف 1", "الهاتف 2", "الامتحان"],
     await Promise.all(rows.map(async (r) => [r.name, r.grade, r.curr, placeOf(r), r.phone1, r.phone2, (r.exam ?? "") + (r.center_id ? " - " + await centerName(r.center_id) : "")])), "students");
+}
+/** 📊 تصدير Excel (طلبه 2026-12-02): نتيجة البحث والفلاتر (أو الكل) بملف يفتح بالإكسل، كل طالب بسطر */
+export async function studentsCsv(uid: number, q: string, rawFilters: unknown) {
+  need(await can(uid, STUDENTS_PERM), "ما عندك صلاحية", 403);
+  const rows = await matching(q, filtersOf(rawFilters));
+  const serials = await (await import("./serials.ts")).serialsMap();
+  const guarded = new Set((await find("guardians")).map((g) => Number(g.student_id)));
+  const stopped = new Set((await find("student_stops", {}, { where: (x) => !x.lifted })).map((x) => Number(x.user_id)));
+  const gone = new Set(await (await import("./withdrawn.ts")).withdrawnIds());
+  const { genderWord } = await import("./basics.ts");
+  const cell = (v: unknown) => { const t = String(v ?? "").replace(/\r?\n/g, " "); return /[",;]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+  const head = ["التسلسل", "الاسم", "الجنس", "الصف", "المنهج", "المحافظة", "المنطقة", "هاتف الطالب", "هاتف ولي الأمر", "الامتحان", "المركز", "ولي الأمر", "الحالة", "تاريخ التسجيل"];
+  const lines = [head.map(cell).join(",")];
+  for (const r of rows) {
+    const id = Number(r.user_id);
+    const state = gone.has(id) ? "مستقيل" : stopped.has(id) ? "موقوف" : guarded.has(id) ? "نشط" : "غير مكتمل";
+    // الأرقام تبقى نص (الصفر اللي بالأول ما يضيع)
+    lines.push([serials[String(id)] ?? "", r.name, genderWord(r.gender) ?? "", r.grade, r.curr, r.gov, [r.side, r.area].filter(Boolean).join(" - "),
+      r.phone1 ? `="${r.phone1}"` : "", r.phone2 ? `="${r.phone2}"` : "", r.exam ?? "", r.center_id ? await centerName(r.center_id) : "", guarded.has(id) ? "مربوط" : "لا", state, String(r.created ?? "").slice(0, 10)].map((v) => String(v).startsWith("=\"") ? v : cell(v)).join(","));
+  }
+  await logActivity(uid, `📊 صدّر قائمة الطلاب Excel (${rows.length})`);
+  return { name: `students_${new Date().toISOString().slice(0, 10)}.csv`, body: "\uFEFF" + lines.join("\r\n") };
 }
 /** طلاب التجربة: كل واحد ويا رابط يفتح صفحة امتحاناته كأنه هو */
 async function testStudents() {
@@ -470,6 +514,12 @@ ${msg.replace("✅ ", "")}. افتح امتحاناتي وشوف المواعي�
     const list = (await testAccountIds()).filter((x) => x !== id);
     await kvSet(TEST_ACCTS, JSON.stringify(body.on ? [...list, id] : list));
     notice = body.on ? "🧪 صار حساب تجربة: ما يطلع بالقائمة، تلگاه جوه «🧪 التجريب» آخر الصفحة" : "✅ رجع حساب حقيقي";
+  } else if (a === "withdrawn") {
+    // 🚪 مستقيل: كوده وأشياءه تبقى مفتوحة، بس ما ينحسب عليه غياب ولا سيطرة ولا ينجبر يسوي جدول
+    need(await student(id), "الطالب غير موجود");
+    await (await import("./withdrawn.ts")).setWithdrawn(id, !!body.on);
+    await logActivity(id, body.on ? "🚪 صار مستقيل: كوده يبقى، وما ينحسب عليه غياب ولا امتحانات" : "↩️ رجع طالب عادي (مو مستقيل)");
+    notice = body.on ? "🚪 صار مستقيل: أشياءه تبقى مفتوحة، وما ينحسب عليه غياب ولا سيطرة" : "✅ رجع طالب عادي، وينحسب عليه الغياب من هسه";
   } else if (a === "testCh") {
     // 🎁 فصل تجربة ببلاش: بس لحساب تجربة، حتى يجرب السؤال العلمي والملازم بالتطبيق كطالب
     need(await isAdmin(uid), "بس صاحب البوت", 403);

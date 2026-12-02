@@ -1796,6 +1796,8 @@ export const setPerDay = async (uid: number, n: number) => await kvSet(`sched_pe
  *  اللي اشترى محاضرات بس ما ينقفل. طلاب التجربة هم ينقفلون، حتى صاحب البوت يشوف نفس اللي يشوفه الطالب */
 export async function needsSchedule(uid: number) {
   if (!uid || !await student(uid)) return false;
+  // 🚪 المستقيل ما ينجبر يسوي جدول
+  if (await (await import("./withdrawn.ts")).isWithdrawn(uid)) return false;
   const sc = await one("schedules", { user_id: uid });
   // ويا الطلاب بس فاتته امتحانات قبل ما يسجل وبعده ما اختار تعويضها (لو يبقى ويا الطلاب): هم مقفول
   if (sc) return sc.mode === "general" && (await lateExams(uid, sc, await schedSettings())).length > 0;

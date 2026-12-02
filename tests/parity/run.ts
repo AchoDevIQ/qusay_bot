@@ -102,7 +102,9 @@ for (const raw of expand(sc.steps)) {
   if (k === "m" || k === "w" || k === "g") {
     const chat = k === "g" ? { id: -1001234, type: "supergroup" } : { id: s[1], type: "private" };
     const msg: any = { message_id: ++msgId, chat, from: user(s[1]) };
-    if (k === "w") msg.web_app_data = { data: typeof s[2] === "string" ? s[2] : JSON.stringify(s[2]) };
+    // بنين لو بنات صار إجباري بالتسجيل (2026-12-02)، والبوت القديم ما كان يسأله: فورمة التسجيل تختار بنين
+    const withSex = (d: unknown) => { const j = typeof d === "string" ? (() => { try { return JSON.parse(d); } catch { return null; } })() : d; return j && typeof j === "object" && (j as Record<string, unknown>).k === "reg" && !(j as Record<string, unknown>).sx ? JSON.stringify({ ...(j as object), sx: "بنين" }) : typeof d === "string" ? d : JSON.stringify(d); };
+    if (k === "w") msg.web_app_data = { data: withSex(s[2]) };
     else if (s[2] !== null) msg.text = s[2];
     await update({ message: { ...msg, ...(s[3] ?? {}) } });
   } else if (k === "c") {

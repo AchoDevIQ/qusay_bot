@@ -1,0 +1,69 @@
+// صفحة الطلاب بعد مقارنة لوحة صديقه (2026-12-02): فلتر الجنس، أزرار الحالة (نشط، غير مكتمل، موقوف، مستقيل)،
+// التسلسل (من التطبيق، أو منا 6 أرقام)، تصدير Excel، والمستقيل ما ينجبر يسوي جدول
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "qmath-stumerge-"));
+Object.assign(process.env, { DB_PATH: ":memory:", TOKEN: "1:test", ADMIN: "1", STORE_URL: "", PDF_DIR: tmp, CONTENT_DIR: tmp, CHROME_PATH: path.join(tmp, "none"), ASSETS_DIR: path.join(tmp, "none"), SETTINGS_FILE: path.join(tmp, "none") });
+globalThis.fetch = (async () => new Response(JSON.stringify({ ok: true, result: { message_id: 1 } }))) as typeof fetch;
+const { initDb, put, insert } = await import("../lib/db.ts");
+await initDb();
+const { studentAction, studentsCsv } = await import("../lib/studentApi.ts");
+const { setAppSerial, serialsMap } = await import("../lib/serials.ts");
+const { isWithdrawn } = await import("../lib/withdrawn.ts");
+const sign = (uid: number) => {
+  const params = new URLSearchParams({ auth_date: String(Math.floor(Date.now() / 1000)), user: JSON.stringify({ id: uid }) });
+  const check = [...params.entries()].map(([k, v]) => `${k}=${v}`).sort().join("\n");
+  const key = createHmac("sha256", "WebAppData").update("1:test").digest();
+  params.set("hash", createHmac("sha256", key).update(check).digest("hex"));
+  return params.toString();
+};
+const st = (id: number, name: string, gender: string, created: string) => put("students", { user_id: id, name, curr: "عربي", grade: "السادس العلمي", gov: "بغداد", side: "الكرخ", area: "المنصور", phone1: "0770000000" + id, phone2: "0780000000" + id, exam: "إلكتروني", center_id: null, gender, created, updated: created });
+await st(11, "علي", "بنين", "2026-01-01 10:00");
+await st(12, "زينب", "بنات", "2026-01-02 10:00");
+await st(13, "حسن", "بنين", "2026-01-03 10:00");
+await st(14, "مريم", "بنات", "2026-01-04 10:00");
+await insert("guardians", { student_id: 11, guardian_id: 900, created: "2026-01-05 10:00" });
+await insert("guardians", { student_id: 13, guardian_id: 901, created: "2026-01-05 10:00" });
+await insert("student_stops", { user_id: 13, chapter: "الفصل الأول", block: 1, score: 1, max: 10, need: 5, absent: 0, reason: "x", lectures: 0, created: "2026-01-06 10:00", lifted: null });
+await put("app_links", { fu: "fu12", uid: 12, env: "prod", chapters: "[]", created: "2026-01-02", updated: "2026-01-02", app_id: null });
+const list = async (filters: Record<string, string>, q = "") => (await studentAction({ initData: sign(1), action: "list", q, filters })).results.map((r: any) => r.id).sort();
+
+test("فلتر الجنس وأزرار الحالة", async () => {
+  assert.deepEqual(await list({ sex: "بنات" }), [12, 14]);
+  assert.deepEqual(await list({ st: "active" }), [11]);
+  assert.deepEqual(await list({ st: "incomplete" }), [12, 14]);
+  assert.deepEqual(await list({ st: "stopped" }), [13]);
+  const r = await studentAction({ initData: sign(1), action: "withdrawn", id: 14, on: true });
+  assert.match(r.notice, /مستقيل/);
+  assert.equal(await isWithdrawn(14), true);
+  assert.deepEqual(await list({ st: "withdrawn" }), [14]);
+  assert.deepEqual(await list({ st: "incomplete" }), [12]);
+  const { needsSchedule } = await import("../lib/schedApi.ts");
+  assert.equal(await needsSchedule(14), false);
+});
+
+test("التسلسل: طالب التطبيق برقمه، وطلاب البوت 6 أرقام بالترتيب، والبحث بيه", async () => {
+  await setAppSerial(12, 23044);
+  await list({});
+  const m = await serialsMap();
+  assert.equal(m["12"], 23044);
+  assert.deepEqual([m["11"], m["13"], m["14"]], [100000, 100001, 100002]);
+  assert.deepEqual(await list({}, "23044"), [12]);
+  await list({});
+  assert.equal((await serialsMap())["11"], 100000); // ما يتغير
+});
+
+test("تصدير Excel: كل طالب بسطر ويا تسلسله وحالته", async () => {
+  const r = await studentsCsv(1, "", { sex: "بنين" });
+  const lines = r.body.replace(/^﻿/, "").split("\r\n");
+  assert.equal(lines.length, 3);
+  assert.match(lines[0], /^التسلسل,الاسم,الجنس/);
+  assert.ok(lines.some((l) => l.startsWith("100000,علي,بنين") && l.endsWith(",مربوط,نشط,2026-01-01")));
+  assert.ok(lines.some((l) => l.includes("حسن") && l.includes(",موقوف,")));
+  await assert.rejects(studentsCsv(5, "", {}), (e: any) => e.status === 403);
+});

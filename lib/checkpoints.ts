@@ -210,6 +210,11 @@ export async function runCheckpoints(uid: number) {
       await put("checkpoint_done", { user_id: uid, chapter: g.chapter, block: g.exam, passed: 2, score: null, absent: null, created: now });
       continue;
     }
+    // 🚪 المستقيل ما تنحسب عليه سيطرة (لا توقفه ولا تكافئه)
+    if (await (await import("./withdrawn.ts")).isWithdrawn(uid)) {
+      await put("checkpoint_done", { user_id: uid, chapter: g.chapter, block: g.exam, passed: 2, score: null, absent: null, created: now });
+      continue;
+    }
     const pctScore = Math.round((score * 100) / (n * PER_EXAM));
     const band = low || many ? null : cfg.mode === "percent" ? bandOf(cfg.pct.bands, pctScore) : bandOf(cfg.rules[String(g.exam)]?.bands, score);
     const pic = band ? await freshPicture(uid, band) : null;
