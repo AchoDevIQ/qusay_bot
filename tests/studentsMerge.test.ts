@@ -117,3 +117,31 @@ test("🔢 التسلسل ما يتكرر: لو انطلب سوه بنفس ال�
   const vals = Object.values(await serialsMap());
   assert.equal(new Set(vals).size, vals.length);
 });
+
+test("📱 جهاز التطبيق من ملف الطالب: الحالة، إعادة التعيين، أكثر من جهاز، حماية الشاشة", async () => {
+  const { setAppDeviceToken } = await import("../lib/appDevice.ts");
+  setAppDeviceToken(async () => "tok");
+  await put("app_links", { fu: "fuX", uid: 11, env: "prod", chapters: "[]", created: "1", updated: "1", app_id: null });
+  const seen: { m: string; u: string; b?: any }[] = [];
+  const old = globalThis.fetch;
+  globalThis.fetch = (async (url: string, init: any) => {
+    const u = String(url), m = String(init?.method ?? "GET");
+    seen.push({ m, u, b: init?.body ? JSON.parse(init.body) : undefined });
+    if (!u.includes("firestore.googleapis.com")) return new Response(JSON.stringify({ ok: true, result: { message_id: 1 } }));
+    if (m === "GET" && u.includes("/device_locks/")) return Response.json({ fields: { platform: { stringValue: "android" }, lockedAt: { timestampValue: "2026-12-01T10:00:00Z" } } });
+    if (m === "GET") return new Response("{}", { status: 404 });
+    return Response.json({});
+  }) as typeof fetch;
+  try {
+    const r = await studentAction({ initData: sign(1), action: "appDevice", id: 11 });
+    assert.deepEqual(r.appDev, { id: 11, locked: true, platform: "android", lockedAt: "2026-12-01 10:00", multi: false, protect: true });
+    assert.ok(seen.some((x) => x.u.includes("/databases/(default)/documents/device_locks/fuX")));
+    await studentAction({ initData: sign(1), action: "appDeviceReset", id: 11 });
+    assert.ok(seen.some((x) => x.m === "DELETE" && x.u.endsWith("/device_locks/fuX")));
+    await studentAction({ initData: sign(1), action: "appDeviceSet", id: 11, field: "protect", on: false });
+    const p = seen.find((x) => x.m === "PATCH")!;
+    assert.match(p.u, /student_settings\/fuX\?updateMask\.fieldPaths=disableScreenRecording/);
+    assert.equal(p.b.fields.disableScreenRecording.booleanValue, false);
+    await assert.rejects(studentAction({ initData: sign(1), action: "appDevice", id: 13 }), /ما عنده حساب بالتطبيق/);
+  } finally { globalThis.fetch = old; }
+});

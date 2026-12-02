@@ -440,6 +440,21 @@ ${msg.replace("✅ ", "")}. افتح امتحاناتي وشوف المواعي�
   } else if (a === "liftStop") {
     await liftStop(id, uid);
     notice = "✅ انفك الإيقاف، ووصل الطالب خبر";
+  } else if (a === "appDevice" || a === "appDeviceReset" || a === "appDeviceSet") {
+    // 📱 جهاز التطبيق من ملفه (طلبه 2026-12-02): إعادة التعيين، أكثر من جهاز، حماية الشاشة. نفس لوحة صديقه، من مكان واحد
+    need(await student(id), "الطالب غير موجود");
+    const d = await import("./appDevice.ts");
+    if (a === "appDeviceReset") {
+      await d.resetAppDevice(id);
+      await logActivity(id, "🔄 انعاد تعيين جهازه بالتطبيق: أول جهاز يدخل منه ينقفل عليه");
+      notice = "🔄 انعاد تعيين جهازه: يگدر يدخل من جهازه الجديد";
+    } else if (a === "appDeviceSet") {
+      const multi = body.field === "multi";
+      await d.setAppDeviceSetting(id, multi ? "allowMultipleDevices" : "disableScreenRecording", !!body.on);
+      await logActivity(id, multi ? (body.on ? "📲 صار يگدر يدخل التطبيق من أكثر من جهاز" : "📲 رجع جهاز واحد بالتطبيق") : (body.on ? "🛡 حماية الشاشة رجعت شغالة" : "🛡 انطفت حماية الشاشة: يگدر يصوّر الشاشة"));
+      notice = "✅ انحفظ";
+    }
+    return { ...await pageData(String(body.q ?? ""), filtersOf(body.filters), uid), notice, appDev: { id, ...await d.appDeviceState(id) } };
   } else if (a === "unlockDevice") {
     await unlockDevice(id);
     notice = "🔓 انفك قفل الجهاز. أول جهاز يفتح صفحاته ينقفل عليه";
