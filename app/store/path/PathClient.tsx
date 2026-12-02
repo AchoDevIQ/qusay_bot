@@ -262,6 +262,11 @@ function ExamPlaceBox({ exam, edit, teach }: { exam: { id: number }; edit: Edit;
 }
 
 type Att = { id: string; type: string; url: string; title: string };
+/** روابط صفحاتنا (الملزمة، حلّي، السبورة) تنفتح للأستاذ بمفتاحه، وإلا تگله «انتهى الرابط» */
+const ownUrl = (u: string) => {
+  try { const x = new URL(u); if (x.origin === location.origin && !x.searchParams.get("t")) { x.searchParams.set("t", pageToken()); return x.toString(); } } catch { /* رابط برا */ }
+  return u;
+};
 type Lec = { id: string; title: string; track: string; order: number; state: string; youtube: string; private: string; bunny: string; attachments: Att[] };
 /** ✏️ تعديل محاضرة من السكة: العنوان، الفيديو، منشورة لو مسودة (العربي والإنگليزي سوه) */
 function LecEdit({ at, env, onClose, teach }: { at: { id: string; topicId: string }; env: string; onClose: () => void; teach: (b: Record<string, unknown>) => Promise<void> }) {
@@ -282,7 +287,11 @@ function LecEdit({ at, env, onClose, teach }: { at: { id: string; topicId: strin
   const fill = (lectures: Lec[], first = false) => {
     const me = lectures.find((l) => l.id === at.id);
     if (!me) { setErr("المحاضرة مو موجودة"); return; }
-    setGroup(lectures.filter((l) => l.order === me.order));
+    // المحاضرة وتوأمها بس (نفس مكانها بالمسار الثاني): الترتيب بداتا التطبيق ممكن يتكرر
+    const sorted = lectures.map((l, k) => ({ l, k })).sort((a, b) => a.l.order - b.l.order || a.k - b.k).map((x) => x.l);
+    const ar = sorted.filter((l) => l.track !== "english"), en = sorted.filter((l) => l.track === "english");
+    const mine = ar.some((l) => l.id === me.id) ? ar : en, other = mine === ar ? en : ar, idx = mine.findIndex((l) => l.id === me.id);
+    setGroup([mine[idx], ...(other[idx] ? [other[idx]] : [])]);
     if (first) { setTitle(me.title); setYt(me.youtube); setPv(me.private); setState(me.state === "published" || me.state === "draft" ? me.state : ""); }
   };
   useEffect(() => {
@@ -329,7 +338,7 @@ function LecEdit({ at, env, onClose, teach }: { at: { id: string; topicId: strin
           <b style={{ marginTop: 6 }}>📎 المرفقات</b>
           {[...atts.values()].map(({ a, ids }) => (
             <div key={a.id} style={{ display: "flex", gap: 6, alignItems: "center" }}>
-              <a className="qp-mini" style={{ flex: 1, textDecoration: "none" }} href={a.url} target="_blank" rel="noreferrer">{a.type === "board" ? "📝" : a.type === "pdf" ? "📄" : a.type === "audio" ? "🎧" : a.type === "image" ? "🖼" : a.type === "video" ? "🎬" : "🔗"} {a.title || "افتح"}</a>
+              <a className="qp-mini" style={{ flex: 1, textDecoration: "none" }} href={ownUrl(a.url)} target="_blank" rel="noreferrer">{a.type === "board" ? "📝" : a.type === "pdf" ? "📄" : a.type === "audio" ? "🎧" : a.type === "image" ? "🖼" : a.type === "video" ? "🎬" : "🔗"} {a.title || "افتح"}</a>
               <button type="button" className="qp-mini" disabled={busy} onClick={() => { if (window.confirm("تشيل هذا المرفق؟")) void attAct({ action: "delAtt", attIds: ids }); }}>🗑</button>
             </div>
           ))}

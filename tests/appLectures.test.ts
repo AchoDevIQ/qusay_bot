@@ -86,3 +86,13 @@ test("📋 الاستنساخ: الفصل ومواضيعه ومحاضراته ب
   const p = await appLecturesAction({ initData: sign(1), action: "env", env: "prod" });
   assert.equal(p.env, "prod");
 });
+
+test("🎬 التوأم: إذا الترتيب كله صفر، كل محاضرة ويا توأمها بس (عربي رقم 1 ويا إنگليزي رقم 1)", () => {
+  const ls = [
+    { id: "a1", track: "arabic", order: 0 }, { id: "a2", track: "arabic", order: 0 }, { id: "e1", track: "english", order: 0 },
+    { id: "a3", track: "arabic", order: 0 }, { id: "e2", track: "english", order: 0 },
+  ];
+  assert.deepEqual(L.twinsOf(ls, "a2").map((x) => x.id), ["a2", "e2"]);
+  assert.deepEqual(L.twinsOf(ls, "e1").map((x) => x.id), ["e1", "a1"]);
+  assert.deepEqual(L.twinsOf(ls, "a3").map((x) => x.id), ["a3"]);
+});

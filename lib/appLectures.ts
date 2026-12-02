@@ -117,8 +117,8 @@ export async function addLecture(env: AppEnv, b: Row) {
   need(title, "اكتب عنوان المحاضرة");
   // عربي، لو إنگليزي، لو «كلاهما» (تنكتب مرة وحدة وتطلع للمسارين بنفس الترتيب)
   const tracks = b.track === "both" ? ["arabic", "english"] : [b.track === "english" ? "english" : "arabic"];
-  const t = await topicLectures(env, sid);
-  const order = t.lectures.reduce((m, l) => Math.max(m, l.order), -1) + 1;
+  const t = byTrack((await topicLectures(env, sid)).lectures);
+  const order = Math.max(t.arabic.length, t.english.length, ...[...t.arabic, ...t.english].map((l) => l.order + 1));
   for (const track of tracks) {
     await dc(env, `mutation ($s: UUID!, $t: String!, $k: String!, $o: Int!, $y: String) {
       lecture_insert(data: { subject: { id: $s }, title: $t, track: $k, orderPosition: $o, youtubeUrl: $y, state: "draft" })
@@ -126,21 +126,39 @@ export async function addLecture(env: AppEnv, b: Row) {
   }
 }
 
-/** يرفع المحاضرة فوك لو ينزلها جوه. المحاضرات بنفس الترتيب (عربي + إنگليزي) تنحسب وحدة وتتحرك سوه */
+/** محاضرات الموضوع لكل مسار (عربي / إنگليزي) بالترتيب. الترتيب بداتا التطبيق ممكن يتكرر (كله صفر)، فبعده بترتيبها بالقائمة */
+export const byTrack = <T extends { track: string; order: number }>(ls: T[]) => {
+  const sorted = ls.map((l, k) => ({ l, k })).sort((a, b) => a.l.order - b.l.order || a.k - b.k).map((x) => x.l);
+  return { arabic: sorted.filter((l) => l.track !== "english"), english: sorted.filter((l) => l.track === "english") };
+};
+/** المحاضرة وتوأمها (نفس مكانها بالمسار الثاني، عربي ↔ إنگليزي) */
+export const twinsOf = <T extends { id: string; track: string; order: number }>(ls: T[], id: string): T[] => {
+  const t = byTrack(ls);
+  const mine = t.arabic.some((l) => l.id === id) ? t.arabic : t.english;
+  const other = mine === t.arabic ? t.english : t.arabic;
+  const i = mine.findIndex((l) => l.id === id);
+  return i < 0 ? [] : [mine[i], ...(other[i] ? [other[i]] : [])];
+};
+/** يرفع المحاضرة فوك لو ينزلها جوه، ويا توأمها بالمسار الثاني. بعدها كل محاضرة رقمها مكانها (0، 1، 2...) */
 export async function moveLecture(env: AppEnv, b: Row) {
   const sid = uuid(b.subjectId, "الموضوع"), id = uuid(b.id, "المحاضرة");
-  const list = (await topicLectures(env, sid)).lectures;
-  const orders = [...new Set(list.map((l) => l.order))].sort((x, y) => x - y);
-  const me = list.find((l) => l.id === id);
-  need(me, "المحاضرة مو بهذا الموضوع");
-  const i = orders.indexOf(me!.order), j = b.dir === "up" ? i - 1 : i + 1;
-  if (j < 0 || j >= orders.length) return;
-  const a = list.filter((l) => l.order === orders[i]), c = list.filter((l) => l.order === orders[j]);
+  const t = byTrack((await topicLectures(env, sid)).lectures);
+  const mine = t.arabic.some((l) => l.id === id) ? t.arabic : t.english;
+  const i = mine.findIndex((l) => l.id === id);
+  need(i >= 0, "المحاضرة مو بهذا الموضوع");
+  const j = b.dir === "up" ? i - 1 : i + 1;
+  if (j < 0 || j >= mine.length) return;
   const parts: string[] = [], vars: Row = {};
-  [...a.map((l) => [l.id, orders[j]] as const), ...c.map((l) => [l.id, orders[i]] as const)].forEach(([lid, o], k) => {
-    parts.push(`m${k}: lecture_update(key: { id: $i${k} }, data: { orderPosition: $o${k} })`);
-    vars[`i${k}`] = lid; vars[`o${k}`] = o;
-  });
+  for (const list of [t.arabic, t.english]) {
+    if (list.length > Math.max(i, j)) [list[i], list[j]] = [list[j], list[i]];
+    list.forEach((l, idx) => {
+      if (l.order === idx) return;
+      const k = parts.length;
+      parts.push(`m${k}: lecture_update(key: { id: $i${k} }, data: { orderPosition: $o${k} })`);
+      vars[`i${k}`] = l.id; vars[`o${k}`] = idx;
+    });
+  }
+  if (!parts.length) return;
   const sig = Object.keys(vars).map((k) => `$${k}: ${k.startsWith("i") ? "UUID!" : "Int!"}`).join(", ");
   await dc(env, `mutation (${sig}) { ${parts.join("\n")} }`, vars, true);
 }

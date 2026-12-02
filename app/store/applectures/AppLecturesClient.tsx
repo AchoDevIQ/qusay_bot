@@ -99,10 +99,11 @@ function ChapterBox({ ch, sid, busy, go, pick, others }: { ch: Chapter; sid: str
 
 /** المحاضرات بنفس الترتيب (عربي + إنگليزي) تنحسب محاضرة وحدة */
 type Group = { order: number; items: Lecture[] };
+/** العربي رقم 1 ويا الإنگليزي رقم 1، وهكذا (الترتيب بداتا التطبيق ممكن يتكرر، فبعده بترتيبها بالقائمة) */
 const groupsOf = (ls: Lecture[]): Group[] => {
-  const m = new Map<number, Lecture[]>();
-  for (const l of ls) m.set(l.order, [...(m.get(l.order) ?? []), l]);
-  return [...m.entries()].sort((a, b) => a[0] - b[0]).map(([order, items]) => ({ order, items: items.sort((a, b) => (a.track === "arabic" ? 0 : 1) - (b.track === "arabic" ? 0 : 1)) }));
+  const sorted = ls.map((l, k) => ({ l, k })).sort((a, b) => a.l.order - b.l.order || a.k - b.k).map((x) => x.l);
+  const ar = sorted.filter((l) => l.track !== "english"), en = sorted.filter((l) => l.track === "english");
+  return Array.from({ length: Math.max(ar.length, en.length) }, (_, i) => ({ order: i, items: [ar[i], en[i]].filter(Boolean) as Lecture[] }));
 };
 const BUNNY_LIB = "646046";
 /** رابط المعاينة: يوتيوب، لو الفيديو المرفوع، لو الرابط الخاص */
