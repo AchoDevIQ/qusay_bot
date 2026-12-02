@@ -1,0 +1,199 @@
+// 🎬 محاضرات التطبيق من لوحة قصي العميري (طلبه 2026-12-02: «ما أريد أبقي شي عند صديقي، حوّل المناهج والمحاضرات للوحتي»).
+// المرحلة الأولى: يتصفح (السنة ← المنهج ← الفصل ← الموضوع ← المحاضرات)، يعدل المحاضرة (العنوان، يوتيوب، رابط خاص،
+// منشورة/مسودة)، يرتبها، يضيف محاضرة وفصل وموضوع، ويستنسخ فصل كامل لمنهج سنة ثانية (26 ← 27) حتى ما يعيد الرفع:
+// المواضيع والمحاضرات بفيديواتها ومرفقاتها تنسخ، وبعدها يبدل رابط اللي يصوّرها جديدة.
+// كلها بقاعدة بيانات التطبيق (Data Connect بمشروع qmath-iq) بإذن «Firebase Data Connect Admin» لحساب سيرفرنا.
+// مفتاح: داتا التجربة (staging) لو الحقيقية (prod). يبدي على التجربة حتى يجرب بأمان.
+import { kvGet, kvSet, type Row } from "./db.ts";
+import { PROJECT, type AppEnv } from "./appLink.ts";
+import { need } from "./webApi.ts";
+
+const REGION = "europe-west4";
+const SERVICE: Record<AppEnv, string> = { staging: "qmath-iq-staging-service", prod: "qmath-iq-service" };
+const ENV_KEY = "lectures_env";
+
+export async function lecturesEnv(): Promise<AppEnv> { return (await kvGet(ENV_KEY)) === "prod" ? "prod" : "staging"; }
+export const setLecturesEnv = (v: unknown) => kvSet(ENV_KEY, v === "prod" ? "prod" : "staging");
+
+type Dc = (env: AppEnv, query: string, variables: Row, write: boolean) => Promise<Row>;
+const dcAdmin: Dc = async (env, query, variables, write) => {
+  const { GoogleAuth } = await import("google-auth-library");
+  const token = await new GoogleAuth({ scopes: ["https://www.googleapis.com/auth/cloud-platform"] }).getAccessToken().catch(() => null);
+  need(token, "ما گدرنا نوصل لمحاضرات التطبيق هسه، حاول بعد شوية", 503);
+  const url = `https://firebasedataconnect.googleapis.com/v1/projects/${PROJECT}/locations/${REGION}/services/${SERVICE[env]}:${write ? "executeGraphql" : "executeGraphqlRead"}`;
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, "x-goog-user-project": PROJECT }, body: JSON.stringify({ query, variables }) });
+  const j = (await r.json().catch(() => ({}))) as Row;
+  if (r.status === 403) need(false, "سيرفرنا بعده ما عنده إذن على محاضرات التطبيق", 403);
+  if (!r.ok || (j.errors as unknown[] | undefined)?.length) {
+    console.error("app lectures dc", r.status, JSON.stringify(j).slice(0, 500));
+    need(false, "ما گدرنا نوصل لمحاضرات التطبيق، حاول مرة ثانية", 502);
+  }
+  return (j.data ?? {}) as Row;
+};
+let dc: Dc = dcAdmin;
+/** للفحوصات بس */
+export const setLecturesDcForTest = (f: Dc | null) => { dc = f ?? dcAdmin; };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const uuid = (v: unknown, what: string) => { const s = String(v ?? "").trim(); need(UUID.test(s), `${what} غير معروف`); return s; };
+const text = (v: unknown, max = 200) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+const url = (v: unknown) => { const s = String(v ?? "").trim(); need(!s || /^https:\/\/\S+$/.test(s), "الرابط لازم يبدي بـ https://"); return s || null; };
+
+/** السنوات ومناهجها */
+export async function curriculaList(env: AppEnv) {
+  const d = await dc(env, `query {
+    academicYears(orderBy: [{ startDate: DESC }], limit: 20) { id name isActive
+      curricula_on_academicYear(limit: 20) { id arabicTitle englishTitle status } }
+  }`, {}, false);
+  return ((d.academicYears ?? []) as Row[]).map((y) => ({
+    id: String(y.id), name: String(y.name), active: !!y.isActive,
+    curricula: ((y.curricula_on_academicYear ?? []) as Row[]).map((c) => ({ id: String(c.id), ar: String(c.arabicTitle), en: String(c.englishTitle), status: String(c.status) })),
+  }));
+}
+
+/** فصول المنهج ومواضيعها (ويا عدد المحاضرات) */
+export async function curriculumTree(env: AppEnv, curriculumId: unknown) {
+  const id = uuid(curriculumId, "المنهج");
+  const d = await dc(env, `query ($id: UUID!) {
+    curriculum(id: $id) { id arabicTitle status
+      chapters_on_curriculum(orderBy: [{ orderPosition: ASC }], limit: 50) { id arabicTitle englishTitle orderPosition isTestChapter
+        subjects_on_chapter(orderBy: [{ orderPosition: ASC }], limit: 200) { id arabicTitle englishTitle orderPosition
+          lectures_on_subject(limit: 500) { id } } } }
+  }`, { id }, false);
+  const c = d.curriculum as Row | null;
+  need(c, "المنهج غير موجود");
+  return {
+    id, title: String(c!.arabicTitle), status: String(c!.status),
+    chapters: ((c!.chapters_on_curriculum ?? []) as Row[]).map((ch) => ({
+      id: String(ch.id), ar: String(ch.arabicTitle), en: String(ch.englishTitle), order: Number(ch.orderPosition), test: !!ch.isTestChapter,
+      topics: ((ch.subjects_on_chapter ?? []) as Row[]).map((s) => ({ id: String(s.id), ar: String(s.arabicTitle), en: String(s.englishTitle), order: Number(s.orderPosition), lectures: ((s.lectures_on_subject ?? []) as Row[]).length })),
+    })),
+  };
+}
+
+/** محاضرات موضوع بالترتيب */
+export async function topicLectures(env: AppEnv, subjectId: unknown) {
+  const id = uuid(subjectId, "الموضوع");
+  const d = await dc(env, `query ($id: UUID!) {
+    subject(id: $id) { id arabicTitle
+      lectures_on_subject(orderBy: [{ orderPosition: ASC }], limit: 500) { id title track orderPosition state youtubeUrl privateVideoUrl bunnyVideoId
+        lectureAttachments_on_lecture(limit: 50) { id } } }
+  }`, { id }, false);
+  const s = d.subject as Row | null;
+  need(s, "الموضوع غير موجود");
+  return {
+    id, title: String(s!.arabicTitle),
+    lectures: ((s!.lectures_on_subject ?? []) as Row[]).map((l) => ({
+      id: String(l.id), title: String(l.title), track: String(l.track), order: Number(l.orderPosition), state: String(l.state),
+      youtube: String(l.youtubeUrl ?? ""), private: String(l.privateVideoUrl ?? ""), bunny: !!l.bunnyVideoId, attachments: ((l.lectureAttachments_on_lecture ?? []) as Row[]).length,
+    })),
+  };
+}
+
+const STATES = new Set(["draft", "published"]);
+/** تعديل محاضرة: العنوان، يوتيوب، الرابط الخاص، الحالة */
+export async function saveLecture(env: AppEnv, b: Row) {
+  const id = uuid(b.id, "المحاضرة");
+  const title = text(b.title);
+  need(title, "اكتب عنوان المحاضرة");
+  const state = String(b.state ?? "");
+  need(!state || STATES.has(state), "الحالة غير معروفة");
+  await dc(env, `mutation ($id: UUID!, $t: String!, $y: String, $p: String${state ? ", $s: String!" : ""}) {
+    lecture_update(key: { id: $id }, data: { title: $t, youtubeUrl: $y, privateVideoUrl: $p${state ? ", state: $s" : ""} })
+  }`, { id, t: title, y: url(b.youtube), p: url(b.private), ...(state ? { s: state } : {}) }, true);
+}
+
+/** محاضرة جديدة بآخر الموضوع (مسودة) */
+export async function addLecture(env: AppEnv, b: Row) {
+  const sid = uuid(b.subjectId, "الموضوع");
+  const title = text(b.title);
+  need(title, "اكتب عنوان المحاضرة");
+  const track = b.track === "english" ? "english" : "arabic";
+  const t = await topicLectures(env, sid);
+  const order = t.lectures.reduce((m, l) => Math.max(m, l.order), -1) + 1;
+  await dc(env, `mutation ($s: UUID!, $t: String!, $k: String!, $o: Int!, $y: String) {
+    lecture_insert(data: { subject: { id: $s }, title: $t, track: $k, orderPosition: $o, youtubeUrl: $y, state: "draft" })
+  }`, { s: sid, t: title, k: track, o: order, y: url(b.youtube) }, true);
+}
+
+/** يرفع المحاضرة فوك لو ينزلها جوه: يبدل ترتيبها ويا اللي جنبها */
+export async function moveLecture(env: AppEnv, b: Row) {
+  const sid = uuid(b.subjectId, "الموضوع"), id = uuid(b.id, "المحاضرة");
+  const list = (await topicLectures(env, sid)).lectures;
+  const i = list.findIndex((l) => l.id === id);
+  need(i >= 0, "المحاضرة مو بهذا الموضوع");
+  const j = b.dir === "up" ? i - 1 : i + 1;
+  if (j < 0 || j >= list.length) return;
+  const a = list[i], c = list[j];
+  // إذا الترتيب نفسه، نعطيهم أرقام مختلفة
+  const [oa, oc] = a.order === c.order ? [j, i] : [c.order, a.order];
+  await dc(env, `mutation ($a: UUID!, $oa: Int!, $c: UUID!, $oc: Int!) {
+    x: lecture_update(key: { id: $a }, data: { orderPosition: $oa })
+    y: lecture_update(key: { id: $c }, data: { orderPosition: $oc })
+  }`, { a: a.id, oa, c: c.id, oc }, true);
+}
+
+/** فصل جديد بآخر المنهج، وموضوع جديد بآخر الفصل */
+export async function addChapter(env: AppEnv, b: Row) {
+  const cid = uuid(b.curriculumId, "المنهج");
+  const ar = text(b.ar), en = text(b.en) || ar;
+  need(ar, "اكتب اسم الفصل");
+  const tree = await curriculumTree(env, cid);
+  const order = tree.chapters.reduce((m, c) => Math.max(m, c.order), 0) + 1;
+  await dc(env, `mutation ($c: UUID!, $a: String!, $e: String!, $o: Int!) {
+    chapter_insert(data: { curriculum: { id: $c }, arabicTitle: $a, englishTitle: $e, orderPosition: $o })
+  }`, { c: cid, a: ar, e: en, o: order }, true);
+}
+export async function addTopic(env: AppEnv, b: Row) {
+  const chid = uuid(b.chapterId, "الفصل");
+  const ar = text(b.ar), en = text(b.en) || ar;
+  need(ar, "اكتب اسم الموضوع");
+  const d = await dc(env, `query ($id: UUID!) { chapter(id: $id) { subjects_on_chapter(limit: 200) { orderPosition } } }`, { id: chid }, false);
+  const ch = d.chapter as Row | null;
+  need(ch, "الفصل غير موجود");
+  const order = ((ch!.subjects_on_chapter ?? []) as Row[]).reduce((m, s) => Math.max(m, Number(s.orderPosition)), -1) + 1;
+  await dc(env, `mutation ($c: UUID!, $a: String!, $e: String!, $o: Int!) {
+    subject_insert(data: { chapter: { id: $c }, arabicTitle: $a, englishTitle: $e, orderPosition: $o })
+  }`, { c: chid, a: ar, e: en, o: order }, true);
+}
+
+/** 📋 استنساخ فصل كامل لمنهج ثاني (سنة ثانية): الفصل ومواضيعه ومحاضراته بفيديواتها ومرفقاتها. يرجع كم محاضرة انسخت */
+export async function cloneChapter(env: AppEnv, b: Row) {
+  const chid = uuid(b.chapterId, "الفصل"), target = uuid(b.targetCurriculumId, "المنهج الهدف");
+  const d = await dc(env, `query ($id: UUID!) {
+    chapter(id: $id) { id arabicTitle englishTitle orderPosition isPurchasable isReturnable isTestChapter priceLessons priceExams priceBoth curriculum { id }
+      subjects_on_chapter(orderBy: [{ orderPosition: ASC }], limit: 200) { arabicTitle englishTitle orderPosition
+        lectures_on_subject(orderBy: [{ orderPosition: ASC }], limit: 500) { title track orderPosition bunnyVideoId privateVideoUrl youtubeUrl questionThresholdPercent state
+          lectureAttachments_on_lecture(orderBy: [{ orderPosition: ASC }], limit: 50) { type url title orderPosition } } } }
+  }`, { id: chid }, false);
+  const ch = d.chapter as Row | null;
+  need(ch, "الفصل غير موجود");
+  need(String((ch!.curriculum as Row)?.id) !== target, "اختار منهج غير منهج هذا الفصل");
+  const tree = await curriculumTree(env, target);
+  need(!tree.chapters.some((c) => c.order === Number(ch!.orderPosition)), `المنهج الهدف بيه فصل رقم ${ch!.orderPosition} من قبل. امسحه لو اختار منهج ثاني`);
+  const nc = await dc(env, `mutation ($c: UUID!, $a: String!, $e: String!, $o: Int!, $p: Boolean!, $r: Boolean!, $t: Boolean, $pl: Int, $pe: Int, $pb: Int) {
+    chapter_insert(data: { curriculum: { id: $c }, arabicTitle: $a, englishTitle: $e, orderPosition: $o, isPurchasable: $p, isReturnable: $r, isTestChapter: $t, priceLessons: $pl, priceExams: $pe, priceBoth: $pb })
+  }`, { c: target, a: ch!.arabicTitle, e: ch!.englishTitle, o: ch!.orderPosition, p: !!ch!.isPurchasable, r: !!ch!.isReturnable, t: ch!.isTestChapter ?? false, pl: ch!.priceLessons ?? null, pe: ch!.priceExams ?? null, pb: ch!.priceBoth ?? null }, true);
+  const newCh = String((nc.chapter_insert as Row | undefined)?.id ?? "");
+  need(newCh, "ما انسوى الفصل الجديد");
+  let lectures = 0;
+  for (const s of (ch!.subjects_on_chapter ?? []) as Row[]) {
+    const ns = await dc(env, `mutation ($c: UUID!, $a: String!, $e: String!, $o: Int!) {
+      subject_insert(data: { chapter: { id: $c }, arabicTitle: $a, englishTitle: $e, orderPosition: $o })
+    }`, { c: newCh, a: s.arabicTitle, e: s.englishTitle, o: s.orderPosition }, true);
+    const sid = String((ns.subject_insert as Row | undefined)?.id ?? "");
+    for (const l of (s.lectures_on_subject ?? []) as Row[]) {
+      const nl = await dc(env, `mutation ($s: UUID!, $t: String!, $k: String!, $o: Int!, $b: String, $p: String, $y: String, $q: Int!, $st: String!) {
+        lecture_insert(data: { subject: { id: $s }, title: $t, track: $k, orderPosition: $o, bunnyVideoId: $b, privateVideoUrl: $p, youtubeUrl: $y, questionThresholdPercent: $q, state: $st })
+      }`, { s: sid, t: l.title, k: l.track, o: l.orderPosition, b: l.bunnyVideoId ?? null, p: l.privateVideoUrl ?? null, y: l.youtubeUrl ?? null, q: Number(l.questionThresholdPercent ?? 0), st: String(l.state) === "published" ? "published" : "draft" }, true);
+      const lid = String((nl.lecture_insert as Row | undefined)?.id ?? "");
+      lectures++;
+      for (const a of (l.lectureAttachments_on_lecture ?? []) as Row[]) {
+        await dc(env, `mutation ($l: UUID!, $y: String!, $u: String!, $t: String, $o: Int!) {
+          lectureAttachment_insert(data: { lecture: { id: $l }, type: $y, url: $u, title: $t, orderPosition: $o })
+        }`, { l: lid, y: a.type, u: a.url, t: a.title ?? null, o: a.orderPosition }, true);
+      }
+    }
+  }
+  return { chapter: newCh, lectures };
+}
