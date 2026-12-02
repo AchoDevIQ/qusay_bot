@@ -166,6 +166,11 @@ export async function sendOrdersPdf(chat: number, ids: number[], reprint = false
   return !!r;
 }
 
+/** 🖨 ملف طلبات التوصيل كصفحة HTML تنفتح بالتطبيق نفسه (طلبه 2026-12-02: «ليش على البوت؟») */
+export async function ordersPageHtml(ids: number[]) {
+  return await ordersHtml(await ordersByIds(ids));
+}
+
 // ---------- قائمة عامة PDF
 export async function listPdf(chat: number, title: string, headers: string[], rows: unknown[][], fname: string) {
   const f = await listPdfFile(title, headers, rows, fname);

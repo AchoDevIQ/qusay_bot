@@ -2,7 +2,15 @@
 // الطلبات: البحث برقم وصل الشركة، حساب شركة التوصيل والراجع، الجديدة للطباعة، والمطبوعة
 import { useState } from "react";
 import { addParts, partsLine, priceReport, type MoneyParts, type PriceLine } from "../../../lib/orderRules.ts";
-import { AdminHeader, Confirm, MoneyBreakdown, PriceReport, StatusBar, useAdminApi } from "../adminPage";
+import { AdminHeader, Confirm, MoneyBreakdown, PriceReport, StatusBar, pageAuth, useAdminApi } from "../adminPage";
+
+/** 🖨 بالتطبيق الملف ينفتح هنا ويسأل «تم الطباعة؟» (طلبه 2026-12-02). بتليگرام يبقى يوصل لمحادثة البوت مثل قبل */
+const openOrdersFile = (ids: number[], re = false) => {
+  const a = pageAuth();
+  if (!a.startsWith("tk:")) return false;
+  location.href = `/api/orders/file?t=${encodeURIComponent(a.slice(3))}&ids=${ids.join(",")}${re ? "&re=1" : ""}`;
+  return true;
+};
 
 type Order = {
   id: number; created: string; name: string; curr: string; place: string; area: string; phone1: string; phone2: string; username: string; userId: number;
@@ -91,10 +99,10 @@ export default function OrdersClient() {
                 <button type="button" className="exbtn" onClick={() => setSel(live.length === list.length ? [] : list.map((o) => o.id))}>{live.length === list.length ? "⬜️ إلغاء التحديد" : "☑️ تحديد الكل"}</button>
                 {tab === "fresh" ? (
                   <>
-                    <button type="button" className="exbtn" disabled={busy || !live.length} onClick={() => void call({ action: "pdf", ids: live })}>🖨 PDF للمحدد ({live.length})</button>
+                    <button type="button" className="exbtn" disabled={busy || !live.length} onClick={() => { if (!openOrdersFile(live)) void call({ action: "pdf", ids: live }); }}>🖨 PDF للمحدد ({live.length})</button>
                     <button type="button" className="exbtn" disabled={busy || !live.length} onClick={async () => { if (await call({ action: "done", ids: live })) setSel([]); }}>✅ تم الطباعة ({live.length})</button>
                   </>
-                ) : <button type="button" className="exbtn" disabled={busy || !live.length} onClick={() => void call({ action: "reprint", ids: live })}>🖨 إعادة طباعة المحدد ({live.length})</button>}
+                ) : <button type="button" className="exbtn" disabled={busy || !live.length} onClick={() => { if (!openOrdersFile(live, true)) void call({ action: "reprint", ids: live }); }}>🖨 إعادة طباعة المحدد ({live.length})</button>}
               </div>
             )}
           </>

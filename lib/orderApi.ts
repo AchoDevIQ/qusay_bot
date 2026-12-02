@@ -267,6 +267,29 @@ async function salesDayTable(off: Row | null, day: string) {
   const out = await Promise.all(rows.map(async (r) => [`#${r.id}`, String(r.created).slice(11), r.name, itemsText(r), num(r.total), await staffName(r.seller)]));
   return { title: `مبيعات ${off ? off.name : "المكتب"} — ${day} — المجموع ${num(rows.reduce((s, r) => s + r.total, 0))}`, head: ["رقم", "الوقت", "الطالب", "المنتجات", "المبلغ", "البائع"], out };
 }
+/** 🖨 ملف طلبات التوصيل ينفتح بالتطبيق (طلبه 2026-12-02: «ليش على البوت؟ يرفع PDF بالتطبيق ويسألني إخفاؤها لو لا»).
+ *  re=1 إعادة طباعة المطبوعة. غيرها: الجديدة بس، وينسجل منو طبعها، والصفحة تسأله «✅ تم الطباعة (إخفاؤها)» لو «↩️ لا، خليها» */
+export async function ordersFile(uid: number, q: URLSearchParams) {
+  need(await can(uid, "orders"), "ما عندك صلاحية", 403);
+  const reprint = q.get("re") === "1";
+  const want = idList(String(q.get("ids") ?? "").split(","));
+  let ids: number[];
+  if (reprint) {
+    const owner = await isAdmin(uid);
+    const mine = new Set((await find("orders", owner ? { printed: 1 } : { printed: 1, printed_by: uid })).map((o) => o.id));
+    ids = want.filter((i) => mine.has(i));
+    need(ids.length, "الطلبات المحددة مو بالمطبوعة عندك");
+    await logActivity(uid, `🖨 إعادة طباعة ${ids.length} طلب (بالتطبيق)`);
+  } else {
+    const live = new Set((await find("orders", {}, { where: (o) => !o.printed })).map((o) => o.id));
+    ids = want.filter((i) => live.has(i));
+    need(ids.length, "الطلبات المحددة ما بقت بالجديدة");
+    for (const id of ids) await update("orders", { id }, { printed_by: uid, printed_at: stamp() });
+    await logActivity(uid, `🖨 طبع ${ids.length} طلب (بالتطبيق)`);
+  }
+  return { ids, reprint, html: await (await import("./documents.ts")).ordersPageHtml(ids) };
+}
+
 /** 📄 ملف يفتح بالصفحة نفسها (جهاز البيع بلا تليگرام، طلبه 2026-11-26: «احنا ما نشتغل على البوت»):
  *  kind = day (كشف يوم) | settle (كشف محاسبة) | color (الوصل الملون). يرجع {path, name, type} */
 export async function salesFile(uid: number, q: URLSearchParams) {
