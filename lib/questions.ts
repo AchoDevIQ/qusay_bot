@@ -309,7 +309,8 @@ export async function askInfo(uid: number) {
   if (await examInProgress(uid)) return { en, closed: LOCK_TEXT };
   if (HOME_PAGE && !await canAsk(uid)) return { en, closed: en ? "ℹ️ Scientific questions open when you buy lectures or exams from the 🛒 store." : "ℹ️ الأسئلة العلمية تنفتح لمن تشتري محاضرات أو امتحانات من 🛒 المتجر." };
   if (!await groupId()) return { en, closed: "⚠️ قسم الأسئلة العلمية غير مفعّل حالياً." };
-  if (!await qOpenNow()) return { en, closed: "⏰ استقبال الأسئلة مغلق هسه.\n\n" + hoursText(await qHours()).replace(/<[^>]+>/g, "") };
+  // صاحب البوت يجرب بأي وقت
+  if (!ADMIN_IDS.includes(uid) && !await qOpenNow()) return { en, closed: "⏰ استقبال الأسئلة مغلق هسه.\n\n" + hoursText(await qHours()).replace(/<[^>]+>/g, "") };
   const chs = await askChapters(uid);
   if (!chs.length) return { en, closed: en ? "ℹ️ You can ask about the chapters you bought (lectures or exams)." : "ℹ️ تگدر تسأل بالفصول اللي مشتري محاضراتها لو امتحاناتها." };
   return {

@@ -4,8 +4,8 @@ import { openFor } from "./polls.ts";
 import { getSession, one, put, setSession, type Row } from "./db.ts";
 import { canAsk, childrenOf, guardianCopy, guardianLink, guardianOf, guardianText, logActivity, needsGuardian } from "./access.ts";
 import { allowUpdate } from "./bot.ts";
-import { BTN_ME } from "./config.ts";
-import { hasExamMenu, student, viewingAsStudent } from "./data.ts";
+import { ADMIN_IDS, BTN_ME } from "./config.ts";
+import { hasExamMenu, isRealStaff, setStudentView, student, viewingAsStudent } from "./data.ts";
 import { sendProfileCard } from "./documents.ts";
 import { examsMenu } from "./exams.ts";
 import { adminPageLink, homeLink, mainKb, regLink, storeLink } from "./keyboards.ts";
@@ -56,6 +56,12 @@ export async function homeAction(body: Row) {
   need(allowUpdate(id), "ضغطت هوايا، انتظر شوية", 429);
   await checkDevice(id, body.device);
   const a = String(body.action ?? "");
+  // 👁 «شوف كطالب»: يرجع مدرس (إداري) من الرئيسية نفسها، لأن لوحة التحكم تعتبره طالب لحد ما يرجع (طلبه 2026-12-01)
+  if (a === "endStudent") {
+    need(await isRealStaff(id) && await viewingAsStudent(id), "إنت مو بوضع الطالب", 403);
+    await setStudentView(id, false);
+    return { ok: true, close: false };
+  }
   // البوت احتياط للتطبيق: المربع اللي ما فتحه صاحب البوت لهذا الطالب ما يشتغل (طلب المتجر يتبع المتجر)
   // من التطبيق كلشي مفتوح: الإخفاء لتليگرام بس
   const fromApp = typeof body.device === "string" && body.device.startsWith("app-") && isAppKey(id, body.device.slice(4));
@@ -74,7 +80,8 @@ export async function homeAction(body: Row) {
   // 🔒 ولي الأمر ما استلم 3 درجات: كلشي مقفول غير الامتحانات (طلبه 2026-11-29) وصفحة ولي الأمر والقائمة نفسها
   if (!["list", "guardian", "regInfo", "exams"].includes(a)) await (await import("./guardianLock.ts")).needStudyOpen(id);
   if (a === "list") {
-    const s = await student(id);
+    // صاحب البوت إله ملف طالب تجربة («👁 شوف كطالب»)، بس يطلع بس وهو يشوف كطالب. غيرها رئيسيته مثل قبل
+    const s = ADMIN_IDS.includes(id) && !await viewingAsStudent(id) ? null : await student(id);
     if (!s) {
       // «👁 شوف كطالب»: صاحب البوت ولي أمر طالب تجربة، بس هسه يجرب مثل الطالب (طلبه 2026-11-24)
       const kids = await viewingAsStudent(id) ? [] : await childrenOf(id);
@@ -96,6 +103,7 @@ export async function homeAction(body: Row) {
       // 🔒 ولي الأمر ما استلم 3 درجات: الرئيسية تطلّع مربع القفل (يشتغل هسه بلا نشر نسخة التطبيق)
       lock: await (async () => { const g = await import("./guardianLock.ts"); return await g.studyLocked(id) ? g.STUDY_LOCK : ""; })(),
       // «عبد» وحدها ما تصير نداء: عبد الله تبقى كلمتين
+      viewAs: await viewingAsStudent(id) && await isRealStaff(id),
       name: String(s.name).split(" ").slice(0, String(s.name).startsWith("عبد ") ? 2 : 1).join(" "), exams: await hasExamMenu(id) || (await scheduleChapters(id)).length > 0, ask: await canAsk(id), myq: !!await one("questions", { user_id: id }), notes: await hasBooks(id), board: true, vote: (await openFor(id)).length,
       link: needLink ? await guardianLink(id) : null,
       // نفس رسالة المحادثة بالضبط، باسمه الكامل

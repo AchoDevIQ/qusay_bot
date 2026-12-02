@@ -5,7 +5,7 @@ import { POLL_PERM, openPolls } from "./polls.ts";
 import { pendingGroups } from "./competition.ts";
 import { count, find, setSession, sumOf, type Row } from "./db.ts";
 import { ADMIN_IDS } from "./config.ts";
-import { can, isAdmin, isStaff, newOrdersCount, setGraderView, setStudentView, staffRow, viewedStaff, viewingAsGrader } from "./data.ts";
+import { can, isAdmin, isRealStaff, isStaff, newOrdersCount, setGraderView, setStudentView, staffRow, viewedStaff, viewingAsGrader } from "./data.ts";
 import { GRADER_TRY_TEXT, adminMenuFor } from "./admin.ts";
 import { EXAM_PERM } from "./examBank.ts";
 import { objectionsWaiting, waitingPapers } from "./gradeApi.ts";
@@ -128,7 +128,8 @@ export async function adminHomeAction(body: Row) {
   await ensure();
   const uid = verifyInitData(body?.initData);
   need(uid !== null, "هذا الرابط انتهى. اكتب /start بالبوت وافتح الصفحة من جديد", 401);
-  need(await isStaff(uid!), "ما عندك صلاحية", 403);
+  // «↩️ ارجع لحسابي» من وضع الطالب: وهو طالب هسه ما ينحسب إداري، فالرجوع يمشي بالحساب الحقيقي
+  need(await isStaff(uid!) || (body.action === "endStudent" && await isRealStaff(uid!)), "ما عندك صلاحية", 403);
   if (body.action === "asGrader" || body.action === "endGrader") {
     need(ADMIN_IDS.includes(uid!), "هذا لصاحب البوت بس", 403);
     const on = body.action === "asGrader";
@@ -149,6 +150,8 @@ export async function adminHomeAction(body: Row) {
   if (body.action === "asStudent") {
     need(await can(uid!, "asstudent"), "ما عندك صلاحية «👁 شوف البوت كطالب»", 403);
     await setGraderView(uid!, false);
+    // صاحب البوت بلا ملف طالب: ينسواله ملف تجربة مخفي حتى يسأل ويستلم الجواب بنفسه
+    if (ADMIN_IDS.includes(uid!)) await (await import("./testChapters.ts")).ensureOwnerStudent(uid!);
     await setStudentView(uid!, true);
     await setSession(uid!, "", {});
     await send(uid!, "👁 <b>صرت تشوف البوت مثل الطالب.</b>\nكل الأزرار والرسائل مثله بالضبط. ولمن تخلص، اضغط زر الرجوع جوة.", { replyKb: await mainKb(uid!) });

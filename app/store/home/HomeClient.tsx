@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { closeApp, haptic, openOutside, deviceId } from "../shared";
 import BasicsCard, { type Basics } from "../BasicsCard";
 
-type List = { name: string; exams: boolean; ask: boolean; myq: boolean; notes?: boolean; board?: boolean; vote?: number; fresh?: boolean; link?: string | null; linkText?: string | null; linkCopy?: string | null; children?: string[]; show?: string[]; needSched?: boolean; appGuard?: boolean; code?: string; lock?: string; basics?: Basics | null };
+type List = { name: string; exams: boolean; ask: boolean; myq: boolean; notes?: boolean; board?: boolean; vote?: number; fresh?: boolean; link?: string | null; linkText?: string | null; linkCopy?: string | null; children?: string[]; viewAs?: boolean; show?: string[]; needSched?: boolean; appGuard?: boolean; code?: string; lock?: string; basics?: Basics | null };
 type Reply = List & { url?: string; close?: boolean; error?: string };
 
 const svg = (body: ReactNode) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{body}</svg>;
@@ -118,6 +118,13 @@ export default function HomeClient() {
       <div className="wrap">
         {error && <div className="card warn exerr">⚠️ {error}</div>}
         {!data && !error && <div className="empty">جاري التحميل...</div>}
+        {/* 👁 صاحب البوت يجرب كطالب: شريط يرجعه مدرس بدوسة */}
+        {data?.viewAs && (
+          <div className="card warn exerr">
+            👁 إنت هسه تشوف التطبيق مثل الطالب. اسأل سؤال علمي من هنا، وبعدها ارجع مدرس وجاوبه من ⚙️ لوحة التحكم ← ❓ الأسئلة.
+            <button type="button" className="btn adtop" disabled={!!busy} onClick={() => void call("endStudent").then((r) => { if (r) void call("list").then((x) => { if (x) setData(x); }); })}>↩️ ارجع مدرس</button>
+          </div>
+        )}
         {data?.children && (
           <div className="card">
             <h2>👨‍👧 متابعة الدرجات</h2>

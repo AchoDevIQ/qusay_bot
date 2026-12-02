@@ -120,3 +120,30 @@ test("🎁 فصل تجربة ببلاش: بس لحساب التجربة، ويف
   // المساعد ما يگدر
   await assert.rejects(studentAction({ initData: sign(5), action: "testCh", id: 3, ch: 2, on: true }));
 });
+
+test("👁 شوف كطالب لصاحب البوت: ينسواله ملف طالب تجربة مخفي، يسأل بأي وقت، ورئيسيته العادية ما تتغير", async () => {
+  const { adminHomeAction } = await import("../lib/adminHomeApi.ts");
+  const { homeAction } = await import("../lib/homeApi.ts");
+  const { homeToken } = await import("../lib/webAuth.ts");
+  const { askInfo } = await import("../lib/questions.ts");
+  const { testAccountIds } = await import("../lib/studentApi.ts");
+  await kvSet("q_hours", JSON.stringify({ on: false, days: [], from: "00:00", to: "00:01" }));
+  await adminHomeAction({ initData: sign(1), action: "asStudent" });
+  const s = (await find("students", { user_id: 1 }))[0];
+  assert.equal(s.name, "قصي العميري (تجربة)");
+  assert.ok((await testAccountIds()).includes(1));
+  const info: any = await askInfo(1);
+  assert.ok(info.chapters?.length, JSON.stringify(info));
+  const asStudent: any = await homeAction({ token: homeToken(1), action: "list" });
+  assert.equal(asStudent.fresh, undefined);
+  assert.equal(asStudent.viewAs, true);
+  // يرجع مدرس من الرئيسية نفسها
+  await homeAction({ token: homeToken(1), action: "endStudent" });
+  await adminHomeAction({ initData: sign(1), action: "asStudent" });
+  await adminHomeAction({ initData: sign(1), action: "endStudent" });
+  const normal: any = await homeAction({ token: homeToken(1), action: "list" });
+  assert.equal(normal.fresh, true);
+  // ما يطلع بقائمة الطلاب الحقيقية
+  const list = await studentAction({ initData: sign(1), action: "list" });
+  assert.ok(!list.results.some((x: any) => x.id === 1));
+});
