@@ -7,7 +7,7 @@ import Thumbs from "../Thumbs";
 import { AdminHeader, Confirm, StatusBar, pageAuth, useAdminApi } from "../adminPage";
 import { CURR_OPTS, DateInput, SIDE_OPTS, Seg, cleanPhone } from "../shared";
 
-type S = { serial?: number | null; stopped?: boolean; withdrawn?: boolean; travel?: boolean; tonePick?: boolean; id: number; username: string; name: string; curr: string; grade: string; gov: string; side: string; area: string; phone1: string; phone2: string; exam: string; gender: string; guardian: boolean; pin?: boolean; gcode?: string; pilot?: boolean; app?: boolean; sos?: boolean; door?: boolean; gw: { lastSeen: string | null; unseen: number; blockedAt: string | null } | null; wa: string | null; device: { at: string; tried: string } | null; stop: { at: string; reason: string; what: string; chapter: string; score: number; max: number; absent: number } | null; centerId: number; center: string; created: string; updated: string };
+type S = { birth?: string; serial?: number | null; stopped?: boolean; withdrawn?: boolean; travel?: boolean; tonePick?: boolean; id: number; username: string; name: string; curr: string; grade: string; gov: string; side: string; area: string; phone1: string; phone2: string; exam: string; gender: string; guardian: boolean; pin?: boolean; gcode?: string; pilot?: boolean; app?: boolean; sos?: boolean; door?: boolean; gw: { lastSeen: string | null; unseen: number; blockedAt: string | null } | null; wa: string | null; device: { at: string; tried: string } | null; stop: { at: string; reason: string; what: string; chapter: string; score: number; max: number; absent: number } | null; centerId: number; center: string; created: string; updated: string };
 type Area = { id: number; gov: string; name: string; centers: { id: number; name: string }[] };
 type TestStudent = { id: number; name: string; curr?: string; papers: number; graded: number; chapters?: string[]; link: string; home?: string };
 type TestVersion = { id: number; exam: number; slug: string; title: string; chapter: string; model: string; qs: { n: number; max: number }[] };
@@ -222,6 +222,8 @@ function FileView({ s, file, data, busy, call, close }: { s: S; file: StudentFil
         <h2 style={{ margin: 0 }}>{s.name}</h2>
         <div className="exhint">{s.grade} · {s.curr} · {s.exam || "بدون امتحان"}{s.center ? ` · ${s.center}` : ""}</div>
         <div className="exhint" dir="ltr" style={{ textAlign: "right" }}>{s.phone1}</div>
+        {/* 🔢 التسلسل و🎂 المواليد و📅 يوم التسجيل: جوه ملفه (طلبه 2026-12-02) */}
+        <div className="exhint">{[s.serial ? `🔢 ${s.serial}` : "", s.birth ? `🎂 المواليد ${s.birth}` : "", s.created ? `📅 سجل ${String(s.created).slice(0, 10)}` : ""].filter(Boolean).join(" · ")}</div>
         {file && (
           <div className="adstats adstats2 adtop">
             <div><b>{file.average ?? "—"}</b>المعدل</div>
