@@ -32,6 +32,30 @@ const dcAdmin: Dc = async (env, query, variables, write) => {
   return (j.data ?? {}) as Row;
 };
 let dc: Dc = dcAdmin;
+
+/** 📱 مبيعات التطبيق (نظام صديقه، الداتا الحقيقية، قراءة بس) لشهر لو كلها: لكل طلب مكتمل مصدره وأسطره.
+ *  كل سطر: محاضرات / امتحانات / الثنين (فصل) لو إضافة (ملزمة وغيرها)، ومبلغه بعد الخصم والإرجاع */
+export async function appSales(month: string): Promise<{ source: string; kind: "lectures" | "exams" | "both" | "booklets"; amount: number }[]> {
+  // نفس تقرير صديقه المالي: المكتمل والمرجّع جزئياً، صفحة صفحة
+  const status = `status: { in: ["completed", "partially_returned"] }`;
+  const where = month ? `{ ${status}, completedAt: { ge: "${month}-01T00:00:00Z", lt: "${nextMonth(month)}-01T00:00:00Z" } }` : `{ ${status} }`;
+  const all: Row[] = [];
+  for (let offset = 0; offset < 200_000; offset += 1000) {
+    const d = await dc("prod", `query { orders(where: ${where}, limit: 1000, offset: ${offset}) { source orderItems_on_order(limit: 1000) { itemType accessType quantity unitPrice discountApplied refundAmount } } }`, {}, false);
+    const page = (d.orders as Row[] | undefined) ?? [];
+    all.push(...page);
+    if (page.length < 1000) break;
+  }
+  const out: { source: string; kind: "lectures" | "exams" | "both" | "booklets"; amount: number }[] = [];
+  for (const o of all) for (const it of (o.orderItems_on_order as Row[] | undefined) ?? []) {
+    const amount = Number(it.unitPrice ?? 0) * Number(it.quantity ?? 1) - Number(it.discountApplied ?? 0) - Number(it.refundAmount ?? 0);
+    if (amount <= 0) continue;
+    const kind = it.itemType === "chapter" ? (it.accessType === "lessons" ? "lectures" : it.accessType === "exams" ? "exams" : "both") : "booklets";
+    out.push({ source: String(o.source ?? ""), kind, amount });
+  }
+  return out;
+}
+const nextMonth = (m: string) => { const y = Number(m.slice(0, 4)), mo = Number(m.slice(5, 7)); return mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, "0")}`; };
 /** للفحوصات بس */
 export const setLecturesDcForTest = (f: Dc | null) => { dc = f ?? dcAdmin; };
 /** ↩️ استرجاع فصل: رقم كل فصل (من معرّفه بالتطبيق)، والتجريبي */

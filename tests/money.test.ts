@@ -19,6 +19,11 @@ await initDb();
 const W = await import("../lib/wages.ts");
 const { moneyAction } = await import("../lib/money.ts");
 const { staffAccount } = await import("../lib/data.ts");
+// 📱 مبيعات التطبيق (نظام صديقه): طلب محاضرات 20000 وطلب ملزمة 8000 بخصم 1000
+(await import("../lib/appLectures.ts")).setLecturesDcForTest(async () => ({ orders: [
+  { source: "app", orderItems_on_order: [{ itemType: "chapter", accessType: "lessons", quantity: 1, unitPrice: 20000, discountApplied: 0, refundAmount: null }] },
+  { source: "app", orderItems_on_order: [{ itemType: "addon", accessType: null, quantity: 1, unitPrice: 8000, discountApplied: 1000, refundAmount: null }] },
+] }));
 const sign = (uid: number) => {
   const params = new URLSearchParams({ auth_date: String(Math.floor(Date.now() / 1000)), user: JSON.stringify({ id: uid }) });
   const check = [...params.entries()].map(([k, v]) => `${k}=${v}`).sort().join("\n");
@@ -75,7 +80,7 @@ test("📅 الراتب الشهري بالأشهر الكاملة", () => {
 
 test("🧾 المصروف من فلوس البيع ينقص من ذمته، والتقرير يجمع الطالع", async () => {
   await put("staff", { user_id: 710, name: "بائع", perms: "sales,expense" });
-  await insert("orders", { name: "زبون", total: 50000, printed: 3, seller: 710, office_id: null, created: "2026-12-02 10:00:00" });
+  await insert("orders", { name: "زبون", items: JSON.stringify([{ name: "محاضرات الفصل الأول", price: 50000, qty: 1 }]), total: 50000, printed: 3, seller: 710, office_id: null, created: "2026-12-02 10:00:00" });
   const before = await staffAccount(710);
   const r = await moneyAction({ initData: sign(710), action: "addExpense", amount: "15,000", cat: "📄 ورق وطباعة", note: "رزم ورق", cash: "1" }) as { notice: string; full: boolean; mine: unknown[] };
   assert.match(r.notice, /نقص من اللي بذمتك/);
@@ -86,6 +91,10 @@ test("🧾 المصروف من فلوس البيع ينقص من ذمته، وا
   const all = await moneyAction({ initData: sign(1), action: "list", month: "2026-12" }) as { report: { outgo: { key: string; amount: number }[]; income: { key: string; amount: number }[] }; payments: { kind: string }[] };
   assert.equal(all.report.outgo.find((x) => x.key === "expense")?.amount, 15000);
   assert.equal(all.report.income.find((x) => x.key === "direct")?.amount, 50000);
+  const rep = (all as unknown as { report: { channels: { key: string; amount: number }[]; kinds: { key: string; amount: number }[]; booklets: { income: number }; net: number; totalIn: number; totalOut: number } }).report;
+  assert.equal(rep.channels.find((x) => x.key === "app")?.amount, 27000, "📱 التطبيق: 20000 + (8000 - 1000)");
+  assert.equal(rep.kinds.find((x) => x.key === "booklets")?.amount, 7000);
+  assert.equal(rep.net, rep.totalIn - rep.totalOut);
   assert.ok(all.payments.some((p) => p.kind === "expense"));
   await assert.rejects(() => moneyAction({ initData: sign(710), action: "settleWage", id: 700 }), /لصاحب البوت/);
 });

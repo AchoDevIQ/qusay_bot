@@ -10,7 +10,7 @@ import StaffClient from "../staff/StaffClient";
 type Exp = { id: number; amount: number; cat: string; note: string; img: boolean; cash: boolean; created: string; by?: string };
 type Pay = { at: string; kind: string; icon: string; what: string; amount: number; by?: string };
 type Line = { key: string; label: string; amount: number };
-type Report = { income: Line[]; outgo: Line[]; totalIn: number; totalOut: number; net: number; waiting: { n: number; amount: number } };
+type Report = { channels: (Line & { note: string })[]; kinds: Line[]; booklets: { income: number; printing: number; profit: number }; outgo: Line[]; totalIn: number; totalOut: number; net: number; waiting: { n: number; amount: number } };
 type Cfg = { kind: "none" | "monthly" | "hourly"; rate: number; perOrder: number; perMakeup: number; from: string };
 type Shift = { day?: string; start: string; end: string; hours: number | null; counted: number | null; note?: string };
 type Wage = { id: number; name: string; perms: string[]; cfg: Cfg; due: { since: string; hours: number; missed: number; days: number; months: number; orders: number; makeups: number; base: number; total: number }; today: Shift[]; shifts: Shift[]; archive: { id: number; amount: number; created: string; report: string }[] };
@@ -48,8 +48,8 @@ export default function MoneyClient() {
           <>
             {!!tabs.length && <div className="chips adtabs">{tabs.map(([k, l]) => <button type="button" key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>}
             {data.full && ["exp", "pays", "report"].includes(tab) && !!data.months?.length && (
-              <select aria-label="الشهر" value={month} onChange={(e) => void call({ action: "list", month: e.target.value })}>
-                {data.months.map((m) => <option key={m} value={m}>{m}</option>)}
+              <select aria-label="الشهر" value={month || "all"} onChange={(e) => void call({ action: "list", month: e.target.value })}>
+                {data.months.map((m) => <option key={m} value={m}>{m === "all" ? "📅 من البداية (كلشي)" : m}</option>)}
               </select>
             )}
             {tab === "exp" && <Expenses data={data} busy={busy} call={call} />}
@@ -218,23 +218,56 @@ function Payments({ list }: { list: Pay[] }) {
   );
 }
 
-/** 📊 الداخل ناقص الطالع للشهر */
+/** 📊 شكد دخل (من كل باب ومن كل نوع)، وربح الملازم، وشكد طلع، وشكد بقى */
 function ReportCard({ r, month }: { r: Report; month: string }) {
   const rows = (l: Line[]) => l.map((x) => <tr key={x.key}><td>{x.label}</td><td className="p"><b>{fmt(x.amount)}</b></td></tr>);
   return (
-    <div className="card">
-      <h2>📊 تقرير {month}</h2>
-      <table className="extable"><tbody>
-        <tr><th colSpan={2}>⬇️ الداخل</th></tr>
-        {rows(r.income)}
-        <tr><td><b>المجموع</b></td><td className="p"><b>{fmt(r.totalIn)}</b></td></tr>
-        <tr><th colSpan={2}>⬆️ الطالع</th></tr>
-        {rows(r.outgo)}
-        <tr><td><b>المجموع</b></td><td className="p"><b>{fmt(r.totalOut)}</b></td></tr>
-        <tr><th>{r.net >= 0 ? "✅ الصافي (ربح)" : "⚠️ الصافي (خسارة)"}</th><th className="p">{fmt(r.net)}</th></tr>
-      </tbody></table>
-      {!!r.waiting.n && <div className="exhint adtop">🚚 بعد {r.waiting.n} طلب توصيل ({fmt(r.waiting.amount)}) ما تحاسبنا عليهم ويا الشركة، فما انحسبوا بالداخل.</div>}
-      <div className="exhint">مبيعات التطبيق اللي تصير بنظام صديقك ما تنحسب هنا بعد.</div>
-    </div>
+    <>
+      <div className="card">
+        <h2>📊 {month ? `تقرير ${month}` : "التقرير من البداية"}</h2>
+        <div className="adstats adstats2">
+          <div><b>{fmt(r.totalIn)}</b>⬇️ دخل</div><div><b>{fmt(r.totalOut)}</b>⬆️ طلع</div>
+          <div><b>{fmt(r.net)}</b>{r.net >= 0 ? "✅ بقالك (ربح)" : "⚠️ خسارة"}</div>
+        </div>
+      </div>
+      <div className="card">
+        <h2>⬇️ الداخل من كل باب</h2>
+        <table className="extable"><tbody>
+          {r.channels.map((x) => <tr key={x.key}><td>{x.label}{x.note ? <small className="pdmode">⚠️ {x.note}</small> : null}</td><td className="p"><b>{fmt(x.amount)}</b></td></tr>)}
+          <tr><th>المجموع</th><th className="p">{fmt(r.totalIn)}</th></tr>
+        </tbody></table>
+      </div>
+      <div className="card">
+        <h2>⬇️ الداخل من كل نوع</h2>
+        <table className="extable"><tbody>
+          {rows(r.kinds)}
+          <tr><th>المجموع</th><th className="p">{fmt(r.totalIn)}</th></tr>
+        </tbody></table>
+      </div>
+      <div className="card">
+        <h2>📚 الملازم لحالها</h2>
+        <table className="extable"><tbody>
+          <tr><td>دخل منها</td><td className="p"><b>{fmt(r.booklets.income)}</b></td></tr>
+          <tr><td>انطيت للمطبعة</td><td className="p"><b>{fmt(r.booklets.printing)}</b></td></tr>
+          <tr><th>{r.booklets.profit >= 0 ? "✅ ربح الملازم" : "⚠️ خسارة الملازم"}</th><th className="p">{fmt(r.booklets.profit)}</th></tr>
+        </tbody></table>
+      </div>
+      <div className="card">
+        <h2>⬆️ الطالع</h2>
+        <table className="extable"><tbody>
+          {rows(r.outgo)}
+          <tr><th>المجموع</th><th className="p">{fmt(r.totalOut)}</th></tr>
+        </tbody></table>
+      </div>
+      <div className="card">
+        <table className="extable"><tbody>
+          <tr><td>⬇️ دخل</td><td className="p"><b>{fmt(r.totalIn)}</b></td></tr>
+          <tr><td>⬆️ طلع</td><td className="p"><b>{fmt(r.totalOut)}</b></td></tr>
+          <tr><th>{r.net >= 0 ? "✅ بقالك (الربح)" : "⚠️ الخسارة"}</th><th className="p">{fmt(r.net)}</th></tr>
+        </tbody></table>
+        {!!r.waiting.n && <div className="exhint adtop">🚚 بعد {r.waiting.n} طلب توصيل ({fmt(r.waiting.amount)}) ما تحاسبنا عليهم ويا الشركة، فينحسبون بالداخل من تتحاسب وياها.</div>}
+        <div className="exhint">📱 التطبيق: كل طلب مكتمل بنظام صديقك (محاضرات، امتحانات، ملازم وإضافات)، بعد الخصم والإرجاع. الذكاء بالدينار تقريبي (الدولار بـ1600).</div>
+      </div>
+    </>
   );
 }

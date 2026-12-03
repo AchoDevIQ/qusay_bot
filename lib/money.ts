@@ -12,6 +12,7 @@ import { authed, need } from "./webApi.ts";
 export const MONEY_PERM = "money";      // يشوف المصروفات كلها (مثل المدير)
 export const EXPENSE_PERM = "expense";  // يسجل مصروف بس
 const CATS_KEY = "expense_cats";
+const PRINT_CAT = "📚 طباعة الملازم";   // نفس نوع دفعات المطبعة (inventory.ts)
 const DEFAULT_CATS = ["📚 طباعة الملازم", "📄 ورق وطباعة", "🖨 حبر", "🚗 نقل", "☕ ضيافة", "🛠 صيانة", "📦 أخرى"];
 const IQD_PER_USD = 1600;
 const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
@@ -51,40 +52,80 @@ async function aiIqd(month: string) {
   return Math.round((month ? r.total.month : r.total.all) * IQD_PER_USD);
 }
 
-/** 📊 التقرير: الداخل من كل باب ناقص الطالع */
+const KINDS = [["lectures", "🎬 المحاضرات"], ["exams", "📝 الامتحانات"], ["both", "🎓 محاضرات وامتحانات سوية"], ["booklets", "📚 الملازم"], ["other", "📦 غيرها"]] as const;
+type Kind = (typeof KINDS)[number][0];
+type Parts = Record<Kind, number>;
+const zero = (): Parts => ({ lectures: 0, exams: 0, both: 0, booklets: 0, other: 0 });
+const add = (a: Parts, b: Partial<Parts>) => { for (const k of Object.keys(a) as Kind[]) a[k] += Number(b[k] ?? 0); return a; };
+const sumP = (p: Parts) => Object.values(p).reduce((t, x) => t + x, 0);
+
+/** 📊 التقرير (طلبه 2026-12-04: «شكد دخل لي، شكد طلع، شكد بقى»):
+ *  الداخل من كل باب (التوصيل، المكتبات، البيع المباشر، الموزعين، التطبيق) ومن كل نوع (محاضرات، امتحانات، ملازم)،
+ *  وربح الملازم (اللي دخل منها ناقص المطبعة)، والطالع كله، والصافي. month فارغ = من البداية */
 export async function moneyReport(month: string) {
+  const { partsOf, savedParts } = await import("./data.ts");
   const orders = await find("orders");
-  const sold = (f: (o: Row) => boolean) => orders.filter((o) => !o.ret && inMonth(o.created, month) && f(o)).reduce((t, o) => t + Number(o.total ?? 0), 0);
-  const delivery = (await find("company_settlements")).filter((c) => inMonth(c.created, month)).reduce((t, c) => t + Number(c.gross ?? 0), 0);
-  const income = [
-    { key: "delivery", label: "🚚 التوصيل (اللي تحاسبنا عليه ويا الشركة)", amount: delivery },
-    { key: "libs", label: "🏬 المكتبات (اللي تسلّمه بسعر الجملة)", amount: orders.filter((o) => !o.ret && inMonth(o.created, month) && Number(o.printed) === 3 && o.office_id !== null && o.office_id !== undefined).reduce((t, o) => t + (o.due !== null && o.due !== undefined ? Number(o.due) : Number(o.total ?? 0)), 0) },
-    { key: "direct", label: "💵 البيع المباشر", amount: sold((o) => Number(o.printed) === 3 && (o.office_id === null || o.office_id === undefined)) },
-    // 🚚 اللي استلمته من موزعين الجملة بالشهر
-    { key: "dist", label: "🚚 موزعين الجملة (اللي استلمته)", amount: await (await import("./inventory.ts")).distIncome(month) },
-  ];
+  const mine = (f: (o: Row) => boolean) => orders.filter((o) => !o.ret && inMonth(o.created, month) && f(o));
+  const channels: { key: string; label: string; parts: Parts; note?: string }[] = [];
+  // 🚚 التوصيل: اللي تحاسبنا عليه ويا الشركة (أجزاؤه محفوظة بالتسوية)
+  const del = zero();
+  for (const c of (await find("company_settlements")).filter((c) => inMonth(c.created, month))) {
+    const sp = savedParts(c) as Partial<Parts> | null;
+    add(del, sp ?? { other: Number(c.gross ?? 0) });
+    const rest = Number(c.gross ?? 0) - (sp ? sumP(add(zero(), sp)) : Number(c.gross ?? 0));
+    if (rest > 0) del.other += rest;
+  }
+  channels.push({ key: "delivery", label: "🚚 شركة التوصيل", parts: del });
+  // 🏬 المكتبات: اللي تسلّمه (سعر الجملة للملازم)
+  channels.push({ key: "libs", label: "🏬 المكتبات", parts: add(zero(), await partsOf(mine((o) => Number(o.printed) === 3 && o.office_id !== null && o.office_id !== undefined)) as Partial<Parts>) });
+  // 💵 البيع المباشر بالمعهد
+  channels.push({ key: "direct", label: "💵 البيع المباشر", parts: add(zero(), await partsOf(mine((o) => Number(o.printed) === 3 && (o.office_id === null || o.office_id === undefined))) as Partial<Parts>) });
+  // 🚚 موزعين الجملة: ملازم، اللي استلمته
+  const dist = zero(); dist.booklets = await (await import("./inventory.ts")).distIncome(month);
+  channels.push({ key: "dist", label: "🚚 موزعين الجملة", parts: dist });
+  // 📱 التطبيق (نظام صديقك): كل طلب مكتمل
+  const app = zero();
+  let appNote = "";
+  try {
+    for (const x of await (await import("./appLectures.ts")).appSales(month)) app[x.kind] += x.amount;
+  } catch (e) { console.error("app sales", e); appNote = "ما گدرنا نقرا مبيعات التطبيق هسه"; }
+  channels.push({ key: "app", label: "📱 التطبيق", parts: app, note: appNote });
+
+  const byKind = zero();
+  for (const c of channels) add(byKind, c.parts);
+  const totalIn = sumP(byKind);
   const pays = await allPayments(month);
-  const sum = (k: string) => pays.filter((p) => p.kind === k).reduce((t, p) => t + p.amount, 0);
+  const sum = (f: (p: Out) => boolean) => pays.filter(f).reduce((t, p) => t + p.amount, 0);
+  const printing = sum((p) => p.kind === "expense" && p.what.startsWith(PRINT_CAT));
   const ai = await aiIqd(month);
   const outgo = [
-    { key: "expense", label: "🧾 المصروفات", amount: sum("expense") },
-    { key: "wage", label: "👥 أجور المساعدين", amount: sum("wage") },
-    { key: "grade", label: "✍️ أجور التصحيح", amount: sum("grade") },
-    { key: "ai", label: "🤖 الذكاء (تقريبي بالدينار)", amount: ai },
-    { key: "rent", label: "🏢 إيجار المعاهد", amount: sum("rent") },
-    { key: "courier", label: "🚚 عمولة شركة التوصيل", amount: sum("courier") },
+    { key: "printing", label: "📚 المطبعة (طباعة الملازم)", amount: printing },
+    { key: "expense", label: "🧾 باقي المصاريف", amount: sum((p) => p.kind === "expense") - printing },
+    { key: "wage", label: "👥 رواتب وأجور المساعدين", amount: sum((p) => p.kind === "wage") },
+    { key: "grade", label: "✍️ أجور المصححين", amount: sum((p) => p.kind === "grade") },
+    { key: "ai", label: "🤖 الذكاء الاصطناعي (تقريبي)", amount: ai },
+    { key: "rent", label: "🏢 إيجار المعاهد", amount: sum((p) => p.kind === "rent") },
+    { key: "courier", label: "🚚 عمولة شركة التوصيل", amount: sum((p) => p.kind === "courier") },
   ];
-  const tin = income.reduce((t, x) => t + x.amount, 0), tout = outgo.reduce((t, x) => t + x.amount, 0);
+  const totalOut = outgo.reduce((t, x) => t + x.amount, 0);
   // طلبات التوصيل اللي بعدها ما تحاسبت ويا الشركة (للعلم، ما تنحسب بالداخل)
   const open = orders.filter((o) => Number(o.printed) === 1 && !o.settle_id && !o.ret);
-  return { income, outgo, totalIn: tin, totalOut: tout, net: tin - tout, waiting: { n: open.length, amount: open.reduce((t, o) => t + Number(o.total ?? 0), 0) } };
+  return {
+    channels: channels.map((c) => ({ key: c.key, label: c.label, amount: sumP(c.parts), note: c.note ?? "" })),
+    kinds: KINDS.map(([k, label]) => ({ key: k, label, amount: byKind[k] })).filter((x) => x.amount || x.key !== "other"),
+    booklets: { income: byKind.booklets, printing, profit: byKind.booklets - printing },
+    // التوافق ويا الصفحة القديمة
+    income: channels.map((c) => ({ key: c.key, label: c.label, amount: sumP(c.parts) })),
+    outgo, totalIn, totalOut, net: totalIn - totalOut,
+    waiting: { n: open.length, amount: open.reduce((t, o) => t + Number(o.total ?? 0), 0) },
+  };
 }
 
 /** الأشهر اللي بيها حركة (الأحدث أول) */
 async function months() {
   const set = new Set<string>([stamp().slice(0, 7)]);
   for (const t of ["expenses", "wage_settlements", "grader_settlements", "center_rent", "company_settlements"]) for (const r of await find(t)) if (r.created) set.add(String(r.created).slice(0, 7));
-  return [...set].sort().reverse();
+  return ["all", ...[...set].sort().reverse()];
 }
 
 export async function moneyAction(input: Row | FormData) {
@@ -93,7 +134,8 @@ export async function moneyAction(input: Row | FormData) {
   const full = await isAdmin(uid) || await can(uid, MONEY_PERM);
   const owner = await isAdmin(uid);
   const a = String(get("action") ?? "list");
-  const month = /^\d{4}-\d\d$/.test(String(get("month") ?? "")) ? String(get("month")) : stamp().slice(0, 7);
+  // month: شهر، لو «all» من البداية (فارغ)
+  const month = get("month") === "all" ? "" : /^\d{4}-\d\d$/.test(String(get("month") ?? "")) ? String(get("month")) : stamp().slice(0, 7);
   let notice = "";
   if (a === "addExpense") {
     const amount = Math.round(Number(String(get("amount") ?? "").replace(/[,\s]/g, "")));

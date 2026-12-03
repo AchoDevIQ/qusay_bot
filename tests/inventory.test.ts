@@ -15,6 +15,7 @@ await initDb();
 const { productAction } = await import("../lib/productApi.ts");
 const { libAction } = await import("../lib/libApi.ts");
 const { moneyAction } = await import("../lib/money.ts");
+(await import("../lib/appLectures.ts")).setLecturesDcForTest(async () => ({ orders: [] }));
 const sign = (uid: number) => {
   const params = new URLSearchParams({ auth_date: String(Math.floor(Date.now() / 1000)), user: JSON.stringify({ id: uid }) });
   const check = [...params.entries()].map(([k, v]) => `${k}=${v}`).sort().join("\n");
