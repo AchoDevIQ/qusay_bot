@@ -57,7 +57,12 @@ export default function NotesClient() {
   const [part, setPart] = useState<"" | "rasid">("");
   useEffect(() => { if (new URLSearchParams(location.search).get("part") === "rasid") setPart("rasid"); }, []);
   useEffect(() => { try { const l = localStorage.getItem("ntlang"); if (l) setViewLang(l); } catch { /* ما ينقرا */ } }, []);
-  useEffect(() => { post({ action: "list" }).then((j) => setBooks(j.books)).catch((e) => setError((e as Error).message)); }, []);
+  useEffect(() => { post({ action: "list" }).then((j: { books: Book[] }) => {
+    setBooks(j.books);
+    // 📗📙 من مرفقات المحاضرة (?book=&page=): الملزمة تنفتح مباشرة على صفحة المحاضرة
+    const q = new URLSearchParams(location.search), b = j.books.find((x) => x.id === Number(q.get("book")));
+    if (b) { setStart(Math.min(b.pages, Math.max(1, Number(q.get("page")) || 1))); setOpen(b); void post({ action: "open", book: b.id }).catch(() => undefined); }
+  }).catch((e) => setError((e as Error).message)); }, []);
   // الشاشة كلها للملزمة، والضغط المطول ما يطلع قائمة حفظ
   useEffect(() => {
     const stop = (e: Event) => e.preventDefault();

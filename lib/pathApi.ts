@@ -81,7 +81,7 @@ export function buildPath(topics: PathTopic[], exams: PathExam[], places: Record
     if (ti >= 0) {
       const mine = flat.map((x, i) => ({ ...x, i })).filter((x) => x.ti === ti);
       if (mine.length) {
-        // المراجعات ما تنحسب: «رسم الدوال 1&2» بعد المحاضرة 2، و«رسم الدوال شامل» بعد آخر محاضرة (قبل المراجعات)
+        // المراجعات ما تنحسب: «رسم الدوال 1&2» بعد المحاضرة 2، و«رسم الدوال شامل» بعد آخر محاضرة
         const main = mine.filter((x) => !x.lec.review);
         const base = main.length ? main : mine;
         if (nums.length) {
@@ -89,6 +89,8 @@ export function buildPath(topics: PathTopic[], exams: PathExam[], places: Record
           const upto = base.filter((x) => x.lec.n <= max);
           at = (upto.length ? upto[upto.length - 1] : base[0]).i;
         } else at = base[base.length - 1].i;
+        // 📚 المراجعة اللي بعد آخر محاضرة الامتحان تصعد قبله (طلبه 2026-12-03: «هي مراجعة، تصعد قبل السيطرة»)
+        while (at + 1 < flat.length && flat[at + 1].ti === ti && flat[at + 1].lec.review) at++;
       }
     }
     at = Math.max(at, prev);

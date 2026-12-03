@@ -67,7 +67,12 @@ export default function QBookClient({ mode, embedded }: { mode?: "q" | "sol"; em
         if (part) {
           j.items = (j.items as Q[]).filter((x) => x.sec === part);
           if (!j.items.length) throw new Error(`ماكو ${part === "wz" ? "أسئلة وزارية" : "أسئلة إثرائية"} لهاي المحاضرة بالملازم`);
-          setLec(j); return;
+          // نفس «📚 ملازمي» بالضبط (طلبه 2026-12-03): الملزمة تنفتح على أول سؤال من هاي المحاضرة،
+          // «📝 حلي» يكتب عليها بالقلم و«📘 الحل النموذجي» جنبها وبيه الفيديو
+          const q = new URLSearchParams(location.search);
+          q.delete("lec"); q.set("book", String(j.items[0].book)); q.set("page", String(j.items[0].page));
+          location.replace(`/store/notes?${q}`);
+          return;
         }
         setLec(j);
         // الملزمة كاملة: كل سؤال وحله ظاهر، ويگدر يخفي الحلول حتى يحاول بنفسه. الحل النموذجي مسدود: الأسئلة بس

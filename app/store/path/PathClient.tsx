@@ -75,6 +75,7 @@ export default function PathClient() {
     const q = new URLSearchParams(location.search);
     void api({ action: "state", ch, env: q.get("env") ?? undefined }).then((j: Path) => {
       setP(j); setErr("");
+      if (j.teacher) void api({ action: "syncAllQs", env: q.get("env") === "staging" ? "staging" : "prod" }).catch(() => undefined);
       if (keep) {
         const e = j.sections.flatMap((s) => s.steps).find((x) => x.kind === "exam" && x.id === keep);
         if (e && e.kind === "exam") setCpFor(e);
@@ -293,7 +294,11 @@ function LecEdit({ at, env, onClose, teach }: { at: { id: string; topicId: strin
     const sorted = lectures.map((l, k) => ({ l, k })).sort((a, b) => a.l.order - b.l.order || a.k - b.k).map((x) => x.l);
     const ar = sorted.filter((l) => l.track !== "english"), en = sorted.filter((l) => l.track === "english");
     const mine = ar.some((l) => l.id === me.id) ? ar : en, other = mine === ar ? en : ar, idx = mine.findIndex((l) => l.id === me.id);
-    setGroup([mine[idx], ...(other[idx] ? [other[idx]] : [])]);
+    const g = [mine[idx], ...(other[idx] ? [other[idx]] : [])];
+    setGroup(g);
+    // 📗📙 بعدها بيها «الملزمة» و«حلّي» القدام لو ما بيها الوزاريات: تتبدل وحدها
+    if (first && g.some((l) => (l.attachments ?? []).some((a) => a.type === "qsolve" || (a.type === "qbook" && !/\.(wz|ith)$/.test(a.url))) || !(l.attachments ?? []).some((a) => a.type === "qbook")))
+      void attAct({ action: "syncQs", ids: g.map((l) => l.id), auto: true });
     if (first) { setTitle(me.title); setYt(me.youtube); setPv(me.private); setState(me.state === "published" || me.state === "draft" ? me.state : ""); }
   };
   useEffect(() => {
@@ -361,7 +366,7 @@ function LecEdit({ at, env, onClose, teach }: { at: { id: string; topicId: strin
           ))}
           {!atts.size && <small>ماكو مرفقات بعد.</small>}
           {/* 📗📙 الوزاريات والإثرائيات من ملازمك: كل سؤال وتحته فراغ، والحل النموذجي ويا الفيديو */}
-          <button type="button" className="qp-mini on" disabled={busy} onClick={() => void attAct({ action: "syncQs" })}>📗📙 حط «الوزاريات» و«الإثرائيات» من ملازمي</button>
+          <button type="button" className="qp-mini" disabled={busy} onClick={() => void attAct({ action: "syncQs" })}>🔄 حدّث «الوزاريات» و«الإثرائيات» من ملازمي</button>
           <div className="qp-form">
             <select value={aType} onChange={(e) => setAType(e.target.value)}><option value="pdf">📄 ملف PDF</option><option value="video">🎬 فيديو</option><option value="link">🔗 رابط</option><option value="image">🖼 صورة</option><option value="audio">🎧 صوت</option></select>
             <input placeholder="اسم المرفق" value={aTitle} onChange={(e) => setATitle(e.target.value)} />
@@ -527,20 +532,20 @@ function Pic({ label, hint, url, onPick, onDrop, busy }: { label: string; hint: 
   );
 }
 
-/** الأقسام تنقسم عند كل سيطرة: الموضوع، بعده شريط السيطرة الطويل، بعده باقي الموضوع (تكملة) */
+/** الأقسام تنقسم عند كل سيطرة: الموضوع، بعده شريط السيطرة الطويل، بعده باقي الموضوع بنفس اسمه (بلا «تكملة»، طلبه 2026-12-03) */
 function splitAtCp(sections: Section[]): { sec?: Section; i?: number; band?: Extract<Step, { kind: "cp" }> }[] {
   const out: { sec?: Section; i?: number; band?: Extract<Step, { kind: "cp" }> }[] = [];
   let i = 0;
   for (const sec of sections) {
-    let cur: Step[] = [], first = true;
+    let cur: Step[] = [];
     for (const st of sec.steps) {
       if (st.kind === "cp") {
-        if (cur.length) out.push({ sec: { ...sec, name: first ? sec.name : `${sec.name} (تكملة)`, steps: cur }, i: i++ });
+        if (cur.length) out.push({ sec: { ...sec, steps: cur }, i: i++ });
         out.push({ band: st });
-        cur = []; first = false;
+        cur = [];
       } else cur.push(st);
     }
-    if (cur.length) out.push({ sec: { ...sec, name: first ? sec.name : `${sec.name} (تكملة)`, steps: cur }, i: i++ });
+    if (cur.length) out.push({ sec: { ...sec, steps: cur }, i: i++ });
   }
   return out;
 }
