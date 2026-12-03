@@ -342,6 +342,9 @@ function Reader({ book, start = 1, onClose }: { book: Book; start?: number; onCl
             <button type="button" className="gk-btn on">📘 الحل النموذجي · صفحة {sol}</button>
           </div>
           <img src={pageSrc(book.id, sol) + "&sol=1"} alt="الحل النموذجي" />
+          {/* 🎬 فيديو الحل جوه «الحل النموذجي» نفسه (طلبه 2026-12-03: «الفيديو جوا مال الحل ماكو») */}
+          {msg && <div className="ntmsg" onClick={() => setMsg("")}>{msg}</div>}
+          {marks.length > 0 && <VideoBar marks={marks.filter((m) => m.page === sol)} sending={sending} play={play} />}
         </div>
       )}
       {err && <div className="ntbad">⚠️ {err}</div>}

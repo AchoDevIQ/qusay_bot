@@ -458,7 +458,7 @@ body.grwide .grtop{padding-left:104px}
 .ntvidsq button{flex:none;white-space:nowrap;font:inherit;font-size:15px;font-weight:800;padding:7px 12px;border-radius:12px;border:1.5px solid var(--gold2,#cea239);background:#13294d;color:#f9c445;cursor:pointer}
 .ntvidsq button:disabled{opacity:.6}
 .ntvidsnone{font-size:13px;color:#9fb0cc;padding:8px 2px}
-.ntyt{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;background:#000;color:#fff;user-select:none;-webkit-user-select:none}
+.ntyt{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;background:#000;color:#fff;user-select:none;-webkit-user-select:none}
 .ntytbar{display:flex;flex-direction:column;align-items:center;gap:5px;padding:calc(6px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 7px calc(12px + env(safe-area-inset-left));background:rgba(13,33,64,.96);text-align:center}.ntytbar b{display:block;max-width:100%;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
 .ntytbox{position:relative;flex:1;min-height:0;background:#000}
 .ntytframe,.ntytframe>*,.ntytframe iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
@@ -485,7 +485,7 @@ body.grwide .grtop{padding-left:104px}
 
 /* 📝 الراصد: زر حلي وزر الحل النموذجي، والحل يطلع فوك الصفحة */
 .ntrasid{justify-content:center;gap:10px;background:#fff;border-bottom:1px solid #e3e5e8}.ntrasid .gk-btn{background:#f1f2f4;color:#26282c;font-weight:800;border:1px solid #d5d8de}.ntrasid .gk-btn.on{background:#e67e22;color:#fff}
-.ntsol{position:fixed;inset:0;z-index:60;background:#fff;overflow:auto;display:flex;flex-direction:column}.ntsol .ntbar{position:sticky;top:0}.ntsol .ntrasid{flex-wrap:wrap;gap:6px}.ntsol .ntsolback{background:#0f1a2e;color:#fff;border-color:#0f1a2e}.ntsol img{width:100%;max-width:900px;margin:0 auto;display:block}
+.ntsol{position:fixed;inset:0;z-index:60;background:#fff;overflow:auto;display:flex;flex-direction:column}.ntsol .ntbar{position:sticky;top:0}.ntsol .ntrasid{flex-wrap:wrap;gap:6px}.ntsol .ntvids{position:sticky;bottom:0;margin-top:auto}.ntsol .ntsolback{background:#0f1a2e;color:#fff;border-color:#0f1a2e}.ntsol img{width:100%;max-width:900px;margin:0 auto;display:block}
 
 /* 📑 المواضيع بالملزمة والراصد */
 .ntbook{display:flex;gap:8px;align-items:stretch}.ntbook>.exbtn:first-child{flex:1}.ntindex{flex:none;white-space:nowrap}
