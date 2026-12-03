@@ -60,13 +60,15 @@ export default function AppLecturesClient() {
 
 function Tree({ tree, sid, busy, go, pick, others }: { tree: NonNullable<Data["tree"]>; sid: string; busy: boolean; go: Call; pick: (id: string) => void; others: (Cur & { year: string })[] }) {
   const [chAr, setChAr] = useState("");
+  const [chTest, setChTest] = useState(false);
   return (
     <div className="card">
       <h2>📖 {tree.title}</h2>
       {tree.chapters.map((ch) => <ChapterBox key={ch.id} ch={ch} sid={sid} busy={busy} go={go} pick={pick} others={others} />)}
       <div className="expad exline">
         <input placeholder="اسم فصل جديد" value={chAr} onChange={(e) => setChAr(e.target.value)} />
-        <button type="button" className="exbtn" disabled={busy || !chAr.trim()} onClick={() => void go({ action: "addChapter", ar: chAr }).then((r) => { if (r) setChAr(""); })}>➕ فصل</button>
+        <label className="exhint" style={{ display: "flex", gap: 6, alignItems: "center" }}><input type="checkbox" checked={chTest} onChange={(e) => setChTest(e.target.checked)} /> 🎁 تجريبي (بلا أوقات)</label>
+        <button type="button" className="exbtn" disabled={busy || !chAr.trim()} onClick={() => void go({ action: "addChapter", ar: chAr, test: chTest }).then((r) => { if (r) { setChAr(""); setChTest(false); } })}>➕ فصل</button>
       </div>
     </div>
   );
@@ -77,7 +79,11 @@ function ChapterBox({ ch, sid, busy, go, pick, others }: { ch: Chapter; sid: str
   const [target, setTarget] = useState("");
   return (
     <details className="sttopics expad" open={ch.topics.some((t) => t.id === sid)}>
-      <summary>الفصل {ch.order}: {ch.ar}{ch.test ? " (تجريبي)" : ""} · {ch.topics.length} موضوع</summary>
+      <summary>الفصل {ch.order}: {ch.ar}{ch.test ? " (🎁 تجريبي)" : ""} · {ch.topics.length} موضوع</summary>
+      {/* 🎁 تجريبي: الطالب يشوفه بلا ما يختار أوقات امتحانات. الفصول العادية تنقفل لحد ما يختار أوقاته */}
+      <div className="exline adtop">
+        <button type="button" className="exbtn" disabled={busy} onClick={() => void go({ action: "chTest", chapterId: ch.id, test: !ch.test })}>{ch.test ? "↩️ رجّعه فصل عادي" : "🎁 خليه تجريبي (بلا أوقات)"}</button>
+      </div>
       <div className="exline adtop">
         {ch.topics.map((t) => <button key={t.id} type="button" className={`exbtn${sid === t.id ? " on" : ""}`} disabled={busy} onClick={() => pick(t.id)}>{t.ar} ({t.lectures})</button>)}
       </div>

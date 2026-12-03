@@ -189,9 +189,15 @@ export async function addChapter(env: AppEnv, b: Row) {
   need(ar, "اكتب اسم الفصل");
   const tree = await curriculumTree(env, cid);
   const order = tree.chapters.reduce((m, c) => Math.max(m, c.order), 0) + 1;
-  await dc(env, `mutation ($c: UUID!, $a: String!, $e: String!, $o: Int!) {
-    chapter_insert(data: { curriculum: { id: $c }, arabicTitle: $a, englishTitle: $e, orderPosition: $o })
-  }`, { c: cid, a: ar, e: en, o: order }, true);
+  // 🎁 تجريبي (طلبه 2026-12-03): الطالب يشوفه بلا ما يختار أوقات، لأن ما ينحسب شراء. كل فصل غيره قابل للشراء
+  await dc(env, `mutation ($c: UUID!, $a: String!, $e: String!, $o: Int!, $t: Boolean!) {
+    chapter_insert(data: { curriculum: { id: $c }, arabicTitle: $a, englishTitle: $e, orderPosition: $o, isTestChapter: $t, isPurchasable: true })
+  }`, { c: cid, a: ar, e: en, o: order, t: !!b.test }, true);
+}
+/** 🎁 الفصل تجريبي (بلا أوقات) لو فصل عادي */
+export async function setChapterTest(env: AppEnv, b: Row) {
+  const id = uuid(b.chapterId, "الفصل");
+  await dc(env, `mutation ($id: UUID!, $t: Boolean!) { chapter_update(key: { id: $id }, data: { isTestChapter: $t }) }`, { id, t: !!b.test }, true);
 }
 export async function addTopic(env: AppEnv, b: Row) {
   const chid = uuid(b.chapterId, "الفصل");

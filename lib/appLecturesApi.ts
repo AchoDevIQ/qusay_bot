@@ -15,7 +15,8 @@ export async function appLecturesAction(body: Row) {
   else if (a === "move") await L.moveLecture(env, body);
   else if (a === "addAtt") { await L.addAttachment(env, body); notice = "📎 انضاف المرفق"; }
   else if (a === "delAtt") { await L.deleteAttachment(env, body); notice = "🗑 انشال المرفق"; }
-  else if (a === "addChapter") { await L.addChapter(env, body); notice = "✅ انضاف الفصل"; }
+  else if (a === "addChapter") { await L.addChapter(env, body); notice = body.test ? "✅ انضاف الفصل تجريبي: الطالب يشوفه بلا ما يختار أوقات" : "✅ انضاف الفصل"; }
+  else if (a === "chTest") { await L.setChapterTest(env, body); notice = body.test ? "🎁 صار تجريبي: الطالب يشوفه بلا ما يختار أوقات" : "✅ رجع فصل عادي"; }
   else if (a === "addTopic") { await L.addTopic(env, body); notice = "✅ انضاف الموضوع"; }
   else if (a === "clone") {
     const r = await L.cloneChapter(env, body);
