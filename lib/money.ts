@@ -101,7 +101,7 @@ export async function moneyReport(month: string) {
   const outgo = [
     { key: "printing", label: "📚 المطبعة (طباعة الملازم)", amount: printing },
     { key: "expense", label: "🧾 باقي المصاريف", amount: sum((p) => p.kind === "expense") - printing },
-    { key: "wage", label: "👥 رواتب وأجور المساعدين", amount: sum((p) => p.kind === "wage") },
+    { key: "wage", label: "👥 رواتب المدراء والمساعدين وأجورهم", amount: sum((p) => p.kind === "wage") },
     { key: "grade", label: "✍️ أجور المصححين", amount: sum((p) => p.kind === "grade") },
     { key: "ai", label: "🤖 الذكاء الاصطناعي (تقريبي)", amount: ai },
     { key: "rent", label: "🏢 إيجار المعاهد", amount: sum((p) => p.kind === "rent") },
