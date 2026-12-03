@@ -34,3 +34,21 @@ test("🛟 من التعويضية إذا موجودة، وإلا من الإج�
   await M.setMakeupLetter({ chapter: "الفصل الأول", letter: "A" });
   assert.equal(await M.makeupVersionOf({ id: e2, chapter: "الفصل الأول" }), e2A);
 });
+
+test("🛠 امتحان ما يدخل بالتعويض، و📊 تقرير الامتحان لكل مكان ووقت", async () => {
+  await M.setNoMakeup(77, true);
+  assert.deepEqual(await M.noMakeupList(), [77]);
+  await M.setNoMakeup(77, false);
+  assert.deepEqual(await M.noMakeupList(), []);
+  const { put } = await import("../lib/db.ts");
+  const ex = Number(await insert("bank_exams", { chapter: "الفصل الثاني", ord: 1, title: "امتحان التقرير" }));
+  await put("students", { user_id: 501, name: "أ", exam: "إلكتروني", created: "2026-01-01" });
+  await put("students", { user_id: 502, name: "ب", exam: "إلكتروني", created: "2026-01-01" });
+  await put("students", { user_id: 503, name: "ج", exam: "إلكتروني", created: "2026-01-01" });
+  await insert("sched_items", { user_id: 501, exam_id: ex, at: "2026-12-01 16:00", status: "done", graded_at: "2026-12-02", total: 80 });
+  await insert("sched_items", { user_id: 502, exam_id: ex, at: "2026-12-01 16:00", status: "done", graded_at: "2026-12-02", total: 100 });
+  await insert("sched_items", { user_id: 503, exam_id: ex, at: "2026-12-01 16:00", status: "missed" });
+  await insert("sched_items", { user_id: 503, exam_id: ex, at: "2026-12-01 18:00", status: "done", kind: "optional" });
+  const rows = await (await import("../lib/examReport.ts")).examReport(ex);
+  assert.deepEqual(rows, [{ place: "💻 إلكتروني", at: "2026-12-01 16:00", total: 3, took: 2, missed: 1, waiting: 0, graded: 2, avg: 90, max: 100 }]);
+});

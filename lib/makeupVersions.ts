@@ -49,3 +49,14 @@ export async function makeupVersionOf(e: Row): Promise<number | null> {
   return v ? Number(v.id) : null;
 }
 export const examOf = (id: number) => one("bank_exams", { id });
+
+// 🛠 امتحانات ما تدخل بجدول التعويض (طلبه 2026-12-03، مثل «تفعيل الامتحان في جدول التعويض» بلوحة صديقه)
+const NO_KEY = "no_makeup_exams";
+export async function noMakeupList(): Promise<number[]> {
+  try { const l = JSON.parse((await kvGet(NO_KEY)) ?? "[]"); return Array.isArray(l) ? l.map(Number) : []; } catch { return []; }
+}
+export async function setNoMakeup(exam: number, on: boolean) {
+  const l = new Set(await noMakeupList());
+  if (on) l.add(exam); else l.delete(exam);
+  await kvSet(NO_KEY, JSON.stringify([...l]));
+}

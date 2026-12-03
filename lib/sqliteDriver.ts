@@ -193,6 +193,7 @@ async function init() {
   await addColumn("bank_versions", "pages_ar", "TEXT");
   await addColumn("bank_versions", "pages_en", "TEXT");
   await addColumn("bank_versions", "answer_pdf", "TEXT");
+  await addColumn("bank_versions", "video", "TEXT");
 }
 
 const inTx = new AsyncLocalStorage<boolean>();

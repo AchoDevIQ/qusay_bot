@@ -25,7 +25,7 @@ type Info = {
 };
 type Hol = { id: number; ids: number[]; from: string; to: string; title: string; reason: string; cancel: boolean; kept?: boolean };
 type ObjState = { status: "open" | "accepted" | "rejected"; text: string; voice: boolean; old: number; mark: number | null; reason: string };
-type Paper = { ai: AiQ[]; solutions: string | null; id: number; title: string; chapter: string; submitted: string; graded: string; total: number | null; marks: { n: number; max: number; mark: number | null; skip?: boolean }[]; objections: { open: number; ok: number; no: number }; pages: string[]; gradedPages: boolean; questions: string[] };
+type Paper = { ai: AiQ[]; solutions: string | null; video?: string | null; id: number; title: string; chapter: string; submitted: string; graded: string; total: number | null; marks: { n: number; max: number; mark: number | null; skip?: boolean }[]; objections: { open: number; ok: number; no: number }; pages: string[]; gradedPages: boolean; questions: string[] };
 type Obj = { id: number; title: string; total: number; questions: { n: number; max: number; mark: number; skip?: boolean; obj: ObjState | null }[] };
 /** «أجب عن K أسئلة فقط»: تنبيه فوك الأسئلة، ويصير أحمر إذا جاوب أكثر */
 /** القسم قبل الأسئلة: كلمات الجملة مربعات مخربطة، والطالب يدوسها بالترتيب. الكلمة اللي مو بمكانها ما تنقبل */
@@ -1041,6 +1041,8 @@ function PaperView({ paper, busy, error, object, leave }: { paper: Paper; busy: 
           </div>
         )}
         {graded && paper.solutions && <SolutionsFile url={fileUrl(paper.id, paper.solutions)} />}
+        {/* 🎬 فيديو حل الامتحان (طلبه 2026-12-03) */}
+        {graded && paper.video && <div className="card expad"><a className="btn" href={paper.video} target="_blank" rel="noreferrer">🎬 فيديو حل الامتحان</a></div>}
         {graded && !!paper.marks.length && (
           <div className="card">
             <h2>✋ درجة كل سؤال</h2>

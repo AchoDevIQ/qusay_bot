@@ -338,6 +338,8 @@ export async function myPaper(uid: number, itemId: unknown) {
     ai: await aiShown(it!),
     // ملف الحلول الكامل بتقسيم الدرجات: بعد التصحيح بس، سواء صححها نظام التصحيح AI لو مصحح
     solutions: it!.graded_at && v.answer_pdf ? String(v.answer_pdf) : null,
+    // 🎬 فيديو حل النسخة: بعد التصحيح بس
+    video: it!.graded_at && v.video ? String(v.video) : null,
   };
 }
 /** تصحيح «🧠 تصحيح قصي» بشكل عرض نظام التصحيح AI: الخطوة من خطوات الأستاذ، وجنبها شنو سوى الطالب وليش هالدرجة */

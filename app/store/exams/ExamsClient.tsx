@@ -6,7 +6,7 @@ import PdfPages from "../PdfPages";
 import { AdminHeader, Confirm, useAdminApi } from "../adminPage";
 
 type Question = { id: number; n: number; max: number; q: string | null; edited: boolean };
-type Version = { id: number; model: string; kind: string; ok: boolean; issues: string[]; manual: boolean; pdfAr: string | null; pdfEn: string | null; pagesAr: string[]; pagesEn: string[]; answerPdf: string | null; questions: Question[] };
+type Version = { id: number; model: string; kind: string; ok: boolean; issues: string[]; manual: boolean; pdfAr: string | null; pdfEn: string | null; pagesAr: string[]; pagesEn: string[]; answerPdf: string | null; video?: string; questions: Question[] };
 type Exam = { id: number; ord: number; title: string; info: string; titleEn: string; minutes: number; privateVersion: number; skippable: boolean; withChapter: string; answerOnly: number; versions: Version[] };
 type Chapter = { slug: string; chapter: string; exams: Exam[] };
 type WordSide = { ok: boolean; got: number[] | null; first: string } | null;
@@ -14,7 +14,8 @@ type WordRow = { exam: number; title: string; model: string; kind: string; n: nu
 type WordGrow = { exam: number; title: string; from: number; to: number; marks: number[] };
 type WordResult = { rows: WordRow[]; extraAr: number; extraEn: number; saved: { ar: number; en: number } | null; grow?: WordGrow[]; grown?: WordGrow | null };
 type MakeupCfg = { chapters: Record<string, string>; exams: Record<string, string> };
-type Data = { makeup?: MakeupCfg; chapters: Chapter[]; generalMinutes: number; fileToken: string; bookMissing: boolean; lastTwoDone: boolean; notice?: string; word?: WordResult };
+type ReportRow = { place: string; at: string; total: number; took: number; missed: number; waiting: number; graded: number; avg: number | null; max: number | null };
+type Data = { report?: { id: number; rows: ReportRow[] }; noMakeup?: number[]; makeup?: MakeupCfg; chapters: Chapter[]; generalMinutes: number; fileToken: string; bookMissing: boolean; lastTwoDone: boolean; notice?: string; word?: WordResult };
 
 const lectureOf = (info: string) => /\(([\d\s&]+)\)/.exec(info)?.[0] ?? "";
 const fmtTime = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
@@ -79,6 +80,9 @@ export default function ExamsClient() {
                     </tr>
                   }>
                     <ExamPanel key={e.id + ":" + e.versions.map((v) => v.questions.map((q) => q.max).join()).join("|")} exam={e} chapters={[...new Set((data?.chapters ?? []).map((c) => c.chapter).filter((c) => String(c).startsWith("الفصل")))]} busy={busy} call={call} fileUrl={fileUrl} openVersion={openVersion} setOpenVersion={(v) => { setOpenVersion(v); setOpenQ(null); }} openQ={openQ} setOpenQ={setOpenQ} />
+                    {/* 🛠 يدخل بجدول التعويض لو لا، و📊 تقرير الامتحان (طلبه 2026-12-03) */}
+                    <label className="adcheck adflat expad"><input type="checkbox" checked={!(data!.noMakeup ?? []).includes(e.id)} disabled={busy} onChange={(ev) => void call({ action: "noMakeup", id: e.id, on: !ev.target.checked })} /><span>🛟 يدخل بجدول التعويض (الطالب المتأخر ينحطله)</span></label>
+                    <ExamReport exam={e} data={data!} busy={busy} call={call} />
                     <div className="exline">
                       <AddExam slug={ch.slug} generalMinutes={data!.generalMinutes} busy={busy} call={call} near={e.id} side="before" label="➕ امتحان قبله" />
                       <AddExam slug={ch.slug} generalMinutes={data!.generalMinutes} busy={busy} call={call} near={e.id} side="after" label="➕ امتحان بعده" />
@@ -170,6 +174,35 @@ function MakeupBox({ ch, cfg, busy, call }: { ch: Chapter; cfg: MakeupCfg; busy:
           );
         })}
       </div>}
+    </div>
+  );
+}
+
+/** 🎬 فيديو حل النسخة (رابط يوتيوب): الطالب يشوفه ويا الحل النموذجي بعد ما تتصحح ورقته */
+function VideoLink({ v, busy, call }: { v: Version; busy: boolean; call: Call }) {
+  const [url, setUrl] = useState(v.video ?? "");
+  return (
+    <div className="exline adtop">
+      <input className="ltr" placeholder="🎬 رابط فيديو الحل (يوتيوب، اختياري)" value={url} onChange={(e) => setUrl(e.target.value)} />
+      <button type="button" className="exbtn" disabled={busy || url.trim() === (v.video ?? "")} onClick={() => void call({ action: "video", id: v.id, url })}>💾 حفظ الفيديو</button>
+    </div>
+  );
+}
+
+/** 📊 تقرير الامتحان: لكل مكان ووقت، كم إله، كم امتحن، كم غاب، كم تصحح، والمعدل وأعلى درجة */
+function ExamReport({ exam, data, busy, call }: { exam: Exam; data: Data; busy: boolean; call: Call }) {
+  const rows = data.report?.id === exam.id ? data.report.rows : null;
+  const sum = (k: keyof ReportRow) => (rows ?? []).reduce((t, r) => t + (Number(r[k]) || 0), 0);
+  return (
+    <div className="expad">
+      <button type="button" className="exbtn" disabled={busy} onClick={() => void call({ action: "report", id: exam.id })}>📊 تقرير الامتحان</button>
+      {rows && (rows.length ? (
+        <table className="extable adtop"><tbody>
+          <tr><th>المكان</th><th>الوقت</th><th className="p">إله</th><th className="p">امتحن</th><th className="p">غاب</th><th className="p">ينتظر</th><th className="p">تصحح</th><th className="p">المعدل</th><th className="p">الأعلى</th></tr>
+          {rows.map((r, k) => <tr key={k}><td>{r.place}</td><td>{r.at}</td><td className="p">{r.total}</td><td className="p">{r.took}</td><td className="p">{r.missed}</td><td className="p">{r.waiting}</td><td className="p">{r.graded}</td><td className="p">{r.avg ?? "—"}</td><td className="p">{r.max ?? "—"}</td></tr>)}
+          <tr><td><b>الكل</b></td><td /><td className="p"><b>{sum("total")}</b></td><td className="p"><b>{sum("took")}</b></td><td className="p"><b>{sum("missed")}</b></td><td className="p"><b>{sum("waiting")}</b></td><td className="p"><b>{sum("graded")}</b></td><td /><td /></tr>
+        </tbody></table>
+      ) : <div className="exempty">ماكو طلاب بهذا الامتحان بعد.</div>)}
     </div>
   );
 }
@@ -389,6 +422,7 @@ function VersionPanel({ version: v, busy, call, fileUrl, openQ, setOpenQ, onDele
             <FileButton label={`📘 ${v.answerPdf ? "تبديل" : "رفع"} الجواب النموذجي (PDF)`} accept="application/pdf" disabled={busy} onFiles={(f) => upload("answerPdf", f)} />
           </div>
           {v.answerPdf ? <PdfPages url={fileUrl(v.answerPdf)} /> : <div className="exempty">لسه ما انرفع الجواب النموذجي</div>}
+          <VideoLink v={v} busy={busy} call={call} />
         </div>
       )}
       <div className="exline exfoot">

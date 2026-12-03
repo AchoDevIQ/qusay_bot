@@ -698,7 +698,10 @@ async function lateExams(uid: number, sc: Row, s: SchedSettings): Promise<Row[]>
   const now = stamp();
   const out: Row[] = [];
   const since = await chapterSince(uid);
+  // 🛠 الامتحان اللي قصي العميري طلّعه من التعويض ما ينحسب فايت
+  const noMk = new Set(await (await import("./makeupVersions.ts")).noMakeupList());
   for (const e of await boughtExams(uid)) {
+    if (noMk.has(Number(e.id))) continue;
     const at = days.has(e.id) ? pickedAt(days.get(e.id)!, picks) : null;
     if (!at || has.has(e.id)) continue;
     // اشترى قبل الامتحان بأقل من 24 ساعة: ما ينحسب عليه، يروح ويا التعويض

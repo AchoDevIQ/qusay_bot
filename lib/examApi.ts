@@ -58,14 +58,14 @@ export async function examList(uid: number) {
         return {
           id: v.id, model: v.model, kind: v.kind, ok: !!v.ok, issues: JSON.parse(v.issues || "[]"), manual: !!v.manual,
           pdfAr: v.manual && !v.pdf_ar ? null : pdf("ar"), pdfEn: v.manual && !v.pdf_en ? null : pdf("en"),
-          pagesAr: pages("ar"), pagesEn: pages("en"), answerPdf: v.answer_pdf ?? null,
+          pagesAr: pages("ar"), pagesEn: pages("en"), answerPdf: v.answer_pdf ?? null, video: v.video ?? "",
           questions: (qBy.get(v.id) ?? []).map((q) => ({ id: q.id, n: q.n, max: q.max_mark, q: q.q_file, edited: !!q.edited })),
         };
       }),
     });
   }
   const slugs = new Set(exams.map((e) => e.slug));
-  return { makeup: await (await import("./makeupVersions.ts")).makeupCfg(), chapters, generalMinutes: await generalMinutes(), fileToken: fileToken(uid), lastTwoDone: !!await kvGet("last_two_done"), bookMissing: !await kvGet("book_loaded_v2") && (!!await kvGet("book_loaded") || BOOK.some((c) => !slugs.has(c.slug))) };
+  return { makeup: await (await import("./makeupVersions.ts")).makeupCfg(), noMakeup: await (await import("./makeupVersions.ts")).noMakeupList(), chapters, generalMinutes: await generalMinutes(), fileToken: fileToken(uid), lastTwoDone: !!await kvGet("last_two_done"), bookMissing: !await kvGet("book_loaded_v2") && (!!await kvGet("book_loaded") || BOOK.some((c) => !slugs.has(c.slug))) };
 }
 
 /** الأوامر اللي ما بيها ملفات. يرجع القائمة المحدثة */
@@ -75,6 +75,23 @@ export async function examAction(body: Row) {
   const a = String(body.action ?? "");
   const id = Number(body.id);
   if (a === "list") return await examList(uid);
+  // 🎬 فيديو حل النسخة (رابط يوتيوب): يطلع للطالب ويا الحل النموذجي بعد التصحيح (طلبه 2026-12-03)
+  if (a === "video") {
+    need(await one("bank_versions", { id }), "النسخة غير موجودة");
+    const u = String(body.url ?? "").trim();
+    need(!u || /^https:\/\/(www\.)?(youtube\.com|youtu\.be|m\.youtube\.com)\//.test(u), "حط رابط يوتيوب");
+    await update("bank_versions", { id }, { video: u || null });
+    await logEdit(uid, `نسخة ${id}: فيديو الحل ${u ? "انحط" : "انشال"}`);
+    return { ...await examList(uid), notice: u ? "✅ انحفظ فيديو الحل" : "🗑 انشال فيديو الحل" };
+  }
+  // 🛠 الامتحان ما يدخل بجدول التعويض (الطالب المتأخر ما ينحطله)
+  if (a === "noMakeup") {
+    need(await one("bank_exams", { id }), "الامتحان غير موجود");
+    await (await import("./makeupVersions.ts")).setNoMakeup(id, !!body.on);
+    return { ...await examList(uid), notice: body.on ? "✅ هذا الامتحان ما يدخل بالتعويض" : "✅ رجع يدخل بالتعويض" };
+  }
+  // 📊 تقرير الامتحان: لكل مكان ووقت
+  if (a === "report") return { ...await examList(uid), report: { id, rows: await (await import("./examReport.ts")).examReport(id) } };
   // 🛟 حرف نسخة التعويض: للفصل كله، لو لموضوع (امتحان)
   if (a === "makeupLetter") { await (await import("./makeupVersions.ts")).setMakeupLetter(body); return { ...await examList(uid), notice: "✅ انحفظت نسخة التعويض" }; }
   if (a === "kind") {
