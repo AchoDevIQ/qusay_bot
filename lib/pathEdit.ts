@@ -32,6 +32,12 @@ export async function pathEditAction(uid: number, b: Row) {
   // 📗📙 كل المحاضرات مرة وحدة (أول ما يفتح الأستاذ السكة): «الملزمة» و«حلّي» القدام يتبدلن بالوزاريات والإثرائيات
   if (a === "syncAllQs") {
     const { kvGet, kvSet } = await import("./db.ts");
+    // ⛔ المحاضرات الحقيقية يشوفها طلاب صديقه القدامى هم (طلبه 2026-12-03: «المفروض ما يتحدث يمهم نهائيا»):
+    // مرفقاتنا (الدفتر والوزاريات والإثرائيات والملزمة وحلّي) ما تنضاف هناك أبداً، واللي انضاف ينشال مرة وحدة.
+    // طلابنا يلگوها بتبويب «الأسئلة» تحت الفيديو (lec?view=q)، وهذا ما يوصل لطلاب صديقه
+    if (env === "prod") {
+      return { cleared: await (await import("./boardAttach.ts")).clearProdOnce() };
+    }
     // v3 (2026-12-03): ويا «📘 دفتر المحاضرات»
     const key = `lq_v3_${env}`, was = Number(await kvGet(key)) || 0;
     // خلص (1) لو دا يشتغل من أقل من 15 دقيقة: ما يعيد
@@ -43,6 +49,7 @@ export async function pathEditAction(uid: number, b: Row) {
   }
   // 📗📙 الوزاريات والإثرائيات لهاي المحاضرة (وتوأمها) من الملازم
   if (a === "syncQs") {
+    need(env !== "prod", "بالمحاضرات الحقيقية ما تنضاف، لأن طلاب صديقك القدامى يشوفوها. طلابنا يلگوها بتبويب «الأسئلة» تحت الفيديو");
     const { syncLectureAtts } = await import("./boardAttach.ts");
     const { siteBase } = await import("./keyboards.ts");
     const ids = (Array.isArray(b.ids) ? b.ids : [b.id]).map(String);

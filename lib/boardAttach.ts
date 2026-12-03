@@ -160,6 +160,13 @@ export async function syncLectureAtts(env: AppEnv, base: string, only?: string[]
   }
   return { added, already, none };
 }
+/** ⛔ مرة وحدة (طلبه 2026-12-03): مرفقاتنا تنشال من المحاضرات الحقيقية، لأن طلاب صديقه القدامى يشوفوها */
+export async function clearProdOnce() {
+  if (await kvGet("lq_prod_cleared") === "1") return 0;
+  const n = await clearLectureAtts("prod");
+  await kvSet("lq_prod_cleared", "1");
+  return n;
+}
 /** يشيل الأزرار من كل المحاضرات */
 export async function clearLectureAtts(env: AppEnv) {
   const done = await lqList(env);

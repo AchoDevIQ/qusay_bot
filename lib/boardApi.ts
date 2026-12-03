@@ -124,6 +124,8 @@ export async function boardAction(body: any) {
   }
   // الأستاذ: يحط زرين «الملزمة» و«حلّي» بكل محاضرات التطبيق اللي إلها أسئلة، أو يشيلهن
   if (a === "lqSync" || a === "lqClear") {
+    // ⛔ ما تنضاف للمحاضرات الحقيقية (طلاب صديقه القدامى يشوفوها)، بس تنشال
+    if (a === "lqSync") need((await (await import("./boardAttach.ts")).boardAppEnv()) !== "prod", "بالمحاضرات الحقيقية ما تنضاف، لأن طلاب صديقك القدامى يشوفوها. طلابنا يلگوها بتبويب «الأسئلة» تحت الفيديو");
     need(teacher, "بس الأستاذ", 403);
     const BA = await import("./boardAttach.ts");
     const env = await BA.boardAppEnv();

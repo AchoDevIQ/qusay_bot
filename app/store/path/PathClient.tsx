@@ -345,7 +345,7 @@ function LecEdit({ at, env, onClose, teach }: { at: { id: string; topicId: strin
     const g = [mine[idx], ...(other[idx] ? [other[idx]] : [])];
     setGroup(g);
     // 📗📙 بعدها بيها «الملزمة» و«حلّي» القدام لو ما بيها الوزاريات: تتبدل وحدها
-    if (first && g.some((l) => (l.attachments ?? []).some((a) => a.type === "qsolve" || (a.type === "qbook" && !/\.(wz|ith|book)$/.test(a.url))) || !(l.attachments ?? []).some((a) => a.type === "qbook" && /\.book$/.test(a.url))))
+    if (first && env === "staging" && g.some((l) => (l.attachments ?? []).some((a) => a.type === "qsolve" || (a.type === "qbook" && !/\.(wz|ith|book)$/.test(a.url))) || !(l.attachments ?? []).some((a) => a.type === "qbook" && /\.book$/.test(a.url))))
       void attAct({ action: "syncQs", ids: g.map((l) => l.id), auto: true });
     if (first) { setTitle(me.title); setYt(me.youtube); setPv(me.private); setState(me.state === "published" || me.state === "draft" ? me.state : ""); }
   };
@@ -434,7 +434,8 @@ function LecEdit({ at, env, onClose, teach }: { at: { id: string; topicId: strin
           ))}
           {!atts.size && <small>ماكو مرفقات بعد.</small>}
           {/* 📗📙 الوزاريات والإثرائيات من ملازمك: كل سؤال وتحته فراغ، والحل النموذجي ويا الفيديو */}
-          <button type="button" className="qp-mini" disabled={busy} onClick={() => void attAct({ action: "syncQs" })}>🔄 حدّث «دفتر المحاضرات» و«الوزاريات» و«الإثرائيات» من ملازمي</button>
+          {env === "staging" && <button type="button" className="qp-mini" disabled={busy} onClick={() => void attAct({ action: "syncQs" })}>🔄 حدّث «دفتر المحاضرات» و«الوزاريات» و«الإثرائيات» من ملازمي</button>}
+          {env !== "staging" && <small>📘📗📙 دفتر المحاضرات والوزاريات والإثرائيات ما تنضاف هنا (طلاب صديقك يشوفون المحاضرات الحقيقية). طلابنا يلگوها بتبويب «الأسئلة» تحت الفيديو.</small>}
           <div className="qp-form">
             <select value={aType} onChange={(e) => { setAType(e.target.value); setAUrl(""); setVoice(null); setUpMsg(""); if (e.target.value === "linked_lecture") loadAll(); }}>
               <option value="pdf">📄 ملف PDF</option><option value="image">🖼 صورة</option><option value="voice">🎧 تسجيل صوتي</option><option value="text">📝 نص</option>

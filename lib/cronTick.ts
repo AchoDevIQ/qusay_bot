@@ -50,6 +50,8 @@ export async function cronTick(key: unknown) {
     await step("makeup", () => sweepMakeup());
     await step("noSchedule", async () => (await import("./noSchedule.ts")).noScheduleTick());
     await step("qaFails", () => qaFailTick());
+    // ⛔ مرفقاتنا تنشال من المحاضرات الحقيقية (مرة وحدة)
+    await step("lqProdClear", async () => (await import("./boardAttach.ts")).clearProdOnce());
   } finally {
     await kvSet(LOCK, "0");
   }
