@@ -38,6 +38,10 @@ env:
   - variable: ANTHROPIC_API_KEY
     secret: ANTHROPIC_API_KEY
     availability: [RUNTIME]
+  # 🎥 رفع فيديو المحاضرة للمشغّل الخاص (Bunny Stream) من السكة. نفس مفتاح نظام صديقه، بـ Secret Manager (2026-12-03)
+  - variable: BUNNY_STREAM_API_KEY
+    secret: BUNNY_STREAM_API_KEY
+    availability: [RUNTIME]
   # فحص خطوات الحل بالجبر قبل الحفظ: خطوة بيها قيمة ما تحقق المعادلة اللي قبلها ما تنحفظ
   - variable: AI_RUBRIC_CHECK
     value: "1"
