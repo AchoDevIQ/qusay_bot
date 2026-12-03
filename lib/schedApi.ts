@@ -822,6 +822,11 @@ async function studentInfo(uid: number) {
     appLink: await boughtLectures(uid) ? await appLink() : "",
     // كود الحضور: المساعد يقراه بالمركز
     attendCode: place.inPerson ? studentCode(uid) : "",
+    // 🏫 مركزه: العنوان والتواصل (هاتف، واتساب، تليگرام) إذا قصي العميري حطها (طلبه 2026-12-03)
+    centerInfo: place.inPerson && place.centerId > 0 ? await (async () => {
+      const c = await one("centers", { id: place.centerId });
+      return c && (c.address || c.phone || c.whatsapp || c.telegram) ? { name: String(c.name ?? ""), address: String(c.address ?? ""), phone: String(c.phone ?? ""), whatsapp: String(c.whatsapp ?? ""), telegram: String(c.telegram ?? "") } : null;
+    })() : null,
     // 🪪 كودي (طلبه 2026-11-29): كل طالب، حتى الإلكتروني، يطلّعه للمكتبة من يشتري فيختارونه بيه
     myCode: studentCode(uid),
     // الحضوري يختار يمتحن بالآيباد (إذا مركزه ما مفتوحله يصور)

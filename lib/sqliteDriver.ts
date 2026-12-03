@@ -182,6 +182,9 @@ async function init() {
   await addColumn("grader_settlements", "fine_days", "TEXT");
   await addColumn("grader_settlements", "fine_forgiven", "INTEGER");
   await addColumn("grader_settlements", "report", "TEXT");
+  // 🏫 المركز: مخفي عن الطلاب، وعنوانه وتواصله (2026-12-03)
+  await addColumn("centers", "hidden", "INTEGER DEFAULT 0");
+  for (const c of ["address", "phone", "whatsapp", "telegram"]) await addColumn("centers", c, "TEXT");
   for (const c of ["started_at", "submitted_at", "opened_at", "notified"]) await addColumn("sched_items", c, "TEXT");
   await addColumn("schedules", "mode", "TEXT");
   await addColumn("schedules", "center_id", "INTEGER");

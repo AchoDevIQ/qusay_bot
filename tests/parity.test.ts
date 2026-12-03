@@ -83,6 +83,8 @@ function dropMoneyParts(e: any) {
 }
 const noPartsColumn = (db: Record<string, any[]>) => {
   for (const t of ["settlements", "company_settlements"]) for (const r of db[t] ?? []) delete r.parts;
+  // 🏫 المركز: مخفي، وعنوانه وتواصله (2026-12-03) ما چانت بالبوت القديم
+  for (const r of db.centers ?? []) for (const k of ["hidden", "address", "phone", "whatsapp", "telegram"]) delete r[k];
   return db;
 };
 function dropNotesCode(e: any) {

@@ -94,7 +94,7 @@ export const storeKb = async (uid?: number) => ({
 export async function regFormData(): Promise<Row> {
   const modes = Object.fromEntries((await find("govmode")).map((r) => [r.gov, r.mode]));
   const areas = await Promise.all((await areasWithCenters()).map(async (a) => [a.id, a.gov, a.name,
-    (await find("centers", { area_id: a.id, active: 1 }, { order: ["id"] })).map((x) => (HOME_PAGE ? [x.id, x.name, x.gender ?? ""] : [x.id, x.name]))]));
+    (await find("centers", { area_id: a.id, active: 1 }, { order: ["id"] })).filter((x) => !x.hidden).map((x) => (HOME_PAGE ? [x.id, x.name, x.gender ?? ""] : [x.id, x.name]))]));
   return { g: GOVS, m: GOVS.map((g) => modes[g] ?? "online"), a: areas };
 }
 export async function regLink(uid: number, adminFor?: number | null) {

@@ -136,7 +136,8 @@ export async function profileText(s: Row) {
 }
 /** المناطق اللي بيها مراكز شغالة */
 export async function areasWithCenters() {
-  const used = new Set((await find("centers", { active: 1 })).map((c) => c.area_id));
+  // 🙈 المركز المخفي ما يطلع للطالب (طلابه وسجلاته تبقى)
+  const used = new Set((await find("centers", { active: 1 })).filter((c) => !c.hidden).map((c) => c.area_id));
   return find("areas", { active: 1 }, { where: (a) => used.has(a.id), order: ["gov", "id"] });
 }
 export async function centerAreas(gov: string) {

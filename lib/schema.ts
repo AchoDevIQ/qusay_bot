@@ -15,7 +15,7 @@ export const SCHEMA: Record<string, Table> = {
   student_pass: { key: "user_id", cols: nulls("hash", "created") },
   pass_requests: { key: "user_id", cols: { created: null } },
   areas: { key: "id", auto: true, cols: { gov: null, name: null, active: 1 } },
-  centers: { key: "id", auto: true, cols: { area_id: null, name: null, gender: null, active: 1 } },
+  centers: { key: "id", auto: true, cols: { area_id: null, name: null, gender: null, active: 1, hidden: 0, address: null, phone: null, whatsapp: null, telegram: null } },
   govmode: { key: "gov", cols: { mode: null } },
   chapters: { key: "id", auto: true, cols: { ...nulls("ord", "ar", "en"), active: 1 } },
   topics: { key: "id", auto: true, cols: { ...nulls("chapter_id", "ord", "ar", "en"), lectures: 0, active: 1 } },

@@ -27,7 +27,7 @@ async function pageData() {
     modes: GOVS.map((gov) => ({ gov, mode: modes.get(gov) ?? "online" })),
     areas: (await find("areas", { active: 1 }, { order: ["gov", "id"] })).map((a) => ({
       id: a.id, gov: a.gov, name: a.name,
-      centers: centers.filter((c) => c.area_id === a.id).map((c) => ({ id: c.id, name: c.name, gender: c.gender ?? "", n: counts.get(c.id) ?? 0 })),
+      centers: centers.filter((c) => c.area_id === a.id).map((c) => ({ id: c.id, name: c.name, gender: c.gender ?? "", n: counts.get(c.id) ?? 0, hidden: !!c.hidden, address: c.address ?? "", phone: c.phone ?? "", whatsapp: c.whatsapp ?? "", telegram: c.telegram ?? "" })),
     })),
   };
 }
@@ -75,6 +75,18 @@ export async function centerAction(body: Row) {
     await liveCenter(id);
     need(["", ...GENDERS].includes(String(body.gender ?? "")), "اختار بنين أو بنات أو الكل");
     await update("centers", { id }, { gender: String(body.gender ?? "") || null });
+  } else if (a === "centerHidden") {
+    // 🙈 مخفي عن الطلاب: ما يطلع بالتسجيل، وطلابه وأوقاته وسجلاته تبقى. يرجع ظاهر بدوسة (طلبه 2026-12-03)
+    await liveCenter(id);
+    await update("centers", { id }, { hidden: body.on ? 1 : 0 });
+    notice = body.on ? "🙈 صار مخفي عن الطلاب. طلابه وسجلاته تبقى" : "👁 رجع ظاهر للطلاب";
+  } else if (a === "centerInfo") {
+    // 📍 العنوان والتواصل (هاتف، واتساب، تليگرام): كلها اختيارية، وتطلع للطالب بجدوله
+    await liveCenter(id);
+    const t = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max) || null;
+    const phone = (v: unknown) => { const s = String(v ?? "").replace(/[^\d+]/g, ""); return s ? s.slice(0, 20) : null; };
+    await update("centers", { id }, { address: t(body.address, 300), phone: phone(body.phone), whatsapp: phone(body.whatsapp), telegram: t(String(body.telegram ?? "").replace(/^@/, "").replace(/^https?:\/\/t\.me\//, ""), 60) });
+    notice = "✅ انحفظ العنوان والتواصل";
   } else if (a === "delCenter") {
     await liveCenter(id);
     await update("centers", { id }, { active: 0 });

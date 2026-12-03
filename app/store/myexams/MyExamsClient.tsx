@@ -16,6 +16,7 @@ type Item = { id: number; status?: string; exam?: number; skippable?: boolean; o
 type PlacePreview = { items: { title: string; at: string; locked: boolean }[]; waiting: number };
 type Preview = { items: { title: string; at: string; skip?: boolean }[]; days: number; maxPerDay: number; perWeek: number };
 type Info = {
+  centerInfo?: { name: string; address: string; phone: string; whatsapp: string; telegram: string } | null;
   slowOk?: boolean; basics?: Basics | null; viewOnly?: boolean; appLink: string; attendCode: string; myCode?: string; ipad?: boolean | null; inPerson: boolean; place: string; mode: string | null; needsChoice: boolean; repick: boolean; optional: { exam: number; title: string; chapter: string; minutes: number }[]; picks: Record<string, string> | null; late: { title: string; at: string }[]; catchup?: boolean; catchHours?: number[];
   catchPlan?: CatchPlan | null; early?: EarlyInfo | null; guardWait?: { pending: number[]; old: boolean; travel: string; canTravel?: boolean } | null; days: { d: number; name: string; times: { t: string; label: string; full?: boolean }[] }[]; placePreview?: PlacePreview;
   name: string; remaining: number; canDrop?: { exam: number; title: string }[]; toPlan?: { exam: number; title: string; chapter: string; skip: boolean }[]; perWeekMax?: number; pace?: Pace; needsBuild: boolean; schedule: { start: string; end: string; weekdays: number[]; hour: number; times: Record<string, string[]> | null; hol?: { from: string; to: string } | null } | null; items: Item[]; holidays: Hol[]; midHol?: { from: string; to: string; reason: string } | null; gap: number;
@@ -847,6 +848,15 @@ function List({ info, busy, enter, paper, file, off, cmd }: { info: Info; busy: 
     <div className="card">
       <h2>🗓 جدول امتحاناتك</h2>
       <div className="who adnopad expad adtop">{info.place} · {info.mode === "general" ? "ويا الطلاب" : "جدول خاص"}</div>
+      {/* 🏫 عنوان مركزه وتواصله */}
+      {info.centerInfo && <div className="expad exhint">
+        {info.centerInfo.address && <div>📍 {info.centerInfo.address}</div>}
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          {info.centerInfo.phone && <a href={`tel:${info.centerInfo.phone}`}>📞 {info.centerInfo.phone}</a>}
+          {info.centerInfo.whatsapp && <a href={`https://wa.me/${info.centerInfo.whatsapp.replace(/^0/, "964").replace(/^\+/, "")}`} target="_blank" rel="noreferrer">💬 واتساب</a>}
+          {info.centerInfo.telegram && <a href={`https://t.me/${info.centerInfo.telegram}`} target="_blank" rel="noreferrer">✈️ تليگرام</a>}
+        </div>
+      </div>}
       {now && <div className="expad"><button type="button" className="btn agbtn" onClick={() => document.getElementById("mx-now")?.scrollIntoView({ behavior: "smooth", block: "start" })}>📍 وين وصلت؟</button></div>}
       <table className="extable"><tbody>
         {info.items.map((i, n) => (

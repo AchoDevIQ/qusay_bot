@@ -590,7 +590,7 @@ export async function regCb(chat: number, uid: number, mid: number, d: string, s
   } else if (d.startsWith("ra:") && st === "r:carea") {
     const aid = Number(d.slice(3));
     const a = await one("areas", { id: aid });
-    const cs = await find("centers", { area_id: aid, active: 1 }, { order: ["id"] });
+    const cs = (await find("centers", { area_id: aid, active: 1 }, { order: ["id"] })).filter((x) => !x.hidden);
     if (!a || !cs.length) return "اختر منطقة ثانية";
     await setSession(uid, "r:center", data);
     await edit(chat, mid, `🏫 المنطقة: <b>${esc(a.name)}</b>\nاختر المركز الامتحاني:`,

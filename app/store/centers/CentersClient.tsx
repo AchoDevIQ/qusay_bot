@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { AdminHeader, Confirm, StatusBar, useAdminApi } from "../adminPage";
 
-type Center = { id: number; name: string; gender: string; n: number };
+type Center = { id: number; name: string; gender: string; n: number; hidden: boolean; address: string; phone: string; whatsapp: string; telegram: string };
 type Area = { id: number; gov: string; name: string; centers: Center[] };
 type Data = { govs: string[]; modes: { gov: string; mode: string }[]; areas: Area[]; notice: string };
 type Call = (b: Record<string, unknown>) => Promise<Data | null>;
@@ -93,10 +93,12 @@ function AreaCard({ area, busy, call }: { area: Area; busy: boolean; call: Call 
 function CenterRow({ c, busy, call }: { c: Center; busy: boolean; call: Call }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(c.name);
+  const [info, setInfo] = useState({ address: c.address, phone: c.phone, whatsapp: c.whatsapp, telegram: c.telegram });
+  const same = info.address === c.address && info.phone === c.phone && info.whatsapp === c.whatsapp && info.telegram === c.telegram;
   return (
     <>
       <tr className={"exrow" + (open ? " sel" : "")} onClick={() => setOpen(!open)}>
-        <td><b>🏫 {c.name}</b>{c.gender && <small className="pdmode">{c.gender} فقط</small>}</td><td className="p">{c.n} طالب</td>
+        <td><b>🏫 {c.name}</b>{c.gender && <small className="pdmode">{c.gender} فقط</small>}{c.hidden && <small className="pdmode">🙈 مخفي</small>}</td><td className="p">{c.n} طالب</td>
       </tr>
       {open && (
         <tr><td colSpan={2} className="expanel">
@@ -110,6 +112,24 @@ function CenterRow({ c, busy, call }: { c: Center; busy: boolean; call: Call }) 
               <option value="">الكل</option><option value="بنين">بنين فقط</option><option value="بنات">بنات فقط</option>
             </select>
           </div>
+          {/* 🙈 مخفي عن الطلاب بدون حذف (طلبه 2026-12-03) */}
+          <div className="exline">
+            <span>للطلاب:</span>
+            <div className="seg">
+              <button type="button" className={!c.hidden ? "on" : ""} disabled={busy} onClick={() => void call({ action: "centerHidden", id: c.id, on: false })}>👁 ظاهر</button>
+              <button type="button" className={c.hidden ? "on" : ""} disabled={busy} onClick={() => void call({ action: "centerHidden", id: c.id, on: true })}>🙈 مخفي</button>
+            </div>
+          </div>
+          {c.hidden && <div className="exhint">المخفي ما يطلع للطالب الجديد بالتسجيل. طلابه وأوقاته وسجلاته تبقى مثل ما هي.</div>}
+          {/* 📍 العنوان والتواصل: كلها اختيارية، وتطلع للطالب بجدوله */}
+          <div className="exlabel adtop">📍 العنوان والتواصل (يطلع للطالب)</div>
+          <input aria-label="العنوان" placeholder="العنوان التفصيلي" value={info.address} onChange={(e) => setInfo({ ...info, address: e.target.value })} />
+          <div className="exline">
+            <input aria-label="الهاتف" inputMode="tel" className="ltr" placeholder="📞 رقم الهاتف" value={info.phone} onChange={(e) => setInfo({ ...info, phone: e.target.value })} />
+            <input aria-label="واتساب" inputMode="tel" className="ltr" placeholder="💬 واتساب" value={info.whatsapp} onChange={(e) => setInfo({ ...info, whatsapp: e.target.value })} />
+            <input aria-label="تليگرام" className="ltr" placeholder="✈️ تليگرام (@المعرف)" value={info.telegram} onChange={(e) => setInfo({ ...info, telegram: e.target.value })} />
+          </div>
+          <button type="button" className="exbtn" disabled={busy || same} onClick={() => void call({ action: "centerInfo", id: c.id, ...info })}>💾 حفظ العنوان والتواصل</button>
           <div className="exline">
             <button type="button" className="exbtn" disabled={busy} onClick={() => void call({ action: "pdf", id: c.id })}>📄 قائمة طلابه</button>
             <Confirm label="🗑 حذف المركز" disabled={busy} onYes={() => void call({ action: "delCenter", id: c.id })} />
