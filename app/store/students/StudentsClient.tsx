@@ -542,13 +542,20 @@ function AtPicker({ label, busy, onSave, places }: { label: string; busy: boolea
 /** مفتاح تشغيل: أخضر شغال، رمادي طافي، والكلمة جنبه */
 /** 💵 شكد دفع على كل فصل، و↩️ استرجاع فصل: المبلغ نفس اللي دفعه بالضبط (ما ينكتب)، وينحسب لحساب اللي فاتح الصفحة */
 function RefundBox({ r, busy, act }: { r: Refunds; busy: boolean; act: (b: Record<string, unknown>) => unknown }) {
-  const [ch, setCh] = useState(0);
+  // ↩️ استرجاع فصل لو أكثر سوه (طلبه 2026-12-04: «مشتري 5 فصول يريد يرجع 3»): كل فصل بمبلغه اللي دفعه، والمجموع يطلع تحت
+  const [chs, setChs] = useState<number[]>([]);
   const [kind, setKind] = useState("");
   const [note, setNote] = useState("");
   const m = (n: number) => `${n.toLocaleString("en")} د.ع`;
-  const sel = r.has.find((x) => x.n === ch);
-  const amount = !sel || !kind ? 0 : kind === "lec" ? sel.lecPaid : kind === "exam" ? sel.examPaid : sel.lecPaid + sel.examPaid;
+  const picked = r.has.filter((x) => chs.includes(x.n));
+  const one = (x: (typeof r.has)[number]) => (!kind ? 0 : kind === "lec" ? x.lecPaid : kind === "exam" ? x.examPaid : x.lecPaid + x.examPaid);
+  const amount = picked.reduce((t, x) => t + one(x), 0);
   const paidAny = r.has.filter((x) => x.lecPaid || x.examPaid || x.app);
+  const kindWord = kind === "lec" ? "المحاضرات" : kind === "exam" ? "الامتحانات" : "المحاضرات والامتحانات";
+  async function go() {
+    for (const x of picked) await Promise.resolve(act({ action: "refund", ch: x.n, kind, note }));
+    setChs([]); setKind(""); setNote("");
+  }
   return (
     <div className="card expad">
       <b>💵 شكد دفع</b>
@@ -559,23 +566,25 @@ function RefundBox({ r, busy, act }: { r: Refunds; busy: boolean; act: (b: Recor
           {x.lines.map((l, k) => <div key={k}>• {l.name}: {m(l.amount)} · {l.at} · طلب #{l.order}</div>)}
         </div>
       ))}
-      <b className="adtop" style={{ display: "block" }}>↩️ استرجاع فصل</b>
-      <div className="exhint">يسد الفصل عنه بكل مكان. يرجعله نفس اللي دفعه بالضبط، والمبلغ ينحسب على حسابك (كأنك سلّمته). وكلشي يرجع بدوسة «↩️ رجّعله».</div>
+      <b className="adtop" style={{ display: "block" }}>↩️ استرجاع فصل لو أكثر</b>
+      <div className="exhint">أشّر الفصول اللي يرجعها (وحد لو أكثر). كل فصل يسد عنه بكل مكان، ويرجعله نفس اللي دفعه عليه بالضبط، والمبلغ ينحسب على حسابك (كأنك سلّمته). وكل فصل يرجع بدوسة «↩️ رجّعله».</div>
       <div className="exline adtop">
-        {r.has.map((x) => <button key={x.n} type="button" className={`exbtn${ch === x.n ? " on" : ""}`} disabled={busy} onClick={() => { setCh(x.n); setKind(""); }}>{x.label}</button>)}
+        {r.has.map((x) => <button key={x.n} type="button" className={`exbtn${chs.includes(x.n) ? " on" : ""}`} disabled={busy} onClick={() => setChs(chs.includes(x.n) ? chs.filter((c) => c !== x.n) : [...chs, x.n])}>{chs.includes(x.n) ? "✔ " : ""}{x.label}</button>)}
       </div>
-      {!!sel && <>
+      {!!picked.length && <>
         <div className="exline adtop">
-          {([["lec", "📚 المحاضرات", sel.lecPaid], ["exam", "📝 الامتحانات", sel.examPaid], ["both", "الثنين", sel.lecPaid + sel.examPaid]] as const).map(([k, l, v]) =>
-            <button key={k} type="button" className={`exbtn${kind === k ? " on" : ""}`} disabled={busy || (!v && !sel.app)} onClick={() => setKind(k)}>{l}{v ? ` (${m(v)})` : ""}</button>)}
+          {([["lec", "📚 المحاضرات"], ["exam", "📝 الامتحانات"], ["both", "الثنين"]] as const).map(([k, l]) =>
+            <button key={k} type="button" className={`exbtn${kind === k ? " on" : ""}`} disabled={busy} onClick={() => setKind(k)}>{l}</button>)}
         </div>
-        {!sel.lecPaid && !sel.examPaid && !sel.app && <div className="exhint">⚠️ ما دفع شي على {sel.label}، فما ينسترجع.</div>}
         {!!kind && <>
-          <div className="exhint adtop">يرجعله: <b>{amount ? m(amount) : "مبلغه مو عدنا (اشترى من التطبيق)"}</b></div>
+          <div className="exhint adtop">
+            {picked.map((x) => <div key={x.n}>• {x.label}: {one(x) ? m(one(x)) : x.app ? "مبلغه مو عدنا (اشترى من التطبيق)" : "⚠️ ما دفع شي عليه"}</div>)}
+            <div>يرجعله بالمجموع: <b>{m(amount)}</b></div>
+          </div>
           <input className="adtop" placeholder="ملاحظة (اختياري): ليش انسترجع" value={note} onChange={(e) => setNote(e.target.value)} />
           <div className="exline adtop">
-            <Confirm label={`↩️ استرجع ${sel.label} (${kind === "lec" ? "المحاضرات" : kind === "exam" ? "الامتحانات" : "المحاضرات والامتحانات"})`} disabled={busy}
-              onYes={() => void Promise.resolve(act({ action: "refund", ch, kind, note })).then(() => { setCh(0); setKind(""); setNote(""); })} />
+            <Confirm label={`↩️ استرجع ${picked.length > 1 ? `${picked.length} فصول` : picked[0].label} (${kindWord})${amount ? `: ${m(amount)}` : ""}`} disabled={busy || picked.some((x) => !one(x) && !x.app)} onYes={() => void go()} />
+            {picked.some((x) => !one(x) && !x.app) && <span className="exhint">شيل التأشير عن الفصل اللي ما دفع عليه</span>}
           </div>
         </>}
       </>}
