@@ -14,7 +14,12 @@ import { authed, ensure, need } from "./webApi.ts";
 import { verifyHomeToken } from "./webAuth.ts";
 
 export const NOTICE_PERM = "notices";
-export type Aud = "all" | "pilot" | "some";
+// makeup: طلاب التعويض (عندهم امتحانات تعويض بعدها ما خلصت). send_to: student الطالب، guardian ولي الأمر، both الثنين
+export type Aud = "all" | "pilot" | "some" | "makeup";
+const AUDIO_MAX = 20_000_000;
+const audioExt = (t: string) => (/mp4|m4a|aac/.test(t) ? "m4a" : /ogg/.test(t) ? "ogg" : /mpeg|mp3/.test(t) ? "mp3" : "webm");
+const AUDIO_TYPE: Record<string, string> = { m4a: "audio/mp4", ogg: "audio/ogg", mp3: "audio/mpeg", webm: "audio/webm" };
+const forStudents = (n: Row) => String(n.send_to ?? "student") !== "guardian";
 const MAX_IMG = 5_000_000;
 
 const parse = (s: unknown) => { try { return JSON.parse(String(s ?? "")); } catch { return null; } };
@@ -23,6 +28,7 @@ async function forMe(n: Row, uid: number, s: Row | null, pilot: boolean) {
   const aud = String(n.aud ?? "all");
   if (aud === "all") return true;
   if (aud === "pilot") return pilot;
+  if (aud === "makeup") return (await find("sched_items", { user_id: uid })).some((i) => i.kind === "catchup" && (i.status === "waiting" || i.status === "started"));
   return await inRule(clean(parse(n.rule) ?? {}, "off"), uid, s);
 }
 
@@ -32,13 +38,14 @@ export async function myNotices(uid: number) {
   const { isPilot } = await import("./appLink.ts");
   const pilot = await isPilot(uid);
   const reads = new Set((await find("notice_reads", { user_id: uid })).map((r) => Number(r.notice_id)));
-  const out: { id: number; kind: string; text: string; img: boolean; at: string; read: boolean }[] = [];
-  const all = (await find("notices")).filter((n) => !Number(n.del)).sort((a, b) => Number(b.id) - Number(a.id));
+  const out: { id: number; kind: string; text: string; img: boolean; voice: boolean; link: { url: string; title: string } | null; at: string; read: boolean }[] = [];
+  // الإشعار اللي لولي الأمر بس ما يطلع للطالب
+  const all = (await find("notices")).filter((n) => !Number(n.del) && forStudents(n)).sort((a, b) => Number(b.id) - Number(a.id));
   for (const n of all) {
     const read = reads.has(Number(n.id));
     if (n.kind === "temp" && read) continue;
     if (!await forMe(n, uid, s, pilot)) continue;
-    out.push({ id: Number(n.id), kind: String(n.kind), text: String(n.text ?? ""), img: !!n.image, at: String(n.created ?? ""), read });
+    out.push({ id: Number(n.id), kind: String(n.kind), text: String(n.text ?? ""), img: !!n.image, voice: !!n.voice, link: n.link_url ? { url: String(n.link_url), title: String(n.link_title || "افتح الرابط") } : null, at: String(n.created ?? ""), read });
   }
   return out;
 }
@@ -72,15 +79,49 @@ export async function noticeImage(url: URL): Promise<Response> {
   await ensure();
   const id = Number(url.searchParams.get("id"));
   const n = await one("notices", { id });
-  if (!n?.image || Number(n.del)) return new Response("gone", { status: 404 });
+  if (!n || (!n.image && !n.voice) || Number(n.del)) return new Response("gone", { status: 404 });
   const t = url.searchParams.get("t") ?? "";
   if (url.searchParams.get("a")) { try { await authed(t, NOTICE_PERM); } catch { return new Response("no", { status: 403 }); } }
   else {
     const uid = verifyHomeToken(t);
     if (uid === null || !(await myNotices(uid)).some((x) => x.id === id)) return new Response("no", { status: 403 });
   }
+  // 🎙 ?voice=1: صوت الإشعار
+  if (url.searchParams.get("voice")) {
+    if (!n.voice) return new Response("gone", { status: 404 });
+    const v = await files().read(String(n.voice));
+    const ext = String(n.voice).split(".").pop() ?? "webm";
+    return v ? new Response(new Uint8Array(v), { headers: { "Content-Type": AUDIO_TYPE[ext] ?? "audio/webm", "Cache-Control": "private, max-age=86400" } }) : new Response("gone", { status: 404 });
+  }
   const b = await files().read(String(n.image));
   return b ? new Response(new Uint8Array(b), { headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=86400" } }) : new Response("gone", { status: 404 });
+}
+
+/** 🔗 الرابط: https بس، وعنوانه (بلاه «افتح الرابط») */
+function linkOf(u: unknown, t: unknown) {
+  const url = String(u ?? "").trim();
+  if (!url) return null;
+  need(/^https:\/\/\S+$/.test(url) && url.length <= 500, "الرابط لازم يبدي بـ https://");
+  return { url, title: String(t ?? "").trim().slice(0, 60) || "افتح الرابط" };
+}
+/** 👨‍👧 الإشعار لأولياء أمور الطلاب اللي ينطبق عليهم (كل ولي أمر مرة وحدة) */
+async function toGuardians(n: Row, text: string, voice: Blob | null, link: { url: string; title: string } | null) {
+  const { isPilot } = await import("./appLink.ts");
+  const { deliverMsg } = await import("./directMsg.ts");
+  const links = await find("guardians");
+  const done = new Set<number>();
+  for (const s of await find("students")) {
+    const sid = Number(s.user_id);
+    if (sid <= 0) continue;
+    const gs = links.filter((x) => Number(x.student_id) === sid).map((x) => Number(x.guardian_id)).filter((g) => !done.has(g));
+    if (!gs.length || !await forMe(n, sid, s, await isPilot(sid))) continue;
+    for (const g of gs) {
+      done.add(g);
+      const kb = link ? { inline_keyboard: [[{ text: `🔗 ${link.title}`, url: link.url }]] } : undefined;
+      await deliverMsg(g, `🔔 <b>إشعار من قصي العميري</b>\n\n${text.replace(/&/g, "&amp;").replace(/</g, "&lt;")}`, voice, kb).catch((e) => console.error("notice guardian", g, e));
+    }
+  }
+  return done.size;
 }
 
 // ---------- صفحة الإدارة
@@ -96,7 +137,7 @@ async function adminList() {
   const reads = await find("notice_reads");
   const count = new Map<number, number>();
   for (const r of reads) count.set(Number(r.notice_id), (count.get(Number(r.notice_id)) ?? 0) + 1);
-  return rows.map((n) => ({ id: Number(n.id), kind: String(n.kind), text: String(n.text ?? ""), img: !!n.image, aud: String(n.aud), at: String(n.created ?? ""), reads: count.get(Number(n.id)) ?? 0 }));
+  return rows.map((n) => ({ id: Number(n.id), kind: String(n.kind), text: String(n.text ?? ""), img: !!n.image, voice: !!n.voice, linkUrl: String(n.link_url ?? ""), linkTitle: String(n.link_title ?? ""), to: String(n.send_to ?? "student"), aud: String(n.aud), at: String(n.created ?? ""), edited: String(n.edited ?? ""), reads: count.get(Number(n.id)) ?? 0 }));
 }
 export async function announceAction(input: Row | FormData) {
   const get = (k: string) => (input instanceof FormData ? input.get(k) : (input as Row)[k]);
@@ -107,7 +148,9 @@ export async function announceAction(input: Row | FormData) {
     const text = String(get("text") ?? "").trim();
     need(text.length >= 2 && text.length <= 3000, "اكتب الإشعار");
     const kind = get("kind") === "keep" ? "keep" : "temp";
-    const aud: Aud = get("aud") === "pilot" ? "pilot" : get("aud") === "some" ? "some" : "all";
+    const aud: Aud = get("aud") === "pilot" ? "pilot" : get("aud") === "some" ? "some" : get("aud") === "makeup" ? "makeup" : "all";
+    const to = ["student", "guardian", "both"].includes(String(get("to"))) ? String(get("to")) : "student";
+    const link = linkOf(get("linkUrl"), get("linkTitle"));
     let rule: Rule | null = null;
     if (aud === "some") {
       rule = clean({ ...(parse(get("rule")) ?? {}), mode: "some" }, "off");
@@ -122,14 +165,41 @@ export async function announceAction(input: Row | FormData) {
       image = `notices/${randomUUID()}.jpg`;
       await files().write(image, b, "image/jpeg");
     }
-    const n = { kind, text, image, aud, rule: rule ? JSON.stringify(rule) : null, by_id: uid, created: stamp(), del: 0 };
+    // 🎙 رسالة صوتية ويا الإشعار (اختياري)
+    let voice: string | null = null, voiceBlob: Blob | null = null;
+    const vf = get("voice");
+    if (vf instanceof Blob && vf.size) {
+      need(vf.size <= AUDIO_MAX, "التسجيل طويل هواية");
+      voiceBlob = vf;
+      voice = `notices/${randomUUID()}.${audioExt(vf.type || "")}`;
+      await files().write(voice, Buffer.from(await vf.arrayBuffer()), vf.type || "audio/webm");
+    }
+    const n = { kind, text, image, aud, rule: rule ? JSON.stringify(rule) : null, by_id: uid, created: stamp(), del: 0, voice, link_url: link?.url ?? null, link_title: link?.title ?? null, send_to: to };
     await insert("notices", n);
-    notice = kind === "temp" ? "✅ انرسل إشعار مؤقت: يختفي من عند الطالب بعد ما يقراه" : "✅ انرسل إشعار دائمي: يبقى لحد ما تمسحه";
-    // إشعار على شاشة تلفون طلاب التجربة اللي يوصلهم
-    const { noticePush } = await import("./appPush.ts");
-    const sent = await noticePush(text, async (sid) => forMe(n, sid, await student(sid), true)).catch((e) => { console.error("notice push", e); return 0; });
-    if (sent) notice += `
+    notice = to === "guardian" ? "✅ انرسل لأولياء الأمور بس" : kind === "temp" ? "✅ انرسل إشعار مؤقت: يختفي من عند الطالب بعد ما يقراه" : "✅ انرسل إشعار دائمي: يبقى لحد ما تمسحه";
+    // إشعار على شاشة تلفون الطلاب اللي يوصلهم
+    if (to !== "guardian") {
+      const { noticePush } = await import("./appPush.ts");
+      const sent = await noticePush(text, async (sid) => forMe(n, sid, await student(sid), true)).catch((e) => { console.error("notice push", e); return 0; });
+      if (sent) notice += `
 📱 طلع على شاشة تلفون ${sent} طالب`;
+    }
+    // 👨‍👧 أولياء أمور الطلاب اللي ينطبق عليهم: رسالة بصفحتهم (وإشعار على تلفونهم) بالكتابة والصوت والرابط
+    if (to !== "student") {
+      const g = await toGuardians(n, text, voiceBlob, link).catch((e) => { console.error("notice guardians", e); return 0; });
+      notice += `
+👨‍👧 وصل لـ${g} ولي أمر`;
+    }
+  } else if (a === "edit") {
+    // ✏️ تعديل الإشعار بعد ما ينرسل (طلبه 2026-12-03): الكتابة والرابط ونوعه. الطالب يشوف الجديد
+    const id = Number(get("id"));
+    const old = await one("notices", { id });
+    need(old && !Number(old.del), "الإشعار غير موجود", 404);
+    const text = String(get("text") ?? "").trim();
+    need(text.length >= 2 && text.length <= 3000, "اكتب الإشعار");
+    const link = linkOf(get("linkUrl"), get("linkTitle"));
+    await update("notices", { id }, { text, kind: get("kind") === "keep" ? "keep" : "temp", link_url: link?.url ?? null, link_title: link?.title ?? null, edited: stamp() });
+    notice = "✏️ انحفظ التعديل، والطالب يشوف الجديد";
   } else if (a === "del") {
     const id = Number(get("id"));
     need(await one("notices", { id }), "الإشعار غير موجود", 404);

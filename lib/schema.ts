@@ -62,7 +62,7 @@ export const SCHEMA: Record<string, Table> = {
   door_links: { key: "user_id", cols: nulls("ver", "hash", "fails", "locked_until", "label", "created") },
   door_push: { key: ["user_id", "endpoint"], cols: nulls("keys", "created") },
   // إشعارات الطلاب: مؤقت (يختفي بعد ما يقراه) أو دائمي (يبقى لحد ما ينمسح). aud: all / pilot / some (rule)
-  notices: { key: "id", auto: true, cols: nulls("kind", "text", "image", "aud", "rule", "by_id", "created", "del") },
+  notices: { key: "id", auto: true, cols: nulls("kind", "text", "image", "aud", "rule", "by_id", "created", "del", "voice", "link_url", "link_title", "send_to", "edited") },
   notice_reads: { key: ["notice_id", "user_id"], cols: { read_at: null } },
   // مشاهدات المحاضرات بالتطبيق: كل طالب وكل محاضرة، كم مرة شافها وكم دقيقة
   app_crashes: { key: "id", auto: true, cols: nulls("install", "uid", "kind", "model", "os", "ver", "screen", "error", "stack", "at", "home_at", "told") },

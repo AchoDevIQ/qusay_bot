@@ -194,6 +194,8 @@ async function init() {
   await addColumn("bank_versions", "pages_en", "TEXT");
   await addColumn("bank_versions", "answer_pdf", "TEXT");
   await addColumn("bank_versions", "video", "TEXT");
+  // 🔔 الإشعار: صوت، ورابط بعنوان، ولمن (الطالب / ولي الأمر / الثنين)، ومتى تعدّل (2026-12-03)
+  for (const c of ["voice", "link_url", "link_title", "send_to", "edited"]) await addColumn("notices", c, "TEXT");
 }
 
 const inTx = new AsyncLocalStorage<boolean>();

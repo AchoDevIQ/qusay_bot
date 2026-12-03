@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { deviceId } from "../shared";
 
-type N = { id: number; kind: string; text: string; img: boolean; at: string; read: boolean };
+type N = { id: number; kind: string; text: string; img: boolean; voice?: boolean; link?: { url: string; title: string } | null; at: string; read: boolean };
 
 export default function InboxClient() {
   const [list, setList] = useState<N[] | null>(null);
@@ -53,7 +53,9 @@ export default function InboxClient() {
               <div className="exhint">{n.read ? "" : "🔵 جديد · "}{n.kind === "keep" ? "📌 " : ""}{n.at.slice(0, 16)}</div>
               <div style={{ whiteSpace: "pre-wrap", ...(open === n.id ? {} : { maxHeight: "3.2em", overflow: "hidden" }) }}>{n.text}</div>
               {open === n.id && n.img && <img src={`/api/inbox?id=${n.id}&t=${encodeURIComponent(token())}`} alt="" style={{ maxWidth: "100%", borderRadius: 8 }} />}
-              {open !== n.id && <div className="exhint">اضغط حتى تقراه{n.img ? " وتشوف الصورة" : ""}</div>}
+              {open === n.id && n.voice && <audio controls preload="none" src={`/api/inbox?id=${n.id}&voice=1&t=${encodeURIComponent(token())}`} style={{ width: "100%" }} onClick={(e) => e.stopPropagation()} />}
+              {open === n.id && n.link && <a className="btn" href={n.link.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>🔗 {n.link.title}</a>}
+              {open !== n.id && <div className="exhint">اضغط حتى تقراه{n.img ? " وتشوف الصورة" : ""}{n.voice ? " وتسمع الصوت" : ""}{n.link ? " وتفتح الرابط" : ""}</div>}
               {open === n.id && n.kind === "temp" && <div className="exhint">⏳ هذا الإشعار يختفي بعد ما تطلع من الصفحة.</div>}
             </div>
           </div>
