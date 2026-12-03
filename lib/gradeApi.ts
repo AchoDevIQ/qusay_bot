@@ -114,6 +114,9 @@ async function listData(uid: number) {
     canEdit: await can(uid, EDIT_PERM),
     canCheck: await can(uid, CHECK_PERM),
     only: await isAdmin(uid) ? await onlyData() : undefined,
+    // 📋 كل الأوراق اللي ما تصححت لكل موضوع، حتى الماسكها مصحح (لصاحب البوت): ما تختفي إلا لما تتصحح (طلبه 2026-12-03)
+    ungraded: await isAdmin(uid) ? await ungradedByExam(papers) : undefined,
+    graderNames: await isAdmin(uid) ? await Promise.all((await staffIds(GRADE_PERM)).map(async (id) => ({ id, name: await staffName(id) }))) : undefined,
     objections: await objectionPapers(uid),
     // مصححة كلها وما انرسلت (النت انقطع عند المصحح): يفتحها ويضغط حفظ
     unsent: await Promise.all((await unsentPapers(uid)).map(paperRow)),
@@ -127,6 +130,38 @@ async function listData(uid: number) {
     quotaStop: await isAdmin(uid) ? await quotaStop() : undefined,
     contractDue: await (async () => { const C = await import("./graderContract.ts"); const c = await C.contract(); if (!c.v || await isAdmin(uid)) return false; return !(await C.signedOf(uid))?.current; })(),
   };
+}
+/** 📋 الأوراق اللي ما تصححت (مو التجربة)، لكل امتحان: بيد منو، ومن متى */
+async function ungradedByExam(papers: Row[]) {
+  const left = papers.filter((p) => !p.graded_at && Number(p.user_id) > 0);
+  const byExam = new Map<number, Row[]>();
+  for (const p of left) byExam.set(Number(p.exam_id), [...(byExam.get(Number(p.exam_id)) ?? []), p]);
+  const out = [];
+  for (const [exam, list] of byExam) {
+    const e = await one("bank_exams", { id: exam });
+    const rows = await Promise.all(list.sort((a, b) => String(a.submitted_at).localeCompare(String(b.submitted_at))).map(async (p) => ({
+      id: Number(p.id), name: String((await student(p.user_id))?.name ?? `#${p.user_id}`), submitted: String(p.submitted_at ?? "").slice(0, 16),
+      grader: p.grader_id ? (p.grader_id === AI_GRADER ? "🤖 نظام التصحيح AI" : p.grader_id === QUSAY_GRADER ? "🧠 تصحيح قصي" : await staffName(Number(p.grader_id))) : "",
+      graderId: Number(p.grader_id) || 0,
+    })));
+    out.push({ exam, title: String(e?.title ?? "امتحان"), chapter: String(e?.chapter ?? ""), count: rows.length, held: rows.filter((x) => x.grader).length, oldest: rows[0]?.submitted ?? "", rows });
+  }
+  return out.sort((a, b) => a.oldest.localeCompare(b.oldest));
+}
+/** ↪️ صاحب البوت يحوّل ورقة ما تصححت لمصحح بالاسم، لو يرجّعها للكل (grader 0). درجاتها اللي انحطت تبقى */
+async function assignPaper(uid: number, id: unknown, grader: unknown) {
+  need(await isAdmin(uid), "هذا لصاحب البوت بس", 403);
+  const it = await one("sched_items", { id: Number(id) });
+  need(it && it.status === "done", "الورقة غير موجودة");
+  need(!it!.graded_at, "هذي الورقة مصححة");
+  const to = Number(grader) || 0;
+  if (to) need((await staffIds(GRADE_PERM)).includes(to), "هذا مو مصحح");
+  await update("sched_items", { id: it!.id }, { grader_id: to || null });
+  const v = await paperRow(it!);
+  if (to) await send(to, `↪️ <b>قصي العميري حوّللك ورقة</b>
+الطالب: ${esc(v.name)}
+الامتحان: ${esc(v.title)}`, { kb: [[{ text: "✍️ افتح التصحيح", web_app: { url: adminPageLink("grade") } }]] }).catch(() => undefined);
+  return to ? `↪️ انحولت الورقة لـ${await staffName(to)}` : "↩️ رجعت الورقة لكل المصححين";
 }
 /** الأوراق اللي عليها اعتراض ينتظر رد هذا المصحح */
 async function objectionPapers(uid: number) {
@@ -627,6 +662,7 @@ export async function gradeAction(body: Row) {
     await setPenText(uid, false);
     throw new ApiError(400, "تحويل كتابة القلم لنص انشال، الكتابة تبقى قلم");
   }
+  if (a === "assign") return { ...await listData(uid), paper: null, notice: await assignPaper(uid, body.id, body.grader) };
   if (a === "saveError" || a === "delError") {
     const text = String(body.text ?? "").trim().slice(0, 300);
     need(text, "اكتب التعليق");

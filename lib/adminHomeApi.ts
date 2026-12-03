@@ -51,6 +51,12 @@ async function homeData(uid: number) {
   if (await can(uid, EXAM_PERM)) people.push({ page: "gnotes", icon: "🗒", title: "ملاحظات التصحيح", note: "بعد كل امتحان: شنو يغلطون بيه، للمصححين والذكاء" });
   // صاحب البوت: كل الاعتراضات بمربع لحاله
   if (await isAdmin(uid)) { const o = await objectionsWaiting(uid); people.push({ page: "objections", icon: "✋", title: "الاعتراضات", note: o ? `${o} تنتظر رد` : "ماكو اعتراضات", hot: o > 0 }); }
+  // 📋 كل ورقة ما تصححت (حتى الماسكها مصحح): تبقى تطلع لحد ما تتصحح (طلبه 2026-12-03)
+  if (await isAdmin(uid)) {
+    const left = (await find("sched_items", { status: "done" })).filter((p) => !p.graded_at && Number(p.user_id) > 0);
+    const exams = new Set(left.map((p) => p.exam_id)).size;
+    people.push({ page: "grade", icon: "📋", title: "أوراق ما تصححت", note: left.length ? `${left.length} ورقة بـ${exams} موضوع` : "كل الأوراق مصححة", hot: left.length > 0 });
+  }
   if (await can(uid, "grade")) {
     const n = await waitingPapers(uid), o = await objectionsWaiting(uid);
     const note = [n ? `${n} ورقة تنتظر` : "", o ? `${o} اعتراض` : ""].filter(Boolean).join(" · ") || "ماكو أوراق";

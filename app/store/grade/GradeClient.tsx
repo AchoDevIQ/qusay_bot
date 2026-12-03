@@ -1,6 +1,6 @@
 "use client";
 // التصحيح: قائمة الأوراق، وشاشة الورقة بكل الشاشة مثل النظام القديم (Grader)
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { AdminHeader, Confirm, StatusBar, pageAuth, useAdminApi } from "../adminPage";
 import Grader, { type Paper, type Prepared, type Sticker } from "./Grader";
 import { allJobs, postRetry, saveJob, sendJob, type SendJob } from "./reliable";
@@ -20,7 +20,8 @@ type FoundPaper = { id: number; name: string; title: string; chapter: string; mo
 type CheckG = { id: number; name: string; count: number; checked: number; last: string };
 type CheckT = { exam: number; title: string; chapter: string; count: number; checked: number; avg: number | null; others: number | null };
 type Check = { graders: CheckG[]; grader: number | null; name: string; topics: CheckT[] | null };
-type Data = { canEdit?: boolean; canCheck?: boolean; check?: Check; found?: FoundPaper[]; only?: Only; groups: Group[]; unsent?: Row[]; history?: History; objLog?: ObjLog; pay?: Pay; objections: ObjRow[]; waiting: Row[]; done: Row[]; owner: boolean; hasTests: boolean; fileToken: string; paper: Paper | null; notice: string; today: number; errors?: string[]; stickers?: Sticker[]; penText?: boolean; quota?: { target: number; done: number } | null; quotaStop?: number[]; contractDue?: boolean; contract?: ContractData };
+type Ungraded = { exam: number; title: string; chapter: string; count: number; held: number; oldest: string; rows: { id: number; name: string; submitted: string; grader: string; graderId: number }[] };
+type Data = { ungraded?: Ungraded[]; graderNames?: { id: number; name: string }[]; canEdit?: boolean; canCheck?: boolean; check?: Check; found?: FoundPaper[]; only?: Only; groups: Group[]; unsent?: Row[]; history?: History; objLog?: ObjLog; pay?: Pay; objections: ObjRow[]; waiting: Row[]; done: Row[]; owner: boolean; hasTests: boolean; fileToken: string; paper: Paper | null; notice: string; today: number; errors?: string[]; stickers?: Sticker[]; penText?: boolean; quota?: { target: number; done: number } | null; quotaStop?: number[]; contractDue?: boolean; contract?: ContractData };
 type Signed = { v: number; at: string; name: string; text: string; sig: { w: number; h: number; s: number[][] }; own?: { w: number; h: number; s: number[][] } | null };
 type ContractData = { own?: Signed["sig"] | null; text: string; v: number; updated: string; mine: string; signed: { v: number; at: string; current: boolean } | null; graders?: { id: number; name: string; signed: { v: number; at: string; current: boolean } | null }[]; copy?: Signed | null; copyId?: number; preview?: { text: string; id: number; name: string } };
 type Call = (b: Record<string, unknown>) => Promise<Data | null>;
@@ -301,6 +302,7 @@ function List({ data, busy, act, openGroup }: { data: Data; busy: boolean; act: 
         </div>
       )}
       {!!data.objections.length && <ObjList data={data} busy={busy} act={act} />}
+      {data.ungraded && <UngradedCard list={data.ungraded} graders={data.graderNames ?? []} busy={busy} act={act} />}
       {data.only && <OnlyCard only={data.only} busy={busy} act={act} />}
       {data.only && <OutCard only={data.only} busy={busy} act={act} />}
       {data.only && <QuotaCard only={data.only} stop={data.quotaStop ?? []} busy={busy} act={act} />}
@@ -341,6 +343,44 @@ function List({ data, busy, act, openGroup }: { data: Data; busy: boolean; act: 
 }
 
 /** صاحب البوت: أوراق هذا الامتحان تطلع لمصححين يختارهم بس، لحد وقت يحدده */
+/** 📋 كل الأوراق اللي ما تصححت، لكل موضوع، حتى الماسكها مصحح (طلبه 2026-12-03: «لازم يطلع لنا كل موضوع، ما يختفي إلا تروح هاي الورقة»).
+ *  وكل ورقة «↪️ حوّلها» لمصحح بالاسم، لو ترجعها للكل */
+function UngradedCard({ list, graders, busy, act }: { list: Ungraded[]; graders: { id: number; name: string }[]; busy: boolean; act: (b: Record<string, unknown>) => unknown }) {
+  const [open, setOpen] = useState<number | null>(null);
+  const [to, setTo] = useState<Record<number, string>>({});
+  const total = list.reduce((t, x) => t + x.count, 0);
+  return (
+    <div className="card">
+      <h2>📋 أوراق ما تصححت{total ? `: ${total} بـ${list.length} موضوع` : ""}</h2>
+      {!list.length && <div className="expad exhint">✅ كل الأوراق مصححة</div>}
+      {!!list.length && <table className="extable"><tbody>
+        {list.map((x) => (
+          <Fragment key={x.exam}>
+            <tr className={"exrow" + (open === x.exam ? " sel" : "")} onClick={() => setOpen(open === x.exam ? null : x.exam)}>
+              <td><b>{x.title}</b><small className="pdmode">{x.chapter}</small></td>
+              <td className="p"><b>{x.count}</b> ورقة{x.held ? <small className="pdmode">{x.held} بيد مصحح</small> : null}</td>
+              <td className="p"><small>أقدم: {x.oldest}</small></td>
+            </tr>
+            {open === x.exam && x.rows.map((p) => (
+              <tr key={p.id}><td colSpan={3}>
+                <div className="exline">
+                  <span>👤 {p.name} · {p.submitted} · {p.grader ? `✍️ بيد ${p.grader}` : "🕓 ما ماسكها أحد"}</span>
+                  <select aria-label="حوّلها لمصحح" value={to[p.id] ?? ""} onChange={(e) => setTo({ ...to, [p.id]: e.target.value })}>
+                    <option value="">↪️ حوّلها لـ...</option>
+                    <option value="0">كل المصححين (ترجع للقائمة)</option>
+                    {graders.filter((g) => g.id !== p.graderId).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                  </select>
+                  <button type="button" className="exbtn" disabled={busy || to[p.id] === undefined || to[p.id] === ""} onClick={() => void act({ action: "assign", id: p.id, grader: Number(to[p.id]) })}>↪️ حوّل</button>
+                </div>
+              </td></tr>
+            ))}
+          </Fragment>
+        ))}
+      </tbody></table>}
+    </div>
+  );
+}
+
 function OnlyCard({ only, busy, act }: { only: Only; busy: boolean; act: Call }) {
   const [slug, setSlug] = useState("");
   const [exam, setExam] = useState(0);
