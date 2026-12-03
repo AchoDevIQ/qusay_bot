@@ -20,13 +20,14 @@ async function pageData() {
   return {
     today: todayStr(),
     offices: await Promise.all(offs.map(async (o) => ({
-      id: o.id, name: o.name, lim: o.lim ?? 0,
+      id: o.id, name: o.name, lim: o.lim ?? 0, gov: String(o.gov ?? ""), address: String(o.address ?? ""), phone: String(o.phone ?? ""), shown: o.shown === null || o.shown === undefined ? true : Number(o.shown) === 1,
       today: totalOf(await officeDayRows(o.id, todayStr())), yesterday: totalOf(await officeDayRows(o.id, todayStr(1))),
       open: await officeUnsettled(o.id), settled: sumOf(await find("settlements", { office_id: o.id }), "amount"),
       users: (await find("office_users", { office_id: o.id })).map((u) => ({ id: u.user_id, name: u.name || String(u.user_id) })),
       archive: (await find("settlements", { office_id: o.id }, { order: ["-id"], limit: 30 })).map((s) => ({ id: s.id, amount: s.amount, n: s.n, created: s.created, parts: savedParts(s) })),
     }))),
     // 📲 رمز مربع لصفحة تنزيل التطبيق: جهاز المكتبة يصوّره بدل ما يكتب رابط طويل
+    govs: (await import("./config.ts")).GOVS,
     apk: await (async () => { const { siteBase } = await import("./keyboards.ts"); const link = `${siteBase()}/apk`; return { link, qr: await (await import("qrcode")).default.toDataURL(link, { margin: 1, width: 300 }) }; })(),
   };
 }
@@ -52,6 +53,12 @@ export async function libAction(body: Row) {
   } else if (a === "rename") {
     await liveOffice(body.id);
     await update("offices", { id: Number(body.id) }, { name: nameOf(body.name, 60, "اكتب اسم المكتبة") });
+  } else if (a === "place") {
+    // 📍 للطالب: المحافظة والعنوان والتلفون، ويطلع لو مخفي
+    await liveOffice(body.id);
+    const t = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max) || null;
+    await update("offices", { id: Number(body.id) }, { gov: t(body.gov, 30), address: t(body.address, 200), phone: t(body.phone, 30), shown: body.shown === false ? 0 : 1 });
+    extra = { notice: "✅ انحفظ مكانها" };
   } else if (a === "limit") {
     await liveOffice(body.id);
     const amt = parseAmount(String(body.amount ?? ""));

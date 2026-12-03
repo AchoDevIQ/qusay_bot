@@ -102,6 +102,7 @@ function normalDb(db: Record<string, any[]>) {
     if (NEW_TABLES.includes(t)) continue;
     out[t] = rows.map((r) => {
       const x = { ...r };
+      if (t === "offices") { delete x.gov; delete x.address; delete x.phone; delete x.shown; }   // 📍 وين أشتري ميزة جديدة
       if (t === "products") { delete x.hidden; delete x.ask; delete x.season; delete x.wholesale; }   // سعر الجملة ميزة جديدة (2026-12-04)   // الإخفاء من المتجر وحق السؤال ميزات جديدة
       if (t === "students" || t === "centers") { delete x.gender; delete x.birth; }   // بنين وبنات والمواليد ميزات جديدة
       if (t === "orders") { delete x.printed_by; delete x.printed_at; delete x.due; }

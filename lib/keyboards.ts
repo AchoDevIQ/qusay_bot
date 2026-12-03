@@ -77,6 +77,11 @@ export async function storeLink(uid?: number) {
     d.ss = ss;
   }
   if (s) d.p = { n: s.name, cu: s.curr, g: s.gov, s: s.side || "", a: s.area, p1: s.phone1, p2: s.phone2 };
+  // 📍 وين أشتري؟ (طلبه 2026-12-04): المكتبات الظاهرة اللي إلها عنوان لو تلفون، [الاسم، المحافظة، العنوان، التلفون]
+  {
+    const lb = (await find("offices", { active: 1 }, { order: ["id"] })).filter((o) => (o.shown === null || o.shown === undefined || Number(o.shown) === 1) && (o.address || o.phone)).map((o) => [String(o.name), String(o.gov ?? ""), String(o.address ?? ""), String(o.phone ?? "")]);
+    if (lb.length) d.lb = lb;
+  }
   // خصم طالب العام: [رقم المنتج، سعر أول نسخة بعد الخصم]
   if (s && uid) {
     const shown = new Set(c.flatMap((ct) => (ct[1] as unknown[][]).map((p) => p[0] as number)));

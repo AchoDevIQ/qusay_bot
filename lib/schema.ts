@@ -22,7 +22,8 @@ export const SCHEMA: Record<string, Table> = {
   topics: { key: "id", auto: true, cols: { ...nulls("chapter_id", "ord", "ar", "en"), lectures: 0, active: 1 } },
   questions: { key: "id", auto: true, cols: nulls("user_id", "chapter_id", "topic_id", "lecture", "status", "thread_id", "created", "updated") },
   staff: { key: "user_id", cols: nulls("name", "perms") },
-  offices: { key: "id", auto: true, cols: { name: null, lim: 0, active: 1 } },
+  // 📍 المحافظة والعنوان والتلفون تطلع للطالب بـ«وين أشتري؟» بالمتجر، shown 0 تخفيها (2026-12-04)
+  offices: { key: "id", auto: true, cols: { name: null, lim: 0, active: 1, gov: null, address: null, phone: null, shown: 1 } },
   office_users: { key: "user_id", cols: nulls("office_id", "name") },
   settlements: { key: "id", auto: true, cols: nulls("office_id", "amount", "n", "created", "parts") },
   staff_pay: { key: "id", auto: true, cols: nulls("staff_id", "amount", "created") },

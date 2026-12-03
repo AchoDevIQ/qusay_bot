@@ -20,6 +20,8 @@ type Data = {
   ss?: Record<string, number>;
   // 🎁 خصم التفوق بالسيطرة: النسبة والمنتجات اللي عليها (المحاضرات والامتحانات). السيرفر يحسبه من جديد
   sd?: { p: number; ids: number[] };
+  // 📍 وين أشتري؟ [الاسم، المحافظة، العنوان، التلفون]
+  lb?: [string, string, string, string][];
 };
 
 export default function StoreClient() {
@@ -179,6 +181,7 @@ function Store({ D }: { D: Data }) {
             </div>
           )}
           {!!D.mk?.length && <div className="card warn">⚠️ <b>تنبيه:</b> <b>{D.mk.join("، ")}</b> بدا من فترة. إذا تشتريه، نسويلك <b>جدول تعويضي مكثف إلكتروني</b> للمادة اللي فاتتك، وبعدها ترجع تمتحن ويا جماعتك.</div>}
+          {!!D.lb?.length && <WhereToBuy list={D.lb} gov={P?.g ?? ""} />}
           {D.c.map(([cname, items]) => (
             <div className="card" key={cname}>
               <h2>📂 {cname}</h2>
@@ -274,5 +277,22 @@ function Store({ D }: { D: Data }) {
         <button type="button" className="btn" disabled={sending || (page === 1 && sub === 0)} onClick={submit}>{page === 1 ? "التالي" : sending ? "جاري الإرسال..." : "تأكيد وإرسال الطلب"}</button>
       </div></div>}
     </>
+  );
+}
+
+/** 📍 وين أشتري؟ المكتبات اللي تبيع، اللي بمحافظته أول، ويا عنوانها وتلفونها (تتصل بيها بدوسة) */
+function WhereToBuy({ list, gov }: { list: [string, string, string, string][]; gov: string }) {
+  const [open, setOpen] = useState(false);
+  const sorted = [...list].sort((a, b) => Number(b[1] === gov) - Number(a[1] === gov) || a[1].localeCompare(b[1], "ar"));
+  return (
+    <div className="card">
+      <button type="button" className="exbtn" onClick={() => setOpen(!open)} style={{ width: "100%" }}>📍 وين أشتري؟ تگدر تشتري من هالمكتبات بإيدك {open ? "▲" : "▼"}</button>
+      {open && sorted.map(([n, g, a, ph], i) => (
+        <div key={i} className="exline adtop" style={{ borderTop: "1px solid rgba(127,127,127,.2)", paddingTop: 6 }}>
+          <div><b>🏬 {n}</b>{g ? <small> · {g}{g === gov ? " (محافظتك)" : ""}</small> : null}{a ? <div><small>📍 {a}</small></div> : null}</div>
+          {ph && <a className="exbtn" href={`tel:${ph.replace(/[^\d+]/g, "")}`}>📞 {ph}</a>}
+        </div>
+      ))}
+    </div>
   );
 }

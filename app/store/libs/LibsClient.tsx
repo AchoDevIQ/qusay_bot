@@ -6,12 +6,12 @@ import { AdminHeader, Confirm, DoorShare, MoneyBreakdown, PriceReport, StatusBar
 
 type Tot = { n: number; total: number };
 type Office = {
-  id: number; name: string; lim: number; today: Tot; yesterday: Tot; open: Tot & { parts: MoneyParts }; settled: number;
+  id: number; name: string; lim: number; gov?: string; address?: string; phone?: string; shown?: boolean; today: Tot; yesterday: Tot; open: Tot & { parts: MoneyParts }; settled: number;
   users: { id: number; name: string }[]; archive: { id: number; amount: number; n: number; created: string; parts: MoneyParts | null }[];
 };
 type Sale = { id: number; time: string; name: string; total: number; items: string };
 type Data = {
-  today: string; offices: Office[]; notice: string; distributors?: Dist[]; products?: { id: number; name: string; wholesale?: number | null }[]; openId?: number; apk?: { link: string; qr: string };
+  today: string; offices: Office[]; notice: string; govs?: string[]; distributors?: Dist[]; products?: { id: number; name: string; wholesale?: number | null }[]; openId?: number; apk?: { link: string; qr: string };
   sales?: { officeId: number; title: string; rows: Sale[]; parts: MoneyParts; prices: PriceLine[] }; invite?: { officeId: number; code: string; link: string }; door?: { officeId: number; name: string; link: string; qr: string };
 };
 type Call = (b: Record<string, unknown>) => Promise<Data | null>;
@@ -70,6 +70,11 @@ export default function LibsClient() {
 
 function Panel({ o, data, busy, call }: { o: Office; data: Data; busy: boolean; call: Call }) {
   const [name, setName] = useState(o.name);
+  const [gov, setGov] = useState(o.gov ?? "");
+  const [address, setAddress] = useState(o.address ?? "");
+  const [phone, setPhone] = useState(o.phone ?? "");
+  const [shown, setShown] = useState(o.shown !== false);
+  const placeSame = gov === (o.gov ?? "") && address === (o.address ?? "") && phone === (o.phone ?? "") && shown === (o.shown !== false);
   const [lim, setLim] = useState(String(o.lim));
   const [uid, setUid] = useState("");
   const [uname, setUname] = useState("");
@@ -84,6 +89,21 @@ function Panel({ o, data, busy, call }: { o: Office; data: Data; busy: boolean; 
         <div><b>{fmt(o.open.total)}</b>غير محاسب ({o.open.n})</div><div><b>{fmt(o.settled)}</b>تحاسبتوا عليه</div>
       </div>
       <MoneyBreakdown parts={o.open.parts} title="غير المحاسب مقسم" />
+      <div className="exfoot">
+        <div className="exlabel">📍 مكانها للطلاب («وين أشتري؟» بالمتجر)</div>
+        <select aria-label="المحافظة" value={gov} onChange={(e) => setGov(e.target.value)}>
+          <option value="">المحافظة</option>
+          {(data.govs ?? []).map((g) => <option key={g} value={g}>{g}</option>)}
+        </select>
+        <input placeholder="العنوان، مثلاً: بغداد الجديدة، قرب مدرسة..." value={address} onChange={(e) => setAddress(e.target.value)} />
+        <input placeholder="رقم تلفونها" value={phone} onChange={(e) => setPhone(e.target.value)} />
+        <div className="seg">
+          <button type="button" className={shown ? "on" : ""} onClick={() => setShown(true)}>👁 تطلع للطلاب</button>
+          <button type="button" className={!shown ? "on" : ""} onClick={() => setShown(false)}>🙈 مخفية</button>
+        </div>
+        <button type="button" className="exbtn" disabled={busy || placeSame} onClick={() => void call({ action: "place", id: o.id, gov, address, phone, shown })}>💾 احفظ مكانها</button>
+        <div className="exhint">تطلع للطالب بالمتجر بس إذا إلها عنوان لو تلفون، واللي بمحافظته أول.</div>
+      </div>
       {!!o.open.n && <div className="exline"><Confirm label={`✅ استلمت ${fmt(o.open.total)}: تمت المحاسبة`} disabled={busy} onYes={() => void call({ action: "settle", id: o.id, amount: o.open.total })} /></div>}
 
       <div className="exfoot">

@@ -152,6 +152,8 @@ async function init() {
   await addColumn("orders", "ret", "INTEGER DEFAULT 0");
   // 🏬 سعر الجملة (2026-12-04): المكتبة تسلّم «due» (الملازم بسعر الجملة) بدل المجموع
   await addColumn("products", "wholesale", "INTEGER");
+  for (const c of ["gov", "address", "phone"]) await addColumn("offices", c, "TEXT");
+  await addColumn("offices", "shown", "INTEGER DEFAULT 1");
   await addColumn("orders", "due", "INTEGER");
   await addColumn("orders", "ret_at", "TEXT");
   await addColumn("orders", "ret_got", "INTEGER DEFAULT 0");
