@@ -245,8 +245,10 @@ export async function staffAccount(sid: number) {
   const sold = sumOf(await find("orders", { printed: 3, seller: sid }, { where: (o) => o.office_id === null && String(o.created) >= since }), "total");
   const paid = sumOf(await find("staff_pay", { staff_id: sid }, { where: (p) => String(p.created) >= since }), "amount");
   const limit = Number(await kvGet(`limit_${sid}`) || 0);
-  const owed = sold - paid;
-  return { sold, paid, owed, limit, left: limit ? limit - owed : 0 };
+  // 🧾 اللي صرفه من فلوس البيع اللي بيده (مسجل بالمصروفات) ينقص من اللي بذمته
+  const spent = await (await import("./money.ts")).cashSpent(sid, since);
+  const owed = sold - paid - spent;
+  return { sold, paid, spent, owed, limit, left: limit ? limit - owed : 0 };
 }
 export async function searchStudents(q: string) {
   const s = toLatinDigits(q.trim()).toLowerCase();

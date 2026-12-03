@@ -4,7 +4,7 @@ import Link from "next/link";
 import { createContext, useContext, useState } from "react";
 import { AdminHeader, Confirm, DoorShare, StatusBar, useAdminApi } from "../adminPage";
 
-type Account = { sold: number; paid: number; owed: number; limit: number; left: number };
+type Account = { sold: number; paid: number; spent?: number; owed: number; limit: number; left: number };
 type Rate = { mandatory: number; optional: number; deduct: number; fine: number; weight: number };
 type Topic = { id: number; title: string; chapter: string };
 type Places = { all: boolean; keys: string[]; private: boolean };
@@ -20,14 +20,15 @@ const fmt = (n: number) => n.toLocaleString("en-US");
 
 /** mode="graders": «✍️ المصححين» لحالهم (طلبه 2026-12-02: «نقسمهم قسمين، مصححين ومساعدين»)، ويا تقرير المصححين.
  *  غيرها: المساعدين (اللي ما يصححون) */
-export default function StaffClient({ mode = "staff" }: { mode?: "staff" | "graders" }) {
+/** embedded: تبويب «✍️ أجور التصحيح» جوه 💸 المصروفات */
+export default function StaffClient({ mode = "staff", embedded = false }: { mode?: "staff" | "graders"; embedded?: boolean }) {
   const gr = mode === "graders";
   const { data, error, busy, call } = useAdminApi<Data>("/api/staff", gr ? "✍️ المصححين" : "👥 المساعدين");
   const [open, setOpen] = useState<number | null>(null);
   const list = (data?.staff ?? []).filter((s) => (gr ? !!s.grade : !s.grade));
   return (
     <>
-      <AdminHeader title={gr ? "✍️ المصححين" : "👥 المساعدين والصلاحيات"} />
+      {!embedded && <AdminHeader title={gr ? "✍️ المصححين" : "👥 المساعدين والصلاحيات"} />}
       <div className="wrap">
         {!data && error && <div className="card warn exerr">⚠️ {error}</div>}
         {!data && !error && <div className="empty">جاري التحميل...</div>}
@@ -147,6 +148,7 @@ function Panel({ s, perms, chapters, topics, tree, busy, call }: { s: Staff; per
         <div className="exhint">بس اللي باعه من صفحة البيع بعد ما انضاف مساعد. مبيعات اليوم وشغله بالتفصيل: <Link href="/store/sales" className="adlinkin">💵 البيع المباشر ← المبيعات</Link></div>
         <div className="adstats adstats2">
           <div><b>{fmt(a.sold)}</b>كل مبيعاته</div><div><b>{fmt(a.paid)}</b>سلمك</div>
+          {!!a.spent && <div><b>{fmt(a.spent)}</b>صرف منها (🧾 المصروفات)</div>}
           <div><b>{fmt(a.owed)}</b>بذمته</div><div><b>{a.limit ? fmt(a.limit) : "بدون حد"}</b>الرصيد المسموح</div>
         </div>
         <div className="exadd">
@@ -157,6 +159,7 @@ function Panel({ s, perms, chapters, topics, tree, busy, call }: { s: Staff; per
           <input aria-label="الرصيد المسموح" value={limit} onChange={(e) => setLimit(e.target.value)} />
           <button type="button" className="exbtn" disabled={busy || !limit.trim() || limit === String(a.limit)} onClick={() => void call({ action: "limit", id: s.id, amount: limit })}>🎯 حفظ الرصيد (0 بدون حد)</button>
         </div>
+        <div className="exhint">💵 أجره (راتب شهري، على الساعة، على كل طلب يجهزه) ودوامه وحسابه: <Link href="/store/money" className="adlinkin">💸 المصروفات ← 👥 أجور المساعدين</Link></div>
         {!!s.pays.length && <div className="exhint">آخر الدفعات: {s.pays.map((p) => `${p.created.slice(0, 10)}: ${fmt(p.amount)}${p.note ? ` (${p.note})` : ""}`).join(" · ")}</div>}
       </div>
 

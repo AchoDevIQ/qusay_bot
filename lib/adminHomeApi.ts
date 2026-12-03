@@ -26,7 +26,7 @@ const SECTIONS: [string, string[]][] = [
   ["📚 المحتوى", ["applectures", "booklets", "board", "curriculum"]],
   ["🏫 الحضوري والمراكز", ["attend", "centers", "rent"]],
   ["🛒 المتجر والمكتبات", ["orders", "sales", "libs", "products", "fees", "online"]],
-  [ADMIN_SEC, ["staff", "spend", "hours", "guide", "features"]],
+  [ADMIN_SEC, ["money", "staff", "hours", "guide", "features"]],
 ];
 const openTiles = async () => Object.entries(await visRules()).filter(([k, r]) => k !== "voice" && r.mode !== "off").length;
 async function homeData(uid: number) {
@@ -70,7 +70,8 @@ async function homeData(uid: number) {
   // 🔎 حلول الذكاء للأسئلة العلمية: يشوفها ويصلحها (طلبه 2026-11-23)
   if (await can(uid, "qareview")) { const { revList } = await import("./qaReview.ts"); const n = (await revList()).filter((x) => !x.state).length; people.push({ page: "qareview", icon: "🔎", title: "حلول الذكاء", note: n ? `${n} حل ما شفته` : "شفت كل الحلول", hot: n > 0 }); }
   // 💰 الصرفية بالمجمل وكل شي لحاله (طلبه 2026-11-23)
-  if (await isAdmin(uid) || await can(uid, "spend")) people.push({ page: "spend", icon: "💰", title: "الصرفية", note: "شگد صرف الذكاء: الأسئلة العلمية والامتحانات" });
+  // 💸 المصروفات: كل الفلوس بمكان واحد (طلبه 2026-12-03). الصرفية وإيجار المعاهد صارت جوه
+  if (await can(uid, "expense") || await can(uid, "money")) people.push({ page: "money", icon: "💸", title: "المصروفات", note: await isAdmin(uid) ? "المصاريف، أجور المساعدين والتصحيح، الذكاء، الإيجار، والتقرير" : "سجّل مصروف" });
   // 📝 السبورة: يكتب ويشرح، ويدز شرحه لطلاب محاضرات الفصل (طلبه 2026-11-25)
   if (await can(uid, "board")) people.push({ page: "board", icon: "📝", title: "السبورة", note: "اكتب واشرح، ودز شرحك لطلاب المحاضرات" });
   // 🎬 محاضرات التطبيق (المناهج والمحاضرات والاستنساخ) من لوحتنا بدل لوحة صديقه (طلبه 2026-12-02)
@@ -119,7 +120,6 @@ async function homeData(uid: number) {
       { page: "graders", icon: "✍️", title: "المصححين", note: "تقرير المصححين، وإضافتهم وحساباتهم" }, { page: "staff", icon: "👥", title: "المساعدين والصلاحيات" }, { page: "hours", icon: "⏰", title: "أوقات الأسئلة ومجموعتها" }, { page: "curriculum", icon: "📚", title: "الفصول والمواضيع" }, { page: "terms", icon: "📜", title: "شروط التسجيل" }, { page: "upload", icon: "📤", title: "رفع الفصول" }, { page: "comments", icon: "💬", title: "تعليقات الدرجات" }, { page: "stickers", icon: "🖼", title: "مكتبة الملصقات" });
     const stopped = await stoppedCount();
     people.push({ page: "lectures", icon: "📺", title: "محاضرات الامتحانات", note: "السكة: المحاضرات قبل كل امتحان" });
-    people.push({ page: "rent", icon: "🏢", title: "المراكز: الحضور والإيجار", note: "التقارير اليومية والشهرية للمعاهد بالتليگرام والدفع" });
     people.push({ page: "alarm", icon: "⏰", title: "منبه الامتحانات", note: "يرن وحده بموبايل الطالب قبل كل امتحان وبوقته" });
     people.push({ page: "path", icon: "🛤", title: "مساري والسيطرة", note: "مسار كل فصل مثل الطالب، و«＋ إنشاء سيطرة» تحت كل امتحان" });
     // السيطرة صارت جوه «مساري» (طلبه 2026-11-25): «＋ إنشاء سيطرة» تحت كل امتحان. المربع يبقى بس إذا أكو موقوفين
@@ -140,7 +140,9 @@ async function homeData(uid: number) {
   // يشوف مثل مساعد معين: اسمه يطلع بالشريط فوك
   const as = await viewedStaff(uid);
   const asName = as ? String((await staffRow(uid))?.name ?? "").replace(/^صاحب البوت \(يشوف مثل (.*)\)$/, "$1") : "";
-  return { groups, owner: await isAdmin(uid), asGrader: await viewingAsGrader(uid), asStaff: asName, asStudent: await can(uid, "asstudent") };
+  // 🕘 الدوام: المساعد اللي أجره شهري لو على الساعة يسجل بداية ونهاية
+  const shift = await (await import("./wages.ts")).shiftState(uid);
+  return { groups, owner: await isAdmin(uid), asGrader: await viewingAsGrader(uid), asStaff: asName, asStudent: await can(uid, "asstudent"), shift };
 }
 
 /** كم طالب اشترى امتحانات وما رتب جدوله أو تعويضه (يتحسب كل 10 دقايق، لأن يمر على كل الطلاب) */
@@ -184,6 +186,11 @@ export async function adminHomeAction(body: Row) {
     await setSession(uid!, "", {});
     await send(uid!, "👁 <b>صرت تشوف البوت مثل الطالب.</b>\nكل الأزرار والرسائل مثله بالضبط. ولمن تخلص، اضغط زر الرجوع جوة.", { replyKb: await mainKb(uid!) });
     return { groups: [], closed: true };
+  }
+  if (body.action === "shiftIn" || body.action === "shiftOut") {
+    const W = await import("./wages.ts");
+    const notice = body.action === "shiftIn" ? await W.shiftIn(uid!) : await W.shiftOut(uid!);
+    return { ...await homeData(uid!), notice };
   }
   need(body.action === "list", "أمر غير معروف");
   return await homeData(uid!);

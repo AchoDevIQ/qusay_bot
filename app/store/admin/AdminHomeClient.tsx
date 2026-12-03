@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import { AdminHeader, StatusBar, useAdminApi } from "../adminPage";
 
 type Tile = { page: string; icon: string; title: string; note?: string; hot?: boolean };
-type Data = { groups: { title: string; tiles: Tile[] }[]; closed?: boolean; owner?: boolean; asGrader?: boolean; asStaff?: string; asStudent?: boolean };
+type Data = { groups: { title: string; tiles: Tile[] }[]; closed?: boolean; owner?: boolean; asGrader?: boolean; asStaff?: string; asStudent?: boolean; shift?: { on: boolean; since: string; todayHours: number } | null; notice?: string };
 
 /** أول رقم بالملاحظة («12 ورقة تنتظر»، «عندك 4 طلب جديد»، «اليوم: 3 بيعة») */
 const numOf = (t?: string) => { const m = /\d[\d,]*/.exec(t ?? ""); return m ? Number(m[0].replace(/,/g, "")) : null; };
@@ -67,6 +67,16 @@ export default function AdminHomeClient() {
             </aside>
             <main className="dsh-main">
               {/* 🗂 تقسيم الشاشة: صفحتين لو ثلاث جنب بعض (چان مدفون بآخر القائمة، طلبه 2026-12-01 يبين فوگ) */}
+              {/* 🕘 الدوام (2026-12-03): بداية ونهاية، وإذا وحدة منهن ناقصة هاليوم ما ينحسب */}
+              {data.shift && (
+                <div className={"card expad" + (data.shift.on ? "" : " warn")}>
+                  <div className="exlabel">🕘 دوامك {data.shift.on ? `: بديت ${data.shift.since}` : ""}</div>
+                  {data.shift.on
+                    ? <button type="button" className="btn adtop" disabled={busy} onClick={() => void call({ action: "shiftOut" })}>🔴 خلصت الدوام</button>
+                    : <button type="button" className="btn adtop" disabled={busy} onClick={() => void call({ action: "shiftIn" })}>🟢 بدأت الدوام</button>}
+                  <div className="exhint adtop">{data.shift.todayHours ? `اليوم انحسبلك ${data.shift.todayHours} ساعة. ` : ""}سجّل البداية من توصل، والنهاية قبل ما تطلع. إذا وحدة منهن ناقصة، هاليوم ما ينحسب.</div>
+                </div>
+              )}
               <Link className="dsh-split" href={`/store/multi${search}`}><span>🗂</span><span><b>قسّم الشاشة</b><small>افتح صفحتين لو ثلاث جنب بعض</small></span></Link>
               <h2 className="dsh-h">⚡ يحتاجك هسه</h2>
               {needs.length ? (
@@ -93,7 +103,7 @@ export default function AdminHomeClient() {
         )}
       </div>
       <style>{CSS}</style>
-      <StatusBar busy={busy} error={data ? error : ""} />
+      <StatusBar busy={busy} error={data ? error : ""} notice={data?.notice} />
     </>
   );
 }

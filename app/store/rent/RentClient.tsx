@@ -12,11 +12,12 @@ type Data = { month: string; months: string[]; centers: Center[]; notice: string
 type Call = (b: Record<string, unknown>) => Promise<Data | null>;
 const fmt = (n: number) => n.toLocaleString("en-US");
 
-export default function RentClient() {
+/** embedded: تبويب «🏢 إيجار المعاهد» جوه 💸 المصروفات */
+export default function RentClient({ embedded = false }: { embedded?: boolean } = {}) {
   const { data, error, busy, call } = useAdminApi<Data>("/api/rent", "🏢 المراكز: الحضور والإيجار");
   return (
     <>
-      <AdminHeader title="🏢 المراكز: الحضور والإيجار" />
+      {!embedded && <AdminHeader title="🏢 المراكز: الحضور والإيجار" />}
       <div className="wrap">
         {!data && error && <div className="card warn exerr">⚠️ {error}</div>}
         {!data && !error && <div className="empty">جاري التحميل...</div>}

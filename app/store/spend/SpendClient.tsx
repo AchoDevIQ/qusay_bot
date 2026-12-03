@@ -10,7 +10,8 @@ const IQD = 1600;
 const iqd = (n: number) => { const v = n * IQD; return `${v > 0 && v < 10 ? v.toFixed(2) : Math.round(v).toLocaleString("en")} د.ع`; };
 const usd = (n: number) => (n > 0 && n < 0.01 ? "<$0.01" : `$${n.toFixed(2)}`);
 
-export default function SpendClient() {
+/** embedded: تبويب «🤖 الذكاء» جوه 💸 المصروفات (بلا رأس الصفحة) */
+export default function SpendClient({ embedded = false }: { embedded?: boolean } = {}) {
   const { data, error, busy, call } = useAdminApi<Data>("/api/aispend", "💰 الصرفية");
   const cell = (n: number) => <td dir="ltr"><b>{iqd(n)}</b><br /><small>{usd(n)}</small></td>;
   const table = (rows: Row[], total?: Data["total"]) => (
@@ -24,7 +25,7 @@ export default function SpendClient() {
   );
   return (
     <>
-      <AdminHeader title="💰 الصرفية" />
+      {!embedded && <AdminHeader title="💰 الصرفية" />}
       <div className="wrap">
         {!data && error && <div className="card warn exerr">⚠️ {error}</div>}
         {!data && !error && <div className="empty">جاري التحميل...</div>}

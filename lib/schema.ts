@@ -41,6 +41,11 @@ export const SCHEMA: Record<string, Table> = {
   comp_groups: { key: "id", auto: true, cols: nulls("name", "name_key", "code", "owner_id", "kind", "status", "created", "decided_at", "decided_by") },
   comp_members: { key: "user_id", cols: nulls("group_id", "joined") },
   center_rent: { key: "id", auto: true, cols: nulls("center_id", "month", "students", "price", "amount", "created", "by_id") },
+  // 💸 المصروفات (2026-12-03): الدوام، وتسويات أجور المساعدين، وجداول التعويض اللي يسويها مساعد، والمصاريف
+  staff_shifts: { key: "id", auto: true, cols: nulls("user_id", "start", "end", "hours", "counted", "note") },
+  wage_settlements: { key: "id", auto: true, cols: nulls("user_id", "amount", "hours", "orders", "makeups", "months", "base", "report", "created", "by_id") },
+  makeup_by: { key: "id", auto: true, cols: nulls("by_id", "student_id", "created") },
+  expenses: { key: "id", auto: true, cols: nulls("amount", "cat", "note", "image", "by_id", "cash", "created", "del") },
   student_stops: { key: "id", auto: true, cols: nulls("user_id", "chapter", "block", "score", "max", "need", "absent", "reason", "lectures", "created", "lifted", "lifted_by") },
   checkpoint_done: { key: ["user_id", "chapter", "block"], cols: nulls("passed", "score", "absent", "created", "band", "seen", "image") },
   student_devices: { key: "user_id", cols: nulls("device", "at", "tried") },
