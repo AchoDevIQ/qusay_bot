@@ -74,9 +74,28 @@ export async function inboxAction(body: Row) {
   const { openFor } = await import("./polls.ts");
   return { list: await myNotices(uid), votes: (await openFor(uid)).map((p) => ({ id: p.id, question: p.question })) };
 }
-/** صورة الإشعار: للطالب اللي يوصله، أو للإدارة */
+// ---------- 🖼 الشريط الإعلاني (2026-12-04، بدل «الشريط الإعلاني» بلوحة صديقه): صور تتقلب فوك برئيسية التطبيق لطلابنا،
+// كل صورة إلها عنوان ورابط اختياري، للكل لو للي شاري بس، وتوقف وتشتغل بدوسة، وترتيبها بالأسهم
+const liveSlides = async () => (await find("home_slides")).filter((s) => !Number(s.del)).sort((a, b) => Number(a.ord ?? 0) - Number(b.ord ?? 0) || Number(a.id) - Number(b.id));
+/** شرائح الطالب (التطبيق يعرضها بدل شريطه القديم) */
+export async function slidesFor(uid: number) {
+  const list = (await liveSlides()).filter((s) => Number(s.active) === 1);
+  if (!list.length) return [];
+  const bought = list.some((s) => s.aud === "bought") ? (await (await import("./notes.ts")).ownedChapters(uid).catch(() => [])).length > 0 : false;
+  return list.filter((s) => s.aud !== "bought" || bought).map((s) => ({ id: String(s.id), image: `/api/inbox?slide=${s.id}&v=${encodeURIComponent(String(s.created ?? ""))}`, title: String(s.title ?? ""), link: String(s.link_url ?? "") }));
+}
+const slidesAdmin = async () => (await liveSlides()).map((s) => ({ id: Number(s.id), title: String(s.title ?? ""), link: String(s.link_url ?? ""), aud: String(s.aud ?? "all"), active: Number(s.active) === 1, img: `/api/inbox?slide=${s.id}&v=${encodeURIComponent(String(s.created ?? ""))}` }));
+
+/** صورة الإشعار: للطالب اللي يوصله، أو للإدارة. وصورة الشريحة للكل (إعلان) */
 export async function noticeImage(url: URL): Promise<Response> {
   await ensure();
+  const slide = Number(url.searchParams.get("slide"));
+  if (slide) {
+    const s = await one("home_slides", { id: slide });
+    if (!s?.image || Number(s.del)) return new Response("gone", { status: 404 });
+    const b = await files().read(String(s.image));
+    return b ? new Response(new Uint8Array(b), { headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400" } }) : new Response("gone", { status: 404 });
+  }
   const id = Number(url.searchParams.get("id"));
   const n = await one("notices", { id });
   if (!n || (!n.image && !n.voice) || Number(n.del)) return new Response("gone", { status: 404 });
@@ -205,11 +224,37 @@ export async function announceAction(input: Row | FormData) {
     need(await one("notices", { id }), "الإشعار غير موجود", 404);
     await update("notices", { id }, { del: 1 });
     notice = "🗑 انمسح من عند كل الطلاب";
+  } else if (a === "slideAdd") {
+    const f = get("image");
+    need(f instanceof Blob && f.size, "اختار صورة الشريحة");
+    need((f as Blob).size <= 8_000_000, "الصورة كبيرة");
+    const title = String(get("title") ?? "").trim().slice(0, 80);
+    const link = linkOf(get("linkUrl"), "x");
+    const image = `slides/${randomUUID()}.jpg`;
+    await files().write(image, Buffer.from(await (f as Blob).arrayBuffer()), "image/jpeg");
+    const ord = (await liveSlides()).reduce((m, s) => Math.max(m, Number(s.ord ?? 0)), 0) + 1;
+    await insert("home_slides", { image, title, link_url: link?.url ?? null, aud: get("aud") === "bought" ? "bought" : "all", active: 1, ord, created: stamp(), del: 0 });
+    notice = "✅ انضافت الشريحة، وتطلع برئيسية التطبيق";
+  } else if (a === "slideToggle" || a === "slideDel" || a === "slideMove" || a === "slideAud") {
+    const id = Number(get("id"));
+    const s = await one("home_slides", { id });
+    need(s && !Number(s.del), "الشريحة غير موجودة", 404);
+    if (a === "slideToggle") { await update("home_slides", { id }, { active: Number(s!.active) === 1 ? 0 : 1 }); notice = Number(s!.active) === 1 ? "⏸ توقفت الشريحة" : "▶️ اشتغلت الشريحة"; }
+    else if (a === "slideAud") { await update("home_slides", { id }, { aud: s!.aud === "bought" ? "all" : "bought" }); notice = "✅ تبدل منو يشوفها"; }
+    else if (a === "slideDel") { await update("home_slides", { id }, { del: 1 }); notice = "🗑 انمسحت الشريحة"; }
+    else {
+      const list = await liveSlides();
+      const i = list.findIndex((x) => Number(x.id) === id), j = i + (get("dir") === "up" ? -1 : 1);
+      need(j >= 0 && j < list.length, "ما تتحرك أكثر");
+      [list[i], list[j]] = [list[j], list[i]];
+      for (const [k, x] of list.entries()) await update("home_slides", { id: x.id }, { ord: k + 1 });
+      notice = "↕️ تبدل الترتيب";
+    }
   } else if (a === "find") {
     const q = String(get("q") ?? "").trim();
     need(q.length >= 2, "اكتب حرفين أو أكثر");
     const hits = (await find("students")).filter((s) => Number(s.user_id) > 0 && (String(s.name ?? "").includes(q) || String(s.phone1 ?? "").includes(q) || String(s.user_id) === q)).slice(0, 20);
     return { found: hits.map((s) => ({ id: Number(s.user_id), name: String(s.name ?? "") })) };
   } else need(a === "list", "أمر غير معروف");
-  return { list: await adminList(), notice, ...await groupsData() };
+  return { list: await adminList(), slides: await slidesAdmin(), notice, ...await groupsData() };
 }

@@ -7,7 +7,8 @@ import { AdminHeader, Confirm, StatusBar, pageAuth, useAdminApi } from "../admin
 import { Students } from "../visibility/VisibilityClient";
 
 type Item = { id: number; kind: string; text: string; img: boolean; voice: boolean; linkUrl: string; linkTitle: string; to: string; aud: string; at: string; edited: string; reads: number };
-type Data = { list: Item[]; notice: string; centers: { id: number; name: string }[]; genders: string[]; currs: string[]; chapters: string[] };
+type Slide = { id: number; title: string; link: string; aud: string; active: boolean; img: string };
+type Data = { list: Item[]; slides?: Slide[]; notice: string; centers: { id: number; name: string }[]; genders: string[]; currs: string[]; chapters: string[] };
 type Rule = { centers: number[]; gender: string; curr: string; chapters: string[]; students: number[] };
 const AUD: Record<string, string> = { all: "كل الطلاب", pilot: "طلاب التجربة", makeup: "🛟 طلاب التعويض", some: "فئة" };
 const TO: Record<string, string> = { student: "👤 الطالب", guardian: "👨‍👧 ولي الأمر", both: "👤👨‍👧 الثنين" };
@@ -59,6 +60,52 @@ function Sent({ n, busy, call }: { n: Item; busy: boolean; call: (b: Record<stri
         {!ed && <button type="button" className="exbtn" disabled={busy} onClick={() => setEd(true)}>✏️ عدّله</button>}
         <Confirm label="🗑 امسحه من عند كل الطلاب" disabled={busy} onYes={() => void call({ action: "del", id: n.id })} />
       </div>
+    </div>
+  );
+}
+
+/** 🖼 الشريط الإعلاني: صور تتقلب فوك برئيسية التطبيق لطلابنا (بدل شريط التطبيق القديم، بعد نشر نسخة التطبيق الجديدة) */
+function SlidesCard({ slides, busy, call }: { slides: Slide[]; busy: boolean; call: (b: Record<string, unknown> | FormData) => Promise<unknown> }) {
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [title, setTitle] = useState("");
+  const [link, setLink] = useState("");
+  const [aud, setAud] = useState<"all" | "bought">("all");
+  async function add() {
+    const fd = new FormData();
+    fd.set("action", "slideAdd"); fd.set("title", title); fd.set("linkUrl", link.trim()); fd.set("aud", aud);
+    fd.set("image", await toJpg(photo!), "slide.jpg");
+    if (await call(fd)) { setPhoto(null); setTitle(""); setLink(""); }
+  }
+  return (
+    <div className="card">
+      <h2>🖼 الشريط الإعلاني</h2>
+      <div className="exhint">صور تتقلب وحدها فوك برئيسية التطبيق. الأحسن تكون عرضية (16 على 9).</div>
+      <div className="form">
+        <label className="exbtn">🖼 {photo ? photo.name : "اختار صورة الشريحة"}
+          <input type="file" accept="image/*" hidden onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
+        </label>
+        <input placeholder="عنوان يطلع على الصورة (اختياري)" value={title} onChange={(e) => setTitle(e.target.value)} />
+        <input className="ltr" placeholder="🔗 رابط لمن يدوس عليها (اختياري) https://..." value={link} onChange={(e) => setLink(e.target.value)} />
+        <div className="seg">
+          <button type="button" className={aud === "all" ? "on" : ""} onClick={() => setAud("all")}>👥 للكل</button>
+          <button type="button" className={aud === "bought" ? "on" : ""} onClick={() => setAud("bought")}>🛒 للي شاري بس</button>
+        </div>
+        <button type="button" className="btn" disabled={busy || !photo} onClick={() => void add()}>➕ ضيف الشريحة</button>
+      </div>
+      {!slides.length && <div className="expad exhint">ماكو شرائح بعد.</div>}
+      {slides.map((s, i) => (
+        <div key={s.id} className="card" style={{ margin: "8px 0", opacity: s.active ? 1 : 0.55 }}>
+          <img src={s.img} alt="" style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", borderRadius: 8 }} />
+          <div className="exhint">{s.title || "بلا عنوان"}{s.link ? ` · 🔗 ${s.link}` : ""} · {s.aud === "bought" ? "🛒 للي شاري بس" : "👥 للكل"}{s.active ? "" : " · ⏸ متوقفة"}</div>
+          <div className="exline">
+            <button type="button" className="exbtn" disabled={busy} onClick={() => void call({ action: "slideToggle", id: s.id })}>{s.active ? "⏸ وقّفها" : "▶️ شغّلها"}</button>
+            <button type="button" className="exbtn" disabled={busy} onClick={() => void call({ action: "slideAud", id: s.id })}>{s.aud === "bought" ? "👥 خليها للكل" : "🛒 خليها للي شاري بس"}</button>
+            <button type="button" className="exbtn" disabled={busy || i === 0} onClick={() => void call({ action: "slideMove", id: s.id, dir: "up" })}>⬆️</button>
+            <button type="button" className="exbtn" disabled={busy || i === slides.length - 1} onClick={() => void call({ action: "slideMove", id: s.id, dir: "down" })}>⬇️</button>
+            <Confirm label="🗑" disabled={busy} onYes={() => void call({ action: "slideDel", id: s.id })} />
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -139,6 +186,7 @@ export default function AnnounceClient() {
                 <button type="button" className="btn" disabled={busy || rec || text.trim().length < 2} onClick={() => void send()}>{busy ? "جاري الإرسال..." : "📤 دز الإشعار"}</button>
               </div>
             </div>
+            <SlidesCard slides={data.slides ?? []} busy={busy} call={call} />
             <div className="card">
               <h2>📋 الإشعارات المرسلة</h2>
               <div className="form">

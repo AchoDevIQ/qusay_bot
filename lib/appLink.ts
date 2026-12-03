@@ -242,7 +242,9 @@ export async function appState(form: { id?: unknown; env?: unknown; push?: unkno
   // 🔒 ولي الأمر ما استلم 3 درجات: التطبيق يقفل المحاضرات ويطلّع هاي الرسالة (طلبه 2026-11-29)
   const gl = await import("./guardianLock.ts");
   const guardLock = await gl.studyLocked(uid) ? gl.STUDY_LOCK : "";
-  return { pilot, bought, needSchedule: await needsSchedule(uid), notices: await unreadNotices(uid), chat: await unreadChat(uid), now, alarms, guardLock, ...(await toneFor(uid)) };
+  // 🖼 الشريط الإعلاني من صفحة الإشعارات (بعد نشر نسخة التطبيق الجديدة يبدل شريط التطبيق القديم)
+  const slides = await (await import("./notices.ts")).slidesFor(uid).catch((e) => { console.error("slides", e); return []; });
+  return { pilot, bought, needSchedule: await needsSchedule(uid), notices: await unreadNotices(uid), chat: await unreadChat(uid), now, alarms, guardLock, slides, ...(await toneFor(uid)) };
 }
 
 // ---------- مشاهدات المحاضرات (طلب الأستاذ 2026-11-17): التطبيق يبلغ البوت لما الطالب يفتح محاضرة ولوين وصل منها.

@@ -94,6 +94,7 @@ async function init() {
     CREATE TABLE IF NOT EXISTS app_crashes(id INTEGER PRIMARY KEY AUTOINCREMENT, install TEXT, uid INTEGER, kind TEXT, model TEXT, os TEXT, ver TEXT, screen TEXT, error TEXT, stack TEXT, at TEXT, home_at TEXT, told TEXT);
     CREATE TABLE IF NOT EXISTS lecture_views(user_id INTEGER, lecture TEXT, title TEXT, subject TEXT, times INTEGER, percent INTEGER, first_at TEXT, last_at TEXT, PRIMARY KEY(user_id, lecture));
     CREATE TABLE IF NOT EXISTS grader_pay(user_id INTEGER PRIMARY KEY, mandatory INTEGER, optional INTEGER, deduct INTEGER, chapters TEXT, exams_off TEXT, places TEXT);
+    CREATE TABLE IF NOT EXISTS home_slides(id INTEGER PRIMARY KEY AUTOINCREMENT, image TEXT, title TEXT, link_url TEXT, aud TEXT, active INTEGER, ord INTEGER, created TEXT, del INTEGER);
     CREATE TABLE IF NOT EXISTS staff_shifts(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, start TEXT, end TEXT, hours REAL, counted INTEGER, note TEXT);
     CREATE TABLE IF NOT EXISTS wage_settlements(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, amount INTEGER, hours REAL, orders INTEGER, makeups INTEGER, months INTEGER, base INTEGER, report TEXT, created TEXT, by_id INTEGER);
     CREATE TABLE IF NOT EXISTS makeup_by(id INTEGER PRIMARY KEY AUTOINCREMENT, by_id INTEGER, student_id INTEGER, created TEXT);
