@@ -68,7 +68,7 @@ async function homeData(uid: number) {
   // 📝 السبورة: يكتب ويشرح، ويدز شرحه لطلاب محاضرات الفصل (طلبه 2026-11-25)
   if (await can(uid, "board")) people.push({ page: "board", icon: "📝", title: "السبورة", note: "اكتب واشرح، ودز شرحك لطلاب المحاضرات" });
   // 🎬 محاضرات التطبيق (المناهج والمحاضرات والاستنساخ) من لوحتنا بدل لوحة صديقه (طلبه 2026-12-02)
-  if (await can(uid, "applectures")) people.push({ page: "applectures", icon: "🎬", title: "محاضرات التطبيق", note: "المناهج والفصول والمحاضرات، والاستنساخ لسنة جديدة" });
+  if (await can(uid, "applectures")) people.push({ page: "applectures", icon: "🎬", title: "محاضرات التطبيق", note: "الفصول والمواضيع والمحاضرات، والاستنساخ لسنة جديدة" });
   if (await can(uid, "qusay")) people.push({ page: "qusay", icon: "🧠", title: "تصحيح قصي", note: "مصححك الثاني الرخيص: جربه بالسر وقارن" });
   if (await can(uid, "competition")) { const n = await pendingGroups(); people.push({ page: "competition", icon: "🏆", title: "المنافسة", note: n ? `${n} مجموعة تنتظر موافقتك` : "المجاميع وترتيب المراكز", hot: n > 0 }); }
   // 🚪 طلعوا من الامتحان: بالتطبيق بدل التليگرام (طلبه 2026-11-28)
