@@ -209,7 +209,7 @@ export async function balanceOf(uid: number) {
 }
 
 const archiveOf = async (uid: number) => (await find("grader_settlements", { user_id: uid }, { order: ["-id"], limit: 12 }))
-  .map((s) => ({ id: s.id, mand: s.n_mand, opt: s.n_opt, obj: s.n_obj, forgiven: !!s.forgiven, amount: s.amount, created: s.created }));
+  .map((s) => ({ id: s.id, mand: s.n_mand, opt: s.n_opt, obj: s.n_obj, forgiven: !!s.forgiven, amount: s.amount, created: s.created, report: String(s.report ?? "").replace(/<[^>]+>/g, "") }));
 
 /** المصححين: كل اللي عدهم صلاحية التصحيح، ويا أجورهم ورصيدهم */
 export async function graders() {
@@ -265,9 +265,30 @@ export async function payAction(uid: number, body: Row) {
   const sid = await insert("grader_settlements", { user_id: id, n_mand: b.mand, n_opt: b.opt, n_obj: b.obj, amount, forgiven: forgive ? 1 : 0, created: stamp(), by_id: uid, fine_days: JSON.stringify(b.fines.map((f) => f.day)), fine_forgiven: forgiveFine ? 1 : 0 });
   for (const p of b.paperIds) await update("sched_items", { id: p }, { paid_id: sid });
   for (const o of b.objIds) await update("objections", { id: o }, { paid_id: sid });
-  const parts = [b.mand ? `${b.mand} ورقة إجبارية` : "", b.opt ? `${b.opt} ورقة اختيارية` : "", b.obj ? (forgive ? `${b.obj} اعتراض انقبل وما انخصم` : `خصم ${b.obj} اعتراض انقبل`) : "",
-    b.fines.length ? (forgiveFine ? `${b.fines.length} يوم ما وصلت بيه حصتك وما انغرمت` : `غرامة ${b.fines.length} يوم ما وصلت بيه حصتك (${b.fines.map((f) => `${f.day}: ${f.done} من ${f.target}`).join("، ")})`) : ""].filter(Boolean).join("، ");
-  await send(id, `💵 <b>قصي العميري دفعلك ${amount.toLocaleString("en")} دينار</b>\nعن تصحيح: ${parts}.\nرصيدك هسه صفر.`);
+  // 🧾 تقرير الجرد الكامل للمصحح (طلبه 2026-12-03): الأوراق وأجرها، المستحق، الاعتراضات والخصم، والغرامة، والمدفوع
+  const n = (v: number) => Math.round(v).toLocaleString("en");
+  const gross = Math.round(b.mand * b.rate.mandatory + b.opt * b.rate.optional);
+  const objCut = b.obj * b.rate.deduct, fineCut = b.fines.length * b.rate.fine;
+  const lines = [
+    `🧾 <b>تقرير حسابك بالتصحيح</b> · ${stamp().slice(0, 10)}`,
+    "",
+    b.mand ? `📝 أوراق إجبارية: ${b.mand} × ${n(b.rate.mandatory)} = ${n(b.mand * b.rate.mandatory)}` : "",
+    b.opt ? `📝 أوراق اختيارية: ${b.opt} × ${n(b.rate.optional)} = ${n(b.opt * b.rate.optional)}` : "",
+    `💰 <b>المستحق: ${n(gross)} دينار</b>`,
+    "",
+    b.obj ? `✋ اعتراضات انقبلت على أوراقك: ${b.obj}` : "✋ ماكو اعتراضات انقبلت على أوراقك 👏",
+    b.obj ? (forgive ? `🤝 الخصم: ${b.obj} × ${n(b.rate.deduct)} = ${n(objCut)}، بس قصي العميري سامحك بيه (ما انخصم)` : `➖ الخصم: ${b.obj} × ${n(b.rate.deduct)} = ${n(objCut)}`) : "",
+    b.fines.length ? (forgiveFine
+      ? `🤝 ${b.fines.length} يوم ما وصلت بيه حصتك، وما انغرمت`
+      : `➖ غرامة ${b.fines.length} يوم ما وصلت بيه حصتك: ${b.fines.length} × ${n(b.rate.fine)} = ${n(fineCut)} (${b.fines.map((f) => `${f.day}: ${f.done} من ${f.target}`).join("، ")})`) : "",
+    "",
+    `✅ <b>المتبقي اللي استلمته: ${n(amount)} دينار</b>`,
+    "رصيدك هسه صفر.",
+  ].filter((x, k, a) => x !== "" || (a[k - 1] !== "" && k > 0));
+  // 🗄 التقرير نفسه ينحفظ بأرشيف المصحح (طلبه 2026-12-03: «من تم الدفع تروح للأرشيف مالته»)
+  const report = lines.join("\n");
+  await update("grader_settlements", { id: sid }, { report });
+  await send(id, report);
   return `✅ انحاسب ${await staffName(id)}: ${amount.toLocaleString("en")} دينار${forgive ? "، بدون خصم الاعتراضات" : ""}`;
 }
 

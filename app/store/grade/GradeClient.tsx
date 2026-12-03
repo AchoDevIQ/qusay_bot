@@ -13,7 +13,7 @@ type History = { day: string; days: { d: string; n: number }[]; prev: string; ne
 type ObjQ = { q: number; text: string; old: number; mark: number | null; status: string; reason: string; edited: boolean; by: string; at: string };
 type ObjLog = { q: string; people: { name: string; n: number; ok: number }[]; day: string; days: { d: string; n: number }[]; prev: string; next: string; owner: boolean; count: number; ok: number; no: number; open: number; rows: (Row & { qs: ObjQ[]; at: string; canEdit: boolean; canAnswer: boolean })[] };
 type Rate = { mandatory: number; optional: number; deduct: number; fine: number; weight: number };
-type PayCard = { id: number; name: string; chapters: string[]; rate: Rate; mand: number; opt: number; obj: number; fines: { day: string; target: number; done: number }[]; contract: { v: number; at: string; current: boolean } | null; amount: number; archive: { id: number; mand: number; opt: number; obj: number; forgiven?: boolean; amount: number; created: string }[] };
+type PayCard = { id: number; name: string; chapters: string[]; rate: Rate; mand: number; opt: number; obj: number; fines: { day: string; target: number; done: number }[]; contract: { v: number; at: string; current: boolean } | null; amount: number; archive: { id: number; mand: number; opt: number; obj: number; forgiven?: boolean; amount: number; created: string; report?: string }[] };
 type Pay = { all: boolean; chapters: string[]; graders: PayCard[] };
 type Only = { exams: { id: number; slug: string; chapter: string; title: string }[]; graders: { id: number; name: string }[]; rules: { exam: number; title: string; until: string; names: string[] }[]; out?: { ids: number[]; chapters: Record<string, number[]> } };
 type FoundPaper = { id: number; name: string; title: string; chapter: string; model: string; total: number; graded: string };
@@ -566,7 +566,9 @@ function PayCardView({ g, all, chapters, busy, act }: { g: PayCard; all: boolean
           <>
             <label className="adtop">الحسابات السابقة</label>
             <table className="extable"><tbody>
-              {g.archive.map((a) => <tr key={a.id}><td>{a.created}<small className="pdmode">إجباري {a.mand} · اختياري {a.opt} · اعتراض {a.obj}{a.obj ? (a.forgiven ? " بدون خصم" : " انخصم") : ""}</small></td><td className="p"><b>{iqd(a.amount)}</b></td></tr>)}
+              {g.archive.map((a) => <tr key={a.id}><td>{a.created}<small className="pdmode">إجباري {a.mand} · اختياري {a.opt} · اعتراض {a.obj}{a.obj ? (a.forgiven ? " بدون خصم" : " انخصم") : ""}</small>
+                {/* 🧾 تقرير الجرد الكامل لهاي الدفعة */}
+                {a.report && <details><summary>🧾 التقرير</summary><div style={{ whiteSpace: "pre-line" }}>{a.report}</div></details>}</td><td className="p"><b>{iqd(a.amount)}</b></td></tr>)}
             </tbody></table>
           </>
         )}

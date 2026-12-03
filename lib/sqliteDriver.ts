@@ -181,6 +181,7 @@ async function init() {
   await addColumn("grader_pay", "weight", "REAL");
   await addColumn("grader_settlements", "fine_days", "TEXT");
   await addColumn("grader_settlements", "fine_forgiven", "INTEGER");
+  await addColumn("grader_settlements", "report", "TEXT");
   for (const c of ["started_at", "submitted_at", "opened_at", "notified"]) await addColumn("sched_items", c, "TEXT");
   await addColumn("schedules", "mode", "TEXT");
   await addColumn("schedules", "center_id", "INTEGER");

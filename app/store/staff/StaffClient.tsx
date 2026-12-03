@@ -10,7 +10,7 @@ type Topic = { id: number; title: string; chapter: string };
 type Places = { all: boolean; keys: string[]; private: boolean };
 type Area = { id: number; name: string; centers: { id: number; name: string; slots: { d: number; t: string }[] }[] };
 const DAYS = ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"];
-type Grade = { chapters: string[]; off: number[]; places: Places; rate: Rate; mand: number; opt: number; obj: number; fines?: { day: string; target: number; done: number }[]; contract?: { v: number; at: string; current: boolean } | null; amount: number; archive: { id: number; mand: number; opt: number; obj: number; forgiven?: boolean; amount: number; created: string }[] };
+type Grade = { chapters: string[]; off: number[]; places: Places; rate: Rate; mand: number; opt: number; obj: number; fines?: { day: string; target: number; done: number }[]; contract?: { v: number; at: string; current: boolean } | null; amount: number; archive: { id: number; mand: number; opt: number; obj: number; forgiven?: boolean; amount: number; created: string; report?: string }[] };
 type Staff = { id: number; name: string; perms: string[]; objRoute?: "self" | "owner" | number; door?: boolean; labelCenters?: number[] | null; work: { today: number; last: string } | null; account: Account; grade: Grade | null; pays: { id: number; amount: number; created: string; note?: string }[] };
 /** أسماء المساعدين (لاختيار منو يرد على اعتراضات أوراق المصحح) */
 const StaffNames = createContext<{ id: number; name: string }[]>([]);
@@ -251,7 +251,10 @@ function GradeWallet({ s, g, chapters, topics, tree, busy, call }: { s: Staff; g
       </label>
       <div className="exhint">الأجر الجديد ينحسب على الأوراق اللي بعدها ما اندفعت.</div>
       <button type="button" className="btn adsmallbtn" disabled={busy} onClick={() => void call({ action: "gradeRate", id: s.id, ...rate, chapters: chs, off: off.filter((x) => topics.some((t) => t.id === x && shown.includes(t.chapter))), places: pl })}>💾 حفظ الأماكن والفصول والأجور</button>
-      {!!g.archive.length && <div className="exhint">الدفعات السابقة: {g.archive.map((a) => `${a.created.slice(0, 10)}: ${fmt(a.amount)} (${a.mand + a.opt} ورقة${a.obj ? `، ${a.obj} اعتراض ${a.forgiven ? "بدون خصم" : "انخصم"}` : ""})`).join(" · ")}</div>}
+      {/* 🗄 أرشيف حساباته: كل دفعة ويا تقرير الجرد الكامل (طلبه 2026-12-03) */}
+      {!!g.archive.length && <div className="exhint">🗄 الحسابات السابقة:
+        {g.archive.map((a) => <details key={a.id}><summary>{a.created.slice(0, 10)}: {fmt(a.amount)} ({a.mand + a.opt} ورقة{a.obj ? `، ${a.obj} اعتراض ${a.forgiven ? "بدون خصم" : "انخصم"}` : ""})</summary>{a.report && <div style={{ whiteSpace: "pre-line" }}>{a.report}</div>}</details>)}
+      </div>}
     </div>
   );
 }

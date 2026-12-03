@@ -96,7 +96,7 @@ test("صفحة المساعدين: اللي إله على التصحيح يطل�
   const r = await staffAction({ initData: sign(1), action: "gradePay", id: 30 }) as any;
   assert.match(r.notice, /300 دينار/);
   assert.equal(r.staff.find((x: any) => x.id === 30).grade.amount, 0);
-  assert.ok(calls.some((x) => x.p.chat_id === 30 && /دفعلك 300 دينار/.test(x.p.text)));
+  assert.ok(calls.some((x) => x.p.chat_id === 30 && /تقرير حسابك بالتصحيح/.test(x.p.text) && /المتبقي اللي استلمته: 300 دينار/.test(x.p.text)));
   await assert.rejects(staffAction({ initData: sign(30), action: "gradePay", id: 30 }), (x: any) => x.status === 403);
 });
 
@@ -125,7 +125,7 @@ test("الدفع بدون خصم: الاعتراضات تنحسب بس ما تن
   calls.length = 0;
   const r = await g(1, "settle", { grader: 33, forgive: true });
   assert.match(r.notice, /200 دينار، بدون خصم/);
-  assert.match(calls.find((c) => c.p.chat_id === 33)!.p.text, /1 اعتراض انقبل وما انخصم/);
+  assert.match(calls.find((c) => c.p.chat_id === 33)!.p.text, /اعتراضات انقبلت على أوراقك: 1[\s\S]*سامحك بيه \(ما انخصم\)/);
   const a = r.pay.graders.find((x: any) => x.id === 33).archive[0];
   assert.deepEqual([a.amount, a.obj, a.forgiven], [200, 1, true]);
 });
