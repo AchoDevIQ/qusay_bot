@@ -22,7 +22,7 @@ type Tile = { page: string; icon: string; title: string; note?: string; hot?: bo
 const ADMIN_SEC = "⚙️ الإدارة";
 const SECTIONS: [string, string[]][] = [
   ["📝 الامتحانات والتصحيح", ["grade", "graders", "gprep", "aireview", "gnotes", "objections", "leaves", "exams", "schedule", "aigrade", "qusay", "lectures", "path", "alarm", "checkpoints"]],
-  ["🎓 الطلاب", ["students", "questions", "qareview", "signups", "passwords", "announce", "visibility", "polls", "birthdays", "competition"]],
+  ["🎓 الطلاب", ["students", "pledges", "questions", "qareview", "signups", "passwords", "announce", "visibility", "polls", "birthdays", "competition"]],
   ["📚 المحتوى", ["applectures", "booklets", "board", "curriculum"]],
   ["🏫 الحضوري والمراكز", ["attend", "centers", "rent"]],
   ["🛒 المتجر والمكتبات", ["orders", "sales", "libs", "products", "fees", "online"]],
@@ -92,6 +92,10 @@ async function homeData(uid: number) {
     people.push({ page: "signups", icon: "📅", title: "تعويض اليوم", note: `اليوم: ${mk} امتحان تعويض` });
   }
   if (await can(uid, "schedule")) people.push({ page: "schedule", icon: "🗓", title: "جدول الامتحانات" });
+  if (await can(uid, "pledges")) {
+    const n = await (await import("./pledges.ts")).pendingPledges();
+    people.push({ page: "pledges", icon: "📜", title: "التعهد والشهادات", note: n ? `${n} تعهد ينتظر توقيع ولي الأمر` : "ورقة تعهد للي ما عبر، وشهادات تقدير" });
+  }
   if (await can(uid, NOTICE_PERM)) people.push({ page: "announce", icon: "🔔", title: "إشعارات الطلاب", note: "مؤقت يختفي بعد القراءة، أو دائمي لحد ما تمسحه" });
   if (await can(uid, VIS_PERM)) { const n = await openTiles(); people.push({ page: "visibility", icon: "👁", title: "شنو يشوف الطالب بالبوت", note: n ? `${n} مربع مفتوح للطلاب` : "كل المربعات مخفية", hot: n > 0 }); }
   if (await can(uid, "students")) people.push({ page: "students", icon: "🎓", title: "الطلاب", note: `${await count("students")} مسجل` });

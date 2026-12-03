@@ -544,6 +544,8 @@ label.chk{display:inline-flex;align-items:center;gap:6px;margin:4px 0;padding:8p
 .contracttext{white-space:pre-wrap;line-height:1.9;font-size:16px;padding:6px 2px}
 .contractsign{display:grid;gap:6px;margin-top:14px;border-top:1px solid #ddd;padding-top:10px}
 @media print{body *{visibility:hidden}.contractpaper,.contractpaper *{visibility:visible}.contractpaper{position:absolute;inset:0;box-shadow:none}.noprint{display:none!important}}
+/* 📜 التعهد والشهادات: كل ورقة بصفحة */
+@media print{.prtpages,.prtpages *{visibility:visible}.prtpages{position:absolute;inset:0}.prtpage{margin:0!important;max-width:none!important;min-height:100vh!important}@page{size:A4;margin:0}}
 
 /* ⚖️ الأوراق جنب بعض: ثلاث خانات لكل طالب (تصحيح الأستاذ، مؤمل، قصي) */
 .sidefull{background:var(--ink)}
