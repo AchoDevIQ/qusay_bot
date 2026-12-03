@@ -3,6 +3,7 @@
 // المحاضرة المفتوحة تنفتح بالتطبيق نفسه (ويا ملحقاتها). الجاية مقفولة لحد ما يكمل اللي قبلها للآخر
 import { Fragment, useEffect, useState } from "react";
 import { pageAuth, pageToken } from "../adminPage";
+import VoiceRec from "../VoiceRec";
 
 type Step =
   | { kind: "lec"; id: string; title: string; n: number; state: "done" | "open" | "locked" | "buy"; pct: number }
@@ -263,6 +264,26 @@ function ExamPlaceBox({ exam, edit, teach }: { exam: { id: number }; edit: Edit;
 }
 
 type Att = { id: string; type: string; url: string; title: string };
+/** 🎥 يرفع ملف الفيديو للمشغّل الخاص مباشرة من المتصفح (TUS، قطع 20 ميگا)، بالتوقيع اللي سواه السيرفر */
+async function tusUpload(file: File, s: { guid: string; library: string; signature: string; expire: number }, onPct: (p: number) => void) {
+  const b64 = (t: string) => btoa(unescape(encodeURIComponent(t)));
+  const h = { "Tus-Resumable": "1.0.0", AuthorizationSignature: s.signature, AuthorizationExpire: String(s.expire), VideoId: s.guid, LibraryId: s.library };
+  const c = await fetch("https://video.bunnycdn.com/tusupload", { method: "POST", headers: { ...h, "Upload-Length": String(file.size), "Upload-Metadata": `filetype ${b64(file.type || "video/mp4")},title ${b64(file.name)}` } });
+  const loc = c.headers.get("Location");
+  if (!c.ok || !loc) throw new Error("المشغّل الخاص ما قبل الرفع، حاول مرة ثانية");
+  const at = new URL(loc, "https://video.bunnycdn.com").toString();
+  const CH = 20 * 1024 * 1024;
+  let off = 0;
+  while (off < file.size) {
+    let ok = false;
+    for (let tries = 0; tries < 3 && !ok; tries++) {
+      const r = await fetch(at, { method: "PATCH", headers: { ...h, "Upload-Offset": String(off), "Content-Type": "application/offset+octet-stream" }, body: file.slice(off, off + CH) }).catch(() => null);
+      if (r?.ok) { off = Number(r.headers.get("Upload-Offset")) || Math.min(file.size, off + CH); ok = true; }
+    }
+    if (!ok) throw new Error("انقطع الرفع. تأكد من النت وارفعه مرة ثانية");
+    onPct(Math.round((off / file.size) * 100));
+  }
+}
 /** روابط صفحاتنا (الملزمة، حلّي، السبورة) تنفتح للأستاذ بمفتاحه، وإلا تگله «انتهى الرابط» */
 const ownUrl = (u: string) => {
   try { const x = new URL(u); if (x.origin === location.origin && !x.searchParams.get("t")) { x.searchParams.set("t", pageToken()); return x.toString(); } } catch { /* رابط برا */ }
@@ -287,6 +308,33 @@ function LecEdit({ at, env, onClose, teach }: { at: { id: string; topicId: strin
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<"video" | "atts" | "board">("video");
+  // 📋 النسخ لموضوع ثاني، و🔗 المحاضرة المرتبطة: مواضيع كل الفصول ومحاضراتها (تنقرا أول مرة تنحتاج)
+  type AllCh = { ch: number; topics: { id: string; name: string; lectures: { id: string; title: string; track: string }[] }[] }[];
+  const [allCh, setAllCh] = useState<AllCh | null>(null);
+  const loadAll = () => { if (!allCh) void api({ action: "allTopics", env }).then((j: { chapters: AllCh }) => setAllCh(j.chapters)).catch((e) => setNote(`⚠️ ${(e as Error).message}`)); };
+  const [copyTo, setCopyTo] = useState("");
+  const [voice, setVoice] = useState<Blob | null>(null);
+  const [upMsg, setUpMsg] = useState("");
+  const [vidPct, setVidPct] = useState(-1);
+  /** 🎥 فيديو من جهازه للمشغّل الخاص (العربي والإنگليزي سوه) */
+  const uploadVideo = async (f: File) => {
+    if (!group) return;
+    setVidPct(0); setNote("");
+    try {
+      const sgn = await api({ action: "videoPrep", env, title: title || f.name });
+      await tusUpload(f, sgn, setVidPct);
+      await attAct({ action: "videoDone", guid: sgn.guid, ids: group.map((l) => l.id) });
+    } catch (e) { setNote(`⚠️ ${(e as Error).message}`); } finally { setVidPct(-1); }
+  };
+  /** 📤 يرفع ملف (PDF، صورة، صوت) ويرجع رابطه */
+  const upload = async (f: Blob, name = "file") => {
+    setUpMsg("⏳ دا يرفع...");
+    const fd = new FormData(); fd.append("t", token()); fd.append("file", f, name);
+    const res = await fetch("/api/latt", { method: "POST", body: fd });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) { setUpMsg(`⚠️ ${j.error ?? "ما انرفع"}`); return ""; }
+    setUpMsg("✅ انرفع"); return String(j.url);
+  };
   const fill = (lectures: Lec[], first = false) => {
     const me = lectures.find((l) => l.id === at.id);
     if (!me) { setErr("المحاضرة مو موجودة"); return; }
@@ -347,6 +395,11 @@ function LecEdit({ at, env, onClose, teach }: { at: { id: string; topicId: strin
           <label>العنوان<input value={title} onChange={(e) => setTitle(e.target.value)} /></label>
           <label>رابط يوتيوب<input dir="ltr" value={yt} onChange={(e) => setYt(e.target.value)} /></label>
           <label>رابط خاص (m3u8)<input dir="ltr" value={pv} onChange={(e) => setPv(e.target.value)} /></label>
+          {/* 🎥 ارفع ملف الفيديو من جهازك للمشغّل الخاص (طلبه 2026-12-03) */}
+          {vidPct >= 0 ? <div className="qp-mini on" style={{ textAlign: "center" }}>⏳ دا يرفع الفيديو: {vidPct}% (لا تسد الصفحة)</div>
+            : <label className="qp-mini" style={{ textAlign: "center" }}>🎥 ارفع فيديو من جهازك (المشغّل الخاص){me?.bunny ? " · يتبدل مكان الحالي" : ""}
+              <input type="file" hidden accept="video/*" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void uploadVideo(f); }} />
+            </label>}
           {src && <div style={{ position: "relative", paddingTop: "56.25%", borderRadius: 10, overflow: "hidden", background: "#000" }}><iframe src={src} title={title} allow="autoplay; encrypted-media; fullscreen" allowFullScreen style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: 0 }} /></div>}
           {state && <div style={{ display: "flex", gap: 6 }}>
             <button type="button" className={`qp-mini${state === "draft" ? " on" : ""}`} onClick={() => setState("draft")}>📝 مسودة (مخفية)</button>
@@ -356,11 +409,26 @@ function LecEdit({ at, env, onClose, teach }: { at: { id: string; topicId: strin
             <button type="button" className="qp-mini on" disabled={!title.trim()} onClick={() => void teach({ action: "saveLec", ids: group.map((l) => l.id), title, youtube: yt, private: pv, state })}>💾 حفظ</button>
             <button type="button" className="qp-mini" onClick={onClose}>سد</button>
           </div>
+          {/* 📋 نسخ المحاضرة لموضوع ثاني (طلبه 2026-12-03، مثل لوحة صديقه) */}
+          <div className="qp-form">
+            <b>📋 انسخها لموضوع ثاني</b>
+            {!allCh ? <button type="button" className="qp-mini" onClick={loadAll}>📋 اختار الموضوع</button> : <>
+              <select value={copyTo} onChange={(e) => setCopyTo(e.target.value)}>
+                <option value="">اختار الموضوع</option>
+                {allCh.map((c) => <optgroup key={c.ch} label={`الفصل ${c.ch}`}>{c.topics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</optgroup>)}
+              </select>
+              <button type="button" className="qp-mini on" disabled={!copyTo} onClick={() => void teach({ action: "copyLec", ids: group.map((l) => l.id), targetSubjectId: copyTo }).then(() => setCopyTo(""))}>📋 انسخ ({group.map((l) => (l.track === "english" ? "إنگليزي" : "عربي")).join(" + ")})</button>
+            </>}
+          </div>
+          {/* 🗑 حذف المحاضرة ويا مرفقاتها */}
+          <button type="button" className="qp-mini" style={{ color: "#ff8f80" }} onClick={() => { if (window.confirm(`تحذف «${title}» (${group.map((l) => (l.track === "english" ? "إنگليزي" : "عربي")).join(" + ")}) ويا مرفقاتها؟ ما ترجع`)) void teach({ action: "delLec", ids: group.map((l) => l.id) }).then(onClose); }}>🗑 احذف المحاضرة</button>
           </>}
           {tab === "atts" && <>
           {[...atts.values()].map(({ a, ids, tracks }) => (
             <div key={a.id} style={{ display: "flex", gap: 6, alignItems: "center" }}>
-              <a className="qp-mini" style={{ flex: 1, textDecoration: "none" }} href={ownUrl(a.url)} target="_blank" rel="noreferrer">{a.type === "qbook" || a.type === "qsolve" ? "" : a.type === "board" ? "📝" : a.type === "pdf" ? "📄" : a.type === "audio" ? "🎧" : a.type === "image" ? "🖼" : a.type === "video" ? "🎬" : "🔗"} {a.title || "افتح"} <small style={{ color: "#f5c04a" }}>({trackLabel(tracks)})</small></a>
+              {a.type === "text" || a.type === "linked_lecture"
+                ? <span className="qp-mini" style={{ flex: 1 }}>{a.type === "text" ? "📝" : "🔗"} {a.title || (a.type === "text" ? a.url.slice(0, 60) : "محاضرة مرتبطة")} <small style={{ color: "#f5c04a" }}>({trackLabel(tracks)})</small></span>
+                : <a className="qp-mini" style={{ flex: 1, textDecoration: "none" }} href={ownUrl(a.url)} target="_blank" rel="noreferrer">{a.type === "qbook" || a.type === "qsolve" ? "" : a.type === "board" ? "📝" : a.type === "pdf" ? "📄" : a.type === "audio" || a.type === "voice" ? "🎧" : a.type === "image" ? "🖼" : a.type === "video" || a.type === "youtube" ? "🎬" : "🔗"} {a.title || "افتح"} <small style={{ color: "#f5c04a" }}>({trackLabel(tracks)})</small></a>}
               <button type="button" className="qp-mini" disabled={busy} onClick={() => { if (window.confirm("تشيل هذا المرفق؟")) void attAct({ action: "delAtt", attIds: ids }); }}>🗑</button>
             </div>
           ))}
@@ -368,12 +436,26 @@ function LecEdit({ at, env, onClose, teach }: { at: { id: string; topicId: strin
           {/* 📗📙 الوزاريات والإثرائيات من ملازمك: كل سؤال وتحته فراغ، والحل النموذجي ويا الفيديو */}
           <button type="button" className="qp-mini" disabled={busy} onClick={() => void attAct({ action: "syncQs" })}>🔄 حدّث «دفتر المحاضرات» و«الوزاريات» و«الإثرائيات» من ملازمي</button>
           <div className="qp-form">
-            <select value={aType} onChange={(e) => setAType(e.target.value)}><option value="pdf">📄 ملف PDF</option><option value="video">🎬 فيديو</option><option value="link">🔗 رابط</option><option value="image">🖼 صورة</option><option value="audio">🎧 صوت</option></select>
+            <select value={aType} onChange={(e) => { setAType(e.target.value); setAUrl(""); setVoice(null); setUpMsg(""); if (e.target.value === "linked_lecture") loadAll(); }}>
+              <option value="pdf">📄 ملف PDF</option><option value="image">🖼 صورة</option><option value="voice">🎧 تسجيل صوتي</option><option value="text">📝 نص</option>
+              <option value="youtube">🎬 فيديو يوتيوب</option><option value="linked_lecture">🔗 محاضرة ثانية</option><option value="link">🔗 رابط</option>
+            </select>
             <input placeholder="اسم المرفق" value={aTitle} onChange={(e) => setATitle(e.target.value)} />
             {(group?.length ?? 0) > 1 && <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
               {([["both", "عربي وإنگليزي (كلاهما)"], ["arabic", "عربي بس"], ["english", "إنگليزي بس"]] as const).map(([v, l]) => <button key={v} type="button" className={`qp-mini${aTrack === v ? " on" : ""}`} onClick={() => setATrack(v)}>{l}</button>)}
             </div>}
-            <input dir="ltr" placeholder="https://..." value={aUrl} onChange={(e) => setAUrl(e.target.value)} />
+            {aType === "text" ? <textarea rows={4} placeholder="اكتب النص" value={aUrl} onChange={(e) => setAUrl(e.target.value)} />
+              : aType === "linked_lecture" ? (!allCh ? <small>جاري التحميل...</small> : <select value={aUrl} onChange={(e) => setAUrl(e.target.value)}>
+                <option value="">اختار المحاضرة</option>
+                {allCh.map((c) => c.topics.map((t) => <optgroup key={t.id} label={`الفصل ${c.ch} · ${t.name}`}>{t.lectures.map((l) => <option key={l.id} value={l.id}>{l.title} ({l.track === "english" ? "إنگليزي" : "عربي"})</option>)}</optgroup>))}
+              </select>)
+              : <input dir="ltr" placeholder="https://..." value={aUrl} onChange={(e) => setAUrl(e.target.value)} />}
+            {/* 📤 ملف من جهازك (PDF، صورة، صوت)، أو 🎙 سجّل هنا */}
+            {(aType === "pdf" || aType === "image" || aType === "voice") && <label className="qp-mini" style={{ textAlign: "center" }}>📤 ارفع ملف من جهازك
+              <input type="file" hidden accept={aType === "pdf" ? "application/pdf" : aType === "image" ? "image/*" : "audio/*"} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(f, f.name).then((u) => { if (u) { setAUrl(u); if (!aTitle) setATitle(f.name.replace(/\.[^.]+$/, "")); } }); }} />
+            </label>}
+            {aType === "voice" && <VoiceRec value={voice} onChange={(v) => { setVoice(v); if (v) void upload(v, "voice").then((u) => { if (u) setAUrl(u); }); }} btn="qp-mini" label="🎙 سجّل هنا" />}
+            {upMsg && <small>{upMsg}</small>}
             <button type="button" className="qp-mini on" disabled={busy || !aUrl.trim()} onClick={() => void attAct({ action: "addAtt", ids: (group ?? []).filter((l) => aTrack === "both" || (aTrack === "english") === (l.track === "english")).map((l) => l.id), type: aType, title: aTitle, url: aUrl }).then((ok) => { if (ok) { setATitle(""); setAUrl(""); } })}>📎 ضيف المرفق</button>
           </div>
           </>}

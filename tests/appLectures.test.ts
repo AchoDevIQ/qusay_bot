@@ -96,3 +96,26 @@ test("🎬 التوأم: إذا الترتيب كله صفر، كل محاضرة
   assert.deepEqual(L.twinsOf(ls, "e1").map((x) => x.id), ["e1", "a1"]);
   assert.deepEqual(L.twinsOf(ls, "a3").map((x) => x.id), ["a3"]);
 });
+
+test("🗑 حذف المحاضرة ويا مرفقاتها، 📋 نسخها لموضوع ثاني، والمرفقات الجديدة (صوت، نص، محاضرة مرتبطة)", async () => {
+  calls.length = 0;
+  // حذف: المرفقات، بعدين تواريخ المراكز، بعدين المحاضرة
+  assert.equal(await L.deleteLectures("staging", { ids: [L1, L2] }), 2);
+  const del = calls.filter((c) => c.write).map((c) => /(\w+_delete\w*)/.exec(c.q)![1]);
+  assert.deepEqual(del, ["lectureAttachment_deleteMany", "lectureCenterPublishDate_deleteMany", "lecture_delete", "lectureAttachment_deleteMany", "lectureCenterPublishDate_deleteMany", "lecture_delete"]);
+  // نسخ: محاضرة جديدة مسودة بآخر الموضوع الهدف
+  calls.length = 0;
+  const made = await L.copyLectures("staging", { ids: [L1], targetSubjectId: S1 });
+  assert.equal(made.length, 1);
+  const ins = calls.find((c) => c.q.includes("lecture_insert"))!;
+  assert.equal(ins.v.s, S1);
+  assert.match(ins.q, /state: "draft"/);
+  // المرفقات: «audio» القديمة تصير voice (اسم التطبيق)، النص يبقى نص، والمحاضرة المرتبطة رقمها
+  calls.length = 0;
+  await L.addAttachment("staging", { ids: [L1], type: "audio", url: "https://x.test/api/latt/a.m4a", title: "شرح" });
+  await L.addAttachment("staging", { ids: [L1], type: "text", text: "انتبه للإشارة" });
+  await L.addAttachment("staging", { ids: [L1], type: "linked_lecture", target: L2 });
+  const atts = calls.filter((c) => c.q.includes("lectureAttachment_insert")).map((c) => [c.v.y, c.v.u]);
+  assert.deepEqual(atts, [["voice", "https://x.test/api/latt/a.m4a"], ["text", "انتبه للإشارة"], ["linked_lecture", L2]]);
+  await assert.rejects(L.addAttachment("staging", { ids: [L1], type: "text", text: "  " }), /اكتب النص/);
+});

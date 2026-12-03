@@ -6,7 +6,7 @@ import { isAdmin } from "./data.ts";
 import { need } from "./webApi.ts";
 import type { AppEnv } from "./appLink.ts";
 
-export const PATH_EDITS = new Set(["addLec", "moveLec", "saveLec", "topicLecs", "placeExam", "unplaceExam", "addAtt", "delAtt", "boardLessons", "attachBoard", "syncQs", "syncAllQs"]);
+export const PATH_EDITS = new Set(["addLec", "moveLec", "saveLec", "topicLecs", "placeExam", "unplaceExam", "addAtt", "delAtt", "boardLessons", "attachBoard", "syncQs", "syncAllQs", "delLec", "copyLec", "allTopics", "videoPrep", "videoDone"]);
 export async function pathEditAction(uid: number, b: Row) {
   need(await isAdmin(uid), "هذا لصاحب البوت بس", 403);
   const env: AppEnv = b.env === "staging" ? "staging" : "prod";
@@ -15,6 +15,14 @@ export async function pathEditAction(uid: number, b: Row) {
   const a = String(b.action);
   let notice = "";
   if (a === "topicLecs") return { topic: await L.topicLectures(env, b.subjectId) };
+  // 🎥 رفع فيديو للمشغّل الخاص: توقيع الرفع، وبعده رقم الفيديو بالمحاضرة
+  if (a === "videoPrep") return await (await import("./bunnyUpload.ts")).prepareVideoUpload(String(b.title ?? "محاضرة"), env === "staging");
+  if (a === "videoDone") { await L.setLectureBunny(env, b); return { topic: await L.topicLectures(env, b.subjectId), notice: "🎥 انرفع الفيديو للمشغّل الخاص. ياخذ كم دقيقة لحد ما يجهز ويشتغل" }; }
+  // 📋 مواضيع كل الفصول (حتى ينسخ المحاضرة لأي موضوع)، و🔗 محاضراتها (للمحاضرة المرتبطة)
+  if (a === "allTopics") {
+    const { appLectures } = await import("./boardAttach.ts");
+    return { chapters: (await appLectures(env)).map((c) => ({ ch: c.ch, topics: c.topics.map((t) => ({ id: t.id, name: t.name, lectures: t.lectures.map((l) => ({ id: l.id, title: l.title, track: l.track })) })) })) };
+  }
   // 📝 شروحات السبورة المحفوظة (حتى يربط وحدة بالمحاضرة)
   if (a === "boardLessons") {
     const { boardAction } = await import("./boardApi.ts");
@@ -56,7 +64,9 @@ export async function pathEditAction(uid: number, b: Row) {
     }
     return { topic: await L.topicLectures(env, b.subjectId), notice };
   }
-  if (a === "addLec") { await L.addLecture(env, b); notice = "✅ انضافت المحاضرة مسودة بآخر الموضوع. خليها «منشورة» حتى يشوفها الطالب"; }
+  if (a === "delLec") { const n = await L.deleteLectures(env, b); notice = n > 1 ? "🗑 انحذفت المحاضرة (العربي والإنگليزي)" : "🗑 انحذفت المحاضرة"; }
+  else if (a === "copyLec") { await L.copyLectures(env, b); notice = "📋 انسخت المحاضرة بآخر الموضوع الثاني (مسودة). خليها «منشورة» حتى يشوفها الطالب"; }
+  else if (a === "addLec") { await L.addLecture(env, b); notice = "✅ انضافت المحاضرة مسودة بآخر الموضوع. خليها «منشورة» حتى يشوفها الطالب"; }
   else if (a === "moveLec") await L.moveLecture(env, b);
   else if (a === "saveLec") { await L.saveLecture(env, b); notice = "✅ انحفظت المحاضرة"; }
   else if (a === "placeExam") {

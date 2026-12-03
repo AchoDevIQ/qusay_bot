@@ -175,11 +175,14 @@ export async function moveLecture(env: AppEnv, b: Row) {
 }
 
 /** 📎 مرفق للمحاضرة (لو للعربي والإنگليزي سوه): رابط ملف أو صفحة */
+/** أنواع المرفقات بأسماء التطبيق: «audio» القديمة = voice (تسجيل صوتي)، «video» = youtube */
+const ATT_TYPE: Record<string, string> = { pdf: "pdf", image: "image", link: "link", voice: "voice", audio: "voice", youtube: "youtube", video: "youtube", text: "text", linked_lecture: "linked_lecture" };
 export async function addAttachment(env: AppEnv, b: Row) {
   const ids = (Array.isArray(b.ids) ? b.ids as unknown[] : [b.id]).map((x) => uuid(x, "المحاضرة"));
-  const link = url(b.url);
-  need(link, "حط رابط المرفق");
-  const type = /^(pdf|link|image|audio|video)$/.test(String(b.type)) ? String(b.type) : "link";
+  const type = ATT_TYPE[String(b.type)] ?? "link";
+  // 📝 نص: الكلام نفسه مكان الرابط. 🔗 محاضرة مرتبطة: رقم المحاضرة الثانية (مثل لوحة صديقه)
+  const link = type === "text" ? String(b.text ?? b.url ?? "").trim().slice(0, 4000) : type === "linked_lecture" ? uuid(b.target ?? b.url, "المحاضرة المرتبطة") : url(b.url);
+  need(link, type === "text" ? "اكتب النص" : "حط رابط المرفق");
   for (const id of ids) {
     const d = await dc(env, `query ($id: UUID!) { lecture(id: $id) { lectureAttachments_on_lecture(limit: 50) { orderPosition } } }`, { id }, false);
     const order = (((d.lecture as Row | null)?.lectureAttachments_on_lecture ?? []) as Row[]).reduce((m, a) => Math.max(m, Number(a.orderPosition)), -1) + 1;
@@ -191,6 +194,55 @@ export async function addAttachment(env: AppEnv, b: Row) {
 export async function deleteAttachment(env: AppEnv, b: Row) {
   const ids = (Array.isArray(b.attIds) ? b.attIds as unknown[] : [b.attId]).map((x) => uuid(x, "المرفق"));
   for (const id of ids) await dc(env, `mutation ($id: UUID!) { lectureAttachment_delete(key: { id: $id }) }`, { id }, true);
+}
+
+/** 🎥 بعد ما ينرفع الفيديو للمشغّل الخاص: رقمه ينحفظ بالمحاضرة (وتوأمها) */
+export async function setLectureBunny(env: AppEnv, b: Row) {
+  const ids = (Array.isArray(b.ids) ? b.ids as unknown[] : [b.id]).map((x) => uuid(x, "المحاضرة"));
+  const guid = String(b.guid ?? "");
+  need(/^[0-9a-f-]{36}$/i.test(guid), "رقم الفيديو غلط");
+  for (const id of ids) await dc(env, `mutation ($id: UUID!, $g: String!) { lecture_update(key: { id: $id }, data: { bunnyVideoId: $g }) }`, { id, g: guid }, true);
+}
+/** 🗑 يحذف المحاضرة (ويا مرفقاتها)، نفس لوحة صديقه. ids: المحاضرة وتوأمها لو بس وحدة */
+export async function deleteLectures(env: AppEnv, b: Row) {
+  const ids = (Array.isArray(b.ids) ? b.ids as unknown[] : [b.id]).map((x) => uuid(x, "المحاضرة"));
+  for (const id of ids) {
+    await dc(env, `mutation ($id: UUID!) { lectureAttachment_deleteMany(where: { lectureId: { eq: $id } }) }`, { id }, true);
+    await dc(env, `mutation ($id: UUID!) { lectureCenterPublishDate_deleteMany(where: { lectureId: { eq: $id } }) }`, { id }, true);
+    await dc(env, `mutation ($id: UUID!) { lecture_delete(key: { id: $id }) }`, { id }, true);
+  }
+  return ids.length;
+}
+/** 📋 ينسخ المحاضرة (ويا توأمها) لآخر موضوع ثاني: العنوان والفيديوهات والمرفقات. «📗📙📘» تنضاف وحدها بمكانها الجديد */
+export async function copyLectures(env: AppEnv, b: Row) {
+  const ids = (Array.isArray(b.ids) ? b.ids as unknown[] : [b.id]).map((x) => uuid(x, "المحاضرة"));
+  const target = uuid(b.targetSubjectId, "الموضوع");
+  const t = byTrack((await topicLectures(env, target)).lectures);
+  const order = Math.max(t.arabic.length, t.english.length, ...[...t.arabic, ...t.english].map((l) => l.order + 1));
+  const made: string[] = [];
+  for (const id of ids) {
+    const d = await dc(env, `query ($id: UUID!) { lecture(id: $id) { title track youtubeUrl privateVideoUrl bunnyVideoId questionThresholdPercent
+      lectureAttachments_on_lecture(orderBy: [{ orderPosition: ASC }], limit: 50) { type url title orderPosition } } }`, { id }, false);
+    const l = d.lecture as Row | null;
+    need(l, "المحاضرة مو موجودة");
+    const ins = await dc(env, `mutation ($s: UUID!, $k: String!, $t: String!, $o: Int!, $q: Int!) {
+      lecture_insert(data: { subject: { id: $s }, track: $k, title: $t, orderPosition: $o, questionThresholdPercent: $q, state: "draft" })
+    }`, { s: target, k: String(l!.track), t: String(l!.title), o: order, q: Number(l!.questionThresholdPercent ?? 0) }, true);
+    const nid = String((ins.lecture_insert as Row | undefined)?.id ?? "");
+    need(nid, "ما انضافت النسخة، حاول مرة ثانية");
+    const set: Row = {};
+    if (l!.youtubeUrl) set.youtubeUrl = l!.youtubeUrl;
+    if (l!.privateVideoUrl) set.privateVideoUrl = l!.privateVideoUrl;
+    if (l!.bunnyVideoId) set.bunnyVideoId = l!.bunnyVideoId;
+    for (const [k, v] of Object.entries(set)) await dc(env, `mutation ($id: UUID!, $v: String) { lecture_update(key: { id: $id }, data: { ${k}: $v }) }`, { id: nid, v }, true);
+    for (const a of ((l!.lectureAttachments_on_lecture ?? []) as Row[]).filter((a) => a.type !== "qbook" && a.type !== "qsolve")) {
+      await dc(env, `mutation ($l: UUID!, $y: String!, $u: String!, $t: String, $o: Int!) {
+        lectureAttachment_insert(data: { lecture: { id: $l }, type: $y, url: $u, title: $t, orderPosition: $o })
+      }`, { l: nid, y: String(a.type), u: String(a.url), t: a.title ?? null, o: Number(a.orderPosition) }, true);
+    }
+    made.push(nid);
+  }
+  return made;
 }
 
 /** فصل جديد بآخر المنهج، وموضوع جديد بآخر الفصل */
