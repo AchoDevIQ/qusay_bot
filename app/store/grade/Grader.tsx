@@ -275,6 +275,8 @@ function TrimmedImage({ src, alt }: { src: string; alt: string }) {
   return out ? <img src={out} alt={alt} /> : <span className="gk-qwait">...</span>;
 }
 
+/** 🔬 رد الاعتراض اللي هو سؤال علمي: السيرفر يعرفه من أوله ويضيف للطالب زر «❓ اسأله سؤال علمي» */
+export const SCI_REASON = "🔬 اعتراضك مو على التصحيح، هذا سؤال علمي. اسأله من «❓ سؤال علمي» وتوصلك إجابته ويا الشرح.";
 const ICON: Record<Tool, string> = { hand: "👆", pen: "🖊️", eraser: "🧽", text: "💬", stamp: "✅", wrong: "❌", sticker: "🖼" };
 const TIP: Record<Tool, string> = { hand: "تحريك: اسحب الكتابة أو الختم أو الملصق لمكان ثاني، أو اسحب الصفحة", pen: "القلم", eraser: "الممحاة", text: "تعليق: كتابة أو فويس. والتعليق المكتوب تسحبه وتحركه بنفس الأداة، وتدوس عليه دوسة حتى تعدله", stamp: "ختم صح", wrong: "ختم خطأ", sticker: "ملصق" };
 
@@ -749,6 +751,8 @@ export default function Grader({ paper, url, busy, act, onClose, onSkip, onSave,
                     <div className="gk-objno">
                       <span>إذا الاعتراض صحيح اضغط الدرجة الجديدة فوك. وإذا لا:</span>
                       <button type="button" className="gk-rej" onClick={() => setRejects((x) => ({ ...x, [o.q]: "" }))}>❌ رفض الاعتراض</button>
+                      {/* 🔬 الاعتراض مو على التصحيح، الطالب ما فاهم الحل (طلبه 2026-12-03، من لوحة صديقه): ينرفض ويوصله زر يسأل سؤال علمي */}
+                      <button type="button" className="gk-rej" onClick={() => setRejects((x) => ({ ...x, [o.q]: SCI_REASON }))}>🔬 هذا سؤال علمي</button>
                     </div>
                   )}
               </div>

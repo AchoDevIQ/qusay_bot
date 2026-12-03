@@ -1094,6 +1094,10 @@ async function decidePaper(uid: number, raw: unknown, photos: Buffer[], rejectsR
   };
   {
     await deliver(it.user_id, text);
+    // 🔬 «هذا سؤال علمي»: زر يفتحله «❓ سؤال علمي» مباشرة
+    if (Object.values(rejects).some((r) => String(r).trim().startsWith("🔬"))) {
+      await send(it.user_id, "❓ اسأل سؤالك العلمي من هنا، وتوصلك إجابته ويا الشرح 👇", { kb: [[{ text: "❓ اسأله سؤال علمي", web_app: { url: adminPageLink("ask", it.user_id) } }]] }).catch(() => undefined);
+    }
     // ولي الأمر: الدرجة الجديدة بس، باسم الطالب الرباعي والامتحان، بدون تفاصيل الاعتراض
     const g = (reopened ? total !== before : accepted) ? await guardianOf(it.user_id) : null;
     if (g) await send(g.guardian_id, `📝 <b>تعديل درجة بعد اعتراض</b>\nدرجة الطالب <b>${esc(view.name)}</b> في امتحان <b>${esc(view.title)}</b> صارت <b>${total}</b> من 100.`, { kb: seenButton(it.id), extra: { protect_content: true } });
