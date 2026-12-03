@@ -160,17 +160,28 @@ export async function syncLectureAtts(env: AppEnv, base: string, only?: string[]
   }
   return { added, already, none };
 }
-/** ⛔ مرة وحدة (طلبه 2026-12-03): مرفقاتنا تنشال من المحاضرات الحقيقية، لأن طلاب صديقه القدامى يشوفوها */
+/** ⛔ مرة وحدة (طلبه 2026-12-03): مرفقاتنا تنشال من المحاضرات الحقيقية، لأن طلاب صديقه القدامى يشوفوها.
+ *  يمر على كل المحاضرات ويشيل أي مرفق من نوعنا (الملزمة، حلّي، الدفتر، الوزاريات، الإثرائيات)، حتى لو رقمه ما محفوظ.
+ *  مرفقات صديقه والأستاذ (يوتيوب، PDF، صوت، صورة، شرح السبورة) ما تنلمس */
 export async function clearProdOnce() {
-  if (await kvGet("lq_prod_cleared") === "1") return 0;
-  const n = await clearLectureAtts("prod");
-  await kvSet("lq_prod_cleared", "1");
+  if (await kvGet("lq_prod_swept") === "1") return 0;
+  await clearLectureAtts("prod");
+  const d = await dc("prod", `query { curricula(limit: 50) { chapters_on_curriculum(limit: 50) { subjects_on_chapter(limit: 300) {
+    lectures_on_subject(limit: 500) { lectureAttachments_on_lecture(limit: 200) { id type url } } } } } }`, {}, false);
+  let n = 0;
+  for (const cu of (d.curricula ?? []) as Row[]) for (const ch of (cu.chapters_on_curriculum ?? []) as Row[]) for (const s of (ch.subjects_on_chapter ?? []) as Row[])
+    for (const l of (s.lectures_on_subject ?? []) as Row[]) for (const a of (l.lectureAttachments_on_lecture ?? []) as Row[]) {
+      const ours = a.type === QBOOK_TYPE || a.type === QSOLVE_TYPE || /\/store\/qbook\?lec=|\/store\/board\?solve=/.test(String(a.url ?? ""));
+      if (ours) { await removeBoardAttachment("prod", String(a.id)); n++; }
+    }
+  await kvSet("lq_prod_swept", "1");
+  console.log("lq prod sweep removed", n);
   return n;
 }
 /** يشيل الأزرار من كل المحاضرات */
 export async function clearLectureAtts(env: AppEnv) {
   const done = await lqList(env);
-  for (const x of done) for (const id of [x.qbook, x.solve, x.wz, x.ith]) if (id) await removeBoardAttachment(env, id);
+  for (const x of done) for (const id of [x.qbook, x.solve, x.wz, x.ith, x.book]) if (id) await removeBoardAttachment(env, id);
   await kvSet(lqKey(env), "[]");
   return done.length;
 }
