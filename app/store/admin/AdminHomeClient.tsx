@@ -3,7 +3,7 @@
 // قائمة جانبية بأقسام مرتبة (كل قسم سطر وعدده)، وبالنص «يحتاجك هسه» (اللي بيه شي ينتظره بس) و«اليوم».
 // بالموبايل: البحث، وبعدين «يحتاجك هسه» و«اليوم»، وبعدين الأقسام تحت بعض. كل الأقسام والصلاحيات نفسها
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AdminHeader, StatusBar, useAdminApi } from "../adminPage";
 
 type Tile = { page: string; icon: string; title: string; note?: string; hot?: boolean };
@@ -18,6 +18,9 @@ const norm = (s: string) => s.replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").re
 export default function AdminHomeClient() {
   const { data, error, busy, call } = useAdminApi<Data>("/api/admin", "⚙️ لوحة التحكم");
   const [q, setQ] = useState("");
+  // 🗂 جوه لوحة صديقه: الأقسام صارت بقائمتها الجانبية (طلبه 2026-12-04: «القائمة تنكتب مرة وحدة»)، فهنا تختفي
+  const [inFrame, setInFrame] = useState(false);
+  useEffect(() => { try { setInFrame(window.self !== window.top); } catch { setInFrame(true); } }, []);
   const search = typeof location === "undefined" ? "" : location.search;
   async function asStudent() {
     if (await call({ action: "asStudent" })) (window as unknown as { Telegram?: { WebApp?: { close?: () => void } } }).Telegram?.WebApp?.close?.();
@@ -45,9 +48,9 @@ export default function AdminHomeClient() {
           </div>
         )}
         {data && !data.closed && (
-          <div className={"dsh" + (q.trim() ? " searching" : "")}>
-            <Search q={q} setQ={setQ} cls="dsh-search top" />
-            <aside className="dsh-side">
+          <div className={"dsh" + (q.trim() ? " searching" : "") + (inFrame ? " inframe" : "")}>
+            {!inFrame && <Search q={q} setQ={setQ} cls="dsh-search top" />}
+            {!inFrame && <aside className="dsh-side">
               <Search q={q} setQ={setQ} cls="dsh-search inside" />
               {found ? (
                 <div className="dsh-sec">
@@ -64,7 +67,7 @@ export default function AdminHomeClient() {
                 {data.owner && <button type="button" className="exbtn" disabled={busy} onClick={() => void call({ action: "asGrader" })}>✍️ شوف كمساعد مصحح</button>}
                 {data.asStudent && <button type="button" className="exbtn" disabled={busy} onClick={() => void asStudent()}>👁 شوف البوت كطالب</button>}
               </div>
-            </aside>
+            </aside>}
             <main className="dsh-main">
               {/* 🗂 تقسيم الشاشة: صفحتين لو ثلاث جنب بعض (چان مدفون بآخر القائمة، طلبه 2026-12-01 يبين فوگ) */}
               {/* 🕘 الدوام (2026-12-03): بداية ونهاية، وإذا وحدة منهن ناقصة هاليوم ما ينحسب */}
@@ -98,6 +101,10 @@ export default function AdminHomeClient() {
                   ))}
                 </div>
               </>}
+              {inFrame && <div className="dsh-more">
+                {data.owner && <button type="button" className="exbtn" disabled={busy} onClick={() => void call({ action: "asGrader" })}>✍️ شوف كمساعد مصحح</button>}
+                {data.asStudent && <button type="button" className="exbtn" disabled={busy} onClick={() => void asStudent()}>👁 شوف البوت كطالب</button>}
+              </div>}
             </main>
           </div>
         )}
@@ -164,6 +171,7 @@ const CSS = `
 .dsh-tc b{font-size:22px}
 @media(min-width:900px){
   .dsh{display:grid;grid-template-columns:280px minmax(0,1fr);align-items:start;gap:20px}
+  .dsh.inframe{grid-template-columns:minmax(0,1fr)}
   .dsh-search.top{display:none}
   .dsh-search.inside{display:flex}
   .dsh.searching .dsh-main{display:block}
