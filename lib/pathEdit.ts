@@ -9,9 +9,10 @@ import type { AppEnv } from "./appLink.ts";
 export const PATH_EDITS = new Set(["addLec", "moveLec", "saveLec", "topicLecs", "placeExam", "unplaceExam", "addAtt", "delAtt", "boardLessons", "attachBoard", "syncQs", "syncAllQs", "delLec", "copyLec", "allTopics", "videoPrep", "videoDone"]);
 export async function pathEditAction(uid: number, b: Row) {
   need(await isAdmin(uid), "هذا لصاحب البوت بس", 403);
-  const env: AppEnv = b.env === "staging" ? "staging" : "prod";
-  const L = await import("./appLectures.ts");
   const P = await import("./pathApi.ts");
+  // 🧪 كل تعديلات الأستاذ على داتا التجربة لحد ما ينطلق النظام (طلبه 2026-12-03): طلاب صديقه ما يتأثرون
+  const env: AppEnv = P.TEACHER_ENV;
+  const L = await import("./appLectures.ts");
   const a = String(b.action);
   let notice = "";
   if (a === "topicLecs") return { topic: await L.topicLectures(env, b.subjectId) };

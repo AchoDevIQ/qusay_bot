@@ -7,7 +7,8 @@ import * as L from "./appLectures.ts";
 export async function appLecturesAction(body: Row) {
   const uid = await authed(body?.initData, "applectures");
   const a = String(body.action ?? "list");
-  if (a === "env") await L.setLecturesEnv(body.env);
+  // 🧪 داتا التجربة بس لحد ما ينطلق النظام (طلبه 2026-12-03): المحاضرات الحقيقية يشوفها طلاب صديقه القدامى
+  if (a === "env") { need(body.env !== "prod", "لحد ما ينطلق نظامنا، التعديل على داتا التجربة بس، حتى طلاب صديقك ما يتأثرون"); await L.setLecturesEnv(body.env); }
   const env = await L.lecturesEnv();
   let notice = "";
   if (a === "save") { await L.saveLecture(env, body); notice = "✅ انحفظت المحاضرة"; }

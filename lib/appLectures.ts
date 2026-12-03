@@ -12,7 +12,8 @@ const REGION = "europe-west4";
 const SERVICE: Record<AppEnv, string> = { staging: "qmath-iq-staging-service", prod: "qmath-iq-service" };
 const ENV_KEY = "lectures_env";
 
-export async function lecturesEnv(): Promise<AppEnv> { return (await kvGet(ENV_KEY)) === "prod" ? "prod" : "staging"; }
+/** 🧪 داتا التجربة بس لحد ما ينطلق النظام (طلبه 2026-12-03) */
+export async function lecturesEnv(): Promise<AppEnv> { return "staging"; }
 export const setLecturesEnv = (v: unknown) => kvSet(ENV_KEY, v === "prod" ? "prod" : "staging");
 
 type Dc = (env: AppEnv, query: string, variables: Row, write: boolean) => Promise<Row>;

@@ -82,9 +82,9 @@ test("📋 الاستنساخ: الفصل ومواضيعه ومحاضراته ب
   assert.deepEqual([w[0].v.c, w[0].v.o, w[0].v.pb], [C27, 3, 25000]);
   assert.deepEqual([w[2].v.y, w[2].v.q, w[2].v.st], ["https://youtu.be/a", 80, "published"]);
   assert.equal(w[4].v.b, "bn1");
-  // التبديل للحقيقية
-  const p = await appLecturesAction({ initData: sign(1), action: "env", env: "prod" });
-  assert.equal(p.env, "prod");
+  // 🧪 التبديل للحقيقية ممنوع لحد ما ينطلق النظام (طلاب صديقه القدامى يشوفون المحاضرات الحقيقية)
+  await assert.rejects(appLecturesAction({ initData: sign(1), action: "env", env: "prod" }), /داتا التجربة بس/);
+  assert.equal(await L.lecturesEnv(), "staging");
 });
 
 test("🎬 التوأم: إذا الترتيب كله صفر، كل محاضرة ويا توأمها بس (عربي رقم 1 ويا إنگليزي رقم 1)", () => {

@@ -148,13 +148,16 @@ async function appChs(env: AppEnv): Promise<AppChapter[]> {
 }
 
 /** مسار الطالب بفصل: الأقسام بحالة كل محاضرة وامتحان وسيطرة */
+/** 🧪 داتا الأستاذ بمساري (تعديل المحاضرات): التجربة لحد ما ينطلق نظامنا. يوم الإطلاق تصير "prod" */
+export const TEACHER_ENV: AppEnv = "staging";
 export async function pathFor(uid: number, chArg?: unknown, envArg?: unknown) {
   const { student, isAdmin } = await import("./data.ts");
   const st = await student(uid);
   const admin = await isAdmin(uid);
   need(st || admin, "مساري للطلاب المسجلين", 403);
   const link = await one("app_links", { uid });
-  const env: AppEnv = envArg === "staging" || envArg === "prod" ? envArg : link?.env === "staging" ? "staging" : "prod";
+  // 🧪 الأستاذ: داتا التجربة دائماً لحد ما ينطلق النظام (طلبه 2026-12-03)، لأن المحاضرات الحقيقية يشوفها طلاب صديقه القدامى هم
+  const env: AppEnv = admin ? TEACHER_ENV : envArg === "staging" || envArg === "prod" ? envArg : link?.env === "staging" ? "staging" : "prod";
   const lang = st?.curr === "إنجليزي" ? "english" : "arabic";
   const { lectureChapters } = await import("./access.ts");
   const { ownedChapters } = await import("./notes.ts");

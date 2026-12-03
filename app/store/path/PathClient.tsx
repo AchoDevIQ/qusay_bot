@@ -16,7 +16,7 @@ type Honor = { min: number; bday?: boolean; addr?: boolean };
 type Cp = { min: number; absent: number; honor: Honor | null; stopImg?: string; topImg?: string };
 /** 🛤 السكة للأستاذ: مواضيع التطبيق بأرقامها، المسودات، وامتحانات الفصل وأماكنها */
 type Edit = { topics: { id: string; name: string; lectures: number }[]; drafts: string[]; exams: { id: number; title: string }[]; places: Record<string, { topic: string; after: number }> };
-type Path = { ch: number; chapters: { ch: number; name: string }[]; lecturesBought: boolean; sections: Section[]; stopped: boolean; pickTimes?: boolean; teacher?: boolean; edit?: Edit; notice?: string };
+type Path = { env?: string; ch: number; chapters: { ch: number; name: string }[]; lecturesBought: boolean; sections: Section[]; stopped: boolean; pickTimes?: boolean; teacher?: boolean; edit?: Edit; notice?: string };
 
 // الرمز من الرابط، أو المحفوظ بالصفحة (لوحة التحكم تفتح صفحاتها بدون الرمز بالرابط)
 const token = () => pageToken();
@@ -66,7 +66,8 @@ export default function PathClient() {
   const [cpFor, setCpFor] = useState<Extract<Step, { kind: "exam" }> | null>(null);
   // 🧪 داتا التجربة (الأستاذ): من آخر الصفحة، مو فوك (طلبه 2026-11-26: «التجريبي وحده»)
   const [tryOpen, setTryOpen] = useState(false);
-  const testEnv = typeof location !== "undefined" && new URLSearchParams(location.search).get("env") === "staging";
+  // 🧪 الأستاذ على داتا التجربة (السيرفر يقرر). الطالب على الحقيقية
+  const testEnv = p?.teacher === true && p?.env === "staging";
   const setEnv = (e: "prod" | "staging") => { const q = new URLSearchParams(location.search); q.set("env", e); location.search = q.toString(); };
   // العداد يمشي كل ثانية
   const [now, setNow] = useState(() => Date.now());
@@ -91,7 +92,7 @@ export default function PathClient() {
   const say = (t: string) => { setMsg(t); window.setTimeout(() => setMsg((x) => (x === t ? "" : x)), 3500); };
   // 🛤 السكة: أوامر الأستاذ، وترجع المسار من جديد
   const [editLec, setEditLec] = useState<{ id: string; topicId: string } | null>(null);
-  const envNow = () => new URLSearchParams(location.search).get("env") === "staging" ? "staging" : "prod";
+  const envNow = () => (p?.env === "staging" ? "staging" : new URLSearchParams(location.search).get("env") === "staging" ? "staging" : "prod");
   const teach = async (body: Record<string, unknown>) => {
     try {
       const j: Path = await api({ ch: p?.ch, env: envNow(), ...body });
@@ -181,7 +182,7 @@ export default function PathClient() {
       </header>
       {progress && progress.all > 0 && <div className="qp-bar"><i style={{ width: `${(100 * progress.done) / progress.all}%` }} /></div>}
       {/* معاينة الأستاذ: الحقيقية بالأصل. داتا التجربة من «🧪 التجريب» آخر الصفحة، وفوك شريط ذهبي يذكره وين هو */}
-      {p?.teacher && testEnv && <div className="qp-test">🧪 هذا مسار داتا التجربة<button type="button" onClick={() => setEnv("prod")}>رجوع للحقيقية</button></div>}
+      {p?.teacher && testEnv && <div className="qp-test">🧪 إنت على داتا التجربة: كل تعديل هنا ما يوصل لطلاب صديقك، لحد ما نطلق نظامنا</div>}
       {p && p.chapters.length > 1 && <nav className="qp-ch">{p.chapters.map((c) => <button key={c.ch} type="button" className={c.ch === p.ch ? "on" : ""} onClick={() => load(c.ch)}>{c.name}</button>)}</nav>}
       {p?.pickTimes && <a className="qp-go" href={examsLink()}>🗓 أول شي: اختار أوقات امتحاناتك<small>دوس هنا، وبعدها ينفتحلك مسارك كله</small></a>}
       {p?.stopped && <div className="qp-stop">⛔ المنصة موقوفة عليك بسبب السيطرة. حتى ترجع، لازم يحضر ولي أمرك إلى المعهد بأيامه وأوقاته، ومكتوبة برسالة السيطرة بالمحادثة.</div>}
@@ -199,10 +200,7 @@ export default function PathClient() {
         </div>
       ) : renderSec(part.sec!, part.i!))}
       {p?.teacher && <a className="qp-link" href={`/store/checkpoints?t=${encodeURIComponent(token())}`}>⛔ الموقوفين، ورسالة الإيقاف وصورته</a>}
-      {p?.teacher && !testEnv && <div className="qp-try">
-        <button type="button" className="qp-tryhead" onClick={() => setTryOpen(!tryOpen)}><b>🧪 التجريب</b><span>{tryOpen ? "▴" : "▾"}</span></button>
-        {tryOpen && <button type="button" className="qp-trybtn" onClick={() => setEnv("staging")}>🧪 شوف المسار بداتا التجربة</button>}
-      </div>}
+
       {editLec && <LecEdit key={editLec.id} at={editLec} env={envNow()} onClose={closeEdit} teach={async (b) => { const ok = await teach(b); if (ok) closeEdit(); }} />}
       {cpFor && <CpDialog key={cpFor.id} step={cpFor} onClose={() => setCpFor(null)} onSaved={(t) => { setCpFor(null); say(t); load(p?.ch); }} onPic={(t) => { say(t); load(p?.ch, cpFor.id); }} />}
       {msg && <div className="qp-toast">{msg}</div>}
