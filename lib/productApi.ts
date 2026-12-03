@@ -67,12 +67,12 @@ async function productList() {
   const products = await find("products", { active: 1 }, { order: ["id"] });
   return await Promise.all((await allCats()).map(async (c) => ({
     id: c.id, name: c.name,
-    products: await Promise.all(products.filter((p) => p.cat_id === c.id).map(async (p) => ({ id: p.id, name: p.name, price: p.price, mode: p.mode || "both", season: seasonOf(p), hidden: !!p.hidden, ask: askDefault(p), stock: await stockView(Number(p.id)) }))),
+    products: await Promise.all(products.filter((p) => p.cat_id === c.id).map(async (p) => ({ id: p.id, name: p.name, price: p.price, mode: p.mode || "both", season: seasonOf(p), hidden: !!p.hidden, ask: askDefault(p), stock: await stockView(Number(p.id)), inv: await (await import("./inventory.ts")).inventoryOf(Number(p.id)) }))),
   })));
 }
 
 export async function productAction(body: Row) {
-  await authed(body?.initData, PRODUCTS_PERM);
+  const uid = await authed(body?.initData, PRODUCTS_PERM);
   const a = String(body.action ?? "");
   const id = Number(body.id);
   let extra: Row = {};
@@ -117,6 +117,10 @@ export async function productAction(body: Row) {
     // المخزن لكل منهج: متوفر/خلص، والعدد (فارغ = ما نعدّ)، وحد التنبيه
     need(await one("products", { id, active: 1 }), "المنتج غير موجود");
     await setStock(id, body.lang, { out: body.out, count: body.count, low: body.low });
+  } else if (a === "batch" || a === "hand") {
+    // 📥 دفعة من المطبعة، و📦 تسليم نسخ لمكتبة لو مساعد (لو رجوعها)
+    const I = await import("./inventory.ts");
+    extra = { notice: a === "batch" ? await I.receiveBatch(uid, { ...body, id }) : await I.handOver(uid, { ...body, id }) };
   } else if (a === "hideCat") {
     await liveCat(id);
     await update("products", { cat_id: id }, { hidden: body.hidden ? 1 : 0 });
@@ -130,5 +134,5 @@ export async function productAction(body: Row) {
     need(String(body.text ?? "").trim(), "اكتب المنتجات");
     extra = await bulkAdd(String(body.text));
   } else need(false, "أمر غير معروف");
-  return { cats: await productList(), ret: await (await import("./returnDisc.ts")).retSettings(), ...extra };
+  return { cats: await productList(), ret: await (await import("./returnDisc.ts")).retSettings(), holders: await (await import("./inventory.ts")).holderList(), ...extra };
 }

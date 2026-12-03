@@ -12,7 +12,7 @@ import { authed, need } from "./webApi.ts";
 export const MONEY_PERM = "money";      // يشوف المصروفات كلها (مثل المدير)
 export const EXPENSE_PERM = "expense";  // يسجل مصروف بس
 const CATS_KEY = "expense_cats";
-const DEFAULT_CATS = ["📄 ورق وطباعة", "🖨 حبر", "🚗 نقل", "☕ ضيافة", "🛠 صيانة", "📦 أخرى"];
+const DEFAULT_CATS = ["📚 طباعة الملازم", "📄 ورق وطباعة", "🖨 حبر", "🚗 نقل", "☕ ضيافة", "🛠 صيانة", "📦 أخرى"];
 const IQD_PER_USD = 1600;
 const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
 
@@ -60,6 +60,8 @@ export async function moneyReport(month: string) {
     { key: "delivery", label: "🚚 التوصيل (اللي تحاسبنا عليه ويا الشركة)", amount: delivery },
     { key: "libs", label: "🏬 المكتبات", amount: sold((o) => Number(o.printed) === 3 && o.office_id !== null && o.office_id !== undefined) },
     { key: "direct", label: "💵 البيع المباشر", amount: sold((o) => Number(o.printed) === 3 && (o.office_id === null || o.office_id === undefined)) },
+    // 🚚 اللي استلمته من موزعين الجملة بالشهر
+    { key: "dist", label: "🚚 موزعين الجملة (اللي استلمته)", amount: await (await import("./inventory.ts")).distIncome(month) },
   ];
   const pays = await allPayments(month);
   const sum = (k: string) => pays.filter((p) => p.kind === k).reduce((t, p) => t + p.amount, 0);

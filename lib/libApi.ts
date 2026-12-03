@@ -119,6 +119,9 @@ export async function libAction(body: Row) {
     await remove("office_users", { user_id: u });
     await (await import("./doorLink.ts")).revokeDoor(u);
     await send(u, "ℹ️ انشال حسابك من المكتبة.", { replyKb: await mainKb(u) });
+  } else if (a.startsWith("dist")) {
+    // 🚚 موزعين الجملة
+    extra = { notice: await (await import("./inventory.ts")).distAction(uid, a, body) };
   } else need(a === "list", "أمر غير معروف");
-  return { ...await pageData(), notice: "", ...extra };
+  return { notice: "", ...await pageData(), distributors: await (await import("./inventory.ts")).distributorsView(), products: (await find("products", { active: 1 }, { order: ["id"] })).map((p) => ({ id: Number(p.id), name: String(p.name) })), ...extra };
 }

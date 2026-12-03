@@ -94,6 +94,11 @@ async function init() {
     CREATE TABLE IF NOT EXISTS app_crashes(id INTEGER PRIMARY KEY AUTOINCREMENT, install TEXT, uid INTEGER, kind TEXT, model TEXT, os TEXT, ver TEXT, screen TEXT, error TEXT, stack TEXT, at TEXT, home_at TEXT, told TEXT);
     CREATE TABLE IF NOT EXISTS lecture_views(user_id INTEGER, lecture TEXT, title TEXT, subject TEXT, times INTEGER, percent INTEGER, first_at TEXT, last_at TEXT, PRIMARY KEY(user_id, lecture));
     CREATE TABLE IF NOT EXISTS grader_pay(user_id INTEGER PRIMARY KEY, mandatory INTEGER, optional INTEGER, deduct INTEGER, chapters TEXT, exams_off TEXT, places TEXT);
+    CREATE TABLE IF NOT EXISTS stock_batches(id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER, lang TEXT, qty INTEGER, cost INTEGER, supplier TEXT, day TEXT, created TEXT, by_id INTEGER, expense_id INTEGER);
+    CREATE TABLE IF NOT EXISTS stock_held(id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER, lang TEXT, holder TEXT, qty INTEGER, created TEXT, by_id INTEGER, note TEXT);
+    CREATE TABLE IF NOT EXISTS distributors(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, phone TEXT, gov TEXT, note TEXT, active INTEGER, created TEXT);
+    CREATE TABLE IF NOT EXISTS dist_sales(id INTEGER PRIMARY KEY AUTOINCREMENT, dist_id INTEGER, product_id INTEGER, lang TEXT, qty INTEGER, price INTEGER, total INTEGER, created TEXT, by_id INTEGER, del INTEGER);
+    CREATE TABLE IF NOT EXISTS dist_pays(id INTEGER PRIMARY KEY AUTOINCREMENT, dist_id INTEGER, amount INTEGER, created TEXT, by_id INTEGER);
     CREATE TABLE IF NOT EXISTS home_slides(id INTEGER PRIMARY KEY AUTOINCREMENT, image TEXT, title TEXT, link_url TEXT, aud TEXT, active INTEGER, ord INTEGER, created TEXT, del INTEGER);
     CREATE TABLE IF NOT EXISTS staff_shifts(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, start TEXT, end TEXT, hours REAL, counted INTEGER, note TEXT);
     CREATE TABLE IF NOT EXISTS wage_settlements(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, amount INTEGER, hours REAL, orders INTEGER, makeups INTEGER, months INTEGER, base INTEGER, report TEXT, created TEXT, by_id INTEGER);

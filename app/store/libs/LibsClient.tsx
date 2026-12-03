@@ -11,10 +11,11 @@ type Office = {
 };
 type Sale = { id: number; time: string; name: string; total: number; items: string };
 type Data = {
-  today: string; offices: Office[]; notice: string; openId?: number; apk?: { link: string; qr: string };
+  today: string; offices: Office[]; notice: string; distributors?: Dist[]; products?: { id: number; name: string }[]; openId?: number; apk?: { link: string; qr: string };
   sales?: { officeId: number; title: string; rows: Sale[]; parts: MoneyParts; prices: PriceLine[] }; invite?: { officeId: number; code: string; link: string }; door?: { officeId: number; name: string; link: string; qr: string };
 };
 type Call = (b: Record<string, unknown>) => Promise<Data | null>;
+type Dist = { id: number; name: string; phone: string; gov: string; note: string; total: number; paid: number; owes: number; sales: { id: number; product: string; lang: string; qty: number; price: number; total: number; at: string }[]; pays: { amount: number; at: string }[] };
 const fmt = (n: number) => n.toLocaleString("en-US");
 
 export default function LibsClient() {
@@ -57,6 +58,7 @@ export default function LibsClient() {
                 if (r) { setName(""); setOpen(r.openId ?? null); }
               }}>إضافة</button>
             </div>
+            <Distributors list={data.distributors ?? []} products={data.products ?? []} busy={busy} call={call} />
             </>}
           </>
         )}
@@ -178,3 +180,67 @@ function NoTgUser({ officeId, busy, call }: { officeId: number; busy: boolean; c
   );
 }
 
+/** 🚚 موزعين الجملة (2026-12-04): ياخذون ملازم بسعر خاص ويبيعونها هم. كم أخذ، كم دفع، كم باقي عليه.
+ *  اللي ياخذه ينقص من المخزن، واللي تستلمه منه يطلع بتقرير 💸 المصروفات بالداخل */
+function Distributors({ list, products, busy, call }: { list: Dist[]; products: { id: number; name: string }[]; busy: boolean; call: Call }) {
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [open, setOpen] = useState<number | null>(null);
+  const owes = list.reduce((t, d) => t + d.owes, 0);
+  return (
+    <div className="card expad">
+      <div className="exlabel">🚚 موزعين الجملة{owes ? ` · باقي عليهم ${fmt(owes)}` : ""}</div>
+      <div className="exhint">ياخذون ملازم بالجملة بسعر خاص ويبيعونها هم (مو باسمنا مثل المكتبة). اللي ياخذونه ينقص من المخزن.</div>
+      {list.map((d) => (
+        <div key={d.id} className="cpbox expad adtop">
+          <button type="button" className="adchapter" onClick={() => setOpen(open === d.id ? null : d.id)}>
+            <span>🚚 {d.name}{d.phone ? ` · ${d.phone}` : ""}</span><small>{d.owes ? `باقي عليه ${fmt(d.owes)}` : "✅ ما عليه شي"} {open === d.id ? "▲" : "▼"}</small>
+          </button>
+          {open === d.id && <DistPanel d={d} products={products} busy={busy} call={call} />}
+        </div>
+      ))}
+      <div className="form adtop">
+        <input placeholder="اسم موزع جديد" value={name} onChange={(e) => setName(e.target.value)} />
+        <input placeholder="رقم تلفونه (اختياري)" value={phone} onChange={(e) => setPhone(e.target.value)} />
+        <button type="button" className="exbtn" disabled={busy || name.trim().length < 2} onClick={() => void call({ action: "distAdd", name, phone }).then((r) => { if (r) { setName(""); setPhone(""); } })}>➕ ضيف الموزع</button>
+      </div>
+    </div>
+  );
+}
+function DistPanel({ d, products, busy, call }: { d: Dist; products: { id: number; name: string }[]; busy: boolean; call: Call }) {
+  const [pid, setPid] = useState("");
+  const [lang, setLang] = useState("عربي");
+  const [qty, setQty] = useState("");
+  const [price, setPrice] = useState("");
+  const [pay, setPay] = useState("");
+  const digits = (v: string) => v.replace(/\D/g, "");
+  return (
+    <div className="form adtop">
+      <div className="adstats adstats2">
+        <div><b>{fmt(d.total)}</b>كل اللي أخذه</div><div><b>{fmt(d.paid)}</b>دفع</div><div><b>{fmt(d.owes)}</b>باقي عليه</div>
+      </div>
+      <div className="exlabel">📦 أخذ ملازم</div>
+      <select aria-label="الملزمة" value={pid} onChange={(e) => setPid(e.target.value)}>
+        <option value="">اختار الملزمة</option>
+        {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+      </select>
+      <div className="seg">{["عربي", "إنجليزي"].map((l) => <button type="button" key={l} className={lang === l ? "on" : ""} onClick={() => setLang(l)}>{l}</button>)}</div>
+      <div className="adtwo">
+        <div><label>كم نسخة</label><input inputMode="numeric" value={qty} onChange={(e) => setQty(digits(e.target.value))} /></div>
+        <div><label>سعر النسخة عليه</label><input inputMode="numeric" value={price} onChange={(e) => setPrice(digits(e.target.value))} /></div>
+      </div>
+      {!!qty && !!price && <div className="exhint">المجموع: {fmt(Number(qty) * Number(price))}</div>}
+      <button type="button" className="exbtn" disabled={busy || !pid || !qty || !price} onClick={() => void call({ action: "distSale", dist: d.id, id: Number(pid), lang, qty, price }).then((r) => { if (r) { setQty(""); setPrice(""); } })}>✅ سجّل اللي أخذه</button>
+      <div className="exlabel adtop">💵 دفع</div>
+      <div className="exadd">
+        <input inputMode="numeric" placeholder="المبلغ اللي استلمته منه" value={pay} onChange={(e) => setPay(digits(e.target.value))} />
+        <button type="button" className="exbtn" disabled={busy || !pay} onClick={() => void call({ action: "distPay", dist: d.id, amount: pay }).then((r) => { if (r) setPay(""); })}>✅ استلمت</button>
+      </div>
+      {!!d.sales.length && <table className="extable adtop"><tbody>
+        {d.sales.map((x) => <tr key={x.id}><td>{x.product} <small className="pdmode">{x.lang}</small></td><td className="p">{x.qty} × {fmt(x.price)}</td><td className="p"><b>{fmt(x.total)}</b></td><td className="p"><small>{x.at.slice(0, 10)}</small></td><td><Confirm label="🗑" disabled={busy} onYes={() => void call({ action: "distSaleDel", dist: d.id, sale: x.id })} /></td></tr>)}
+      </tbody></table>}
+      {!!d.pays.length && <div className="exhint">الدفعات: {d.pays.map((x) => `${x.at.slice(0, 10)}: ${fmt(x.amount)}`).join(" · ")}</div>}
+      <Confirm label="🗑 شيل الموزع" disabled={busy} onYes={() => void call({ action: "distOff", dist: d.id })} />
+    </div>
+  );
+}

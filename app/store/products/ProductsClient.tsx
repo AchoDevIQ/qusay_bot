@@ -1,13 +1,17 @@
 "use client";
 // صفحة المنتجات والأقسام: كل شي يتعدل داخل نفس الصفحة بدون رسائل بالبوت
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 import { AdminHeader, Confirm, useAdminApi } from "../adminPage";
 
 type Stock = { out: boolean; count: number | null; low: number | null; waiting: number };
-type Product = { id: number; name: string; price: number; mode: string; season?: number; hidden: boolean; ask: boolean; stock?: Record<string, Stock> };
+type Held = { key: string; name: string; given: number; back: number; sold: number; left: number };
+type Inv = { batches: { unit: number | null; list: { qty: number; cost: number; supplier: string; day: string }[] }; held: Held[]; home: number | null };
+type Product = { id: number; name: string; price: number; mode: string; season?: number; hidden: boolean; ask: boolean; stock?: Record<string, Stock>; inv?: Record<string, Inv> };
+/** المكتبات والمساعدين اللي يبيعون مباشر (حتى تسلّمهم نسخ) */
+const Holders = createContext<{ key: string; name: string }[]>([]);
 type Cat = { id: number; name: string; products: Product[] };
 type Ret = { on: boolean; pct: number; start: string };
-type Data = { cats: Cat[]; catId?: number; added?: string[]; bad?: string[]; ret?: Ret };
+type Data = { cats: Cat[]; catId?: number; added?: string[]; bad?: string[]; ret?: Ret; holders?: { key: string; name: string }[]; notice?: string };
 type Call = (b: Record<string, unknown>) => Promise<Data | null>;
 
 const MODES: [string, string][] = [["both", "🔄 كليهما"], ["in", "🏫 حضوري"], ["online", "💻 إلكتروني"]];
@@ -26,10 +30,11 @@ export default function ProductsClient() {
     if (r) { setNewCat(""); setCatId(r.catId ?? null); }
   }
   return (
-    <>
+    <Holders.Provider value={data?.holders ?? []}>
       <AdminHeader title="🛒 المنتجات والأقسام" />
       <div className="wrap">
         {error && <div className="card warn exerr">⚠️ {error}</div>}
+        {data?.notice && <div className="card expad">{data.notice}</div>}
         {!data && !error && <div className="empty">جاري التحميل...</div>}
         {data && (
           <>
@@ -49,7 +54,7 @@ export default function ProductsClient() {
         )}
       </div>
       {busy && <div className="bar"><div className="in"><div className="sum"><small>جاري الحفظ...</small></div></div></div>}
-    </>
+    </Holders.Provider>
   );
 }
 
@@ -192,11 +197,11 @@ function StockEdit({ p, busy, call }: { p: Product; busy: boolean; call: Call })
   return (
     <div className="form adtop">
       <label>📦 المخزن لكل منهج</label>
-      {Object.entries(p.stock ?? {}).map(([lang, s]) => <StockLang key={lang} id={p.id} lang={lang} s={s} busy={busy} call={call} />)}
+      {Object.entries(p.stock ?? {}).map(([lang, s]) => <StockLang key={lang} id={p.id} lang={lang} s={s} inv={p.inv?.[lang]} busy={busy} call={call} />)}
     </div>
   );
 }
-function StockLang({ id, lang, s, busy, call }: { id: number; lang: string; s: Stock; busy: boolean; call: Call }) {
+function StockLang({ id, lang, s, inv, busy, call }: { id: number; lang: string; s: Stock; inv?: Inv; busy: boolean; call: Call }) {
   const [count, setCount] = useState(s.count === null ? "" : String(s.count));
   const [low, setLow] = useState(s.low === null ? "" : String(s.low));
   return (
@@ -206,10 +211,65 @@ function StockLang({ id, lang, s, busy, call }: { id: number; lang: string; s: S
       </div>
       {s.waiting > 0 && <div className="exhint">🔔 {s.waiting} طالب ينتظرون يتوفر. أول ما يصير متوفر يوصلهم خبر.</div>}
       <div className="adtwo">
-        <div><label>العدد بالمخزن (فارغ = ما أعدّ)</label><input inputMode="numeric" value={count} placeholder="مثلاً 1000" onChange={(e) => setCount(e.target.value.replace(/D/g, ""))} /></div>
-        <div><label>نبّهني من يبقى</label><input inputMode="numeric" value={low} placeholder="مثلاً 50" onChange={(e) => setLow(e.target.value.replace(/D/g, ""))} /></div>
+        <div><label>العدد بالمخزن (فارغ = ما أعدّ)</label><input inputMode="numeric" value={count} placeholder="مثلاً 1000" onChange={(e) => setCount(e.target.value.replace(/\D/g, ""))} /></div>
+        <div><label>نبّهني من يبقى</label><input inputMode="numeric" value={low} placeholder="مثلاً 50" onChange={(e) => setLow(e.target.value.replace(/\D/g, ""))} /></div>
       </div>
       <button type="button" className="exbtn" disabled={busy} onClick={() => void call({ action: "stock", id, lang, count, low })}>💾 احفظ العدد</button>
+      {inv && <Batches id={id} lang={lang} inv={inv} busy={busy} call={call} />}
+      {inv && <HeldBox id={id} lang={lang} inv={inv} busy={busy} call={call} />}
+    </div>
+  );
+}
+
+/** 📥 دفعة من المطبعة: العدد ينضاف، والمبلغ يروح للمصروفات، وكلفة النسخة تطلع */
+function Batches({ id, lang, inv, busy, call }: { id: number; lang: string; inv: Inv; busy: boolean; call: Call }) {
+  const [qty, setQty] = useState("");
+  const [cost, setCost] = useState("");
+  const [supplier, setSupplier] = useState("");
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="adtop">
+      <button type="button" className="exbtn" onClick={() => setOpen(!open)}>📥 استلمت دفعة من المطبعة{inv.batches.unit ? ` · النسخة تكلفك ${inv.batches.unit.toLocaleString("en")}` : ""}</button>
+      {open && <div className="form adtop">
+        <div className="adtwo">
+          <div><label>كم نسخة</label><input inputMode="numeric" value={qty} placeholder="مثلاً 500" onChange={(e) => setQty(e.target.value.replace(/\D/g, ""))} /></div>
+          <div><label>شكد دفعت كلها</label><input inputMode="numeric" value={cost} placeholder="مثلاً 1500000" onChange={(e) => setCost(e.target.value.replace(/\D/g, ""))} /></div>
+        </div>
+        <input placeholder="المطبعة (اختياري)" value={supplier} onChange={(e) => setSupplier(e.target.value)} />
+        <button type="button" className="exbtn" disabled={busy || !qty} onClick={() => void call({ action: "batch", id, lang, qty, cost, supplier }).then((r) => { if (r) { setQty(""); setCost(""); setSupplier(""); } })}>✅ ضيفها للمخزن</button>
+        <div className="exhint">العدد ينضاف للمخزن، والمبلغ يروح وحده لـ💸 المصروفات «📚 طباعة الملازم».</div>
+        {!!inv.batches.list.length && <div className="exhint">آخر الدفعات: {inv.batches.list.map((b) => `${b.day}: ${b.qty} نسخة${b.cost ? ` بـ${b.cost.toLocaleString("en")}` : ""}${b.supplier ? ` (${b.supplier})` : ""}`).join(" · ")}</div>}
+      </div>}
+    </div>
+  );
+}
+
+/** 📦 النسخ اللي عند كل مكتبة لو مساعد: سلّمته، باع، باقي عده */
+function HeldBox({ id, lang, inv, busy, call }: { id: number; lang: string; inv: Inv; busy: boolean; call: Call }) {
+  const holders = useContext(Holders);
+  const [holder, setHolder] = useState("");
+  const [qty, setQty] = useState("");
+  const [open, setOpen] = useState(false);
+  const away = inv.held.reduce((t, h) => t + h.left, 0);
+  return (
+    <div className="adtop">
+      <button type="button" className="exbtn" onClick={() => setOpen(!open)}>📦 عند المكتبات والمساعدين{away ? `: ${away} نسخة` : ""}{inv.home !== null ? ` · عندك بالمخزن ${inv.home}` : ""}</button>
+      {open && <div className="form adtop">
+        {!!inv.held.length && <table className="extable"><tbody>
+          <tr><th></th><th>سلّمته</th><th>باع</th><th>رجّع</th><th>باقي عده</th></tr>
+          {inv.held.map((h) => <tr key={h.key}><td>{h.name}</td><td className="p">{h.given}</td><td className="p">{h.sold}</td><td className="p">{h.back || ""}</td><td className="p"><b>{h.left}</b></td></tr>)}
+        </tbody></table>}
+        <select aria-label="المكتبة لو المساعد" value={holder} onChange={(e) => setHolder(e.target.value)}>
+          <option value="">اختار المكتبة لو المساعد</option>
+          {holders.map((h) => <option key={h.key} value={h.key}>{h.name}</option>)}
+        </select>
+        <input inputMode="numeric" value={qty} placeholder="كم نسخة" onChange={(e) => setQty(e.target.value.replace(/\D/g, ""))} />
+        <div className="exline">
+          <button type="button" className="exbtn" disabled={busy || !holder || !qty} onClick={() => void call({ action: "hand", id, lang, holder, qty }).then((r) => { if (r) setQty(""); })}>📦 سلّمته</button>
+          <button type="button" className="exbtn" disabled={busy || !holder || !qty} onClick={() => void call({ action: "hand", id, lang, holder, qty, back: true }).then((r) => { if (r) setQty(""); })}>↩️ رجّعها</button>
+        </div>
+        <div className="exhint">كل بيعة من المكتبة لو المساعد تنقص من «باقي عده» وحدها. «عندك بالمخزن» = العدد بالمخزن ناقص اللي عدهم.</div>
+      </div>}
     </div>
   );
 }
