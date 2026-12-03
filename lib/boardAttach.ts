@@ -116,10 +116,10 @@ export async function removeBoardAttachment(env: AppEnv, id: string) {
 // ---------- 📗📙 «الوزاريات» و«الإثرائيات» بملحقات كل محاضرة بالتطبيق (lib/lectureQs.ts)، طلبه 2026-12-02،
 // بدل الزرين القدام «📘 الملزمة» و«✍️ حلّي» (ينشالن وحدهن). النوع «qbook» حتى نسخة التطبيق الحالية تفتحهن
 export const QBOOK_TYPE = "qbook", QSOLVE_TYPE = "qsolve";
-type LqAtt = { lec: string; qbook?: string; solve?: string; wz?: string; ith?: string };
+type LqAtt = { lec: string; qbook?: string; solve?: string; wz?: string; ith?: string; book?: string };
 const lqKey = (env: AppEnv) => `lq_atts_${env}`;
 async function lqList(env: AppEnv): Promise<LqAtt[]> { try { const j = JSON.parse((await kvGet(lqKey(env))) ?? "[]"); return Array.isArray(j) ? j : []; } catch { return []; } }
-export const QPARTS = [{ sec: "wz", title: "📗 الوزاريات: كل سؤال وتحته فراغ تحل بيه، والحل النموذجي ويا الفيديو" }, { sec: "ith", title: "📙 الإثرائيات: كل سؤال وتحته فراغ تحل بيه، والحل النموذجي ويا الفيديو" }] as const;
+export const QPARTS = [{ sec: "book", title: "📘 دفتر المحاضرات: اكتب حلك عليه مثل الدفتر (بلا حل نموذجي)" }, { sec: "wz", title: "📗 الوزاريات: كل سؤال وتحته فراغ تحل بيه، والحل النموذجي ويا الفيديو" }, { sec: "ith", title: "📙 الإثرائيات: كل سؤال وتحته فراغ تحل بيه، والحل النموذجي ويا الفيديو" }] as const;
 
 /** يمر على محاضرات التطبيق (أو اللي بـ only بس): يحفظ معلوماتها، واللي إلها أسئلة وزارية / إثرائية بالملازم
  *  تنضاف إلها «📗 الوزاريات» / «📙 الإثرائيات» آخر ملحقاتها، والزرين القدام ينشالن */
@@ -141,7 +141,7 @@ export async function syncLectureAtts(env: AppEnv, base: string, only?: string[]
           if (want && !want.has(l.id.replace(/-/g, "").toLowerCase())) continue;
           const info = { id: l.id, env, ch: c.ch, lang: track === "english" ? "en" as const : "ar" as const, topics, ti, lec: lecNumber(l.title) || k + 1, title: l.title, topic: t.name };
           await saveLecInfo(info);
-          const secs = new Set((await lectureQs(books, info)).map((q) => q.sec));
+          const secs = new Set((await lectureQs(books, info, true)).map((q) => q.sec));
           const x: LqAtt = byLec.get(l.id) ?? { lec: l.id };
           const missing = QPARTS.filter((p) => secs.has(p.sec) && !x[p.sec]);
           if (!missing.length && !x.qbook && !x.solve) { if (secs.size) already++; else none++; continue; }

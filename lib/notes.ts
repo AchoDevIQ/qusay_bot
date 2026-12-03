@@ -105,7 +105,8 @@ export async function noteAction(body: Row) {
   await checkDevice(uid, body.device);
   const a = String(body.action ?? "");
   if (a === "list") {
-    const books = await myBooks(uid);
+    // 📝 الراصد ما يطلع للطالب أبداً (طلبه 2026-12-03: «الراصد شيله، لا تخليه فقرة ملازم يد الطالب»)
+    const books = (await myBooks(uid)).filter((b) => b.kind !== "rasid");
     const marks = new Map((await find("note_bookmarks", { user_id: uid })).map((m) => [m.book_id as number, m.page as number]));
     const solOn = await (await import("./studentVis.ts")).solAllowed(uid);
     return { books: books.map((b) => ({ id: b.id, title: b.title, chapter: b.chapter, lang: b.lang ?? "all", pages: b.pages, kind: b.kind ?? "book", section: sectionOf(b), sol: (solOn || b.kind === "rasid") && hasSol(b), saved: marks.get(b.id) ?? 0 })) };

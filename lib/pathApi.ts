@@ -232,6 +232,8 @@ export async function pathFor(uid: number, chArg?: unknown, envArg?: unknown) {
       return steps;
     }),
   }));
+  // 🛤 الطالب يشوف بس اللي اشتراه (طلبه 2026-12-03): محاضرات بس ← مساره محاضرات بس، امتحانات بس ← امتحانات بس
+  const mine = admin ? out : out.map((sec) => ({ ...sec, steps: sec.steps.filter((st) => (st.kind === "lec" ? lecturesBought : examsBought)) })).filter((sec) => sec.steps.length);
   const { activeStop } = await import("./checkpoints.ts");
   const stop = admin ? null : await activeStop(uid);
   // ما اختار أوقات امتحاناته: أول خطوة بمساري
@@ -243,7 +245,7 @@ export async function pathFor(uid: number, chArg?: unknown, envArg?: unknown) {
     drafts: (appCh2?.topics ?? []).flatMap((t) => t.lectures.filter((l) => l.draft).map((l) => l.id)),
     exams, places,
   } : undefined;
-  return { ch, chapters: chs.map((c) => ({ ch: c, name: `الفصل ${ORD[c]}` })), env, lang, lecturesBought, sections: out, stopped: !!stop, pickTimes, teacher: admin, edit };
+  return { ch, chapters: chs.map((c) => ({ ch: c, name: `الفصل ${ORD[c]}` })), env, lang, lecturesBought, sections: mine, stopped: !!stop, pickTimes, teacher: admin, edit };
 }
 
 /** قبل ما تنفتح محاضرة من المسار: لازم تكون مفتوحة إله (كمّل اللي قبلها) */

@@ -144,11 +144,11 @@ async function refundOut(id: number) {
   const exam = new Set(await scheduleChapters(id));
   const staff = await find("staff", {}, { order: ["name"] });
   const nameOf = (s: number) => (s ? String(staff.find((x) => Number(x.user_id) === s)?.name ?? `#${s}`) : "قصي العميري");
+  const paid = await (await import("./paid.ts")).paidByChapter(id);
   return {
     id,
     list: (await R.refundsOf(id)).map((r) => ({ id: r.id, ch: chapterOf(r.ch), kind: R.KIND_WORD[r.kind], amount: r.amount, staff: nameOf(r.staff), at: r.at, note: r.note, undone: r.undone ?? "", appError: r.appError ?? "" })).reverse(),
-    staff: staff.map((s) => ({ id: Number(s.user_id), name: String(s.name ?? "") })),
-    has: [1, 2, 3, 4, 5].map((n) => ({ n, label: chapterOf(n), lec: lec.has(chapterOf(n)) && !rev.lec.has(chapterOf(n)), exam: exam.has(chapterOf(n)) })),
+    has: [1, 2, 3, 4, 5].map((n) => { const p = paid[n - 1]; return { n, label: chapterOf(n), lec: lec.has(chapterOf(n)) && !rev.lec.has(chapterOf(n)), exam: exam.has(chapterOf(n)), lecPaid: p.lec, examPaid: p.exam, app: p.app, lines: p.lines }; }),
   };
 }
 /** جدول الطالب بملفه، ويا اختيارات الإعادة (نسخ امتحاناته والمصححين والمصحح الثابت) */

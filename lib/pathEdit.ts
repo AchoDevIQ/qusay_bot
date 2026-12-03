@@ -24,7 +24,8 @@ export async function pathEditAction(uid: number, b: Row) {
   // 📗📙 كل المحاضرات مرة وحدة (أول ما يفتح الأستاذ السكة): «الملزمة» و«حلّي» القدام يتبدلن بالوزاريات والإثرائيات
   if (a === "syncAllQs") {
     const { kvGet, kvSet } = await import("./db.ts");
-    const key = `lq_v2_${env}`, was = Number(await kvGet(key)) || 0;
+    // v3 (2026-12-03): ويا «📘 دفتر المحاضرات»
+    const key = `lq_v3_${env}`, was = Number(await kvGet(key)) || 0;
     // خلص (1) لو دا يشتغل من أقل من 15 دقيقة: ما يعيد
     if (was === 1 || Date.now() - was < 15 * 60_000) return { ok: true };
     await kvSet(key, String(Date.now()));
@@ -38,7 +39,7 @@ export async function pathEditAction(uid: number, b: Row) {
     const { siteBase } = await import("./keyboards.ts");
     const ids = (Array.isArray(b.ids) ? b.ids : [b.id]).map(String);
     const r = await syncLectureAtts(env, siteBase(), ids);
-    notice = r.added ? "✅ صار بالمحاضرة «📗 الوزاريات» و«📙 الإثرائيات» من ملازمك" : r.already ? (b.auto ? "" : "✅ موجودات من قبل") : "⚠️ ما لگينا أسئلة وزارية لو إثرائية لهاي المحاضرة بملازمك (لازم فهرس الملزمة يطابق اسم الموضوع ورقم المحاضرة)";
+    notice = r.added ? "✅ صار بالمحاضرة «📘 دفتر المحاضرات» و«📗 الوزاريات» و«📙 الإثرائيات» من ملازمك" : r.already ? (b.auto ? "" : "✅ موجودات من قبل") : "⚠️ ما لگينا أسئلة وزارية لو إثرائية لهاي المحاضرة بملازمك (لازم فهرس الملزمة يطابق اسم الموضوع ورقم المحاضرة)";
     return { topic: await L.topicLectures(env, b.subjectId), notice };
   }
   if (a === "addAtt" || a === "delAtt" || a === "attachBoard") {

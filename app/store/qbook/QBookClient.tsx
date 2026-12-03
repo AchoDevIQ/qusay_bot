@@ -19,9 +19,10 @@ type Q = { book: number; page: number; sec: "book" | "wz" | "ith" };
  *  كل سؤال صفحته الفارغة («حلي»: السؤال وتحته فراغ يحل بيه)، وتحته زر «📘 الحل النموذجي» وأزرار الفيديو */
 const lecParam = () => {
   const [id, part] = (new URLSearchParams(location.search).get("lec") ?? "").split(".");
-  return { id, part: part === "wz" || part === "ith" ? part : "" } as { id: string; part: "" | "wz" | "ith" };
+  return { id, part: part === "wz" || part === "ith" || part === "book" ? part : "" } as { id: string; part: "" | "wz" | "ith" | "book" };
 };
-const PART = { wz: { title: "📗 الوزاريات", word: "سؤال وزاري" }, ith: { title: "📙 الإثرائيات", word: "سؤال إثرائي" } } as const;
+// 📘 دفتر المحاضرات (طلبه 2026-12-03): الطالب يكتب عليه مثل الدفتر، بلا حل نموذجي
+const PART = { wz: { title: "📗 الوزاريات", word: "سؤال وزاري" }, ith: { title: "📙 الإثرائيات", word: "سؤال إثرائي" }, book: { title: "📘 دفتر المحاضرات", word: "صفحة" } } as const;
 type Lec = { id: string; title: string; topic: string; ch: number; items: Q[]; sol?: boolean };
 const SEC = { book: "📘 أمثلة وأسئلة الكتاب", wz: "📗 وزاري", ith: "📙 إثرائي" } as const;
 const ORD = ["", "الأول", "الثاني", "الثالث", "الرابع", "الخامس"];
@@ -66,7 +67,7 @@ export default function QBookClient({ mode, embedded }: { mode?: "q" | "sol"; em
         // الوزاريات لو الإثرائيات: أسئلة هذا القسم بس، وكل سؤال يبدي فارغ (الحل بزر)
         if (part) {
           j.items = (j.items as Q[]).filter((x) => x.sec === part);
-          if (!j.items.length) throw new Error(`ماكو ${part === "wz" ? "أسئلة وزارية" : "أسئلة إثرائية"} لهاي المحاضرة بالملازم`);
+          if (!j.items.length) throw new Error(`ماكو ${part === "wz" ? "أسئلة وزارية" : part === "ith" ? "أسئلة إثرائية" : "دفتر محاضرات"} لهاي المحاضرة بالملازم`);
           // نفس «📚 ملازمي» بالضبط (طلبه 2026-12-03): الملزمة تنفتح على أول سؤال من هاي المحاضرة،
           // «📝 حلي» يكتب عليها بالقلم و«📘 الحل النموذجي» جنبها وبيه الفيديو
           const q = new URLSearchParams(location.search);

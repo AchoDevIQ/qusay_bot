@@ -27,9 +27,11 @@ const sign = (uid: number) => {
 
 test("↩️ استرجاع الفصل: ينسد بكل مكان، المبلغ للمساعد، ورجّعله يرجّع كلشي", async () => {
   await put("students", { user_id: 21, name: "طالب يسترجع", curr: "عربي", grade: "السادس العلمي", gov: "بغداد", gender: "بنين", exam: "إلكتروني", created: "2026-01-01 10:00" });
-  await put("staff", { user_id: 500, name: "مساعد المكتب", perms: "students" });
+  await put("staff", { user_id: 500, name: "مساعد المكتب", perms: "students,refund" });
+  // سعر المحاضرات لحالها: «محاضرات وامتحانات» سوية تنقسم عليه (مثل حسابات البيع)
+  await insert("products", { name: "محاضرات الفصل الأول", price: 60000 });
   // اشترى محاضرات وامتحانات الفصل الأول، وامتحانات الفصل الثاني
-  await insert("orders", { user_id: 21, items: JSON.stringify([{ name: "محاضرات وامتحانات الفصل الأول", qty: 1 }]), total: 100000, printed: 3, created: "2026-01-02 10:00" });
+  await insert("orders", { user_id: 21, items: JSON.stringify([{ name: "محاضرات وامتحانات الفصل الأول", qty: 1, price: 100000 }]), total: 100000, printed: 3, created: "2026-01-02 10:00" });
   await put("exam_access", { user_id: 21, chapter: "الفصل الأول", order_id: null, created: "2026-01-02 10:00" });
   await put("exam_access", { user_id: 21, chapter: "الفصل الثاني", order_id: null, created: "2026-01-02 10:00" });
   const e1 = await insert("bank_exams", { chapter: "الفصل الأول", ord: 1, title: "امتحان 1" });
@@ -40,7 +42,14 @@ test("↩️ استرجاع الفصل: ينسد بكل مكان، المبلغ 
   assert.ok((await scheduleChapters(21)).includes("الفصل الأول"));
 
   // المحاضرات بس: الامتحانات تبقى
-  let r = await studentAction({ initData: sign(1), action: "refund", id: 21, ch: 1, kind: "lec", amount: "0", staff: 0 });
+  // 💵 شكد دفع: 60,000 محاضرات و40,000 امتحانات
+  let r = await studentAction({ initData: sign(1), action: "file", id: 21 });
+  const p1 = r.refunds.has.find((x: any) => x.n === 1);
+  assert.equal(p1.lecPaid, 60000);
+  assert.equal(p1.examPaid, 40000);
+  // الفصل الثاني ما دافع عليه بطلب: ما ينسترجع
+  await assert.rejects(studentAction({ initData: sign(1), action: "refund", id: 21, ch: 2, kind: "exam" }), /ما لگينا شكد دفع/);
+  r = await studentAction({ initData: sign(1), action: "refund", id: 21, ch: 1, kind: "lec" });
   assert.match(r.notice, /انسترجع الفصل الأول \(المحاضرات\)/);
   assert.deepEqual(await lectureChapters(21), []);
   assert.ok((await scheduleChapters(21)).includes("الفصل الأول"));
@@ -52,7 +61,8 @@ test("↩️ استرجاع الفصل: ينسد بكل مكان، المبلغ 
 
   // الثنين، والمساعد رجّع 100,000: ينقص من بذمته
   const before = (await staffAccount(500)).owed;
-  r = await studentAction({ initData: sign(1), action: "refund", id: 21, ch: 1, kind: "both", amount: "100,000", staff: 500, note: "ضغط" });
+  // المساعد فاتح الصفحة: يرجعله كل اللي دفعه (100,000) وينحسب على المساعد
+  r = await studentAction({ initData: sign(500), action: "refund", id: 21, ch: 1, kind: "both", note: "ضغط" });
   assert.match(r.notice, /100,000 د\.ع انحسبت لـمساعد المكتب/);
   assert.equal((await staffAccount(500)).owed, before - 100000);
   assert.deepEqual(await lectureChapters(21), []);

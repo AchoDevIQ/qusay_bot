@@ -80,16 +80,20 @@ async function appRestore(uid: number, gone: { lessons: string[]; exams: string[
   await appWrite(uid, [...new Set([...arr(f.lessonChapterIds), ...gone.lessons])], [...new Set([...arr(f.examChapterIds), ...gone.exams])]);
 }
 
-/** ↩️ يسترجع الفصل: by اللي داسه، staff المساعد اللي رجّع الفلوس للطالب (0 = قصي العميري نفسه) */
+/** ↩️ يسترجع الفصل: by اللي داسه. المبلغ نفس اللي دفعه الطالب بالضبط (ما ينكتب باليد، حتى ماكو غلط)،
+ *  وينحسب لحساب اللي داس (المساعد اللي فاتح الصفحة). قصي العميري نفسه ما ينحسب على أحد */
 export async function refundChapter(by: number, uid: number, b: Row): Promise<Refund> {
   need(await one("students", { user_id: uid }), "الطالب غير موجود");
   const ch = Number(b.ch), kind = (["lec", "exam", "both"].includes(String(b.kind)) ? String(b.kind) : "") as RefundKind;
   need(ch >= 1 && ch <= 5, "اختار الفصل");
   need(kind, "اختار شنو ينسترجع: المحاضرات، الامتحانات، لو الثنين");
-  const amount = Math.max(0, Math.round(Number(String(b.amount ?? "0").replace(/[^\d]/g, "")) || 0));
-  const staff = Number(b.staff) || 0;
-  if (staff) need(await one("staff", { user_id: staff }), "المساعد غير موجود");
   const label = chapterOf(ch);
+  const { paidByChapter, refundAmount } = await import("./paid.ts");
+  const paid = (await paidByChapter(uid)).find((x) => x.ch === ch)!;
+  const amount = refundAmount(paid, kind);
+  need(amount > 0 || paid.app, `ما لگينا شكد دفع على ${label} (${KIND_WORD[kind]})، فما ينسترجع من هنا`);
+  const { isAdmin } = await import("./data.ts");
+  const staff = await isAdmin(by) ? 0 : by;
   const list = await refundsOf(uid);
   need(!list.some((r) => !r.undone && r.ch === ch && (r.kind === "both" || kind === "both" || r.kind === kind)), `${label} مسترجع من قبل`);
   const r: Refund = { id: Math.random().toString(36).slice(2, 10), ch, kind, amount, staff, by, at: stamp(), note: String(b.note ?? "").trim().slice(0, 200) };

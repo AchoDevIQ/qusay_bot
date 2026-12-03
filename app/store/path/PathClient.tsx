@@ -297,7 +297,7 @@ function LecEdit({ at, env, onClose, teach }: { at: { id: string; topicId: strin
     const g = [mine[idx], ...(other[idx] ? [other[idx]] : [])];
     setGroup(g);
     // 📗📙 بعدها بيها «الملزمة» و«حلّي» القدام لو ما بيها الوزاريات: تتبدل وحدها
-    if (first && g.some((l) => (l.attachments ?? []).some((a) => a.type === "qsolve" || (a.type === "qbook" && !/\.(wz|ith)$/.test(a.url))) || !(l.attachments ?? []).some((a) => a.type === "qbook")))
+    if (first && g.some((l) => (l.attachments ?? []).some((a) => a.type === "qsolve" || (a.type === "qbook" && !/\.(wz|ith|book)$/.test(a.url))) || !(l.attachments ?? []).some((a) => a.type === "qbook" && /\.book$/.test(a.url))))
       void attAct({ action: "syncQs", ids: g.map((l) => l.id), auto: true });
     if (first) { setTitle(me.title); setYt(me.youtube); setPv(me.private); setState(me.state === "published" || me.state === "draft" ? me.state : ""); }
   };
@@ -366,7 +366,7 @@ function LecEdit({ at, env, onClose, teach }: { at: { id: string; topicId: strin
           ))}
           {!atts.size && <small>ماكو مرفقات بعد.</small>}
           {/* 📗📙 الوزاريات والإثرائيات من ملازمك: كل سؤال وتحته فراغ، والحل النموذجي ويا الفيديو */}
-          <button type="button" className="qp-mini" disabled={busy} onClick={() => void attAct({ action: "syncQs" })}>🔄 حدّث «الوزاريات» و«الإثرائيات» من ملازمي</button>
+          <button type="button" className="qp-mini" disabled={busy} onClick={() => void attAct({ action: "syncQs" })}>🔄 حدّث «دفتر المحاضرات» و«الوزاريات» و«الإثرائيات» من ملازمي</button>
           <div className="qp-form">
             <select value={aType} onChange={(e) => setAType(e.target.value)}><option value="pdf">📄 ملف PDF</option><option value="video">🎬 فيديو</option><option value="link">🔗 رابط</option><option value="image">🖼 صورة</option><option value="audio">🎧 صوت</option></select>
             <input placeholder="اسم المرفق" value={aTitle} onChange={(e) => setATitle(e.target.value)} />

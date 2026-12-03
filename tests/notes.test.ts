@@ -123,18 +123,17 @@ test("📝 الراصد: صفحته عليها اسم الطالب بالهدر�
   const page = async (color: string) => { const c = createCanvas(700, 990); const g = c.getContext("2d"); g.fillStyle = color; g.fillRect(0, 0, 700, 990); return Buffer.from(await c.encode("jpeg", 90)); };
   await insert("note_books", { title: "الراصد (رصد جميع الأسئلة الوزارية للفصل الثالث)", chapter: "الفصل الثالث", lang: "all", file: "r1", pages: 2, kind: "rasid", created: "2026-11-14 10:00" });
   const r = (await myBooks(10)).find((b) => b.kind === "rasid")!;
-  assert.equal((await act(10, "list")).books.find((b: any) => b.id === r.id).kind, "rasid");
+  // 📝 الراصد ما يطلع بقائمة ملازم الطالب أبداً (طلبه 2026-12-03)، بس صفحاته تبقى لجواب السؤال العلمي
+  assert.ok(!(await act(10, "list")).books.some((b: any) => b.id === r.id));
   await files().write("notes/r1/p1.jpg", await page("#26282c"), "image/jpeg");
   await files().write("notes/r1/s1.jpg", await page("#ffffff"), "image/jpeg");
   const mine = await loadImage(await notePage(homeToken(10), r.id, 1, "android", dev(10)));
   // 📘 الراصد مستثنى (طلبه 2026-11-29): زر «الحل النموذجي» يبقى ظاهر حتى لو الحلول مخفية للباقي
-  assert.equal((await act(10, "list")).books.find((b: any) => b.id === r.id).sol, true);
   await notePage(homeToken(10), r.id, 1, "android", dev(10), true);
   // يفتحه للكل: يرجع يطلع
   const { kvSet } = await import("../lib/db.ts");
   const { visRules } = await import("../lib/studentVis.ts");
   await kvSet("student_vis", JSON.stringify({ ...(await visRules()), sol: { mode: "all" } }));
-  assert.equal((await act(10, "list")).books.find((b: any) => b.id === r.id).sol, true);
   const sol = await loadImage(await notePage(homeToken(10), r.id, 1, "android", dev(10), true));
   const px = async (im: any) => { const c = createCanvas(im.width, im.height); const g = c.getContext("2d"); g.drawImage(im, 0, 0); return g.getImageData(0, 0, im.width, im.height).data; };
   const a = await px(mine), b = await px(sol);

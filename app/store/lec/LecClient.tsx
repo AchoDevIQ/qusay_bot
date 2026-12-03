@@ -24,7 +24,7 @@ export default function LecClient() {
 /** تبويب «الأسئلة» و«الحل النموذجي» تحت الفيديو (طلبه 2026-12-03: «ما اريد الملزمة»): زرين «📗 الوزاريات» و«📙 الإثرائيات».
  *  كل زر يفتح الملزمة نفسها على أول سؤال من هاي المحاضرة، وفوكها «📝 حلي» (يكتب عليها) و«📘 الحل النموذجي» (بيه الفيديو) */
 function Parts() {
-  const [secs, setSecs] = useState<{ wz: number; ith: number } | null>(null);
+  const [secs, setSecs] = useState<{ wz: number; ith: number; book: number } | null>(null);
   const [err, setErr] = useState("");
   const lec = q().get("lec") ?? "";
   useEffect(() => {
@@ -34,7 +34,7 @@ function Parts() {
         const j = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(j.error || "صار خطأ");
         const items = (j.items ?? []) as { sec: string }[];
-        setSecs({ wz: items.filter((x) => x.sec === "wz").length, ith: items.filter((x) => x.sec === "ith").length });
+        setSecs({ wz: items.filter((x) => x.sec === "wz").length, ith: items.filter((x) => x.sec === "ith").length, book: items.filter((x) => x.sec === "book").length });
       } catch (e) { setErr((e as Error).message); }
     })();
   }, [lec]);
@@ -46,9 +46,10 @@ function Parts() {
       {secs && <section>
         <h2>أسئلة هاي المحاضرة</h2>
         <p>دوس على وحدة: تنفتح الملزمة على أسئلة المحاضرة. فوكها «📝 حلي» تكتب عليها حلك، و«📘 الحل النموذجي» بيه فيديو الحل.</p>
+        {!!secs.book && <button type="button" className="lx-row" onClick={() => open("qbook", { lec: `${lec}.book` })}><b>📘 دفتر المحاضرات</b><small>تكتب حلك عليه مثل الدفتر</small></button>}
         {!!secs.wz && <button type="button" className="lx-row" onClick={() => open("qbook", { lec: `${lec}.wz` })}><b>📗 الوزاريات</b><small>{secs.wz} سؤال</small></button>}
         {!!secs.ith && <button type="button" className="lx-row" onClick={() => open("qbook", { lec: `${lec}.ith` })}><b>📙 الإثرائيات</b><small>{secs.ith} سؤال</small></button>}
-        {!secs.wz && !secs.ith && <p className="lx-note">ماكو أسئلة وزارية لو إثرائية لهاي المحاضرة بالملازم.</p>}
+        {!secs.wz && !secs.ith && !secs.book && <p className="lx-note">ماكو أسئلة وزارية لو إثرائية لهاي المحاضرة بالملازم.</p>}
       </section>}
     </div>
   );
@@ -75,8 +76,8 @@ function Extras({ view }: { view: string }) {
       {!d && !err && <div className="lx-msg">جاري التحميل...</div>}
       {d && view === "solve" && <section>
         {/* «سبورة الحل» انشالت (طلبه 2026-11-30): الحل بالراصد. النسخة القديمة من التطبيق بعدها تطلّع هذا التبويب، فيگلها وين تروح */}
-        <h2>✍️ الحل صار بالراصد</h2>
-        <p>حل أسئلتك بـ«📚 ملازمي» ← «📝 الراصد»: تكتب حلك تحت كل سؤال، وينحفظ إلك، وبيه «📘 الحل النموذجي».</p>
+        <h2>✍️ الحل صار بالوزاريات والإثرائيات</h2>
+        <p>حل أسئلة المحاضرة من تبويب «الأسئلة»: «📗 الوزاريات» و«📙 الإثرائيات». تكتب حلك على «📝 حلي»، وينحفظ إلك.</p>
       </section>}
       {d && view === "board" && <section>
         <h2>📝 سبورة الشرح</h2>
