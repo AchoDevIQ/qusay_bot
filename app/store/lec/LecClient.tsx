@@ -2,7 +2,6 @@
 // 🎬 تبويب من تبويبات المحاضرة بالتطبيق (تحت الفيديو). view: q الأسئلة · sol الحل النموذجي · solve سبورة الحل · board سبورة الشرح · myq أسئلتي.
 // الأزرار اللي تفتح السبورة أو صفحة الحل تنفتح بشاشة كاملة بالتطبيق (qmath://open)، وبالمتصفح بنفس الصفحة
 import { useEffect, useState } from "react";
-import QBookClient from "../qbook/QBookClient";
 
 type Board = { id: string; title: string; pages: number; at: string };
 type MyQ = { kind: "ai"; id: string; q: string; at: string } | { kind: "teacher"; id: number; status: string; at: string };
@@ -18,8 +17,41 @@ const open = (page: string, extra: Record<string, string>) => {
 
 export default function LecClient() {
   const [view] = useState(() => q().get("view") ?? "q");
-  if (view === "q" || view === "sol") return <QBookClient mode={view} embedded />;
+  if (view === "q" || view === "sol") return <Parts />;
   return <Extras view={view} />;
+}
+
+/** تبويب «الأسئلة» و«الحل النموذجي» تحت الفيديو (طلبه 2026-12-03: «ما اريد الملزمة»): زرين «📗 الوزاريات» و«📙 الإثرائيات».
+ *  كل زر يفتح الملزمة نفسها على أول سؤال من هاي المحاضرة، وفوكها «📝 حلي» (يكتب عليها) و«📘 الحل النموذجي» (بيه الفيديو) */
+function Parts() {
+  const [secs, setSecs] = useState<{ wz: number; ith: number } | null>(null);
+  const [err, setErr] = useState("");
+  const lec = q().get("lec") ?? "";
+  useEffect(() => {
+    void (async () => {
+      try {
+        const r = await fetch("/api/board", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ t: q().get("t") ?? "", action: "lq", lec }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || "صار خطأ");
+        const items = (j.items ?? []) as { sec: string }[];
+        setSecs({ wz: items.filter((x) => x.sec === "wz").length, ith: items.filter((x) => x.sec === "ith").length });
+      } catch (e) { setErr((e as Error).message); }
+    })();
+  }, [lec]);
+  return (
+    <div className="lx" dir="rtl">
+      <style>{CSS}</style>
+      {err && <div className="lx-msg">{err}</div>}
+      {!secs && !err && <div className="lx-msg">جاري التحميل...</div>}
+      {secs && <section>
+        <h2>أسئلة هاي المحاضرة</h2>
+        <p>دوس على وحدة: تنفتح الملزمة على أسئلة المحاضرة. فوكها «📝 حلي» تكتب عليها حلك، و«📘 الحل النموذجي» بيه فيديو الحل.</p>
+        {!!secs.wz && <button type="button" className="lx-row" onClick={() => open("qbook", { lec: `${lec}.wz` })}><b>📗 الوزاريات</b><small>{secs.wz} سؤال</small></button>}
+        {!!secs.ith && <button type="button" className="lx-row" onClick={() => open("qbook", { lec: `${lec}.ith` })}><b>📙 الإثرائيات</b><small>{secs.ith} سؤال</small></button>}
+        {!secs.wz && !secs.ith && <p className="lx-note">ماكو أسئلة وزارية لو إثرائية لهاي المحاضرة بالملازم.</p>}
+      </section>}
+    </div>
+  );
 }
 
 function Extras({ view }: { view: string }) {
