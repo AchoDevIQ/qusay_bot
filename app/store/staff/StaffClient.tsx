@@ -1,7 +1,7 @@
 "use client";
 // المساعدين: الصلاحيات، والحساب والدفعات
 import Link from "next/link";
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 import { AdminHeader, Confirm, DoorShare, StatusBar, useAdminApi } from "../adminPage";
 
 type Account = { sold: number; paid: number; owed: number; limit: number; left: number };
@@ -11,7 +11,9 @@ type Places = { all: boolean; keys: string[]; private: boolean };
 type Area = { id: number; name: string; centers: { id: number; name: string; slots: { d: number; t: string }[] }[] };
 const DAYS = ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"];
 type Grade = { chapters: string[]; off: number[]; places: Places; rate: Rate; mand: number; opt: number; obj: number; fines?: { day: string; target: number; done: number }[]; contract?: { v: number; at: string; current: boolean } | null; amount: number; archive: { id: number; mand: number; opt: number; obj: number; forgiven?: boolean; amount: number; created: string }[] };
-type Staff = { id: number; name: string; perms: string[]; door?: boolean; labelCenters?: number[] | null; work: { today: number; last: string } | null; account: Account; grade: Grade | null; pays: { id: number; amount: number; created: string; note?: string }[] };
+type Staff = { id: number; name: string; perms: string[]; objRoute?: "self" | "owner" | number; door?: boolean; labelCenters?: number[] | null; work: { today: number; last: string } | null; account: Account; grade: Grade | null; pays: { id: number; amount: number; created: string; note?: string }[] };
+/** أسماء المساعدين (لاختيار منو يرد على اعتراضات أوراق المصحح) */
+const StaffNames = createContext<{ id: number; name: string }[]>([]);
 type Data = { chapters: string[]; topics: Topic[]; tree: Area[]; perms: { key: string; label: string }[]; staff: Staff[]; notice: string; door?: { id: number; name: string; link: string; qr: string }; report?: { from: string; to: string; days: number; total: number; rows: { id: number; name: string; papers: number; objections: number; accepted: number; acceptedPct: number; perDay: number; last: string }[] } };
 type Call = (b: Record<string, unknown>) => Promise<Data | null>;
 const fmt = (n: number) => n.toLocaleString("en-US");
@@ -38,7 +40,7 @@ export default function StaffClient({ mode = "staff" }: { mode?: "staff" | "grad
               {list.length ? (
                 <table className="extable"><tbody>
                   {list.map((s) => (
-                    <Rows key={s.id} s={s} perms={data.perms} chapters={data.chapters} topics={data.topics} tree={data.tree} open={open === s.id} toggle={() => setOpen(open === s.id ? null : s.id)} busy={busy} call={call} />
+                    <StaffNames.Provider key={s.id} value={data.staff.map((x) => ({ id: x.id, name: x.name }))}><Rows key={s.id} s={s} perms={data.perms} chapters={data.chapters} topics={data.topics} tree={data.tree} open={open === s.id} toggle={() => setOpen(open === s.id ? null : s.id)} busy={busy} call={call} /></StaffNames.Provider>
                   ))}
                 </tbody></table>
               ) : <div className="empty">{gr ? "ماكو مصححين بعد." : "لا يوجد مساعدين بعد."}</div>}
@@ -82,13 +84,16 @@ function Rows({ s, perms, chapters, topics, tree, open, toggle, busy, call }: { 
 function Panel({ s, perms, chapters, topics, tree, busy, call }: { s: Staff; perms: Data["perms"]; chapters: string[]; topics: Topic[]; tree: Area[]; busy: boolean; call: Call }) {
   const [name, setName] = useState(s.name);
   const [picked, setPicked] = useState(s.perms);
+  // ✋ اعتراضات أوراقه تروح لـ: «self» هو، «owner» قصي العميري بس، لو رقم مساعد ثاني
+  const names = useContext(StaffNames).filter((x) => x.id !== s.id);
+  const [route, setRoute] = useState<string>(String(s.objRoute ?? "self"));
   // 🏷 مراكز الليبل: null كل المراكز
   const [lc, setLc] = useState<number[] | null>(s.labelCenters ?? null);
   const allCenters = tree.flatMap((a) => a.centers.map((c) => ({ id: c.id, name: `${c.name} (${a.name})` })));
   const [pay, setPay] = useState("");
   const [limit, setLimit] = useState(String(s.account.limit));
   const a = s.account;
-  const same = [...picked].sort().join() === [...s.perms].sort().join() && JSON.stringify(lc) === JSON.stringify(s.labelCenters ?? null);
+  const same = [...picked].sort().join() === [...s.perms].sort().join() && JSON.stringify(lc) === JSON.stringify(s.labelCenters ?? null) && route === String(s.objRoute ?? "self");
   return (
     <div>
       <div className="exlabel">الصلاحيات</div>
@@ -119,16 +124,22 @@ function Panel({ s, perms, chapters, topics, tree, busy, call }: { s: Staff; per
           )}
           {p.key === "grade" && picked.includes("grade") && (
             <div className="stask">
-              <span>✋ ترغب هو يتابع اعتراضات أوراقه؟ اعتراضاته توصلك إنت بكل الأحوال.</span>
+              <span>✋ اعتراضات أوراقه تروح لـ: (إنت توصلك كل الاعتراضات بكل الأحوال، وتگدر تغيّرها)</span>
               <div className="seg">
-                <button type="button" className={picked.includes("objections") ? "on" : ""} onClick={() => setPicked([...new Set([...picked, "objections"])])}>نعم</button>
-                <button type="button" className={!picked.includes("objections") ? "on" : ""} onClick={() => setPicked(picked.filter((x) => x !== "objections"))}>لا</button>
+                <button type="button" className={route === "self" ? "on" : ""} onClick={() => { setRoute("self"); setPicked([...new Set([...picked, "objections"])]); }}>هو نفسه</button>
+                <button type="button" className={route !== "self" && route !== "owner" ? "on" : ""} onClick={() => setRoute(names[0] ? String(names[0].id) : "owner")}>مساعد ثاني</button>
+                <button type="button" className={route === "owner" ? "on" : ""} onClick={() => { setRoute("owner"); setPicked(picked.filter((x) => x !== "objections")); }}>قصي العميري بس</button>
               </div>
+              {route !== "self" && route !== "owner" && (
+                <select aria-label="المساعد اللي يرد على اعتراضاته" value={route} onChange={(e) => setRoute(e.target.value)}>
+                  {names.map((x) => <option key={x.id} value={String(x.id)}>يرد عليها: {x.name}</option>)}
+                </select>
+              )}
             </div>
           )}
         </div>
       ))}
-      <button type="button" className="btn adsmallbtn" disabled={busy || same} onClick={() => void call({ action: "perms", id: s.id, perms: picked, labelCenters: lc })}>حفظ الصلاحيات</button>
+      <button type="button" className="btn adsmallbtn" disabled={busy || same} onClick={() => void call({ action: "perms", id: s.id, perms: picked, labelCenters: lc, objRoute: picked.includes("grade") ? route : undefined })}>حفظ الصلاحيات</button>
       {s.grade && <GradeWallet s={s} g={s.grade} chapters={chapters} topics={topics} tree={tree} busy={busy} call={call} />}
 
       <div className="exfoot">

@@ -5,7 +5,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { ADMIN_IDS } from "./config.ts";
 import { SKIP } from "./answerOnly.ts";
-import { find, insert, one, type Row } from "./db.ts";
+import { find, insert, kvGet, kvSet, one, update, type Row } from "./db.ts";
 import { logActivity } from "./access.ts";
 import { QUSAY_GRADER, can, isAdmin, student } from "./data.ts";
 import { files } from "./files.ts";
@@ -24,13 +24,43 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 /** زر الاعتراض اللي يوصل ويا الدرجة: يفتح امتحاناتي على هذا الامتحان */
 export const objectButton = (uid: number, item: number): Kb => [[{ text: "✋ اعتراض على الدرجة", web_app: { url: `${adminPageLink("myexams", uid)}&obj=${item}` } }]];
 
-/** منو يگدر يرد على اعتراضات هذي الورقة: مصححها إذا عنده الصلاحية، وصاحب البوت دائماً */
+// ✋ اعتراضات أوراق كل مصحح تروح لـ (طلبه 2026-12-03، مثل «مسؤول الاعتراضات» بلوحة صديقه، بس بإيده هو):
+//   «self» المصحح نفسه (إذا عنده صلاحية الاعتراضات)، «owner» قصي العميري بس، أو رقم مساعد ثاني يختاره
+const routeKey = (g: number) => `obj_route_${g}`;
+export async function objRoute(grader: number): Promise<"self" | "owner" | number> {
+  const v = (await kvGet(routeKey(grader))) ?? "";
+  if (v === "owner") return "owner";
+  if (/^-?\d+$/.test(v) && Number(v)) return Number(v);
+  return "self";
+}
+/** يختار منو يرد على اعتراضات أوراق المصحح. المساعد اللي ينختار تنضافله صلاحية الاعتراضات حتى يلگاها بصفحة التصحيح */
+export async function setObjRoute(grader: number, to: unknown) {
+  const v = to === "owner" ? "owner" : Number(to) && Number(to) !== grader ? String(Number(to)) : "";
+  if (v && v !== "owner") {
+    const st = await one("staff", { user_id: Number(v) });
+    need(st, "المساعد غير موجود");
+    const perms = String(st!.perms ?? "").split(",").filter(Boolean);
+    if (!perms.includes(OBJ_PERM)) await update("staff", { user_id: Number(v) }, { perms: [...perms, OBJ_PERM].join(",") });
+  }
+  await kvSet(routeKey(grader), v);
+}
+/** منو (غير قصي العميري) يرد على اعتراض هذي الورقة. null: قصي العميري بس */
+export async function objHandler(it: Row): Promise<number | null> {
+  const g = Number(it.grader_id) || 0;
+  if (!g || ADMIN_IDS.includes(g)) return null;
+  const route = await objRoute(g);
+  if (route === "owner") return null;
+  if (route === "self") return await can(g, OBJ_PERM) && !await isAdmin(g) ? g : null;
+  return route;
+}
+
+/** منو يگدر يرد على اعتراضات هذي الورقة: اللي اختاره قصي العميري لمصححها (المصحح نفسه أصلاً)، وقصي العميري دائماً */
 export async function canHandle(uid: number, it: Row) {
   if (await isAdmin(uid)) return true;
   if (!await can(uid, OBJ_PERM)) return false;
   // أوراق «تصحيح قصي»: المساعد اللي اختاره الأستاذ يرد على اعتراضاتها
   if (it.grader_id === QUSAY_GRADER) return (await (await import("./qusayGrade.ts")).qgSettings()).objTo === uid;
-  return it.grader_id === uid;
+  return (await objHandler(it)) === uid;
 }
 export const openObjections = (itemId: number) => find("objections", { item_id: itemId, status: "open" });
 
@@ -110,11 +140,14 @@ export async function submitObjection(form: FormData) {
   return { obj: await objectionInfo(uid!, it.id), notice: "✅ وصل اعتراضك للمصحح، والرد يوصلك بالبوت" };
 }
 
-/** خبر الاعتراض: لصاحب البوت دائماً (صفحة الاعتراضات)، ولمصحح الورقة إذا اختاريته يتابع اعتراضاته */
+/** خبر الاعتراض: لصاحب البوت دائماً (صفحة الاعتراضات)، وللي يرد على اعتراضات مصحح الورقة (هو، لو المساعد اللي اختاره) */
 async function tellGraders(it: Row, text: string) {
   for (const id of new Set(ADMIN_IDS)) await send(id, text, { kb: [[{ text: "✋ افتح الاعتراضات", web_app: { url: adminPageLink("objections") } }]] });
-  if (it.grader_id && !ADMIN_IDS.includes(it.grader_id) && await can(it.grader_id, OBJ_PERM) && !await isAdmin(it.grader_id)) {
-    await send(it.grader_id, text, { kb: [[{ text: "✍️ افتح الاعتراضات", web_app: { url: adminPageLink("grade") } }]] });
+  const to = await objHandler(it);
+  if (to && !ADMIN_IDS.includes(to)) {
+    const other = to !== Number(it.grader_id);
+    await send(to, other ? `${text}
+👤 الورقة صححها مصحح ثاني، وإنت اللي ترد على اعتراضاته` : text, { kb: [[{ text: "✍️ افتح الاعتراضات", web_app: { url: adminPageLink("grade") } }]] });
   }
 }
 

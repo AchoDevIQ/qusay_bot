@@ -59,6 +59,8 @@ async function pageData() {
       // محفظة التصحيح: اللي إله على التصحيح، تطلع برا جنب اسمه ويندفع بضغطة
       grade: graderIds.has(s.user_id) ? await card(s.user_id) : null,
       // ↩️ المبلغ اللي رجّعه لطالب (استرجاع فصل) يبين باسمه، مو دفعة عادية
+      // ✋ اعتراضات أوراقه تروح لـ: self هو، owner قصي العميري بس، لو رقم مساعد ثاني
+      objRoute: await (await import("./objections.ts")).objRoute(s.user_id),
       pays: (await find("staff_pay", { staff_id: s.user_id }, { order: ["-id"], limit: 8 })).map((p) => ({ id: p.id, amount: p.amount, created: p.created, note: refundNotes[String(p.id)] ?? "" })),
     }))),
   };
@@ -104,6 +106,8 @@ export async function staffAction(body: Row) {
       if (Array.isArray(body.labelCenters)) need(lc.length, "أشّر مركز واحد على الأقل، لو اختار «كل المراكز»");
       await kvSet(`label_centers_${id}`, lc.length ? JSON.stringify(lc) : "");
     }
+    // ✋ منو يرد على اعتراضات أوراقه (طلبه 2026-12-03): هو، لو مساعد ثاني، لو قصي العميري بس
+    if (body.objRoute !== undefined) await (await import("./objections.ts")).setObjRoute(id, body.objRoute === "self" ? "" : body.objRoute);
     notice = "✅ انحفظت الصلاحيات";
   } else if (a === "del") {
     await liveStaff(id);
