@@ -78,6 +78,12 @@ async function homeData(uid: number) {
   if (await can(uid, "signups")) {
     const n = (await find("exam_access")).filter((r) => String(r.created ?? "").startsWith(todayStr())).length;
     people.push({ page: "signups", icon: "📊", title: "تسجيلات الفصول", note: `اليوم: ${n}` });
+    // 🔔 من «لوحة التحكم» مال صديقه (طلبه 2026-12-03): «جداول تعويض معلقة» و«تعويض اليوم» ويا «يحتاجك هسه» و«اليوم»
+    const w = await waitingCount();
+    people.push({ page: "signups", icon: "⏳", title: "ما سووا جدولهم", note: w ? `${w} طالب ما رتبوا جدولهم أو تعويضهم` : "كلهم رتبوا جداولهم", hot: w > 0 });
+    const today = todayStr();
+    const mk = (await find("sched_items", {}, { where: (i) => i.kind === "catchup" && String(i.at ?? "").startsWith(today) && i.status !== "skipped" })).length;
+    people.push({ page: "signups", icon: "📅", title: "تعويض اليوم", note: `اليوم: ${mk} امتحان تعويض` });
   }
   if (await can(uid, "schedule")) people.push({ page: "schedule", icon: "🗓", title: "جدول الامتحانات" });
   if (await can(uid, NOTICE_PERM)) people.push({ page: "announce", icon: "🔔", title: "إشعارات الطلاب", note: "مؤقت يختفي بعد القراءة، أو دائمي لحد ما تمسحه" });
@@ -124,6 +130,15 @@ async function homeData(uid: number) {
   const as = await viewedStaff(uid);
   const asName = as ? String((await staffRow(uid))?.name ?? "").replace(/^صاحب البوت \(يشوف مثل (.*)\)$/, "$1") : "";
   return { groups, owner: await isAdmin(uid), asGrader: await viewingAsGrader(uid), asStaff: asName, asStudent: await can(uid, "asstudent") };
+}
+
+/** كم طالب اشترى امتحانات وما رتب جدوله أو تعويضه (يتحسب كل 10 دقايق، لأن يمر على كل الطلاب) */
+async function waitingCount(): Promise<number> {
+  const { kvGet, kvSet } = await import("./db.ts");
+  try { const c = JSON.parse((await kvGet("attn_waiting")) ?? "null"); if (c && Date.now() - Number(c.at) < 10 * 60_000) return Number(c.n) || 0; } catch { /* يتحسب من جديد */ }
+  const n = (await (await import("./noSchedule.ts")).waitingSchedule()).length;
+  await kvSet("attn_waiting", JSON.stringify({ at: Date.now(), n }));
+  return n;
 }
 
 export async function adminHomeAction(body: Row) {
