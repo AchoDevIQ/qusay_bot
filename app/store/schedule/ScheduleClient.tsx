@@ -1,6 +1,6 @@
 "use client";
 // إعدادات جدول الامتحانات: كل المدد بيد الإدارة
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { AdminHeader, Confirm, StatusBar, useAdminApi } from "../adminPage";
 import { DateInput } from "../shared";
 import { addDays, ampm, flattenDays, groupSlots, prettyDay, spreadVersions } from "../../../lib/scheduleRules.ts";
@@ -26,11 +26,44 @@ export default function ScheduleClient() {
       <div className="wrap">
         {!data && error && <div className="card warn exerr">⚠️ {error}</div>}
         {!data && !error && <div className="empty">جاري التحميل...</div>}
+        {data && <Overview d={data} busy={busy} act={act} />}
         {data && <Place d={data} busy={busy} act={act} />}
         {data && <Form key={JSON.stringify([data.optionalOpen, data.gallery, data.window, data.extra, data.excWindow, data.perDay, data.perWeek, data.gap, data.holidayStart, data.holidayDays, data.fromHour, data.toHour, data.offDays, data.excluded, data.earlyOpen])} d={data} busy={busy} save={(b) => void act({ action: "save", ...b })} />}
       </div>
       <StatusBar busy={busy} error={data ? error : ""} notice={data?.notice} />
     </>
+  );
+}
+
+type OverviewData = { places: { id: number; name: string }[]; weeks: { start: string; cells: { day: string; title: string }[][] }[] };
+/** 🗓 كل المراكز بالأسابيع: جدول للقراءة بس، كل مكان عمود وكل أسبوع سطر. تلاحظ بسرعة إذا مركز متأخر عن غيره */
+function Overview({ d, busy, act }: { d: Data; busy: boolean; act: (b: Record<string, unknown>) => unknown }) {
+  const [open, setOpen] = useState(false);
+  // آخر نظرة تبقى ظاهرة حتى لو سويت تعديل ثاني بالصفحة
+  const fresh = (d as Data & { overview?: OverviewData }).overview;
+  const [kept, setKept] = useState<OverviewData | null>(null);
+  useEffect(() => { if (fresh) setKept(fresh); }, [fresh]);
+  const ov = fresh ?? kept;
+  const dm = (x: string) => `${Number(x.slice(8, 10))}/${Number(x.slice(5, 7))}`;
+  return (
+    <div className="card">
+      <h2 style={{ cursor: "pointer" }} onClick={() => { const n = !open; setOpen(n); if (n) void act({ action: "overview", center: d.center }); }}>🗓 كل المراكز بالأسابيع {open ? "▴" : "▾"}</h2>
+      {open && !ov && <div className="expad">جاري التحميل...</div>}
+      {open && ov && (ov.weeks.length ? (
+        <div style={{ overflowX: "auto" }}>
+          <table className="extable"><tbody>
+            <tr><th>الأسبوع</th>{ov.places.map((p) => <th key={p.id}>{p.name}</th>)}</tr>
+            {ov.weeks.map((w) => (
+              <tr key={w.start}>
+                <td><b>{dm(w.start)}</b></td>
+                {w.cells.map((c, k) => <td key={k}>{c.length ? c.map((x, j) => <div key={j}><small>{dm(x.day)}</small> {x.title}</div>) : <small>—</small>}</td>)}
+              </tr>
+            ))}
+          </tbody></table>
+        </div>
+      ) : <div className="expad exhint">ماكو تواريخ امتحانات بعد.</div>)}
+      {open && <div className="expad exhint">للقراءة بس. التواريخ تتغير من جدول كل مكان تحت.</div>}
+    </div>
   );
 }
 

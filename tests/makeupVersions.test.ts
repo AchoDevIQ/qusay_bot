@@ -52,3 +52,16 @@ test("🛠 امتحان ما يدخل بالتعويض، و📊 تقرير ال�
   const rows = await (await import("../lib/examReport.ts")).examReport(ex);
   assert.deepEqual(rows, [{ place: "💻 إلكتروني", at: "2026-12-01 16:00", total: 3, took: 2, missed: 1, waiting: 0, graded: 2, avg: 90, max: 100 }]);
 });
+
+test("🗓 كل المراكز بالأسابيع: كل أسبوع (يبدي السبت) سطر، وكل مكان عمود", async () => {
+  const { put } = await import("../lib/db.ts");
+  const { placesOverview } = await import("../lib/schedApi.ts");
+  const ex = Number(await insert("bank_exams", { chapter: "الفصل الخامس", ord: 1, title: "تكامل 1" }));
+  const ex2 = Number(await insert("bank_exams", { chapter: "الفصل الخامس", ord: 2, title: "تكامل 2" }));
+  await put("place_dates", { center_id: 0, exam_id: ex, day: "2026-12-06", versions: "{}" });
+  await put("place_dates", { center_id: 0, exam_id: ex2, day: "2026-12-13", versions: "{}" });
+  const o = await placesOverview();
+  const w = o.weeks.filter((x) => x.cells[0].some((c) => c.title.startsWith("تكامل")));
+  assert.deepEqual(w.map((x) => x.start), ["2026-12-05", "2026-12-12"], "الأسبوع يبدي السبت");
+  assert.equal(w[0].cells[0][0].title, "تكامل 1");
+});

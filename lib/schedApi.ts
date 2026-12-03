@@ -1687,7 +1687,7 @@ export async function schedAdminAction(body: Row) {
     const sc = await one("schedules", { user_id: r.uid });
     return { uid: r.uid, name: String((await student(r.uid))?.name ?? r.uid), want: holText(r), now: holText(holOf(sc?.hol) ?? null), at: r.at };
   }));
-  return { ...await schedSettings(), cronUrl: await isAdmin(uid) ? cronUrl() : "", ...await placesPage(Number(body.center ?? 0)), schedules: (await find("schedules")).length, notice, holidays: holidayList, holidayPreview: preview, holReqs, early: await earlyStudents() };
+  return { ...await schedSettings(), overview: a === "overview" ? await placesOverview() : undefined, cronUrl: await isAdmin(uid) ? cronUrl() : "", ...await placesPage(Number(body.center ?? 0)), schedules: (await find("schedules")).length, notice, holidays: holidayList, holidayPreview: preview, holReqs, early: await earlyStudents() };
 }
 const cronUrl = () => `${siteBase()}/api/cron?key=${cronKey()}`;
 /** كل طالب بهذا المكان يوصله خبر واحد إذا تغيرت مواعيده */
@@ -1758,6 +1758,27 @@ async function tellPlace(center: number) {
     }
   }
   return told;
+}
+/** 🗓 كل المراكز بالأسابيع (طلبه 2026-12-03، مثل جدول صديقه): كل مكان عمود، وكل أسبوع (يبدي السبت) سطر،
+ *  وبكل خانة امتحاناته وتواريخها. للقراءة بس: التعديل بمكانه */
+export async function placesOverview() {
+  const places = [{ id: 0, name: "💻 الإلكتروني" }, ...(await find("centers", { active: 1 }, { order: ["id"] })).map((c) => ({ id: c.id as number, name: `🏫 ${c.name}` }))];
+  const ids = new Set(places.map((p) => p.id));
+  const exams = new Map((await find("bank_exams")).map((e) => [Number(e.id), e]));
+  const rows = (await find("place_dates")).filter((d) => ids.has(Number(d.center_id)) && /^\d{4}-\d\d-\d\d/.test(String(d.day ?? "")) && exams.has(Number(d.exam_id)));
+  const weekOf = (day: string) => { const d = new Date(`${day}T12:00:00Z`); const back = (d.getUTCDay() + 1) % 7; d.setUTCDate(d.getUTCDate() - back); return d.toISOString().slice(0, 10); };
+  const weeks = new Map<string, Map<number, { day: string; title: string }[]>>();
+  for (const r of rows) {
+    const day = String(r.day).slice(0, 10), w = weekOf(day);
+    const m = weeks.get(w) ?? new Map<number, { day: string; title: string }[]>();
+    const e = exams.get(Number(r.exam_id))!;
+    m.set(Number(r.center_id), [...(m.get(Number(r.center_id)) ?? []), { day, title: String(e.title ?? "امتحان") }].sort((a, b) => a.day.localeCompare(b.day)));
+    weeks.set(w, m);
+  }
+  return {
+    places,
+    weeks: [...weeks.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([start, m]) => ({ start, cells: places.map((p) => m.get(p.id) ?? []) })),
+  };
 }
 /** الأماكن، وأوقات المكان المفتوح ويوم كل امتحان ونسخة كل وقت */
 async function placesPage(center: number) {
