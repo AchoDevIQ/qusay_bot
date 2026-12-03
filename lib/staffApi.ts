@@ -47,6 +47,7 @@ async function pageData() {
   const rows = await find("staff", {}, { order: ["name"] });
   const work = await gradingWork();
   const graderIds = new Set(await graders());
+  const refundNotes = await (await import("./refunds.ts")).payNotes();
   return {
     chapters: await allChapters(), topics: await allTopics(), tree: await placeTree(),
     perms: Object.entries(PERMS).map(([key, label]) => ({ key, label })),
@@ -57,7 +58,8 @@ async function pageData() {
       account: await staffAccount(s.user_id),
       // محفظة التصحيح: اللي إله على التصحيح، تطلع برا جنب اسمه ويندفع بضغطة
       grade: graderIds.has(s.user_id) ? await card(s.user_id) : null,
-      pays: (await find("staff_pay", { staff_id: s.user_id }, { order: ["-id"], limit: 8 })).map((p) => ({ id: p.id, amount: p.amount, created: p.created })),
+      // ↩️ المبلغ اللي رجّعه لطالب (استرجاع فصل) يبين باسمه، مو دفعة عادية
+      pays: (await find("staff_pay", { staff_id: s.user_id }, { order: ["-id"], limit: 8 })).map((p) => ({ id: p.id, amount: p.amount, created: p.created, note: refundNotes[String(p.id)] ?? "" })),
     }))),
   };
 }

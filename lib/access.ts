@@ -38,7 +38,10 @@ export async function lectureChapters(uid: number): Promise<number[]> {
     if (!n.includes("محاضر") || n.includes("دفتر")) continue;
     for (const [re, ch] of ORDW) if (re.test(n)) out.add(ch);
   }
-  return [...out].sort();
+  // ↩️ استرجاع فصل: محاضراته انسدت
+  const { chapterOf } = await import("./appLink.ts");
+  const rev = (await (await import("./refunds.ts")).revokedOf(uid));
+  return [...out].filter((c) => !rev.lec.has(chapterOf(c))).sort();
 }
 export const boughtLectures = async (uid: number) => (await liveItems(uid)).some((n) => n.includes("محاضر") && !n.includes("دفتر"));
 export const boughtCourse = async (uid: number) => (await liveItems(uid)).some(firstRoundOnly);

@@ -165,7 +165,8 @@ export async function pathFor(uid: number, chArg?: unknown, envArg?: unknown) {
   const chs = [1, 2, 3, 4, 5].filter((c) => owned.includes(chapterOf(c)));
   need(chs.length, "بعدك ما شاري فصل. من المتجر اشتري المحاضرات أو الامتحانات، وبعدها يطلعلك مسارك");
   const ch = chs.includes(Number(chArg)) ? Number(chArg) : chs[0];
-  const lecturesBought = lecCh.includes(ch) || appCh.includes(chapterOf(ch));
+  // ↩️ استرجاع فصل: محاضراته مسدودة حتى لو اشتراها بالتطبيق
+  const lecturesBought = (lecCh.includes(ch) || appCh.includes(chapterOf(ch))) && (admin || !(await (await import("./refunds.ts")).revokedOf(uid)).lec.has(chapterOf(ch)));
   // المحاضرات
   const appCh2 = (await appChs(env)).find((c) => c.ch === ch);
   const topics: PathTopic[] = (appCh2?.topics ?? []).map((t) => ({

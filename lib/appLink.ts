@@ -132,7 +132,9 @@ export async function linkAppStudent(env: AppEnv, s: AppStudent): Promise<number
       if (!st.birth && s.birth) add.birth = s.birth;
       if (Object.keys(add).length) await put("students", { ...st, ...add, updated: stamp() });
     }
-    for (const ch of s.examChapters) await insertIgnore("exam_access", { user_id: uid, chapter: ch }, { order_id: null, created: stamp() });
+    // ↩️ الفصل اللي انسترجعت امتحاناته ما يرجع ينفتح من التطبيق
+    const rev = (await (await import("./refunds.ts")).revokedOf(uid)).exam;
+    for (const ch of s.examChapters) if (!rev.has(ch)) await insertIgnore("exam_access", { user_id: uid, chapter: ch }, { order_id: null, created: stamp() });
     return uid;
   });
   // مشتريات التطبيق لهالسنة الدراسية: السنة الجاية ياخذ عليها خصم طالب العام
@@ -150,7 +152,9 @@ export async function appChapters(uid: number): Promise<string[]> {
   const rows = await find("app_links", { uid });
   const out = new Set<string>();
   for (const r of rows) for (const c of JSON.parse(String(r.chapters || "[]")) as string[]) out.add(c);
-  return [...out];
+  // ↩️ استرجاع فصل (محاضراته وامتحاناته): ما ينحسب
+  const rev = (await (await import("./refunds.ts")).revokedOf(uid));
+  return [...out].filter((c) => !rev.full.has(c));
 }
 
 // ---------- الدخول: التطبيق يفتح /api/app/enter بطلب POST فيه رمز الطالب، ويرجع له تحويل لصفحة البوت

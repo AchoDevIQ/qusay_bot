@@ -33,6 +33,17 @@ const dcAdmin: Dc = async (env, query, variables, write) => {
 let dc: Dc = dcAdmin;
 /** للفحوصات بس */
 export const setLecturesDcForTest = (f: Dc | null) => { dc = f ?? dcAdmin; };
+/** ↩️ استرجاع فصل: رقم كل فصل (من معرّفه بالتطبيق)، والتجريبي */
+export async function chapterOrders(env: AppEnv, ids: string[]): Promise<Record<string, { order: number; test: boolean }>> {
+  const out: Record<string, { order: number; test: boolean }> = {};
+  for (const id of ids) {
+    if (!UUID.test(id)) continue;
+    const d = await dc(env, `query ($id: UUID!) { chapter(id: $id) { orderPosition isTestChapter } }`, { id }, false);
+    const c = d.chapter as Row | undefined;
+    if (c) out[id] = { order: Number(c.orderPosition), test: !!c.isTestChapter };
+  }
+  return out;
+}
 
 // داتا التطبيق ترجع الرقم بلا شخوط (32 حرف)، وتقبله بالشكلين
 const UUID = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i;

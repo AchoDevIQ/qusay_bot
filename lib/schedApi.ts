@@ -345,7 +345,11 @@ export async function scheduleChapters(uid: number): Promise<string[]> {
     const label = String(it.name).includes("امتحان") && !String(it.name).includes("دفتر") ? chapterLabel(it.name)?.replace("الاول", "الأول") : null;
     if (label && !out.includes(label)) out.push(label);
   }
-  return out;
+  // ↩️ استرجاع فصل: امتحاناته ما تنحسب
+  const rev = (await (await import("./refunds.ts")).revokedOf(uid));
+  if (!rev.exam.size) return out;
+  // «الفصل الرابع والخامس» وانسترجع الرابع: يبقى الخامس لحاله
+  return [...new Set(out.flatMap((c) => labelChapters(c).every((x) => !rev.exam.has(x)) ? [c] : labelChapters(c).filter((x) => !rev.exam.has(x))))];
 }
 /** الامتحانات الإجبارية من الفصول اللي اشتراها، بترتيبها */
 export async function boughtExams(uid: number) {

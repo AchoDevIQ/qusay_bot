@@ -45,7 +45,9 @@ export async function ownedChapters(uid: number): Promise<string[]> {
     if (label) for (const c of labelChapters(label)) out.add(c);
     }
   }
-  return [...out];
+  // ↩️ استرجاع فصل (محاضراته وامتحاناته): ملازمه تنسد
+  const rev = (await (await import("./refunds.ts")).revokedOf(uid));
+  return [...out].filter((c) => !rev.full.has(c));
 }
 /** أقسام كل فصل بملازمي، بهذا الترتيب. كل قسم بكل منهج إله ملزمة وحدة: الجديدة تتبدل مكان القديمة */
 export const SECTIONS = [

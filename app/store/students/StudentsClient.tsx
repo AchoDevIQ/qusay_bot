@@ -13,7 +13,8 @@ type TestStudent = { id: number; name: string; curr?: string; papers: number; gr
 type TestVersion = { id: number; exam: number; slug: string; title: string; chapter: string; model: string; qs: { n: number; max: number }[] };
 type Paper = { id: number; title: string; chapter: string; model: string; optional: boolean; submitted: string; graded: string; total: number | null; grader: string; ai: boolean; place?: string; marks: { n: number; max: number; mark: number | null; skip?: boolean }[]; objections: { open: number; ok: number; no: number }; pages: string[]; gradedPages: boolean };
 type StudentFile = { id: number; canEdit: boolean; fileToken: string; papers: Paper[]; orders: { id: number; created: string; state: string; cancelled: boolean; total: number; items: string[] }[]; spent: number; absences: { id: number; title: string; chapter: string; at: string }[]; attended: { id: number; title: string; at: string }[]; stops: { id: number; chapter: string; score: number; max: number; absent: number; reason: string; created: string; lifted: string }[]; questions: { id: number; status: string; created: string }[]; lectures?: { title: string; subject: string; times: number; percent: number; last: string }[]; crashes?: { at: string; model: string; os: string; ver: string; screen: string; error: string }[]; log: { what: string; created: string }[]; average: number | null; retDisc?: { on: boolean; pct: number; year: string; lastYear: string; last: string[]; now: string[] } };
-type Data = { gdev?: { id: number; link: string; qr: string; pin?: string }; doorLink?: string; doorFor?: number; canMsg?: boolean; file?: StudentFile; papers?: { id: number; list: Paper[]; fileToken: string }; tests?: TestStudent[] | null; testVersions?: TestVersion[] | null; stats: Record<string, number>; results: S[]; found: number; limit: number; govs: string[]; areas: Area[]; notice: string; tryCode?: { k: number; img: string }; tryCodes?: { k: number; kind: string; img: string }[]; log?: { id: number; rows: { what: string; created: string }[] }; sched?: { id: number; view?: string; way: string; inPerson?: boolean; items: { id: number; exam?: number; title: string; at: string; state: string; status?: string; retake?: boolean; optional?: boolean; away?: boolean; ipad?: boolean }[]; perDay: number; general: number; times?: { picks: Record<string, string>; days: { d: number; name: string; times: { t: string; label: string; full?: boolean }[] }[] } | null; hol?: { from: string; to: string } | null; holReq?: { from: string; to: string } | null; retake?: RetakeOpts }; testAccts?: S[]; testCh?: Record<string, number[]>; viewLink?: { id: number; link: string; qr: string }; appDev?: { id: number; locked?: boolean; platform?: string; lockedAt?: string; multi?: boolean; protect?: boolean; error?: string; resets: number; lastReset: string } | null };
+type Refunds = { id: number; list: { id: string; ch: string; kind: string; amount: number; staff: string; at: string; note: string; undone: string; appError: string }[]; staff: { id: number; name: string }[]; has: { n: number; label: string; lec: boolean; exam: boolean }[] };
+type Data = { refunds?: Refunds | null; gdev?: { id: number; link: string; qr: string; pin?: string }; doorLink?: string; doorFor?: number; canMsg?: boolean; file?: StudentFile; papers?: { id: number; list: Paper[]; fileToken: string }; tests?: TestStudent[] | null; testVersions?: TestVersion[] | null; stats: Record<string, number>; results: S[]; found: number; limit: number; govs: string[]; areas: Area[]; notice: string; tryCode?: { k: number; img: string }; tryCodes?: { k: number; kind: string; img: string }[]; log?: { id: number; rows: { what: string; created: string }[] }; sched?: { id: number; view?: string; way: string; inPerson?: boolean; items: { id: number; exam?: number; title: string; at: string; state: string; status?: string; retake?: boolean; optional?: boolean; away?: boolean; ipad?: boolean }[]; perDay: number; general: number; times?: { picks: Record<string, string>; days: { d: number; name: string; times: { t: string; label: string; full?: boolean }[] }[] } | null; hol?: { from: string; to: string } | null; holReq?: { from: string; to: string } | null; retake?: RetakeOpts }; testAccts?: S[]; testCh?: Record<string, number[]>; viewLink?: { id: number; link: string; qr: string }; appDev?: { id: number; locked?: boolean; platform?: string; lockedAt?: string; multi?: boolean; protect?: boolean; error?: string; resets: number; lastReset: string } | null };
 type Call = (b: Record<string, unknown>) => Promise<Data | null>;
 
 const GRADE_OPTS = [{ v: "السادس العلمي", label: "السادس" }, { v: "الخامس العلمي", label: "الخامس" }];
@@ -83,6 +84,8 @@ export default function StudentsClient() {
               </>}
             </div>;
           })()}
+          {/* ↩️ استرجاع فصل (طلبه 2026-12-03): يسد الفصل، والمبلغ ينحسب للمساعد اللي رجّعه */}
+          {fileOf.id > 0 && data.refunds?.id === fileOf.id && <RefundBox r={data.refunds} busy={busy} act={(b) => act({ ...b, id: fileOf.id })} />}
           {/* 🚪 مستقيل (طلبه 2026-12-02): بطّل بنص الفصل، كوده يبقى، وما ينحسب عليه غياب ولا امتحانات */}
           {fileOf.id > 0 && (() => {
             const cur = data.results.find((x) => x.id === fileOf.id) ?? fileOf;
@@ -537,6 +540,51 @@ function AtPicker({ label, busy, onSave, places }: { label: string; busy: boolea
 }
 
 /** مفتاح تشغيل: أخضر شغال، رمادي طافي، والكلمة جنبه */
+/** ↩️ استرجاع فصل: الفصل، شنو ينسترجع، المبلغ ومنو رجّعه. وتحته اللي انسترجع ويا «رجّعله» */
+function RefundBox({ r, busy, act }: { r: Refunds; busy: boolean; act: (b: Record<string, unknown>) => unknown }) {
+  const [ch, setCh] = useState(0);
+  const [kind, setKind] = useState("");
+  const [amount, setAmount] = useState("");
+  const [staff, setStaff] = useState("0");
+  const [note, setNote] = useState("");
+  const fmt = (v: string) => { const d = v.replace(/[^\d]/g, ""); return d ? Number(d).toLocaleString("en") : ""; };
+  const sel = r.has.find((x) => x.n === ch);
+  return (
+    <div className="card expad">
+      <b>↩️ استرجاع فصل</b>
+      <div className="exhint">يسد الفصل عن الطالب بكل مكان (البوت والتطبيق). المبلغ اللي رجعته إله ينحسب للمساعد اللي رجّعه، كأنه سلّمك إياه. وكلشي يرجع بدوسة «↩️ رجّعله».</div>
+      <div className="exline adtop">
+        {r.has.map((x) => <button key={x.n} type="button" className={`exbtn${ch === x.n ? " on" : ""}`} disabled={busy} onClick={() => setCh(x.n)}>{x.label}{x.lec || x.exam ? ` (${[x.lec && "محاضرات", x.exam && "امتحانات"].filter(Boolean).join(" + ")})` : ""}</button>)}
+      </div>
+      {!!ch && <>
+        <div className="exline adtop">
+          {([["lec", "📚 المحاضرات"], ["exam", "📝 الامتحانات"], ["both", "الثنين"]] as const).map(([k, l]) => <button key={k} type="button" className={`exbtn${kind === k ? " on" : ""}`} disabled={busy} onClick={() => setKind(k)}>{l}</button>)}
+        </div>
+        {sel && !sel.lec && !sel.exam && <div className="exhint">⚠️ ما يبين عنده شي من {sel.label}. تگدر تسترجعه، بس تأكد.</div>}
+        <div className="exline adtop">
+          <input inputMode="numeric" placeholder="المبلغ اللي رجعته (اختياري)" value={amount} onChange={(e) => setAmount(fmt(e.target.value))} />
+          <select aria-label="منو رجّع الفلوس" value={staff} onChange={(e) => setStaff(e.target.value)}>
+            <option value="0">رجّعه: قصي العميري</option>
+            {r.staff.map((x) => <option key={x.id} value={x.id}>رجّعه: {x.name}</option>)}
+          </select>
+        </div>
+        <input className="adtop" placeholder="ملاحظة (اختياري): ليش انسترجع" value={note} onChange={(e) => setNote(e.target.value)} />
+        <div className="exline adtop">
+          <Confirm label={`↩️ استرجع ${r.has.find((x) => x.n === ch)?.label ?? ""}${kind ? ` (${kind === "lec" ? "المحاضرات" : kind === "exam" ? "الامتحانات" : "المحاضرات والامتحانات"})` : ""}`} disabled={busy || !kind}
+            onYes={() => void Promise.resolve(act({ action: "refund", ch, kind, amount, staff: Number(staff), note })).then(() => { setCh(0); setKind(""); setAmount(""); setNote(""); })} />
+        </div>
+      </>}
+      {r.list.map((x) => (
+        <div key={x.id} className={`adtop exhint${x.undone ? "" : ""}`} style={{ borderTop: "1px solid rgba(127,127,127,.25)", paddingTop: 6 }}>
+          {x.undone ? "✅" : "↩️"} {x.ch} · {x.kind}{x.amount ? ` · ${x.amount.toLocaleString("en")} د.ع رجّعه ${x.staff}` : ""} · {x.at.slice(0, 16)}{x.note ? ` · ${x.note}` : ""}
+          {x.undone ? <span> · رجعله {x.undone.slice(0, 16)}</span> : <span> <Confirm label="↩️ رجّعله الفصل" disabled={busy} onYes={() => void act({ action: "refundUndo", refundId: x.id })} /></span>}
+          {x.appError && !x.undone && <div>⚠️ التطبيق ما رد وقتها: الفصل مسدود عدنا بس</div>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function Toggle({ label, on, busy, onChange }: { label: string; on: boolean; busy: boolean; onChange: (v: boolean) => void }) {
   return (
     <button type="button" role="switch" aria-checked={on} disabled={busy} onClick={() => onChange(!on)}

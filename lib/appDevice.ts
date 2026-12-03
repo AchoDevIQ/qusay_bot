@@ -17,20 +17,20 @@ let tokenFn: Tok = async () => {
 /** للاختبارات */
 export const setAppDeviceToken = (f: Tok) => { tokenFn = f; };
 
-async function target(uid: number) {
+export async function target(uid: number) {
   const link = await one("app_links", { uid });
   need(link?.fu, "هذا الطالب ما عنده حساب بالتطبيق", 404);
   const db = DB[String(link!.env)] ?? DB.prod;
   return `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/${encodeURIComponent(db)}/documents`;
 }
-async function call(method: string, url: string, body?: unknown) {
+export async function call(method: string, url: string, body?: unknown) {
   const token = await tokenFn();
   need(token, "ما گدرنا نوصل للتطبيق هسه، حاول بعد شوية", 503);
   const r = await fetch(url, { method, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
   if (r.status === 403) need(false, "البوت بعده ما عنده إذن على قاعدة بيانات التطبيق", 503);
   return r;
 }
-const fuOf = async (uid: number) => encodeURIComponent(String((await one("app_links", { uid }))!.fu));
+export const fuOf = async (uid: number) => encodeURIComponent(String((await one("app_links", { uid }))!.fu));
 
 /** حالة جهازه بالتطبيق: مقفول على جهاز؟ ومنين؟ وأكثر من جهاز، وحماية الشاشة */
 export async function appDeviceState(uid: number) {

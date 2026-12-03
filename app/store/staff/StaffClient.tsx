@@ -11,7 +11,7 @@ type Places = { all: boolean; keys: string[]; private: boolean };
 type Area = { id: number; name: string; centers: { id: number; name: string; slots: { d: number; t: string }[] }[] };
 const DAYS = ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"];
 type Grade = { chapters: string[]; off: number[]; places: Places; rate: Rate; mand: number; opt: number; obj: number; fines?: { day: string; target: number; done: number }[]; contract?: { v: number; at: string; current: boolean } | null; amount: number; archive: { id: number; mand: number; opt: number; obj: number; forgiven?: boolean; amount: number; created: string }[] };
-type Staff = { id: number; name: string; perms: string[]; door?: boolean; labelCenters?: number[] | null; work: { today: number; last: string } | null; account: Account; grade: Grade | null; pays: { id: number; amount: number; created: string }[] };
+type Staff = { id: number; name: string; perms: string[]; door?: boolean; labelCenters?: number[] | null; work: { today: number; last: string } | null; account: Account; grade: Grade | null; pays: { id: number; amount: number; created: string; note?: string }[] };
 type Data = { chapters: string[]; topics: Topic[]; tree: Area[]; perms: { key: string; label: string }[]; staff: Staff[]; notice: string; door?: { id: number; name: string; link: string; qr: string }; report?: { from: string; to: string; days: number; total: number; rows: { id: number; name: string; papers: number; objections: number; accepted: number; acceptedPct: number; perDay: number; last: string }[] } };
 type Call = (b: Record<string, unknown>) => Promise<Data | null>;
 const fmt = (n: number) => n.toLocaleString("en-US");
@@ -146,7 +146,7 @@ function Panel({ s, perms, chapters, topics, tree, busy, call }: { s: Staff; per
           <input aria-label="الرصيد المسموح" value={limit} onChange={(e) => setLimit(e.target.value)} />
           <button type="button" className="exbtn" disabled={busy || !limit.trim() || limit === String(a.limit)} onClick={() => void call({ action: "limit", id: s.id, amount: limit })}>🎯 حفظ الرصيد (0 بدون حد)</button>
         </div>
-        {!!s.pays.length && <div className="exhint">آخر الدفعات: {s.pays.map((p) => `${p.created.slice(0, 10)}: ${fmt(p.amount)}`).join(" · ")}</div>}
+        {!!s.pays.length && <div className="exhint">آخر الدفعات: {s.pays.map((p) => `${p.created.slice(0, 10)}: ${fmt(p.amount)}${p.note ? ` (${p.note})` : ""}`).join(" · ")}</div>}
       </div>
 
       <div className="exfoot">

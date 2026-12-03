@@ -132,6 +132,25 @@ async function appDevOf(id: number) {
     return { id, error: (e as Error).message || "ما گدرنا نوصل للتطبيق", resets: resets.length, lastReset: resets.at(-1) ?? "" };
   }
 }
+/** ↩️ استرجاع فصل بملفه: اللي انسترجع، والمساعدين (منو رجّع الفلوس)، وشنو عنده هسه من كل فصل */
+async function refundOut(id: number) {
+  const R = await import("./refunds.ts");
+  const { chapterOf } = await import("./appLink.ts");
+  const { lectureChapters } = await import("./access.ts");
+  const { appChapters } = await import("./appLink.ts");
+  const { scheduleChapters } = await import("./schedApi.ts");
+  const lec = new Set([...(await lectureChapters(id)).map(chapterOf), ...await appChapters(id)]);
+  const rev = await R.revokedOf(id);
+  const exam = new Set(await scheduleChapters(id));
+  const staff = await find("staff", {}, { order: ["name"] });
+  const nameOf = (s: number) => (s ? String(staff.find((x) => Number(x.user_id) === s)?.name ?? `#${s}`) : "قصي العميري");
+  return {
+    id,
+    list: (await R.refundsOf(id)).map((r) => ({ id: r.id, ch: chapterOf(r.ch), kind: R.KIND_WORD[r.kind], amount: r.amount, staff: nameOf(r.staff), at: r.at, note: r.note, undone: r.undone ?? "", appError: r.appError ?? "" })).reverse(),
+    staff: staff.map((s) => ({ id: Number(s.user_id), name: String(s.name ?? "") })),
+    has: [1, 2, 3, 4, 5].map((n) => ({ n, label: chapterOf(n), lec: lec.has(chapterOf(n)) && !rev.lec.has(chapterOf(n)), exam: exam.has(chapterOf(n)) })),
+  };
+}
 /** جدول الطالب بملفه، ويا اختيارات الإعادة (نسخ امتحاناته والمصححين والمصحح الثابت) */
 async function schedOut(id: number) {
   const sc = await studentSchedule(id);
@@ -292,7 +311,7 @@ export async function studentAction(body: Row) {
     return { ...await pageData(String(body.q ?? ""), filtersOf(body.filters), uid), notice, log: { id, rows: await activityOf(id) } };
   } else if (a === "file") {
     need(await one("students", { user_id: id }), "الطالب غير موجود");
-    return { ...await pageData(String(body.q ?? ""), filtersOf(body.filters), uid), notice, file: { id, fileToken: fileToken(uid), canEdit: await can(uid, "editgrade") && await can(uid, "grade"), ...await studentFile(id) }, appDev: await appDevOf(id) };
+    return { ...await pageData(String(body.q ?? ""), filtersOf(body.filters), uid), notice, file: { id, fileToken: fileToken(uid), canEdit: await can(uid, "editgrade") && await can(uid, "grade"), ...await studentFile(id) }, appDev: await appDevOf(id), refunds: await isAdmin(uid) || await can(uid, "refund") ? await refundOut(id) : null };
   } else if (a === "papers") {
     need(await one("students", { user_id: id }), "الطالب غير موجود");
     return { ...await pageData(String(body.q ?? ""), filtersOf(body.filters), uid), notice, papers: { id, list: await studentPapers(id), fileToken: fileToken(uid) } };
@@ -557,6 +576,22 @@ ${msg.replace("✅ ", "")}. افتح امتحاناتي وشوف المواعي�
     const qr = await (await import("qrcode")).default.toString(link, { type: "svg", margin: 1, errorCorrectionLevel: "M" });
     await logActivity(id, "👁 صاحب البوت فتح حسابه بتلفونه (رابط يوم واحد)");
     return { ...await pageData(String(body.q ?? ""), filtersOf(body.filters), uid), notice: "🔗 الرابط جاهز: صوّره بتلفونك لو انسخه. يشتغل يوم واحد", viewLink: { id, link, qr } };
+  } else if (a === "refund" || a === "refundUndo") {
+    // ↩️ استرجاع فصل (طلبه 2026-12-03): يسد الفصل بكل مكان، والمبلغ ينحسب للمساعد اللي رجّعه للطالب
+    need(await isAdmin(uid) || await can(uid, "refund"), "ما عندك صلاحية الاسترجاع", 403);
+    const R = await import("./refunds.ts");
+    const { chapterOf } = await import("./appLink.ts");
+    if (a === "refund") {
+      const r = await R.refundChapter(uid, id, body);
+      const who = r.staff ? String((await one("staff", { user_id: r.staff }))?.name ?? "") : "قصي العميري";
+      await logActivity(id, `↩️ انسترجع ${chapterOf(r.ch)} (${R.KIND_WORD[r.kind]})${r.amount ? `، ورجعتله ${r.amount.toLocaleString("en")} د.ع عن طريق ${who}` : ""}`);
+      notice = `↩️ انسترجع ${chapterOf(r.ch)} (${R.KIND_WORD[r.kind]})${r.amount && r.staff ? `، و${r.amount.toLocaleString("en")} د.ع انحسبت لـ${who}` : ""}${r.appError ? `. ⚠️ التطبيق ما رد (${r.appError})، بس الفصل مسدود عدنا` : ""}`;
+    } else {
+      const r = await R.undoRefund(id, body.refundId);
+      await logActivity(id, `↩️ رجعله ${chapterOf(r.ch)} (${R.KIND_WORD[r.kind]}) بعد الاسترجاع`);
+      notice = `✅ رجعله ${chapterOf(r.ch)} (${R.KIND_WORD[r.kind]})${r.payId ? "، والمبلغ انشال من حساب المساعد" : ""}`;
+    }
+    return { ...await pageData(String(body.q ?? ""), filtersOf(body.filters), uid), notice, refunds: await refundOut(id) };
   } else if (a === "withdrawn") {
     // 🚪 مستقيل: كوده وأشياءه تبقى مفتوحة، بس ما ينحسب عليه غياب ولا سيطرة ولا ينجبر يسوي جدول
     need(await student(id), "الطالب غير موجود");
