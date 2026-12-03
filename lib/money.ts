@@ -30,7 +30,9 @@ export async function cashSpent(uid: number, since = "") {
 type Out = { at: string; kind: string; icon: string; what: string; amount: number; by?: string };
 // 🚀 بداية الحساب (طلبه 2026-12-04: «من أول ما نبدي باللوحة هاي، الفات ما لنا علاقة بيه»): أي شي قبلها ما ينحسب
 const START_KEY = "money_start";
-export const moneyStart = async () => { const v = await kvGet(START_KEY) ?? ""; return /^\d{4}-\d\d-\d\d$/.test(v) ? v : ""; };
+// طلبه 2026-12-04: «من هسه يبدي يحسب». إذا ما محدد غيرها، يبدي من هاليوم. فارغ (محفوظ) = من أول شي
+const DEFAULT_START = "2026-12-04";
+export const moneyStart = async () => { const v = await kvGet(START_KEY); if (v === null || v === undefined) return DEFAULT_START; return /^\d{4}-\d\d-\d\d$/.test(v) ? v : ""; };
 let floor = "";
 const inMonth = (at: unknown, month: string) => (!month || String(at ?? "").startsWith(month)) && (!floor || String(at ?? "") >= floor);
 const staffNames = async () => new Map((await find("staff")).map((s) => [Number(s.user_id), String(s.name ?? "")]));
@@ -208,4 +210,43 @@ export async function expenseImage(url: URL): Promise<Response> {
   if (!(await isAdmin(uid) || await can(uid, MONEY_PERM) || Number(e.by_id) === uid)) return new Response("no", { status: 403 });
   const b = await files().read(String(e.image));
   return b ? new Response(new Uint8Array(b), { headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=86400" } }) : new Response("gone", { status: 404 });
+}
+
+/** 📊 تقرير الشهر يوصل لصاحب البوت وحده (طلبه 2026-12-04: «إي يوصلني»): يوم 1 بالشهر الساعة 9 الصبح، عن الشهر اللي فات.
+ *  شكد دخل (من كل باب ومن كل نوع)، وربح الملازم، وشكد طلع، وشكد بقى. مرة وحدة لكل شهر */
+export async function monthlyMoneyTick(now = stamp()) {
+  if (now.slice(8, 10) !== "01" || now.slice(11, 16) < "09:00") return 0;
+  const y = Number(now.slice(0, 4)), m = Number(now.slice(5, 7));
+  const month = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+  const key = `money_report_sent_${month}`;
+  if (await kvGet(key)) return 0;
+  await kvSet(key, now);
+  floor = await moneyStart();
+  if (floor && `${month}-31` < floor) return 0;   // الشهر كله قبل بداية الحساب
+  const text = await monthlyText(month);
+  const { ADMIN_IDS } = await import("./config.ts");
+  const { send } = await import("./telegram.ts");
+  for (const a of ADMIN_IDS) { try { await send(a, text); } catch (e) { console.error("money report", e); } }
+  return 1;
+}
+export async function monthlyText(month: string) {
+  const r = await moneyReport(month);
+  const lines = (l: { label: string; amount: number }[]) => l.filter((x) => x.amount).map((x) => `• ${x.label}: ${fmt(x.amount)}`);
+  return [
+    `📊 <b>تقرير شهر ${month}</b>`,
+    "",
+    `⬇️ <b>دخل: ${fmt(r.totalIn)}</b>`,
+    ...lines(r.channels),
+    ...(r.kinds.some((x) => x.amount) ? ["", "من كل نوع:", ...lines(r.kinds)] : []),
+    "",
+    `📚 <b>الملازم:</b> دخل ${fmt(r.booklets.income)}، المطبعة ${fmt(r.booklets.printing)}، ${r.booklets.profit >= 0 ? "الربح" : "الخسارة"} ${fmt(Math.abs(r.booklets.profit))}`,
+    "",
+    `⬆️ <b>طلع: ${fmt(r.totalOut)}</b>`,
+    ...lines(r.outgo),
+    "",
+    r.net >= 0 ? `✅ <b>بقالك: ${fmt(r.net)}</b>` : `⚠️ <b>خسارة: ${fmt(-r.net)}</b>`,
+    ...(r.waiting.n ? ["", `🚚 بعد ${r.waiting.n} طلب توصيل (${fmt(r.waiting.amount)}) ما تحاسبنا عليهم ويا الشركة.`] : []),
+    "",
+    "التفاصيل: ⚙️ لوحة التحكم ← 💸 المصروفات ← 📊 التقرير",
+  ].join("\n");
 }

@@ -75,6 +75,8 @@ test("📅 الراتب الشهري بالأشهر الكاملة", () => {
 });
 
 test("🧾 المصروف من فلوس البيع ينقص من ذمته، والتقرير يجمع الطالع", async () => {
+  // البيعة بتاريخ قديم: نخلي الحساب من أول شي (الأصل يبدي من 2026-12-04)
+  await moneyAction({ initData: sign(1), action: "start", start: "", month: "all" });
   await put("staff", { user_id: 710, name: "بائع", perms: "sales,expense" });
   await insert("orders", { name: "زبون", items: JSON.stringify([{ name: "محاضرات الفصل الأول", price: 50000, qty: 1 }]), total: 50000, printed: 3, seller: 710, office_id: null, created: "2026-12-02 10:00:00" });
   const before = await staffAccount(710);
@@ -98,4 +100,19 @@ test("🧾 المصروف من فلوس البيع ينقص من ذمته، وا
   await moneyAction({ initData: sign(1), action: "start", start: "", month: "all" });
   assert.ok(all.payments.some((p) => p.kind === "expense"));
   await assert.rejects(() => moneyAction({ initData: sign(710), action: "settleWage", id: 700 }), /لصاحب البوت/);
+});
+
+test("📊 تقرير الشهر يوصل يوم 1 الساعة 9 مرة وحدة، والحساب يبدي من 2026-12-04 إذا ما تحدد", async () => {
+  const { monthlyMoneyTick, monthlyText } = await import("../lib/money.ts");
+  const { kvSet } = await import("../lib/db.ts");
+  sent.length = 0;
+  assert.equal(await monthlyMoneyTick("2027-01-01 08:59:00"), 0, "قبل الساعة 9 لا");
+  assert.equal(await monthlyMoneyTick("2027-01-01 09:01:00"), 1);
+  assert.equal(await monthlyMoneyTick("2027-01-01 09:30:00"), 0, "مرة وحدة");
+  assert.ok(sent.some((m) => m.chat === 1 && m.text.includes("تقرير شهر 2026-12") && m.text.includes("بقالك")));
+  assert.equal(await monthlyMoneyTick("2027-01-02 09:01:00"), 0, "يوم 1 بس");
+  // ما محدد: يبدي من 2026-12-04، فتشرين الثاني كله قبله ما يوصل
+  await kvSet("money_start", null as unknown as string);
+  assert.equal(await monthlyMoneyTick("2026-12-01 09:05:00"), 0);
+  assert.match(await monthlyText("2026-12"), /تقرير شهر 2026-12/);
 });

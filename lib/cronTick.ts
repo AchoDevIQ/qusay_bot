@@ -42,6 +42,8 @@ export async function cronTick(key: unknown) {
     await step("gradeUnsent", async () => (await import("./gradeApi.ts")).unsentTick());
     await step("graders", () => notifyGraders());
     await step("sessions", () => sweepSessions());
+    // 📊 تقرير الشهر (الداخل والطالع والربح) يوصل لصاحب البوت يوم 1 الساعة 9
+    await step("moneyMonthly", async () => (await import("./money.ts")).monthlyMoneyTick());
     await step("signups", () => sweepSignups());
     await step("birthdays", () => sweepBirthdays());
     await step("lectureTitles", () => fixLectureTitles());
