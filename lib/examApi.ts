@@ -77,12 +77,15 @@ export async function examAction(body: Row) {
   if (a === "list") return await examList(uid);
   // 🎬 فيديو حل النسخة (رابط يوتيوب): يطلع للطالب ويا الحل النموذجي بعد التصحيح (طلبه 2026-12-03)
   if (a === "video") {
-    need(await one("bank_versions", { id }), "النسخة غير موجودة");
+    // 🎬 الفيديو لكل النسخ، لو نسخة وحدة، لو نسخ معينة (طلبه 2026-12-03). الفيديو اختياري
+    const ids = (Array.isArray(body.ids) ? body.ids as unknown[] : [id]).map(Number).filter((x) => Number.isInteger(x) && x > 0);
+    need(ids.length, "اختار نسخة وحدة على الأقل");
+    for (const v of ids) need(await one("bank_versions", { id: v }), "النسخة غير موجودة");
     const u = String(body.url ?? "").trim();
     need(!u || /^https:\/\/(www\.)?(youtube\.com|youtu\.be|m\.youtube\.com)\//.test(u), "حط رابط يوتيوب");
-    await update("bank_versions", { id }, { video: u || null });
-    await logEdit(uid, `نسخة ${id}: فيديو الحل ${u ? "انحط" : "انشال"}`);
-    return { ...await examList(uid), notice: u ? "✅ انحفظ فيديو الحل" : "🗑 انشال فيديو الحل" };
+    for (const v of ids) await update("bank_versions", { id: v }, { video: u || null });
+    await logEdit(uid, `نسخ ${ids.join("،")}: فيديو الحل ${u ? "انحط" : "انشال"}`);
+    return { ...await examList(uid), notice: u ? `✅ انحط فيديو الحل لـ${ids.length} نسخة` : `🗑 انشال فيديو الحل من ${ids.length} نسخة` };
   }
   // 🛠 الامتحان ما يدخل بجدول التعويض (الطالب المتأخر ما ينحطله)
   if (a === "noMakeup") {

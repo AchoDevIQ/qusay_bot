@@ -178,13 +178,26 @@ function MakeupBox({ ch, cfg, busy, call }: { ch: Chapter; cfg: MakeupCfg; busy:
   );
 }
 
-/** 🎬 فيديو حل النسخة (رابط يوتيوب): الطالب يشوفه ويا الحل النموذجي بعد ما تتصحح ورقته */
-function VideoLink({ v, busy, call }: { v: Version; busy: boolean; call: Call }) {
-  const [url, setUrl] = useState(v.video ?? "");
+/** 🎬 فيديو الحل (اختياري): تلصق الرابط وتختار لأي نسخ، كلها لو وحدة لو نسخ معينة. الطالب يشوفه بعد التصحيح */
+function ExamVideo({ exam, busy, call }: { exam: Exam; busy: boolean; call: Call }) {
+  const [url, setUrl] = useState("");
+  const vs = [...exam.versions].sort((a, b) => a.model.localeCompare(b.model));
+  const [ids, setIds] = useState<number[]>([]);
+  const all = vs.length > 0 && ids.length === vs.length;
+  const kindMark = (k: string) => (k === "optional" ? " 🎯" : k === "makeup" ? " 🛟" : "");
   return (
-    <div className="exline adtop">
-      <input className="ltr" placeholder="🎬 رابط فيديو الحل (يوتيوب، اختياري)" value={url} onChange={(e) => setUrl(e.target.value)} />
-      <button type="button" className="exbtn" disabled={busy || url.trim() === (v.video ?? "")} onClick={() => void call({ action: "video", id: v.id, url })}>💾 حفظ الفيديو</button>
+    <div className="expad">
+      <div className="exlabel">🎬 فيديو الحل (اختياري)</div>
+      {vs.some((v) => v.video) && <div className="exhint">{vs.filter((v) => v.video).map((v) => `${v.model}: ${v.video}`).join(" · ")}</div>}
+      <input className="ltr" placeholder="رابط فيديو الحل (يوتيوب)" value={url} onChange={(e) => setUrl(e.target.value)} />
+      <div className="seg wrap2 adtop">
+        <button type="button" className={all ? "on" : ""} onClick={() => setIds(all ? [] : vs.map((v) => v.id))}>كل النسخ</button>
+        {vs.map((v) => <button type="button" key={v.id} className={ids.includes(v.id) ? "on" : ""} onClick={() => setIds(ids.includes(v.id) ? ids.filter((x) => x !== v.id) : [...ids, v.id])}>{v.model}{kindMark(v.kind)}{v.video ? " 🎬" : ""}</button>)}
+      </div>
+      <div className="exline adtop">
+        <button type="button" className="exbtn" disabled={busy || !url.trim() || !ids.length} onClick={() => void Promise.resolve(call({ action: "video", ids, url })).then(() => { setUrl(""); setIds([]); })}>💾 حط الفيديو للنسخ المختارة</button>
+        <button type="button" className="exbtn" disabled={busy || !ids.length || !vs.some((v) => ids.includes(v.id) && v.video)} onClick={() => void Promise.resolve(call({ action: "video", ids, url: "" })).then(() => setIds([]))}>🗑 شيل الفيديو من المختارة</button>
+      </div>
     </div>
   );
 }
@@ -295,6 +308,7 @@ function ExamPanel({ exam, chapters = [], busy, call, fileUrl, openVersion, setO
       <AnswerOnly exam={exam} busy={busy} call={call} />
       <label className="adcheck adflat exfoot"><input type="checkbox" checked={exam.skippable} disabled={busy} onChange={(e) => call({ action: "skippable", id: exam.id, on: e.target.checked })} /><span>🗑 يمكن حذفه: طالب الجدول الخاص يگدر يشيله من جدوله (مثلاً امتحان مكرر). بدون هذا ما ينحذف.</span></label>
       <WithChapter exam={exam} chapters={chapters} busy={busy} call={call} />
+      <ExamVideo exam={exam} busy={busy} call={call} />
       <div className="excols">
         {(["mandatory", "optional", "makeup"] as const).map((kind) => {
           const list = exam.versions.filter((v) => v.kind === kind);
@@ -422,7 +436,7 @@ function VersionPanel({ version: v, busy, call, fileUrl, openQ, setOpenQ, onDele
             <FileButton label={`📘 ${v.answerPdf ? "تبديل" : "رفع"} الجواب النموذجي (PDF)`} accept="application/pdf" disabled={busy} onFiles={(f) => upload("answerPdf", f)} />
           </div>
           {v.answerPdf ? <PdfPages url={fileUrl(v.answerPdf)} /> : <div className="exempty">لسه ما انرفع الجواب النموذجي</div>}
-          <VideoLink v={v} busy={busy} call={call} />
+          {v.video ? <div className="exhint adtop">🎬 فيديو الحل: <a href={v.video} target="_blank" rel="noreferrer">{v.video}</a> (تغيّره من «🎬 فيديو الحل» فوك النسخ)</div> : null}
         </div>
       )}
       <div className="exline exfoot">
