@@ -51,7 +51,7 @@ export type PathTopic = { name: string; lectures: PathLec[] };
 export type PathExam = { id: number; title: string };
 export type Step =
   | { kind: "lec"; id: string; title: string; n: number; state: "done" | "open" | "locked" | "buy"; pct: number }
-  | { kind: "exam"; id: number; title: string; state: string; at?: string; total?: number | null; self?: SelfTest; since?: number; from?: string; cp?: { min: number; absent: number; honor: { min: number; bday?: boolean; addr?: boolean } | null; stopImg?: string; topImg?: string } | null }
+  | { kind: "exam"; id: number; title: string; state: string; at?: string; total?: number | null; item?: number; self?: SelfTest; since?: number; from?: string; cp?: { min: number; absent: number; honor: { min: number; bday?: boolean; addr?: boolean } | null; stopImg?: string; topImg?: string } | null }
   | { kind: "cp"; exam: number; min: number; absent: number; count: number; title?: string };
 export type Section = { name: string; general?: boolean; steps: Step[] };
 /** 🧪 الاختبار الذاتي تحت الامتحان: open يگدر يدخله، locked يكمل محاضراته أول، used اختبر نفسه (total درجته، null ينتظر التصحيح) */
@@ -229,7 +229,8 @@ export async function pathFor(uid: number, chArg?: unknown, envArg?: unknown) {
       const selfTest: SelfTest | undefined = tried
         ? { state: "used", item: Number(tried.id), total: tried.total === null || tried.total === undefined ? null : Number(tried.total), ...(tried.status === "started" ? { going: true } : {}) }
         : self.open.has(x.exam.id) ? { state: lecturesBought && blocked ? "locked" : "open" } : undefined;
-      const steps: Step[] = [{ kind: "exam", id: x.exam.id, title: x.exam.title, state, at, total, ...(selfTest ? { self: selfTest } : {}), ...teach }];
+      // 📝 المخلص: دوسته بمساري تفتح ورقته نفسها (الدرجة، الحل النموذجي، فيديو الحل)
+      const steps: Step[] = [{ kind: "exam", id: x.exam.id, title: x.exam.title, state, at, total, ...(it && it.status === "done" ? { item: Number(it.id) } : {}), ...(selfTest ? { self: selfTest } : {}), ...teach }];
       const rule = cfg.mode === "percent" ? (own ? { min: Math.ceil(cfg.pct.min * since), absent: cfg.pct.absent } : null) : own;
       if (rule) { steps.push({ kind: "cp", exam: x.exam.id, min: rule.min, absent: rule.absent, count: since, title: x.exam.title }); since = 0; }
       return steps;

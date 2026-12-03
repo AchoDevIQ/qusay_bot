@@ -7,7 +7,7 @@ import VoiceRec from "../VoiceRec";
 
 type Step =
   | { kind: "lec"; id: string; title: string; n: number; state: "done" | "open" | "locked" | "buy"; pct: number }
-  | { kind: "exam"; id: number; title: string; state: string; at?: string; total?: number | null; self?: SelfTest; since?: number; from?: string; cp?: Cp | null }
+  | { kind: "exam"; id: number; title: string; state: string; at?: string; total?: number | null; item?: number; self?: SelfTest; since?: number; from?: string; cp?: Cp | null }
   | { kind: "cp"; exam: number; min: number; absent: number; count: number; title?: string };
 /** 🧪 الاختبار الذاتي تحت الامتحان (مرة وحدة، قبل الرسمي) */
 type SelfTest = { state: "open" | "locked" | "used"; total?: number | null; going?: boolean; item?: number };
@@ -161,7 +161,7 @@ export default function PathClient() {
     <Fragment key={k}>
     {/* الاختبار الذاتي فوك الرسمي: يجي قبله (طلبه 2026-11-26) */}
     {s.self && <SelfLine exam={s.id} self={s.self} />}
-    <a className={`qp-step exam ${s.state}`} href={s.state === "buy" ? undefined : examsLink()}>
+    <a className={`qp-step exam ${s.state}`} href={s.state === "buy" ? undefined : s.item ? `${examsLink()}&paper=${s.item}` : examsLink()}>
       <span className="qp-ic">📝</span>
       <span className="qp-t"><b>{s.title}</b><small>{s.state === "locked" ? "" : EXAM[s.state] ?? s.state}{s.state === "graded" && s.total !== null && s.total !== undefined ? ` ${s.total}` : ""}</small>
         {s.at && <small className="qp-when">🗓 {when(s.at)}</small>}
