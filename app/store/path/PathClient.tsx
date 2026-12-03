@@ -16,7 +16,7 @@ type Honor = { min: number; bday?: boolean; addr?: boolean };
 type Cp = { min: number; absent: number; honor: Honor | null; stopImg?: string; topImg?: string };
 /** 🛤 السكة للأستاذ: مواضيع التطبيق بأرقامها، المسودات، وامتحانات الفصل وأماكنها */
 type Edit = { topics: { id: string; name: string; lectures: number }[]; drafts: string[]; exams: { id: number; title: string }[]; places: Record<string, { topic: string; after: number }> };
-type Path = { env?: string; ch: number; chapters: { ch: number; name: string }[]; lecturesBought: boolean; sections: Section[]; stopped: boolean; pickTimes?: boolean; pledge?: { inst: string; stop: boolean } | null; teacher?: boolean; edit?: Edit; notice?: string };
+type Path = { env?: string; ch: number; chapters: { ch: number; name: string }[]; lecturesBought: boolean; sections: Section[]; stopped: boolean; pickTimes?: boolean; teacher?: boolean; edit?: Edit; notice?: string };
 
 // الرمز من الرابط، أو المحفوظ بالصفحة (لوحة التحكم تفتح صفحاتها بدون الرمز بالرابط)
 const token = () => pageToken();
@@ -184,7 +184,6 @@ export default function PathClient() {
       {/* معاينة الأستاذ: الحقيقية بالأصل. داتا التجربة من «🧪 التجريب» آخر الصفحة، وفوك شريط ذهبي يذكره وين هو */}
       {p?.teacher && testEnv && <div className="qp-test">🧪 إنت على داتا التجربة: كل تعديل هنا ما يوصل لطلاب صديقك، لحد ما نطلق نظامنا</div>}
       {p && p.chapters.length > 1 && <nav className="qp-ch">{p.chapters.map((c) => <button key={c.ch} type="button" className={c.ch === p.ch ? "on" : ""} onClick={() => load(c.ch)}>{c.name}</button>)}</nav>}
-      {p?.pledge && <div className="card warn">📜 <b>عليك ورقة تعهد</b><br />لازم يحضر ولي أمرك إلى {p.pledge.inst} بأيام امتحانك ويوقّعها.{p.pledge.stop ? " لحد ما يوقّعها، المحاضرات والامتحانات موقوفة عليك." : ""}</div>}
       {p?.pickTimes && <a className="qp-go" href={examsLink()}>🗓 أول شي: اختار أوقات امتحاناتك<small>دوس هنا، وبعدها ينفتحلك مسارك كله</small></a>}
       {p?.stopped && <div className="qp-stop">⛔ المنصة موقوفة عليك بسبب السيطرة. حتى ترجع، لازم يحضر ولي أمرك إلى المعهد بأيامه وأوقاته، ومكتوبة برسالة السيطرة بالمحادثة.</div>}
       {err && <div className="qp-msg">{err}</div>}

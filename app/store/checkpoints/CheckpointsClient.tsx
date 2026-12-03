@@ -1,8 +1,11 @@
 "use client";
 // صفحة السيطرة: امتحانات كل فصل بالترتيب، وتحت كل امتحان تگدر تنشئ سيطرة. السيطرة تشمل الامتحانات من بعد اللي قبلها لحدها،
-// وإلها أقل مجموع وعدد غيابات يوقف. ورسائل الإيقاف، والموقوفين وفك إيقافهم
+// وإلها أقل مجموع وعدد غيابات يوقف. ورسائل الإيقاف، والموقوفين وفك إيقافهم.
+// 📜 ورقة التعهد لكل موقوف، و📷 مسحها يرجّعه، و🎓 شهادات كل سيطرة (2026-12-03). المساعد بالصلاحية يشوف هذني بس
 import { useState } from "react";
 import { AdminHeader, Confirm, StatusBar, useAdminApi } from "../adminPage";
+import QrScan from "../QrScan";
+import { PrintCerts, PrintPapers, type Cert, type Paper } from "./Papers";
 
 type Band = { id: string; from: number; to: number; text: string; pics: { ref: string; url: string }[] };
 type Cp = { min: number; absent: number; bands: Band[] };
@@ -10,11 +13,18 @@ type Exam = { id: number; title: string; since: number; from: string; cp: Cp | n
 type Chapter = { chapter: string; exams: Exam[] };
 type Stop = { id: number; name: string; at: string; reason: string; what: string; chapter: string; score: number; max: number; absent: number };
 type Mode = "marks" | "percent";
-type Data = { chapters: Chapter[]; student: string; guardian: string; tags: string[]; bandTags: string[]; stopUrl: string; stopBubble: string; mode: Mode; pct: { min: number; absent: number; bands: Band[] }; stopped: Stop[]; notice: string; sdisc?: { on: boolean; pct: number; min: number } };
+type Data = { chapters: Chapter[]; student: string; guardian: string; tags: string[]; bandTags: string[]; stopUrl: string; stopBubble: string; mode: Mode; pct: { min: number; absent: number; bands: Band[] }; stopped: Stop[]; notice: string; sdisc?: { on: boolean; pct: number; min: number }; limited?: boolean; cps?: CpItem[]; papers?: Paper[]; certs?: Cert[] };
+type CpItem = { exam: number; chapter: string; title: string; from: string; n: number; passed: number };
 type Call = (b: Record<string, unknown> | FormData) => Promise<Data | null>;
 
 export default function CheckpointsClient() {
   const { data, error, busy, call } = useAdminApi<Data>("/api/checkpoints", "🚦 السيطرة");
+  const [papers, setPapers] = useState<Paper[] | null>(null);
+  const [certs, setCerts] = useState<Cert[] | null>(null);
+  const [scan, setScan] = useState(false);
+  const print = async (ids?: number[]) => { const j = await call({ action: "papers", ...(ids ? { ids } : {}) }); if (j?.papers) setPapers(j.papers); };
+  if (papers) return <PrintPapers items={papers} onClose={() => setPapers(null)} />;
+  if (certs) return <PrintCerts items={certs} onClose={() => setCerts(null)} />;
   return (
     <>
       <AdminHeader title="🚦 السيطرة" />
@@ -23,25 +33,40 @@ export default function CheckpointsClient() {
         {!data && !error && <div className="empty">جاري التحميل...</div>}
         {data && (
           <>
-            <div className="exhint tmhint">
+            {!data.limited && <div className="exhint tmhint">
               افتح الفصل، وتحت أي امتحان اضغط «➕ إنشاء سيطرة». السيطرة تحسب الامتحانات من بعد السيطرة اللي قبلها لحد هذا الامتحان.
               إذا مجموعه أقل من المطلوب، أو غيابه وصل للعدد، تنوقف عليه الامتحانات (والمحاضرات إذا مشتريها) وتوصله رسالة هو وولي أمره.
               الامتحان اللي ما بيه أجوبة ينحسب غياب وصفر. ويرجع بس إذا إنت فكيته.
-            </div>
+            </div>}
             <div className="card">
               <h2>⛔ الموقوفين ({data.stopped.length})</h2>
               <div className="expad">
                 {!data.stopped.length && <div className="exhint">ماكو طالب موقوف.</div>}
+                {!!data.stopped.length && (
+                  <>
+                    <div className="exline">
+                      <button type="button" className="exbtn" disabled={busy} onClick={() => setScan(true)}>📷 امسح ورقة التعهد</button>
+                      <button type="button" className="exbtn" disabled={busy} onClick={() => void print()}>🖨 اطبع كل أوراق التعهد</button>
+                    </div>
+                    <div className="exhint">ولي الأمر يجي للمعهد ويوقّع الورقة، والمساعد يمسح الكيو آر اللي بيها بكاميرة تلفونه (لو بطاقة الطالب بالتطبيق): يرجع الطالب وحده. «✅ رجّعه بدون مسح» للاستثناء (اتصل بيكم، لو الورقة بمكان وإنت بمكان).</div>
+                    {scan && <QrScan onClose={() => setScan(false)} onCode={(raw) => { setScan(false); void call({ action: "liftQr", qr: raw }); }} />}
+                  </>
+                )}
                 {data.stopped.map((s) => (
                   <div key={s.id} className="cpstop">
                     <b>{s.name}</b>
                     <div className="exhint">توقفت عليه {s.what} من {s.at.slice(0, 16)}</div>
                     <div className="exhint">{s.reason}: {s.chapter}، {s.score} من {s.max}، غياب {s.absent}</div>
-                    <Confirm label="✅ فك الإيقاف" disabled={busy} onYes={() => void call({ action: "lift", id: s.id })} />
+                    <div className="exline">
+                      <button type="button" className="exbtn" disabled={busy} onClick={() => void print([s.id])}>🖨 ورقة التعهد</button>
+                      <Confirm label="✅ رجّعه بدون مسح" disabled={busy} onYes={() => void call({ action: "lift", id: s.id })} />
+                    </div>
                   </div>
                 ))}
               </div>
             </div>
+            {!!data.cps?.length && <CertsCard cps={data.cps} busy={busy} call={call} onCerts={setCerts} />}
+            {!data.limited && <>
             <ModeCard data={data} busy={busy} call={call} />
             {!data.chapters.length && <div className="empty">ماكو فصول بيها امتحانات بعد.</div>}
             {data.chapters.map((c) => {
@@ -58,11 +83,35 @@ export default function CheckpointsClient() {
             <Texts key={data.student + data.guardian} data={data} busy={busy} call={call} />
             <StopPicture key={data.stopBubble} url={data.stopUrl} bubble={data.stopBubble} busy={busy} call={call} />
             {data.sdisc && <ScoreDisc key={JSON.stringify(data.sdisc)} s={data.sdisc} busy={busy} call={call} />}
+            </>}
           </>
         )}
       </div>
       <StatusBar busy={busy} error={data ? error : ""} notice={data?.notice} />
     </>
+  );
+}
+
+/** 🎓 الشهادات: تختار السيطرة، واللي عبروها كلهم لو المتفوقين بس. الطباعة بكيفك */
+function CertsCard({ cps, busy, call, onCerts }: { cps: CpItem[]; busy: boolean; call: Call; onCerts: (c: Cert[]) => void }) {
+  const [exam, setExam] = useState(cps[cps.length - 1].exam);
+  const [top, setTop] = useState(false);
+  const cp = cps.find((c) => c.exam === exam);
+  return (
+    <div className="card">
+      <h2>🎓 شهادات التقدير</h2>
+      <div className="form">
+        <select value={exam} onChange={(e) => setExam(Number(e.target.value))}>
+          {cps.map((c) => <option key={c.exam} value={c.exam}>{c.chapter}: من {c.from} لـ{c.title} ({c.passed} عبروا)</option>)}
+        </select>
+        <div className="seg">
+          <button type="button" className={!top ? "on" : ""} onClick={() => setTop(false)}>✅ كل اللي عبروا</button>
+          <button type="button" className={top ? "on" : ""} onClick={() => setTop(true)}>🏆 المتفوقين بس</button>
+        </div>
+        <button type="button" className="btn" disabled={busy || !cp?.passed} onClick={() => void call({ action: "certs", exam, top }).then((j) => { if (j?.certs) onCerts(j.certs); })}>🎓 طلّع الشهادات</button>
+        <div className="exhint">شهادة لكل طالب بدرجات امتحانات هاي السيطرة ومعدله. المتفوقين: معدلهم من حد المتفوقين بالسيطرة فما فوق (لو ما محطوط: 90).</div>
+      </div>
+    </div>
   );
 }
 

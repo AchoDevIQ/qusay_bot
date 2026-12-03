@@ -249,9 +249,7 @@ export async function pathFor(uid: number, chArg?: unknown, envArg?: unknown) {
     drafts: (appCh2?.topics ?? []).flatMap((t) => t.lectures.filter((l) => l.draft).map((l) => l.id)),
     exams, places,
   } : undefined;
-  // 📜 عليه ورقة تعهد بعدها ما توقعت
-  const pledge = admin ? null : await (await import("./pledges.ts")).pendingPledge(uid);
-  return { ch, chapters: chs.map((c) => ({ ch: c, name: `الفصل ${ORD[c]}` })), env, lang, lecturesBought, sections: mine, stopped: !!stop, pickTimes, pledge, teacher: admin, edit };
+  return { ch, chapters: chs.map((c) => ({ ch: c, name: `الفصل ${ORD[c]}` })), env, lang, lecturesBought, sections: mine, stopped: !!stop, pickTimes, teacher: admin, edit };
 }
 
 /** قبل ما تنفتح محاضرة من المسار: لازم تكون مفتوحة إله (كمّل اللي قبلها) */

@@ -71,7 +71,7 @@ export async function bookExams() {
   return chapters;
 }
 /** كل سيطرة تشمل امتحانات فصلها من بعد السيطرة اللي قبلها لحدها */
-function segmentsOf(chapters: Map<string, Row[]>, cfg: Cfg): Seg[] {
+export function segmentsOf(chapters: Map<string, Row[]>, cfg: Cfg): Seg[] {
   const rules = cfg.rules;
   const out: Seg[] = [];
   for (const [chapter, list] of chapters) {
@@ -434,9 +434,15 @@ async function savePicture(f: unknown) {
 export async function checkpointsAction(raw: Row | FormData) {
   const body: Row = raw instanceof FormData ? Object.fromEntries([...raw.entries()]) : raw;
   const files = raw instanceof FormData ? raw.getAll("file") : [];
-  const uid = await authed(body?.initData, "owner");
+  // 🚦 المساعد بصلاحية «الموقوفين بالسيطرة» يشوف الموقوفين بس: يطبع ورقة التعهد، يمسحها لو يرجّع الطالب، ويطبع الشهادات.
+  // إعدادات السيطرة نفسها لصاحب البوت بس
+  const uid = await authed(body?.initData, "pledges");
+  const { isAdmin } = await import("./data.ts");
+  const owner = await isAdmin(uid);
   const a = String(body.action ?? "");
-  let notice = "";
+  const P = await import("./cpPapers.ts");
+  let notice = "", extra: Row = {};
+  need(owner || ["list", "lift", "liftQr", "papers", "certs"].includes(a), "هذا لصاحب البوت بس", 403);
   if (a === "saveBand" || a === "delBand") {
     // النتيجة تخص سيطرة وحدة (درجاتها من مجموعها)، أو «pct» لكل السيطرات بالنسبة
     const cfg = await loadCfg();
@@ -559,9 +565,16 @@ export async function checkpointsAction(raw: Row | FormData) {
     notice = "↩️ رجعت الرسائل للأصلية";
   } else if (a === "lift") {
     await liftStop(Number(body.id), uid);
-    notice = "✅ انفك الإيقاف، ووصل الطالب خبر";
+    notice = "✅ رجع الطالب بدون مسح، ووصله خبر";
+  } else if (a === "liftQr") {
+    notice = await P.liftByQr(body.qr, uid);
+  } else if (a === "papers") {
+    const only = Array.isArray(body.ids) ? (body.ids as unknown[]).map(Number) : undefined;
+    extra = { papers: await P.stopPapers(only) };
+  } else if (a === "certs") {
+    extra = { certs: await P.cpCerts(Number(body.exam), body.top === true) };
   } else need(a === "list", "أمر غير معروف");
-  return { ...await pageData(), notice };
+  return { ...await pageData(), cps: await P.cpList(), limited: !owner, notice, ...extra };
 }
 
 export const stoppedCount = async () => (await find("student_stops", {})).filter((s) => !s.lifted).length;

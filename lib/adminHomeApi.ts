@@ -22,7 +22,7 @@ type Tile = { page: string; icon: string; title: string; note?: string; hot?: bo
 const ADMIN_SEC = "⚙️ الإدارة";
 const SECTIONS: [string, string[]][] = [
   ["📝 الامتحانات والتصحيح", ["grade", "graders", "gprep", "aireview", "gnotes", "objections", "leaves", "exams", "schedule", "aigrade", "qusay", "lectures", "path", "alarm", "checkpoints"]],
-  ["🎓 الطلاب", ["students", "pledges", "questions", "qareview", "signups", "passwords", "announce", "visibility", "polls", "birthdays", "competition"]],
+  ["🎓 الطلاب", ["students", "questions", "qareview", "signups", "passwords", "announce", "visibility", "polls", "birthdays", "competition"]],
   ["📚 المحتوى", ["applectures", "booklets", "board", "curriculum"]],
   ["🏫 الحضوري والمراكز", ["attend", "centers", "rent"]],
   ["🛒 المتجر والمكتبات", ["orders", "sales", "libs", "products", "fees", "online"]],
@@ -92,9 +92,10 @@ async function homeData(uid: number) {
     people.push({ page: "signups", icon: "📅", title: "تعويض اليوم", note: `اليوم: ${mk} امتحان تعويض` });
   }
   if (await can(uid, "schedule")) people.push({ page: "schedule", icon: "🗓", title: "جدول الامتحانات" });
-  if (await can(uid, "pledges")) {
-    const n = await (await import("./pledges.ts")).pendingPledges();
-    people.push({ page: "pledges", icon: "📜", title: "التعهد والشهادات", note: n ? `${n} تعهد ينتظر توقيع ولي الأمر` : "ورقة تعهد للي ما عبر، وشهادات تقدير" });
+  // 🚦 المساعد بصلاحية «الموقوفين بالسيطرة»: ورقة التعهد ومسحها والشهادات (صاحب البوت عنده مربعه تحت)
+  if (!await isAdmin(uid) && await can(uid, "pledges")) {
+    const n = await stoppedCount();
+    people.push({ page: "checkpoints", icon: "🚦", title: "الموقوفين بالسيطرة", note: n ? `${n} موقوف: ورقة التعهد ومسحها` : "ورقة التعهد والشهادات", hot: n > 0 });
   }
   if (await can(uid, NOTICE_PERM)) people.push({ page: "announce", icon: "🔔", title: "إشعارات الطلاب", note: "مؤقت يختفي بعد القراءة، أو دائمي لحد ما تمسحه" });
   if (await can(uid, VIS_PERM)) { const n = await openTiles(); people.push({ page: "visibility", icon: "👁", title: "شنو يشوف الطالب بالبوت", note: n ? `${n} مربع مفتوح للطلاب` : "كل المربعات مخفية", hot: n > 0 }); }
@@ -122,7 +123,7 @@ async function homeData(uid: number) {
     people.push({ page: "alarm", icon: "⏰", title: "منبه الامتحانات", note: "يرن وحده بموبايل الطالب قبل كل امتحان وبوقته" });
     people.push({ page: "path", icon: "🛤", title: "مساري والسيطرة", note: "مسار كل فصل مثل الطالب، و«＋ إنشاء سيطرة» تحت كل امتحان" });
     // السيطرة صارت جوه «مساري» (طلبه 2026-11-25): «＋ إنشاء سيطرة» تحت كل امتحان. المربع يبقى بس إذا أكو موقوفين
-    if (stopped) people.push({ page: "checkpoints", icon: "⛔", title: "الموقوفين بالسيطرة", note: `${stopped} طالب موقوف`, hot: true });
+    people.push({ page: "checkpoints", icon: "🚦", title: "الموقوفين بالسيطرة", note: stopped ? `${stopped} موقوف: ورقة التعهد ومسحها` : "ورقة التعهد والشهادات", hot: stopped > 0 });
   }
   if (await isAdmin(uid)) setup.unshift({ page: "guide", icon: "📖", title: "دليل البوت", note: "شرح كل قسم، وترسله للمساعدين" });
   if (await isAdmin(uid)) setup.unshift({ page: "features", icon: "✨", title: "مميزات التطبيق", note: "كل شي يسويه التطبيق، حسب الشخص" });

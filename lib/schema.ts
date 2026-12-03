@@ -41,8 +41,6 @@ export const SCHEMA: Record<string, Table> = {
   comp_groups: { key: "id", auto: true, cols: nulls("name", "name_key", "code", "owner_id", "kind", "status", "created", "decided_at", "decided_by") },
   comp_members: { key: "user_id", cols: nulls("group_id", "joined") },
   center_rent: { key: "id", auto: true, cols: nulls("center_id", "month", "students", "price", "amount", "created", "by_id") },
-  // 📜 ورق التعهد (2026-12-03): signed = متى وقّع ولي الأمر، stop_id = الإيقاف اللي سواه التعهد (يرجع بالتوقيع)
-  pledges: { key: "id", auto: true, cols: nulls("user_id", "exam_ids", "detail", "center", "stop_id", "created", "by_id", "signed", "signed_by") },
   student_stops: { key: "id", auto: true, cols: nulls("user_id", "chapter", "block", "score", "max", "need", "absent", "reason", "lectures", "created", "lifted", "lifted_by") },
   checkpoint_done: { key: ["user_id", "chapter", "block"], cols: nulls("passed", "score", "absent", "created", "band", "seen", "image") },
   student_devices: { key: "user_id", cols: nulls("device", "at", "tried") },
