@@ -19,11 +19,7 @@ await initDb();
 const W = await import("../lib/wages.ts");
 const { moneyAction } = await import("../lib/money.ts");
 const { staffAccount } = await import("../lib/data.ts");
-// 📱 مبيعات التطبيق (نظام صديقه): طلب محاضرات 20000 وطلب ملزمة 8000 بخصم 1000
-(await import("../lib/appLectures.ts")).setLecturesDcForTest(async () => ({ orders: [
-  { source: "app", orderItems_on_order: [{ itemType: "chapter", accessType: "lessons", quantity: 1, unitPrice: 20000, discountApplied: 0, refundAmount: null }] },
-  { source: "app", orderItems_on_order: [{ itemType: "addon", accessType: null, quantity: 1, unitPrice: 8000, discountApplied: 1000, refundAmount: null }] },
-] }));
+
 const sign = (uid: number) => {
   const params = new URLSearchParams({ auth_date: String(Math.floor(Date.now() / 1000)), user: JSON.stringify({ id: uid }) });
   const check = [...params.entries()].map(([k, v]) => `${k}=${v}`).sort().join("\n");
@@ -92,9 +88,14 @@ test("🧾 المصروف من فلوس البيع ينقص من ذمته، وا
   assert.equal(all.report.outgo.find((x) => x.key === "expense")?.amount, 15000);
   assert.equal(all.report.income.find((x) => x.key === "direct")?.amount, 50000);
   const rep = (all as unknown as { report: { channels: { key: string; amount: number }[]; kinds: { key: string; amount: number }[]; booklets: { income: number }; net: number; totalIn: number; totalOut: number } }).report;
-  assert.equal(rep.channels.find((x) => x.key === "app")?.amount, 27000, "📱 التطبيق: 20000 + (8000 - 1000)");
-  assert.equal(rep.kinds.find((x) => x.key === "booklets")?.amount, 7000);
+  assert.ok(!rep.channels.some((x) => x.key === "app"), "ما ناخذ شي من نظام صديقه");
+  assert.equal(rep.kinds.find((x) => x.key === "lectures")?.amount, 50000);
   assert.equal(rep.net, rep.totalIn - rep.totalOut);
+  // 🚀 بداية الحساب بعد البيعة والمصروف: ما ينحسبون
+  const later = await moneyAction({ initData: sign(1), action: "start", start: "2099-01-01", month: "all" }) as unknown as { report: { totalIn: number; totalOut: number } };
+  assert.equal(later.report.totalIn, 0);
+  assert.equal(later.report.totalOut, 0);
+  await moneyAction({ initData: sign(1), action: "start", start: "", month: "all" });
   assert.ok(all.payments.some((p) => p.kind === "expense"));
   await assert.rejects(() => moneyAction({ initData: sign(710), action: "settleWage", id: 700 }), /لصاحب البوت/);
 });

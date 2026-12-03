@@ -160,6 +160,6 @@ export async function distributorsView() {
   });
 }
 /** للتقرير المالي: اللي استلمته من الموزعين بالشهر */
-export async function distIncome(month: string) {
-  return (await find("dist_pays")).filter((p) => !month || String(p.created).startsWith(month)).reduce((t, p) => t + Number(p.amount ?? 0), 0);
+export async function distIncome(month: string, floor = "") {
+  return (await find("dist_pays")).filter((p) => (!month || String(p.created).startsWith(month)) && (!floor || String(p.created) >= floor)).reduce((t, p) => t + Number(p.amount ?? 0), 0);
 }

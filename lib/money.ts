@@ -28,7 +28,11 @@ export async function cashSpent(uid: number, since = "") {
 }
 
 type Out = { at: string; kind: string; icon: string; what: string; amount: number; by?: string };
-const inMonth = (at: unknown, month: string) => !month || String(at ?? "").startsWith(month);
+// 🚀 بداية الحساب (طلبه 2026-12-04: «من أول ما نبدي باللوحة هاي، الفات ما لنا علاقة بيه»): أي شي قبلها ما ينحسب
+const START_KEY = "money_start";
+export const moneyStart = async () => { const v = await kvGet(START_KEY) ?? ""; return /^\d{4}-\d\d-\d\d$/.test(v) ? v : ""; };
+let floor = "";
+const inMonth = (at: unknown, month: string) => (!month || String(at ?? "").startsWith(month)) && (!floor || String(at ?? "") >= floor);
 const staffNames = async () => new Map((await find("staff")).map((s) => [Number(s.user_id), String(s.name ?? "")]));
 
 /** 📋 كل فلس طلع (لشهر، لو الكل) */
@@ -45,12 +49,16 @@ export async function allPayments(month: string): Promise<Out[]> {
   return out.sort((a, b) => b.at.localeCompare(a.at));
 }
 
-/** 🤖 صرفية الذكاء لشهر بالدينار */
+/** 🤖 صرفية الذكاء لشهر بالدينار (من البداية: كل شهر من شهر بداية الحساب) */
 async function aiIqd(month: string) {
   const { spendReport } = await import("./aiSpendApi.ts");
-  const r = await spendReport(month ? `${month}-01` : undefined);
-  return Math.round((month ? r.total.month : r.total.all) * IQD_PER_USD);
+  if (month) return floor && `${month}-31` < floor ? 0 : Math.round((await spendReport(`${month}-01`)).total.month * IQD_PER_USD);
+  if (!floor) return Math.round((await spendReport()).total.all * IQD_PER_USD);
+  let t = 0;
+  for (let m = floor.slice(0, 7); m <= stamp().slice(0, 7); m = nextMonth(m)) t += (await spendReport(`${m}-01`)).total.month;
+  return Math.round(t * IQD_PER_USD);
 }
+const nextMonth = (m: string) => { const y = Number(m.slice(0, 4)), mo = Number(m.slice(5, 7)); return mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, "0")}`; };
 
 const KINDS = [["lectures", "🎬 المحاضرات"], ["exams", "📝 الامتحانات"], ["both", "🎓 محاضرات وامتحانات سوية"], ["booklets", "📚 الملازم"], ["other", "📦 غيرها"]] as const;
 type Kind = (typeof KINDS)[number][0];
@@ -60,7 +68,8 @@ const add = (a: Parts, b: Partial<Parts>) => { for (const k of Object.keys(a) as
 const sumP = (p: Parts) => Object.values(p).reduce((t, x) => t + x, 0);
 
 /** 📊 التقرير (طلبه 2026-12-04: «شكد دخل لي، شكد طلع، شكد بقى»):
- *  الداخل من كل باب (التوصيل، المكتبات، البيع المباشر، الموزعين، التطبيق) ومن كل نوع (محاضرات، امتحانات، ملازم)،
+ *  الداخل من كل باب (التوصيل، المكتبات، البيع المباشر، الموزعين) ومن كل نوع (محاضرات، امتحانات، ملازم)،
+ *  بس من لوحتنا ومن بداية الحساب: ما ناخذ شي من نظام صديقه (طلبه 2026-12-04)،
  *  وربح الملازم (اللي دخل منها ناقص المطبعة)، والطالع كله، والصافي. month فارغ = من البداية */
 export async function moneyReport(month: string) {
   const { partsOf, savedParts } = await import("./data.ts");
@@ -81,15 +90,8 @@ export async function moneyReport(month: string) {
   // 💵 البيع المباشر بالمعهد
   channels.push({ key: "direct", label: "💵 البيع المباشر", parts: add(zero(), await partsOf(mine((o) => Number(o.printed) === 3 && (o.office_id === null || o.office_id === undefined))) as Partial<Parts>) });
   // 🚚 موزعين الجملة: ملازم، اللي استلمته
-  const dist = zero(); dist.booklets = await (await import("./inventory.ts")).distIncome(month);
+  const dist = zero(); dist.booklets = await (await import("./inventory.ts")).distIncome(month, floor);
   channels.push({ key: "dist", label: "🚚 موزعين الجملة", parts: dist });
-  // 📱 التطبيق (نظام صديقك): كل طلب مكتمل
-  const app = zero();
-  let appNote = "";
-  try {
-    for (const x of await (await import("./appLectures.ts")).appSales(month)) app[x.kind] += x.amount;
-  } catch (e) { console.error("app sales", e); appNote = "ما گدرنا نقرا مبيعات التطبيق هسه"; }
-  channels.push({ key: "app", label: "📱 التطبيق", parts: app, note: appNote });
 
   const byKind = zero();
   for (const c of channels) add(byKind, c.parts);
@@ -109,14 +111,14 @@ export async function moneyReport(month: string) {
   ];
   const totalOut = outgo.reduce((t, x) => t + x.amount, 0);
   // طلبات التوصيل اللي بعدها ما تحاسبت ويا الشركة (للعلم، ما تنحسب بالداخل)
-  const open = orders.filter((o) => Number(o.printed) === 1 && !o.settle_id && !o.ret);
+  const open = orders.filter((o) => Number(o.printed) === 1 && !o.settle_id && !o.ret && (!floor || String(o.created) >= floor));
   return {
     channels: channels.map((c) => ({ key: c.key, label: c.label, amount: sumP(c.parts), note: c.note ?? "" })),
     kinds: KINDS.map(([k, label]) => ({ key: k, label, amount: byKind[k] })).filter((x) => x.amount || x.key !== "other"),
     booklets: { income: byKind.booklets, printing, profit: byKind.booklets - printing },
     // التوافق ويا الصفحة القديمة
     income: channels.map((c) => ({ key: c.key, label: c.label, amount: sumP(c.parts) })),
-    outgo, totalIn, totalOut, net: totalIn - totalOut,
+    outgo, totalIn, totalOut, net: totalIn - totalOut, start: floor,
     waiting: { n: open.length, amount: open.reduce((t, o) => t + Number(o.total ?? 0), 0) },
   };
 }
@@ -124,7 +126,7 @@ export async function moneyReport(month: string) {
 /** الأشهر اللي بيها حركة (الأحدث أول) */
 async function months() {
   const set = new Set<string>([stamp().slice(0, 7)]);
-  for (const t of ["expenses", "wage_settlements", "grader_settlements", "center_rent", "company_settlements"]) for (const r of await find(t)) if (r.created) set.add(String(r.created).slice(0, 7));
+  for (const t of ["expenses", "wage_settlements", "grader_settlements", "center_rent", "company_settlements"]) for (const r of await find(t)) if (r.created && (!floor || String(r.created) >= floor)) set.add(String(r.created).slice(0, 7));
   return ["all", ...[...set].sort().reverse()];
 }
 
@@ -137,6 +139,15 @@ export async function moneyAction(input: Row | FormData) {
   // month: شهر، لو «all» من البداية (فارغ)
   const month = get("month") === "all" ? "" : /^\d{4}-\d\d$/.test(String(get("month") ?? "")) ? String(get("month")) : stamp().slice(0, 7);
   let notice = "";
+  if (a === "start") {
+    // 🚀 بداية الحساب: صاحب البوت يحددها (فارغ = كلشي)
+    need(owner, "بداية الحساب لصاحب البوت بس", 403);
+    const v = String(get("start") ?? "").trim();
+    need(!v || /^\d{4}-\d\d-\d\d$/.test(v), "اختار التاريخ");
+    await kvSet(START_KEY, v);
+    notice = v ? `🚀 الحساب يبدي من ${v}، وكل شي قبله ما ينحسب` : "الحساب صار من أول شي";
+  }
+  floor = await moneyStart();
   if (a === "addExpense") {
     const amount = Math.round(Number(String(get("amount") ?? "").replace(/[,\s]/g, "")));
     need(Number.isFinite(amount) && amount > 0 && amount <= 100_000_000, "اكتب المبلغ");
@@ -171,7 +182,7 @@ export async function moneyAction(input: Row | FormData) {
     const id = Number(get("id"));
     need(await one("staff", { user_id: id }), "المساعد غير موجود");
     notice = a === "wageCfg" ? await W.setWageCfg(id, input instanceof FormData ? Object.fromEntries(input.entries()) : input as Row) : await W.settleWage(uid, id, get("amount"));
-  } else need(a === "list" || a === "report", "أمر غير معروف");
+  } else need(a === "list" || a === "report" || a === "start", "أمر غير معروف");
   // اللي عنده «يسجل مصروف» بس: يشوف مصاريفه هو
   const mine = (await find("expenses", { by_id: uid }, { order: ["-id"], limit: 30 })).filter((e) => !Number(e.del));
   const base = { notice, owner, full, cats: await expenseCats(), month, mine: mine.map(expView) };

@@ -10,7 +10,7 @@ import StaffClient from "../staff/StaffClient";
 type Exp = { id: number; amount: number; cat: string; note: string; img: boolean; cash: boolean; created: string; by?: string };
 type Pay = { at: string; kind: string; icon: string; what: string; amount: number; by?: string };
 type Line = { key: string; label: string; amount: number };
-type Report = { channels: (Line & { note: string })[]; kinds: Line[]; booklets: { income: number; printing: number; profit: number }; outgo: Line[]; totalIn: number; totalOut: number; net: number; waiting: { n: number; amount: number } };
+type Report = { channels: (Line & { note: string })[]; kinds: Line[]; booklets: { income: number; printing: number; profit: number }; outgo: Line[]; totalIn: number; totalOut: number; net: number; waiting: { n: number; amount: number }; start?: string };
 type Cfg = { kind: "none" | "monthly" | "hourly"; rate: number; perOrder: number; perMakeup: number; from: string };
 type Shift = { day?: string; start: string; end: string; hours: number | null; counted: number | null; note?: string };
 type Wage = { id: number; name: string; perms: string[]; cfg: Cfg; due: { since: string; hours: number; missed: number; days: number; months: number; orders: number; makeups: number; base: number; total: number }; today: Shift[]; shifts: Shift[]; archive: { id: number; amount: number; created: string; report: string }[] };
@@ -58,7 +58,7 @@ export default function MoneyClient() {
             {tab === "ai" && <SpendClient embedded />}
             {tab === "rent" && <RentClient embedded />}
             {tab === "pays" && <Payments list={data.payments ?? []} />}
-            {tab === "report" && data.report && <ReportCard r={data.report} month={month} />}
+            {tab === "report" && data.report && <ReportCard r={data.report} month={month} owner={data.owner} busy={busy} call={call} />}
           </>
         )}
       </div>
@@ -219,7 +219,8 @@ function Payments({ list }: { list: Pay[] }) {
 }
 
 /** 📊 شكد دخل (من كل باب ومن كل نوع)، وربح الملازم، وشكد طلع، وشكد بقى */
-function ReportCard({ r, month }: { r: Report; month: string }) {
+function ReportCard({ r, month, owner, busy, call }: { r: Report; month: string; owner: boolean; busy: boolean; call: Call }) {
+  const [start, setStart] = useState(r.start ?? "");
   const rows = (l: Line[]) => l.map((x) => <tr key={x.key}><td>{x.label}</td><td className="p"><b>{fmt(x.amount)}</b></td></tr>);
   return (
     <>
@@ -266,8 +267,18 @@ function ReportCard({ r, month }: { r: Report; month: string }) {
           <tr><th>{r.net >= 0 ? "✅ بقالك (الربح)" : "⚠️ الخسارة"}</th><th className="p">{fmt(r.net)}</th></tr>
         </tbody></table>
         {!!r.waiting.n && <div className="exhint adtop">🚚 بعد {r.waiting.n} طلب توصيل ({fmt(r.waiting.amount)}) ما تحاسبنا عليهم ويا الشركة، فينحسبون بالداخل من تتحاسب وياها.</div>}
-        <div className="exhint">📱 التطبيق: كل طلب مكتمل بنظام صديقك (محاضرات، امتحانات، ملازم وإضافات)، بعد الخصم والإرجاع. الذكاء بالدينار تقريبي (الدولار بـ1600).</div>
+        <div className="exhint">الحساب من لوحتنا بس، وما ناخذ شي من نظام صديقك. الذكاء بالدينار تقريبي (الدولار بـ1600).</div>
       </div>
+      {owner && (
+        <div className="card">
+          <h2>🚀 نبدي الحساب من</h2>
+          <div className="exadd">
+            <input type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+            <button type="button" className="exbtn" disabled={busy || start === (r.start ?? "")} onClick={() => void call({ action: "start", start, month: month || "all" })}>💾 احفظ</button>
+          </div>
+          <div className="exhint">كل شي قبل هذا التاريخ ما ينحسب بالتقرير ولا بكل الدفع (مثل التجارب قبل ما نبدي). فارغ = من أول شي.</div>
+        </div>
+      )}
     </>
   );
 }
