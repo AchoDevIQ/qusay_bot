@@ -24,6 +24,8 @@ export default function DoorClient() {
     if (g === "board" && r.admin && !r.pin) location.replace(`/store/board?t=${encodeURIComponent(r.t)}${w}`);
     // ?go=admin: «⚙️ لوحة قصي» جوه لوحة صديقه (طلبه 2026-12-02): يدخل للوحة التحكم على طول
     if (g === "admin" && r.admin && !r.pin) location.replace(`/store/admin?t=${encodeURIComponent(r.t)}`);
+    // ?go=students (لو أي قسم): أقسام لوحة قصي صارت بقائمة لوحة صديقه الجانبية (طلبه 2026-12-04)، كل قسم يفتح على طول
+    else if (g && g !== "board" && /^[a-z]{2,20}$/.test(g) && r.admin && !r.pin) location.replace(`/store/${g}?t=${encodeURIComponent(r.t)}`);
   };
 
   async function call(body: Record<string, unknown>, key = d) {
