@@ -40,9 +40,18 @@ export async function posSale(uid: number, o: any): Promise<{ error?: string; ag
   const items = withDiscounts(raw, await discountsFor(sid), true);
   if (!items.length) return { error: "⚠️ ما اخترت ولا منتج.", againSid: sid };
   const total = items.reduce((t, i) => t + i.qty * i.price, 0);
+  // 🏬 المكتبة تسلّمك سعر الجملة للي إله سعر جملة (الملازم)، والفرق ربحها. الباقي بسعره كامل (طلبه 2026-12-04)
+  let due: number | null = null;
+  if (off) {
+    for (const it of items as (typeof items[number] & { whole?: number })[]) {
+      const w = Number((await product(it.id))?.wholesale ?? 0);
+      if (w > 0) it.whole = Math.min(it.price, w);
+    }
+    due = (items as { price: number; qty: number; whole?: number }[]).reduce((t, i) => t + i.qty * (i.whole ?? i.price), 0);
+  }
   if (off) {
     const un = await officeUnsettled(off.id);
-    if (off.lim && un.total + total > off.lim) {
+    if (off.lim && un.total + (due ?? total) > off.lim) {
       return { error: `⛔ ما يصير تبيع هالبيعة: مبلغها أكثر من الرصيد الباقي للمكتبة.\n🔴 غير محاسب عليه: ${money(un.total)}\n🟢 الباقي: ${money(Math.max(off.lim - un.total, 0))}\n\nتحاسب ويا قصي العميري حتى ينفتح الرصيد.` };
     }
   } else if (!await isAdmin(uid)) {
@@ -53,7 +62,7 @@ export async function posSale(uid: number, o: any): Promise<{ error?: string; ag
   }
   const oid = await insert("orders", {
     user_id: sid, username: s.username || "", name: s.name, curr: s.curr || "", gov: off ? off.name : "المكتب", side: "", area: "بيع بالمكتب",
-    phone1: s.phone1, phone2: s.phone2, items: JSON.stringify(items), subtotal: total, fee: 0, total, created: stamp(), printed: 3, seller: uid, office_id: off ? off.id : null,
+    phone1: s.phone1, phone2: s.phone2, items: JSON.stringify(items), subtotal: total, fee: 0, total, created: stamp(), printed: 3, seller: uid, office_id: off ? off.id : null, due,
   });
   const od = (await one("orders", { id: oid }))!;
   await (await import("./stock.ts")).takeStock(items, s.curr);

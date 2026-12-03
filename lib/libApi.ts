@@ -123,5 +123,5 @@ export async function libAction(body: Row) {
     // 🚚 موزعين الجملة
     extra = { notice: await (await import("./inventory.ts")).distAction(uid, a, body) };
   } else need(a === "list", "أمر غير معروف");
-  return { notice: "", ...await pageData(), distributors: await (await import("./inventory.ts")).distributorsView(), products: (await find("products", { active: 1 }, { order: ["id"] })).map((p) => ({ id: Number(p.id), name: String(p.name) })), ...extra };
+  return { notice: "", ...await pageData(), distributors: await (await import("./inventory.ts")).distributorsView(), products: (await find("products", { active: 1 }, { order: ["id"] })).map((p) => ({ id: Number(p.id), name: String(p.name), wholesale: p.wholesale === null || p.wholesale === undefined ? null : Number(p.wholesale) })), ...extra };
 }

@@ -67,7 +67,7 @@ async function productList() {
   const products = await find("products", { active: 1 }, { order: ["id"] });
   return await Promise.all((await allCats()).map(async (c) => ({
     id: c.id, name: c.name,
-    products: await Promise.all(products.filter((p) => p.cat_id === c.id).map(async (p) => ({ id: p.id, name: p.name, price: p.price, mode: p.mode || "both", season: seasonOf(p), hidden: !!p.hidden, ask: askDefault(p), stock: await stockView(Number(p.id)), inv: await (await import("./inventory.ts")).inventoryOf(Number(p.id)) }))),
+    products: await Promise.all(products.filter((p) => p.cat_id === c.id).map(async (p) => ({ id: p.id, name: p.name, price: p.price, mode: p.mode || "both", season: seasonOf(p), hidden: !!p.hidden, ask: askDefault(p), wholesale: p.wholesale === null || p.wholesale === undefined ? null : Number(p.wholesale), stock: await stockView(Number(p.id)), inv: await (await import("./inventory.ts")).inventoryOf(Number(p.id)) }))),
   })));
 }
 
@@ -101,7 +101,9 @@ export async function productAction(body: Row) {
     await insert("products", { name, price, cat_id, mode: body.mode ? modeOf(body.mode) : modeFromName(name), season: body.season !== undefined && body.season !== "" ? seasonIn(body.season) : SEASON_NOW });
   } else if (a === "save") {
     need(await one("products", { id, active: 1 }), "المنتج غير موجود");
-    await update("products", { id }, { name: textOf(body.name, "اكتب اسم المنتج"), price: priceOf(body.price), mode: modeOf(body.mode), cat_id: await liveCat(body.catId), ...(body.season !== undefined ? { season: seasonIn(body.season) } : {}) });
+    await update("products", { id }, { name: textOf(body.name, "اكتب اسم المنتج"), price: priceOf(body.price), mode: modeOf(body.mode), cat_id: await liveCat(body.catId), ...(body.season !== undefined ? { season: seasonIn(body.season) } : {}),
+      // 🏬 سعر الجملة: فارغ = ماكو (المكتبة تسلّم السعر كامل)
+      ...(body.wholesale !== undefined ? { wholesale: String(body.wholesale).trim() === "" ? null : (() => { const w = priceOf(body.wholesale); need(w <= priceOf(body.price), "سعر الجملة لازم يكون أقل من سعر المفرد أو يساويه"); return w; })() } : {}) });
   } else if (a === "del") {
     need(await one("products", { id, active: 1 }), "المنتج غير موجود");
     await update("products", { id }, { active: 0 });

@@ -34,7 +34,12 @@ export async function ordersByIds(ids: number[]) {
 export const orderItems = (o: Row): Row[] => JSON.parse(o.items);
 /** فلوس الطلب مقسمة، بدون أجرة التوصيل */
 export const lecturePrices = async () => lectureChapterPrices(await find("products", {}, { order: ["id"] }) as { name: string; price: number }[]);
-export const orderParts = (o: Row, lectures: Map<string, number>) => moneyParts(orderItems(o) as { name: string; price: number; qty: number }[], o.total - (o.fee ?? 0), lectures);
+/** بيعة المكتبة بسعر الجملة: الأجزاء من اللي بذمتها (due)، مو من اللي دفعه الطالب */
+export const orderParts = (o: Row, lectures: Map<string, number>) => o.office_id && o.due !== null && o.due !== undefined
+  ? moneyParts((orderItems(o) as { name: string; price: number; qty: number; whole?: number }[]).map((i) => ({ ...i, price: i.whole ?? i.price })), Number(o.due), lectures)
+  : moneyParts(orderItems(o) as { name: string; price: number; qty: number }[], o.total - (o.fee ?? 0), lectures);
+/** اللي بذمة المكتبة من بيعة: سعر الجملة للملازم، والباقي كامل */
+export const officeDue = (o: Row) => (o.due !== null && o.due !== undefined ? Number(o.due) : Number(o.total ?? 0));
 export async function partsOf(rows: Row[]) {
   const lectures = await lecturePrices();
   return addParts(rows.map((o) => orderParts(o, lectures)));
@@ -211,7 +216,7 @@ export async function myOffice(uid: number) {
 export const office = async (oid: number) => await one("offices", { id: oid });
 export async function officeUnsettled(oid: number) {
   const rows = await find("orders", { printed: 3, office_id: oid, settle_id: null });
-  return { n: rows.length, total: sumOf(rows, "total"), parts: await partsOf(rows) };
+  return { n: rows.length, total: rows.reduce((t, o) => t + officeDue(o), 0), parts: await partsOf(rows) };
 }
 /** رقم المصحح الآلي بالأوراق اللي صححها (مو حساب تليجرام) */
 export const AI_GRADER = -7;

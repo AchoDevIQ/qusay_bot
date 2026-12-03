@@ -58,7 +58,7 @@ export async function moneyReport(month: string) {
   const delivery = (await find("company_settlements")).filter((c) => inMonth(c.created, month)).reduce((t, c) => t + Number(c.gross ?? 0), 0);
   const income = [
     { key: "delivery", label: "🚚 التوصيل (اللي تحاسبنا عليه ويا الشركة)", amount: delivery },
-    { key: "libs", label: "🏬 المكتبات", amount: sold((o) => Number(o.printed) === 3 && o.office_id !== null && o.office_id !== undefined) },
+    { key: "libs", label: "🏬 المكتبات (اللي تسلّمه بسعر الجملة)", amount: orders.filter((o) => !o.ret && inMonth(o.created, month) && Number(o.printed) === 3 && o.office_id !== null && o.office_id !== undefined).reduce((t, o) => t + (o.due !== null && o.due !== undefined ? Number(o.due) : Number(o.total ?? 0)), 0) },
     { key: "direct", label: "💵 البيع المباشر", amount: sold((o) => Number(o.printed) === 3 && (o.office_id === null || o.office_id === undefined)) },
     // 🚚 اللي استلمته من موزعين الجملة بالشهر
     { key: "dist", label: "🚚 موزعين الجملة (اللي استلمته)", amount: await (await import("./inventory.ts")).distIncome(month) },

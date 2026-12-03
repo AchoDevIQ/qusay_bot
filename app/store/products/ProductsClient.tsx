@@ -6,7 +6,7 @@ import { AdminHeader, Confirm, useAdminApi } from "../adminPage";
 type Stock = { out: boolean; count: number | null; low: number | null; waiting: number };
 type Held = { key: string; name: string; given: number; back: number; sold: number; left: number };
 type Inv = { batches: { unit: number | null; list: { qty: number; cost: number; supplier: string; day: string }[] }; held: Held[]; home: number | null };
-type Product = { id: number; name: string; price: number; mode: string; season?: number; hidden: boolean; ask: boolean; stock?: Record<string, Stock>; inv?: Record<string, Inv> };
+type Product = { id: number; name: string; price: number; mode: string; season?: number; hidden: boolean; ask: boolean; wholesale?: number | null; stock?: Record<string, Stock>; inv?: Record<string, Inv> };
 /** المكتبات والمساعدين اللي يبيعون مباشر (حتى تسلّمهم نسخ) */
 const Holders = createContext<{ key: string; name: string }[]>([]);
 type Cat = { id: number; name: string; products: Product[] };
@@ -122,7 +122,11 @@ function EditProduct({ p, cats, catId, close, busy, call }: { p: Product; cats: 
   const [mode, setMode] = useState(p.mode);
   const [target, setTarget] = useState(catId);
   const [season, setSeason] = useState(p.season ?? 27);
-  const same = name.trim() === p.name && price === String(p.price) && mode === p.mode && target === catId && season === (p.season ?? 27);
+  const [whole, setWhole] = useState(p.wholesale ? String(p.wholesale) : "");
+  const same = name.trim() === p.name && price === String(p.price) && mode === p.mode && target === catId && season === (p.season ?? 27) && whole === (p.wholesale ? String(p.wholesale) : "");
+  // 🏭 الكلفة من دفعات المطبعة (لكل منهج)، والربح بالمفرد وبالجملة
+  const costs = Object.entries(p.inv ?? {}).filter(([, v]) => v.batches.unit).map(([l, v]) => [l, v.batches.unit!] as const);
+  const n = (v: string) => Number(v.replace(/\D/g, "")) || 0;
   return (
     <div>
       <label>اسم المنتج</label>
@@ -130,6 +134,10 @@ function EditProduct({ p, cats, catId, close, busy, call }: { p: Product; cats: 
       {name.trim() !== p.name && <div className="hint pdhint">⚠️ البوت يعرف الفصل اللي يفتحه المنتج من اسمه. خلي كلمة «امتحانات» واسم الفصل مثل ما هن.</div>}
       <label>السعر بالدينار</label>
       <input className="ltr" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} />
+      <label>🏬 سعر الجملة (للمكتبات والموزعين، فارغ = ماكو)</label>
+      <input className="ltr" inputMode="numeric" value={whole} placeholder="مثلاً 12000" onChange={(e) => setWhole(e.target.value.replace(/\D/g, ""))} />
+      <div className="hint pdhint">المكتبة تبيع للطالب بسعر المفرد، وتسلّمك سعر الجملة بس، والفرق ربحها.</div>
+      {costs.map(([l, c]) => <div key={l} className="hint pdhint">🏭 {l}: النسخة تكلفك {c.toLocaleString("en")} · ربحك بالمفرد {(n(price) - c).toLocaleString("en")}{whole ? ` · بالجملة ${(n(whole) - c).toLocaleString("en")}` : ""}</div>)}
       <label>نوع الطالب اللي يشوفه</label>
       <ModePicker mode={mode} setMode={setMode} />
       <label>📅 الموسم</label>
@@ -139,7 +147,7 @@ function EditProduct({ p, cats, catId, close, busy, call }: { p: Product; cats: 
         {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
       </select>
       <div className="exline pdactions">
-        <button type="button" className="btn" disabled={busy || same} onClick={async () => { if (await call({ action: "save", id: p.id, name, price, mode, catId: target, season })) close(); }}>حفظ</button>
+        <button type="button" className="btn" disabled={busy || same} onClick={async () => { if (await call({ action: "save", id: p.id, name, price, mode, catId: target, season, wholesale: whole })) close(); }}>حفظ</button>
         <Confirm label="🗑 حذف المنتج" disabled={busy} onYes={() => void call({ action: "del", id: p.id })} />
       </div>
     </div>

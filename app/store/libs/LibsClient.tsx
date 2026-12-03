@@ -11,7 +11,7 @@ type Office = {
 };
 type Sale = { id: number; time: string; name: string; total: number; items: string };
 type Data = {
-  today: string; offices: Office[]; notice: string; distributors?: Dist[]; products?: { id: number; name: string }[]; openId?: number; apk?: { link: string; qr: string };
+  today: string; offices: Office[]; notice: string; distributors?: Dist[]; products?: { id: number; name: string; wholesale?: number | null }[]; openId?: number; apk?: { link: string; qr: string };
   sales?: { officeId: number; title: string; rows: Sale[]; parts: MoneyParts; prices: PriceLine[] }; invite?: { officeId: number; code: string; link: string }; door?: { officeId: number; name: string; link: string; qr: string };
 };
 type Call = (b: Record<string, unknown>) => Promise<Data | null>;
@@ -182,7 +182,7 @@ function NoTgUser({ officeId, busy, call }: { officeId: number; busy: boolean; c
 
 /** 🚚 موزعين الجملة (2026-12-04): ياخذون ملازم بسعر خاص ويبيعونها هم. كم أخذ، كم دفع، كم باقي عليه.
  *  اللي ياخذه ينقص من المخزن، واللي تستلمه منه يطلع بتقرير 💸 المصروفات بالداخل */
-function Distributors({ list, products, busy, call }: { list: Dist[]; products: { id: number; name: string }[]; busy: boolean; call: Call }) {
+function Distributors({ list, products, busy, call }: { list: Dist[]; products: { id: number; name: string; wholesale?: number | null }[]; busy: boolean; call: Call }) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [open, setOpen] = useState<number | null>(null);
@@ -207,7 +207,7 @@ function Distributors({ list, products, busy, call }: { list: Dist[]; products: 
     </div>
   );
 }
-function DistPanel({ d, products, busy, call }: { d: Dist; products: { id: number; name: string }[]; busy: boolean; call: Call }) {
+function DistPanel({ d, products, busy, call }: { d: Dist; products: { id: number; name: string; wholesale?: number | null }[]; busy: boolean; call: Call }) {
   const [pid, setPid] = useState("");
   const [lang, setLang] = useState("عربي");
   const [qty, setQty] = useState("");
@@ -220,7 +220,7 @@ function DistPanel({ d, products, busy, call }: { d: Dist; products: { id: numbe
         <div><b>{fmt(d.total)}</b>كل اللي أخذه</div><div><b>{fmt(d.paid)}</b>دفع</div><div><b>{fmt(d.owes)}</b>باقي عليه</div>
       </div>
       <div className="exlabel">📦 أخذ ملازم</div>
-      <select aria-label="الملزمة" value={pid} onChange={(e) => setPid(e.target.value)}>
+      <select aria-label="الملزمة" value={pid} onChange={(e) => { setPid(e.target.value); const w = products.find((p) => String(p.id) === e.target.value)?.wholesale; if (w) setPrice(String(w)); }}>
         <option value="">اختار الملزمة</option>
         {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
       </select>
