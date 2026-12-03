@@ -13,11 +13,12 @@ type WordSide = { ok: boolean; got: number[] | null; first: string } | null;
 type WordRow = { exam: number; title: string; model: string; kind: string; n: number; ar: WordSide; en: WordSide };
 type WordGrow = { exam: number; title: string; from: number; to: number; marks: number[] };
 type WordResult = { rows: WordRow[]; extraAr: number; extraEn: number; saved: { ar: number; en: number } | null; grow?: WordGrow[]; grown?: WordGrow | null };
-type Data = { chapters: Chapter[]; generalMinutes: number; fileToken: string; bookMissing: boolean; lastTwoDone: boolean; notice?: string; word?: WordResult };
+type MakeupCfg = { chapters: Record<string, string>; exams: Record<string, string> };
+type Data = { makeup?: MakeupCfg; chapters: Chapter[]; generalMinutes: number; fileToken: string; bookMissing: boolean; lastTwoDone: boolean; notice?: string; word?: WordResult };
 
 const lectureOf = (info: string) => /\(([\d\s&]+)\)/.exec(info)?.[0] ?? "";
 const fmtTime = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
-const KIND: Record<string, string> = { mandatory: "📌 إجباري", optional: "🎯 اختياري" };
+const KIND: Record<string, string> = { mandatory: "📌 إجباري", optional: "🎯 اختياري", makeup: "🛟 تعويضية" };
 
 export default function ExamsClient() {
   const { data, error, busy, call } = useAdminApi<Data>("/api/exams", "📝 الامتحانات");
@@ -60,6 +61,7 @@ export default function ExamsClient() {
         {ch && (
           <div className="card">
             <h2>📚 {ch.chapter}</h2>
+            {data && <MakeupBox ch={ch} cfg={data.makeup ?? { chapters: {}, exams: {} }} busy={busy} call={call} />}
             <table className="extable"><tbody>
               <tr><th>#</th><th>الامتحان</th><th className="p">النسخ</th><th className="p">الوقت</th></tr>
               {ch.exams.map((e, index) => {
@@ -127,6 +129,47 @@ function AddChapter({ busy, call }: { busy: boolean; call: Call }) {
       <input placeholder="اسم الفصل، مثل: الفصل السادس" value={chapter} onChange={(e) => setChapter(e.target.value)} />
       <input placeholder="عنوان أول امتحان بالفصل" value={title} onChange={(e) => setTitle(e.target.value)} />
       <button type="button" className="exbtn" disabled={busy || !chapter.trim() || !title.trim()} onClick={async () => { if (await call({ action: "addChapter", chapter, title })) { setChapter(""); setTitle(""); } }}>➕ إضافة الفصل</button>
+    </div>
+  );
+}
+
+/** 🛟 نسخ التعويض (طلبه 2026-12-03): طالب التعويض ياخذ من النسخ التعويضية، وإذا الامتحان ما بيها فمن الإجبارية.
+ *  تختار الحرف للفصل كله، لو لكل موضوع لحاله. الحرف اللي ما موجود بامتحان ياخذ اللي قبله */
+function MakeupBox({ ch, cfg, busy, call }: { ch: Chapter; cfg: MakeupCfg; busy: boolean; call: Call }) {
+  const [open, setOpen] = useState(false);
+  const poolOf = (e: Exam) => {
+    const m = e.versions.filter((v) => v.kind === "makeup" && v.ok);
+    return { bank: m.length ? "makeup" : "mandatory", letters: (m.length ? m : e.versions.filter((v) => v.kind === "mandatory" && v.ok)).map((v) => v.model).sort() };
+  };
+  const all = [...new Set(ch.exams.flatMap((e) => poolOf(e).letters))].sort();
+  const chLetter = cfg.chapters[ch.chapter] ?? "";
+  const pick = (body: Record<string, unknown>) => void call({ action: "makeupLetter", ...body });
+  return (
+    <div className="expad">
+      <button type="button" className="exbtn" onClick={() => setOpen(!open)}>🛟 نسخ التعويض: {chLetter ? `الفصل كله ${chLetter}` : "ما مختار"}{Object.keys(cfg.exams).some((id) => ch.exams.some((e) => String(e.id) === id)) ? " · وبيه مواضيع لحالها" : ""} {open ? "▴" : "▾"}</button>
+      {open && <div className="adtop">
+        <div className="exhint">طالب التعويض ياخذ من النسخ «🛟 تعويضية» (ما شافها أحد)، وإذا الامتحان ما بيه تعويضية ياخذ من «📌 الإجباري». الحرف اللي ما موجود بامتحان ياخذ الحرف اللي قبله.</div>
+        <div className="exlabel adtop">الفصل كله</div>
+        <div className="seg wrap2">
+          <button type="button" className={!chLetter ? "on" : ""} disabled={busy} onClick={() => pick({ chapter: ch.chapter, letter: "" })}>بلا (أول نسخة)</button>
+          {all.map((l) => <button type="button" key={l} className={chLetter === l ? "on" : ""} disabled={busy} onClick={() => pick({ chapter: ch.chapter, letter: l })}>{l}</button>)}
+        </div>
+        <div className="exlabel adtop">لكل موضوع لحاله (يغلب حرف الفصل)</div>
+        {ch.exams.map((e) => {
+          const p = poolOf(e), own = cfg.exams[String(e.id)] ?? "";
+          const eff = own || chLetter;
+          const got = !eff ? p.letters[0] : p.letters.includes(eff) ? eff : [...p.letters].filter((x) => x < eff).pop() ?? p.letters[0];
+          return (
+            <div key={e.id} className="adtop">
+              <div><b>{e.title}</b> <small className="exhint">{p.bank === "makeup" ? "🛟 من التعويضية" : "📌 من الإجباري (ماكو تعويضية)"}{got ? ` · ياخذ ${got}` : " · ماكو نسخ جاهزة"}</small></div>
+              <div className="seg wrap2">
+                <button type="button" className={!own ? "on" : ""} disabled={busy} onClick={() => pick({ exam: e.id, letter: "" })}>مثل الفصل</button>
+                {p.letters.map((l) => <button type="button" key={l} className={own === l ? "on" : ""} disabled={busy} onClick={() => pick({ exam: e.id, letter: l })}>{l}</button>)}
+              </div>
+            </div>
+          );
+        })}
+      </div>}
     </div>
   );
 }
@@ -220,7 +263,7 @@ function ExamPanel({ exam, chapters = [], busy, call, fileUrl, openVersion, setO
       <label className="adcheck adflat exfoot"><input type="checkbox" checked={exam.skippable} disabled={busy} onChange={(e) => call({ action: "skippable", id: exam.id, on: e.target.checked })} /><span>🗑 يمكن حذفه: طالب الجدول الخاص يگدر يشيله من جدوله (مثلاً امتحان مكرر). بدون هذا ما ينحذف.</span></label>
       <WithChapter exam={exam} chapters={chapters} busy={busy} call={call} />
       <div className="excols">
-        {(["mandatory", "optional"] as const).map((kind) => {
+        {(["mandatory", "optional", "makeup"] as const).map((kind) => {
           const list = exam.versions.filter((v) => v.kind === kind);
           return (
             <div className="excol" key={kind}>
@@ -231,13 +274,13 @@ function ExamPanel({ exam, chapters = [], busy, call, fileUrl, openVersion, setO
                   <button type="button" className={"exvbtn" + (v.id === openVersion ? " on" : "")} onClick={() => setOpenVersion(v.id === openVersion ? null : v.id)}>
                     {v.ok ? "" : "⚠️ "}نسخة {v.model}
                   </button>
-                  <button type="button" className="exmove" disabled={busy} onClick={() => call({ action: "kind", id: v.id })}>
-                    {kind === "mandatory" ? "نقل للاختياري ⬅️" : "➡️ نقل للإجباري"}
-                  </button>
+                  {(["mandatory", "optional", "makeup"] as const).filter((k) => k !== kind).map((k) => (
+                    <button type="button" key={k} className="exmove" disabled={busy} onClick={() => call({ action: "kind", id: v.id, to: k })}>نقل لـ{KIND[k]}</button>
+                  ))}
                 </div>
               ))}
               <button type="button" className="exbtn exaddv" disabled={busy} onClick={() => call({ action: "addVersion", id: exam.id, kind })}>
-                ➕ إضافة {kind === "mandatory" ? "للإجباري" : "للاختياري"}
+                ➕ إضافة {kind === "mandatory" ? "للإجباري" : kind === "optional" ? "للاختياري" : "للتعويضية"}
               </button>
             </div>
           );
@@ -251,7 +294,7 @@ function ExamPanel({ exam, chapters = [], busy, call, fileUrl, openVersion, setO
 /** درجات الامتحان كله: تتغير كلها سوية، وما تنحفظ إلا إذا مجموعها 100 */
 /** مربعات الإجباري والاختياري: كل واحد درجاته مستقلة، وكل عدد أسئلة بمربعه */
 function MarksEditor({ exam, busy, call }: { exam: Exam; busy: boolean; call: Call }) {
-  const boxes = (["mandatory", "optional"] as const).map((kind) => {
+  const boxes = (["mandatory", "optional", "makeup"] as const).map((kind) => {
     const shapes = new Map<number, { marks: number[]; models: string[] }>();
     for (const v of exam.versions.filter((x) => x.kind === kind && x.questions.length)) {
       const cur = shapes.get(v.questions.length) ?? { marks: v.questions.map((q) => q.max), models: [] };

@@ -262,6 +262,8 @@ export async function pathOpen(uid: number, lec: unknown) {
     for (const sec of p.sections) for (const st of sec.steps) {
       if (st.kind !== "lec" || st.id !== id) continue;
       need(!p.stopped, "⛔ المنصة موقوفة عليك هسه. حتى ترجع، لازم يحضر ولي أمرك إلى المعهد بأيامه وأوقاته (مكتوبة برسالة السيطرة بالمحادثة)", 423);
+      // 🗓 ما سوى جدول امتحاناته (أو تعويضه): المحاضرات ما تنفتح لحد ما يسويه (طلبه 2026-12-03: «ضروري كلش»)
+      if (p.pickTimes) { const { SCHED_FIRST } = await import("./schedApi.ts"); need(false, SCHED_FIRST, 409); }
       need(st.state !== "buy", "اشتري محاضرات هذا الفصل حتى تنفتح", 403);
       need(st.state !== "locked", "🔒 كمّل المحاضرة اللي قبلها للآخر، وبعدها تنفتح هاي", 403);
       return { ok: true };

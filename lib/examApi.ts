@@ -65,7 +65,7 @@ export async function examList(uid: number) {
     });
   }
   const slugs = new Set(exams.map((e) => e.slug));
-  return { chapters, generalMinutes: await generalMinutes(), fileToken: fileToken(uid), lastTwoDone: !!await kvGet("last_two_done"), bookMissing: !await kvGet("book_loaded_v2") && (!!await kvGet("book_loaded") || BOOK.some((c) => !slugs.has(c.slug))) };
+  return { makeup: await (await import("./makeupVersions.ts")).makeupCfg(), chapters, generalMinutes: await generalMinutes(), fileToken: fileToken(uid), lastTwoDone: !!await kvGet("last_two_done"), bookMissing: !await kvGet("book_loaded_v2") && (!!await kvGet("book_loaded") || BOOK.some((c) => !slugs.has(c.slug))) };
 }
 
 /** الأوامر اللي ما بيها ملفات. يرجع القائمة المحدثة */
@@ -75,10 +75,13 @@ export async function examAction(body: Row) {
   const a = String(body.action ?? "");
   const id = Number(body.id);
   if (a === "list") return await examList(uid);
+  // 🛟 حرف نسخة التعويض: للفصل كله، لو لموضوع (امتحان)
+  if (a === "makeupLetter") { await (await import("./makeupVersions.ts")).setMakeupLetter(body); return { ...await examList(uid), notice: "✅ انحفظت نسخة التعويض" }; }
   if (a === "kind") {
     const v = await one("bank_versions", { id });
     need(v, "النسخة غير موجودة");
-    const next = v!.kind === "mandatory" ? "optional" : "mandatory";
+    // 🛟 «to»: إجباري، اختياري، لو تعويضي. بلاه يتبدل بين الإجباري والاختياري مثل قبل
+    const next = ["mandatory", "optional", "makeup"].includes(String(body.to)) ? String(body.to) : v!.kind === "mandatory" ? "optional" : "mandatory";
     await update("bank_versions", { id }, { kind: next });
     await logEdit(uid, `نسخة ${id}: ${next}`);
   } else if (a === "ok") {
@@ -114,7 +117,7 @@ export async function examAction(body: Row) {
     const marks = (body.marks as unknown[]).map((m) => intOf(m, 1, 100, "كل درجة لازم رقم كامل من 1 إلى 100"));
     const k = answerOnlyOf(ex);
     need(fullMarks(marks, k) === 100, k ? `مجموع درجات أكبر ${k} أسئلة لازم يكون 100 (الطالب يجاوب عن ${k})` : "مجموع الدرجات لازم يكون 100");
-    need(!body.kind || ["mandatory", "optional"].includes(String(body.kind)), "نوع غير معروف");
+    need(!body.kind || ["mandatory", "optional", "makeup"].includes(String(body.kind)), "نوع غير معروف");
     await tx(async () => {
       // الإجباري والاختياري كل واحد إله درجاته، حتى لو عدد الأسئلة نفسه. تتطبق على نسخ نفس النوع ونفس عدد الأسئلة
       for (const v of await find("bank_versions", body.kind ? { exam_id: id, kind: String(body.kind) } : { exam_id: id })) {
@@ -296,7 +299,7 @@ export async function examAction(body: Row) {
     const models = (versions).map((v) => v.model as string);
     const model = Array.from("ABCDEFGHIJKLMNOPQRSTUVWXYZ").find((x) => !models.includes(x));
     need(model, "ماكو حرف باقي");
-    const kind = body.kind === "optional" ? "optional" : "mandatory";
+    const kind = body.kind === "optional" ? "optional" : body.kind === "makeup" ? "makeup" : "mandatory";
     await insert("bank_versions", { exam_id: id, model: model!, kind, ok: 0, issues: JSON.stringify(["لسه تنضاف أسئلتها"]), manual: 1 });
     await logEdit(uid, `امتحان ${id}: نسخة جديدة ${model} (${kind})`);
   } else if (a === "delQuestion") {

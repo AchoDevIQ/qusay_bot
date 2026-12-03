@@ -62,6 +62,8 @@ export async function versionOf(it: Row, e: Row) {
   // 🔁 إعادة اختارلها صاحب البوت نسخة معينة
   const pickedV = Number(await kvGet(`item_ver_${it.id}`)) || 0;
   if (pickedV && await one("bank_versions", { id: pickedV, exam_id: e.id })) return pickedV;
+  // 🛟 طالب التعويض: نسخة التعويض اللي اختارها قصي العميري (للفصل لو للموضوع)، من البنك التعويضي وإلا الأصلي
+  if (it.kind === "catchup") { const mv = await (await import("./makeupVersions.ts")).makeupVersionOf(e); if (mv) return mv; }
   const sc = await one("schedules", { user_id: it.user_id });
   let wanted: number | null = null;
   // 🚀 الفصل المبكر ينقدم قبل جماعته: ياخذ نسخة الجدول الخاص، مو نسخة وقت مكانه

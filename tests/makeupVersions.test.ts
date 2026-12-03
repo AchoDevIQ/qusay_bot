@@ -1,0 +1,36 @@
+// 🛟 نسخ التعويض (2026-12-03): التعويضية أول، وإذا ماكو فالإجبارية. الحرف للفصل لو للموضوع، وإذا ما موجود ياخذ اللي قبله
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "qmath-mkv-"));
+Object.assign(process.env, { DB_PATH: ":memory:", TOKEN: "1:test", ADMIN: "1", STORE_URL: "", PDF_DIR: tmp, CONTENT_DIR: tmp, CHROME_PATH: path.join(tmp, "none"), ASSETS_DIR: path.join(tmp, "none"), SETTINGS_FILE: path.join(tmp, "none") });
+globalThis.fetch = (async () => new Response(JSON.stringify({ ok: true, result: { message_id: 1 } }))) as typeof fetch;
+const { initDb, insert } = await import("../lib/db.ts");
+await initDb();
+const M = await import("../lib/makeupVersions.ts");
+
+test("🛟 الحرف نفسه، وإلا اللي قبله، وإلا أول نسخة", () => {
+  const list = ["A", "B", "C"].map((m, i) => ({ id: i + 1, model: m, kind: "makeup", ok: 1 }));
+  assert.equal(M.pickLetter(list, "B")!.model, "B");
+  assert.equal(M.pickLetter(list, "D")!.model, "C", "D ما موجود: ياخذ C");
+  assert.equal(M.pickLetter(list, "")!.model, "A");
+  assert.equal(M.pickLetter([{ id: 9, model: "C", kind: "makeup", ok: 1 }], "A")!.model, "C", "ماكو قبله: أول نسخة");
+});
+
+test("🛟 من التعويضية إذا موجودة، وإلا من الإجبارية، والموضوع يغلب الفصل", async () => {
+  const e1 = Number(await insert("bank_exams", { chapter: "الفصل الأول", ord: 1, title: "امتحان 1" }));
+  const e2 = Number(await insert("bank_exams", { chapter: "الفصل الأول", ord: 2, title: "امتحان 2" }));
+  const v = async (exam: number, model: string, kind: string) => Number(await insert("bank_versions", { exam_id: exam, model, kind, ok: 1 }));
+  await v(e1, "A", "mandatory"); const e1B = await v(e1, "B", "makeup"); const e1C = await v(e1, "C", "makeup");
+  const e2A = await v(e2, "A", "mandatory"); const e2B = await v(e2, "B", "mandatory");
+  await M.setMakeupLetter({ chapter: "الفصل الأول", letter: "C" });
+  assert.equal(await M.makeupVersionOf({ id: e1, chapter: "الفصل الأول" }), e1C);
+  assert.equal(await M.makeupVersionOf({ id: e2, chapter: "الفصل الأول" }), e2B, "ماكو تعويضية: الإجبارية، وC ما موجود فياخذ B");
+  await M.setMakeupLetter({ exam: e1, letter: "B" });
+  assert.equal(await M.makeupVersionOf({ id: e1, chapter: "الفصل الأول" }), e1B, "الموضوع يغلب الفصل");
+  await M.setMakeupLetter({ chapter: "الفصل الأول", letter: "A" });
+  assert.equal(await M.makeupVersionOf({ id: e2, chapter: "الفصل الأول" }), e2A);
+});
