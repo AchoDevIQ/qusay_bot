@@ -185,7 +185,8 @@ function PayGrader({ g, short, busy, pay }: { g: Grade; short?: boolean; busy: b
   const full = g.amount + g.obj * g.rate.deduct;
   return (
     <>
-      <small className="exhint">عليه {g.obj} اعتراض انقبل. تخصمها؟</small>
+      {/* الحساب واضح (طلبه 2026-12-03): الكلي − (عدد الاعتراضات الناجحة × خصم كل اعتراض) = الباقي */}
+      <small className="exhint">عليه {g.obj} اعتراض انقبل. المبلغ الكلي {fmt(full)} − خصم {g.obj} × {fmt(g.rate.deduct)} = {fmt(g.obj * g.rate.deduct)} ← يبقى {fmt(g.amount)}. تخصمها؟</small>
       <Confirm label={`✂️ دفع ${fmt(g.amount)} ويا الخصم`} disabled={busy} onYes={() => pay(false)} />
       <Confirm label={`🤝 دفع ${fmt(full)} بدون خصم`} disabled={busy} onYes={() => pay(true)} />
     </>

@@ -17,7 +17,7 @@ export type GVoice = { id?: string; name: string; ref: string };
 /** شلون صحح المصحح الآلي كل سؤال: درجة كل خطوة وسببها */
 export type AiQ = { n: number; score: number; max: number; review: boolean; reason: string; lines: string[]; steps: { awarded: number; possible: number; reason: string; expected: string; student: string }[] };
 export type GNoteV = { id: string; text: string; audio?: string; images?: string[] };
-export type Paper = { gnotes?: GNoteV[]; editing?: boolean; ai?: AiQ[] | null; errors?: string[]; voices?: GVoice[]; myVoices?: GVoice[]; inPerson?: boolean; id: number; name: string; title: string; chapter: string; model: string; test: boolean; graded: string; total: number | null; answerPdf: string | null; whole: string[]; questions: Q[]; ink: Record<number, string>; slug: string; info: string; lang: "ar" | "en"; sid: number; objections?: Objection[]; answerOnly?: number };
+export type Paper = { grader?: string; gnotes?: GNoteV[]; editing?: boolean; ai?: AiQ[] | null; errors?: string[]; voices?: GVoice[]; myVoices?: GVoice[]; inPerson?: boolean; id: number; name: string; title: string; chapter: string; model: string; test: boolean; graded: string; total: number | null; answerPdf: string | null; whole: string[]; questions: Q[]; ink: Record<number, string>; slug: string; info: string; lang: "ar" | "en"; sid: number; objections?: Objection[]; answerOnly?: number };
 /** اعتراض الطالب على سؤال: نصه، وتسجيله إذا موجود، ودرجته قبل الاعتراض */
 // was: رد عليه قبل ورجع فتحه حتى يعدله، فرده السابق يبين والرفض يبقى مأشر بسببه
 export type Objection = { q: number; text: string; voice: string | null; old: number; was?: "accepted" | "rejected"; reason?: string };
@@ -659,6 +659,8 @@ export default function Grader({ paper, url, busy, act, onClose, onSkip, onSave,
         <span>صححت: <b>{today}</b> | متبقي: <b>{papersLeft}</b>{saveErr && <span className="gk-err"> · ⚠️ {saveErr}</span>}</span>
         {!locked && !objMode && !paper.editing && <button type="button" className="gk-skip" disabled={busy} onClick={async () => { await flush(3); onSkip(); }}>⏭ تخطي الورقة</button>}
         {objMode && <b className="gk-objtag">✋ اعتراض</b>}
+        {/* ✍️ منو صحح الورقة (طلبه 2026-12-03): إذا يرد على اعتراض ورقة صححها غيره، يعرف إنها تابعة لفلان، والاعتراض الناجح ينحسب على فلان */}
+        {objMode && paper.grader && <span className="gk-objtag">✍️ صححها: {paper.grader}</span>}
         {!!paper.gnotes?.length && <GNotesBar notes={paper.gnotes} url={url} />}
       </div>
       <div className="gk-row gk-bar">
