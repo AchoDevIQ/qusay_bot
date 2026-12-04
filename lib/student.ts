@@ -458,10 +458,11 @@ export async function studentFromForm(o: any, byAdmin: boolean): Promise<{ errs:
   if (!byAdmin && !GENDERS.includes(o.sx)) errs.push("اختار بنين لو بنات");
   if (!g) errs.push("اختر المحافظة");
   let sd = SIDES.includes(o.s) ? o.s : "";
-  if (g === "بغداد" && !sd) errs.push("اختر الرصافة أو الكرخ");
+  // الإدارة: طلاب التطبيق انسجلوا بلا عنوان وبلا رصافة/كرخ، فحفظ الإدارة ما يوقف عليهن (طلبه 2026-12-04: حوّل طالب لحضوري وما انحفظ)
+  if (!byAdmin && g === "بغداد" && !sd) errs.push("اختر الرصافة أو الكرخ");
   if (g !== "بغداد") sd = "";
   const area = String(o.a ?? "").trim();
-  if (area.length < 3) errs.push("اكتب العنوان بالتفصيل");
+  if (!byAdmin && area.length < 3) errs.push("اكتب العنوان بالتفصيل");
   const [p1, e1] = checkPhone(String(o.p1 ?? ""));
   const [p2, e2] = checkPhone(String(o.p2 ?? ""));
   if (e1 || e2 || p1 === p2) errs.push("أرقام الهاتف لازم تكون بالإنجليزي، 11 رقم، ومختلفة");
