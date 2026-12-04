@@ -1,7 +1,7 @@
 // جدول الامتحانات: إعدادات الإدارة، بناء الطالب لجدوله، وعرضه
 import { titleFor } from "./examTitlesEn.ts";
 import { LOCK_TEXT, examInProgress } from "./examLock.ts";
-import { ipadExam, photosAllowed, setIpadExam, studentCode } from "./inPerson.ts";
+import { ipadExam, phoneExam, photosAllowed, setIpadExam, studentCode } from "./inPerson.ts";
 import { appLink, lectureMap, sendLectureFile, visibleLectureFiles } from "./lectures.ts";
 import { checkStopped, checkpointCard, seeCheckpoint } from "./checkpoints.ts";
 import { checkDevice, checkPhone } from "./deviceLock.ts";
@@ -781,19 +781,21 @@ async function itemsView(uid: number, s: SchedSettings) {
   // الحضوري ينقدم بالمركز، إلا إذا صاحب البوت فتحله يصور أجوبته بنفسه
   const inPerson = (await placeFor(uid)).inPerson && !await photosAllowed(uid);
   const ipad = inPerson && await ipadExam(uid);
+  // 📱 الجدول الخاص بلا آيباد: بتلفونه بالمركز، ينفتح بعد الحضور مثل الآيباد
+  const phone = inPerson && !ipad && await phoneExam(uid);
   const lec = await lectureMap();
   // وين ينقدم: الإدارة تگدر تفتحه «إلكتروني من بيته» لو «بمركزه بالآيباد»، والتعويض حسب اختياره
   // درجة ولي أمره بعده ما استلمها: الرقم ما يطلع للطالب (طلب الأستاذ 2026-11-24)
   const gw = new Set((await guardWaitOf(uid))?.pending ?? []);
-  const placeOf = (i: Row) => (i.catch_place === "online" ? "online" : i.catch_place === "ipad" ? "ipad" : i.kind === "catchup" ? "online" : ipad ? "ipad" : inPerson ? "paper" : "online");
+  const placeOf = (i: Row) => (i.catch_place === "online" ? "online" : i.catch_place === "ipad" ? "ipad" : i.kind === "catchup" ? "online" : ipad ? "ipad" : phone && i.kind !== "optional" ? "phone" : inPerson ? "paper" : "online");
   return (await find("sched_items", { user_id: uid }, { order: ["at"] })).filter((i) => i.status !== "skipped").map((i) => {
     const e = exams.get(i.exam_id);
     const state = roomState(i, s, now);
     // الحضوري ينقدم بالمركز، فبعد موعده يكفي نگول انتهى
     return { id: i.id, exam: i.exam_id as number, optional: i.kind === "optional", catchup: i.kind === "catchup", total: i.graded_at && !gw.has(Number(i.id)) ? i.total : null, gwait: !!i.graded_at && gw.has(Number(i.id)), title: e?.title ?? "امتحان", chapter: e?.chapter ?? "", minutes: e?.minutes ?? 75, lectures: i.kind === "optional" ? [] : lec.get(i.exam_id) ?? [], at: i.at, exc: i.exc_state ?? null, status: i.status, retake: !!i.retake_of,
       // بالآيباد بالمركز: ينتظر الحضور، ومن ينسجل تنفتح أسئلته (التعويض الحضوري هم)
-      ipad: placeOf(i) === "ipad", away: i.catch_place === "online",
-      state: placeOf(i) === "online" ? state : placeOf(i) === "ipad" ? ipadState(i.status, state) : inPerson && state !== "locked" ? "past" : inPerson ? "center" : state };
+      ipad: placeOf(i) === "ipad", phone: placeOf(i) === "phone", away: i.catch_place === "online",
+      state: placeOf(i) === "online" ? state : placeOf(i) === "ipad" || placeOf(i) === "phone" ? ipadState(i.status, state) : inPerson && state !== "locked" ? "past" : inPerson ? "center" : state };
   });
 }
 /** امتحانات الفصول المشتراة اللي عندها نسخة اختيارية. كل واحد ينفتح مرة وحدة بوقت يختاره الطالب */
@@ -864,6 +866,8 @@ async function studentInfo(uid: number) {
     myCode: studentCode(uid),
     // الحضوري يختار يمتحن بالآيباد (إذا مركزه ما مفتوحله يصور)
     ipad: place.inPerson && !await photosAllowed(uid) ? await ipadExam(uid) : null,
+    // 📱 جدوله خاص وما مختار آيباد: أسئلته تنفتح بتلفونه بالمركز بعد الحضور
+    phoneExam: place.inPerson ? await phoneExam(uid) : false,
     // 🐢 الجدول البطيء لطلاب الخامس: يحط تاريخ ووقت كل امتحان بإيده
     slowOk: st?.grade === SLOW_GRADE,
     // بنين لو بنات والصف ناقصات: يختارهن قبل ما يرتب
@@ -1256,7 +1260,7 @@ export async function myExamAction(body: Row) {
     const st = await student(id);
     need(st?.exam === "حضوري" && !await photosAllowed(id), "هذا للطالب الحضوري بس");
     await setIpadExam(id, !!body.on);
-    return { ...await studentInfo(id), notice: body.on ? "📱 تمام: بالمركز ما تنطبعلك ورقة، ومن يسجلون حضورك تنفتح أسئلتك بالآيباد" : "📄 رجعت تمتحن بالورقة بالمركز" };
+    return { ...await studentInfo(id), notice: body.on ? "📱 تمام: بالمركز ما تنطبعلك ورقة، ومن يسجلون حضورك تنفتح أسئلتك بالآيباد" : await phoneExam(id) ? "📱 رجعت تمتحن بتلفونك بالمركز" : "📄 رجعت تمتحن بالورقة بالمركز" };
   }
   if (a === "examLeft") return await examLeft(id, body.item, await schedSettings(), body.phase, body.secs);
   // 📖 شاف شرح إرسال الأجوبة: ما يطلعله بامتحاناته الجاية

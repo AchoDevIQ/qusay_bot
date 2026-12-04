@@ -2,7 +2,7 @@
 import { titleFor } from "./examTitlesEn.ts";
 import { answerOnlyOf } from "./answerOnly.ts";
 import { sameOath } from "./oathText.ts";
-import { ipadExam, photosAllowed } from "./inPerson.ts";
+import { ipadExam, phoneExam, photosAllowed } from "./inPerson.ts";
 import { notifyGraders } from "./graderPay.ts";
 import { activeStop, allowWhileStopped, checkStopped } from "./checkpoints.ts";
 import { checkDevice, checkPhone } from "./deviceLock.ts";
@@ -45,9 +45,10 @@ export async function closeFinished(uid: number, s: SchedSettings) {
     if (now >= addMinutes(it.opened_at, s.excWindow)) await update("sched_items", { id: it.id }, { status: "missed" });
   }
   // طالب الآيباد سجلوا حضوره وما فتح الأسئلة لحد ما خلص الوقت: فايت
-  const ipadAll = await ipadExam(uid);
+  // وطالب الجدول الخاص اللي يمتحن بتلفونه بالمركز مثله
+  const ipadAll = await ipadExam(uid), phoneAll = !ipadAll && await phoneExam(uid);
   for (const it of await find("sched_items", { user_id: uid, status: "attended" })) {
-    if (!(it.catch_place === "ipad" || (it.kind !== "catchup" && it.catch_place !== "online" && ipadAll))) continue;
+    if (!(it.catch_place === "ipad" || (it.kind !== "catchup" && it.catch_place !== "online" && (ipadAll || phoneAll)))) continue;
     const e = await one("bank_exams", { id: it.exam_id });
     if (it.attended_at && now >= answersClose(it.attended_at, e?.minutes ?? 75, s.extra)) await update("sched_items", { id: it.id }, { status: "missed" });
   }
@@ -104,6 +105,10 @@ export async function takeOath(uid: number, id: unknown, s: SchedSettings, typed
 async function isIpadItem(it: Row) {
   return it.catch_place === "ipad" || (it.catch_place !== "online" && it.kind !== "catchup" && await ipadExam(Number(it.user_id)));
 }
+/** 📱 امتحان الحضوري بالجدول الخاص بتلفونه بالمركز: ينفتح بعد الحضور مثل الآيباد، بس يصور أجوبته مثل الإلكتروني */
+async function isPhoneItem(it: Row) {
+  return it.catch_place !== "ipad" && it.catch_place !== "online" && it.kind !== "catchup" && it.kind !== "optional" && await phoneExam(Number(it.user_id));
+}
 async function roomView(it: Row, s: SchedSettings) {
   const e = (await one("bank_exams", { id: it.exam_id }))!;
   const v = (await one("bank_versions", { id: it.version_id }))!;
@@ -139,23 +144,25 @@ export async function openRoom(uid: number, id: unknown, s: SchedSettings, table
   // «💻 إلكتروني من بيته»: الإدارة فتحتله هذا الامتحان إلكتروني حتى لو هو حضوري
   const online = row?.catch_place === "online";
   const ipad = online ? false : row?.catch_place === "ipad" ? true : catchup ? false : await ipadExam(uid);
-  need(catchup || online || (await student(uid))?.exam !== "حضوري" || ipad || await photosAllowed(uid), "امتحانك حضوري، ينقدم بالمركز");
+  // 📱 الجدول الخاص بلا آيباد: بتلفونه بالمركز
+  const phone = !!row && !ipad && (await isPhoneItem(row));
+  need(catchup || online || (await student(uid))?.exam !== "حضوري" || ipad || phone || await photosAllowed(uid), "امتحانك حضوري، ينقدم بالمركز");
   await closeFinished(uid, s);
   let it = await ownItem(uid, id);
-  if (ipad) {
-    // الحضوري بالآيباد: الأسئلة تنفتح بس بعد ما يسجلون حضوره بالمركز، والوقت يبدي من هسه
-    need(["attended", "started", "done"].includes(String(it.status)), "أسئلتك تنفتح بالآيباد من يسجلون حضورك بالمركز");
+  if (ipad || phone) {
+    // الحضوري بالآيباد (أو بتلفونه): الأسئلة تنفتح بس بعد ما يسجلون حضوره بالمركز، والوقت يبدي من هسه
+    need(["attended", "started", "done"].includes(String(it.status)), phone ? "أسئلتك تنفتح بتلفونك من يسجلون حضورك بالمركز" : "أسئلتك تنفتح بالآيباد من يسجلون حضورك بالمركز");
     // بالمركز ينفتح من الآيباد بس: الصفحة تقيس الشاشة (التلفون ضيق، الآيباد عريض)
-    if (it.status === "attended") need(tablet === true || tablet === "1", "📱 امتحانك بالمركز ينفتح من الآيباد بس، مو من التلفون. افتحه من الآيباد", 403);
+    if (ipad && it.status === "attended") need(tablet === true || tablet === "1", "📱 امتحانك بالمركز ينفتح من الآيباد بس، مو من التلفون. افتحه من الآيباد", 403);
     if (it.status === "attended") {
       const now = stamp();
       await update("sched_items", { id: it.id }, { status: "started", started_at: now, opened_at: now });
       const e = await one("bank_exams", { id: it.exam_id });
-      await logActivity(uid, `📱 فتح امتحان ${e?.title ?? ""} بالآيباد بالمركز`);
+      await logActivity(uid, `📱 فتح امتحان ${e?.title ?? ""} ${phone ? "بتلفونه" : "بالآيباد"} بالمركز`);
       it = await ownItem(uid, id);
     }
     // الحضوري بالآيباد ما يطلعله القسم (طلبه 2026-11-28): المراقب بالمركز، فالأسئلة تنفتح مباشرة. الإلكتروني بس يحلف
-    if (!await kvGet(oathKey(it.id))) await kvSet(oathKey(it.id), "حضوري بالآيباد");
+    if (!await kvGet(oathKey(it.id))) await kvSet(oathKey(it.id), phone ? "حضوري بالتلفون" : "حضوري بالآيباد");
   }
   const state = roomState(it, s);
   need(state !== "locked", "الامتحان لسه ما بدا");
@@ -189,7 +196,7 @@ export async function examLeft(uid: number, id: unknown, s: SchedSettings, phase
   const leaveInfo = async () => {
     const st0 = await student(uid);
     const ipad0 = await isIpadItem(it);
-    const cn = ipad0 && st0?.center_id ? String((await one("centers", { id: st0.center_id }))?.name ?? "") : "";
+    const cn = (ipad0 || await isPhoneItem(it)) && st0?.center_id ? String((await one("centers", { id: st0.center_id }))?.name ?? "") : "";
     return { name: String(st0?.name ?? `طالب #${uid}`), exam: title, ipad: ipad0, center: cn };
   };
   const { recordLeave } = await import("./examLeaves.ts");
@@ -213,12 +220,13 @@ export async function examLeft(uid: number, id: unknown, s: SchedSettings, phase
   // بالمركز (الآيباد): المراقب اللي سجل حضوره يعرف هم
   const watcher = Number(it.attended_by) || 0;
   // 🏫 مسؤول المركز (طلبه 2026-11-28): الحضوري بالمركز، الخبر يوصل لمدير مركزه هم (نفس المدير اللي توصله تقارير الإيجار)
-  const atCenter = st?.exam === "حضوري" && await isIpadItem(it);
+  const byPhone = await isPhoneItem(it), dev = byPhone ? "بتلفونه" : "بالآيباد";
+  const atCenter = st?.exam === "حضوري" && (byPhone || await isIpadItem(it));
   const centerHeads = atCenter ? (await (await import("./centerRent.ts")).rentCfg(Number(st!.center_id))).managers : [];
   await tell(uid, `⚠️ <b>طلعت برا صفحة الامتحان</b>\nوصل تنبيه ${["لأستاذك", g && "لولي أمرك", centerHeads.length && "لمسؤول المركز", watcher && "للمراقب"].filter(Boolean).join(" و")} إنك طلعت برا صفحة الامتحان وإنت تمتحن. ارجع للامتحان هسه وكمّل.`);
   const leaveStaff = await staffIds("leave");
-  if (watcher && !leaveStaff.includes(watcher)) await tell(watcher, `🚪 <b>${name} طلع من صفحة الامتحان</b>\n${esc(title)} · الساعة ${when}${n > 1 ? ` · المرة ${n}` : ""}\nهو يمتحن بالآيباد بالمركز، وإنت سجلت حضوره. شوفه.`);
-  for (const m of centerHeads) if (m !== watcher && !leaveStaff.includes(m)) await tell(m, `🚪 <b>${name} طلع برا صفحة الامتحان</b>\n${esc(title)} · الساعة ${when}${n > 1 ? ` · المرة ${n}` : ""}\nهو يمتحن بالآيباد بمركزكم. شوفوه.`);
+  if (watcher && !leaveStaff.includes(watcher)) await tell(watcher, `🚪 <b>${name} طلع من صفحة الامتحان</b>\n${esc(title)} · الساعة ${when}${n > 1 ? ` · المرة ${n}` : ""}\nهو يمتحن ${dev} بالمركز، وإنت سجلت حضوره. شوفه.`);
+  for (const m of centerHeads) if (m !== watcher && !leaveStaff.includes(m)) await tell(m, `🚪 <b>${name} طلع برا صفحة الامتحان</b>\n${esc(title)} · الساعة ${when}${n > 1 ? ` · المرة ${n}` : ""}\nهو يمتحن ${dev} بمركزكم. شوفوه.`);
   // إنت وأصحاب صلاحية «🚪»: بصفحة «🚪 طلعوا من الامتحان» بالتطبيق بدل التليگرام (طلبه 2026-11-28)
   if (g) await tell(Number(g.guardian_id), `السلام عليكم 🌷\nنحب نبلغكم إن <b>${name}</b> طلع من صفحة الامتحان وهو يمتحن (${esc(title)}) الساعة ${when}، وما نعرف السبب.`);
   return { ok: true, n };

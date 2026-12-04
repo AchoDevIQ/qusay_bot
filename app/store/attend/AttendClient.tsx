@@ -7,7 +7,7 @@ import { openOutside, scanQr } from "../shared";
 import RescanList, { type Rescan } from "./RescanList";
 import { deviceApp } from "../../../lib/deviceApp.ts";
 
-type Card = { item: number; uid: number; name: string; exam: string; at: string; center: string; print: "label" | "paper" | "ipad"; attendedAt: string; label: string; paper: string; already: boolean; queued?: boolean; late?: boolean; printed?: boolean; wrongTime?: boolean; away?: string };
+type Card = { item: number; uid: number; name: string; exam: string; at: string; center: string; print: "label" | "paper" | "ipad" | "phone"; attendedAt: string; label: string; paper: string; already: boolean; queued?: boolean; late?: boolean; printed?: boolean; wrongTime?: boolean; away?: string };
 type Center = { id: number; name: string; print: "label" | "paper"; photos: boolean };
 type Exam = { id: number; title: string; chapter: string; versions: { id: number; pageMap: number[][] | null; model: string; token: string }[] };
 type Cam = { item: number; name: string; uid: number; exam: string; qs: number[]; have: number[]; sent: boolean };
@@ -94,7 +94,7 @@ function Attend({ data, busy, call }: { data: Data; busy: boolean; call: Call })
   }
   // الطباعة تنفتح وحدها حسب المركز، حتى المساعد ما يدوس شي
   function afterAttend(r: Data | null) {
-    if (r?.card && !r.card.already && !r.card.queued && !r.card.late && r.card.print !== "ipad") openOutside(printUrl(r.card.print, r.card.print === "label" ? r.card.label : r.card.paper));
+    if (r?.card && !r.card.already && !r.card.queued && !r.card.late && r.card.print !== "ipad" && r.card.print !== "phone") openOutside(printUrl(r.card.print, r.card.print === "label" ? r.card.label : r.card.paper));
   }
   function camera() {
     const ok = scanQr("وجه الكاميرا على كود الطالب", (t) => { void go(t); return true; });
@@ -127,12 +127,16 @@ function Attend({ data, busy, call }: { data: Data; busy: boolean; call: Call })
           <div className={c.already ? "exhint" : "exhint atok"}>{c.already ? `⚠️ كان مسجل حضوره من ${c.attendedAt.slice(11, 16)}` : "✅ انسجل حضوره"}</div>
           <div className="exhint">{c.exam} · {c.center} · {c.at.slice(11, 16)}</div>
           {c.print === "ipad" && <div className="exhint atok">📱 يمتحن بالآيباد: لا تطبعله شي. أسئلته انفتحت بالآيباد مالته.</div>}
+          {c.print === "phone" && <div className="exhint atok">📱 جدوله خاص ويمتحن بتلفونه: لا تطبعله شي. أسئلته انفتحت بتلفونه، يحل على ورقته ويصور أجوبته.</div>}
           {c.queued && <div className="exhint atok">🖨 الليبل انرسل لمحطة الطباعة</div>}
           {c.printed && !c.queued && <div className="exhint exbad">⚠️ هذا الطالب مطبوع له ليبل</div>}
           {c.print === "ipad" && <div className="atrow">
             <button type="button" className="exbtn" disabled={busy} onClick={() => { if (data.station?.active) void call({ action: "queue", item: c.item, force: true }); else openOutside(printUrl("label", c.label)); }}>🔓 استثناء: نسى الآيباد، اطبعله ليبل</button>
           </div>}
-          {c.print !== "ipad" && <div className="atrow">
+          {c.print === "phone" && <div className="atrow">
+            <button type="button" className="exbtn" disabled={busy} onClick={() => { if (data.station?.active) void call({ action: "queue", item: c.item, force: true }); else openOutside(printUrl("label", c.label)); }}>🔓 استثناء: تلفونه مو وياه، اطبعله ليبل</button>
+          </div>}
+          {c.print !== "ipad" && c.print !== "phone" && <div className="atrow">
             <button type="button" className={c.print === "label" ? "btn" : "exbtn"} disabled={busy} onClick={() => { if (data.station?.active) void call({ action: "queue", item: c.item }); else openOutside(printUrl("label", c.label)); }}>{c.printed ? "🏷 اطبع ليبل مرة ثانية" : "🏷 اطبع الليبل"}</button>
             <button type="button" className={c.print === "paper" ? "btn" : "exbtn"} onClick={() => openOutside(printUrl("paper", c.paper))}>📄 اطبع ورقته كاملة</button>
           </div>}

@@ -56,7 +56,7 @@ function Row({ l, busy, call, onMsg }: { l: L; busy: boolean; call: Call; onMsg:
     <div className={"card expad adtop" + (l.done ? " lvdone" : "")}>
       <b>{l.name}</b>
       <div className="exhint">{l.exam}</div>
-      <div className="exhint">{l.ipad ? "📱 بالآيباد بالمركز" : "💻 إلكتروني"}{l.center ? ` · 🏫 ${l.center}` : ""}</div>
+      <div className="exhint">{l.ipad ? "📱 بالآيباد بالمركز" : l.center ? "📱 بتلفونه بالمركز" : "💻 إلكتروني"}{l.center ? ` · 🏫 ${l.center}` : ""}</div>
       <div className="exhint exbad">🚪 طلع {l.n === 1 ? "مرة وحدة" : `${l.n} مرات`} · آخر مرة الساعة {hm(l.last)}{l.away ? ` · غاب ${away(l.away)}` : ""}</div>
       {!!l.msgs && <div className="exhint">📩 دزيتله {l.msgs === 1 ? "رسالة" : `${l.msgs} رسائل`}</div>}
       <div className="atrow adtop">

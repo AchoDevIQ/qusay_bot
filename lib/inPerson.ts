@@ -176,6 +176,7 @@ export async function stationAction(body: Row) {
     const card = await itemCard(it!);
     // طالب الآيباد ينسجل حضوره بس، وما ينطبعله ليبل إلا باستثناء (نسى الآيباد ذاك اليوم)
     need(card.print !== "ipad" || body.force === true, "هذا الطالب يمتحن بالآيباد. إذا نسى الآيباد دوس «استثناء» حتى ينطبعله ليبل");
+    need(card.print !== "phone" || body.force === true, "هذا الطالب جدوله خاص ويمتحن بتلفونه. إذا تلفونه مو وياه دوس «استثناء» حتى ينطبعله ليبل");
     return { job: await jobOf(card) };
   }
   if (body.action === "test") return { job: await jobOf({ item: 0, uid: 0, name: "محمد علي حسين عمر", exam: "فقط مسائل التقريب والمعدلات الزمنية والتطبيقات على النهايات", center: "معهد قصي العميري", at: stamp() }) };
@@ -221,6 +222,13 @@ export async function ipadExam(uid: number) {
   const st = await student(uid);
   return st?.exam === "حضوري" && !(await centerCfg(st.center_id)).photos && await kvGet(ipadKey(uid)) === "1";
 }
+/** 📱 الحضوري بالجدول الخاص وما عنده آيباد (طلبه 2026-12-05): كأنه إلكتروني بس يمتحن بالمركز.
+ *  أسئلته تنفتح بتلفونه من يسجلون حضوره، يحل على ورقته ويصور أجوبته، وما ينطبعله شي. المركز المفتوحله التصوير من البيت ما يدخل */
+export async function phoneExam(uid: number) {
+  const st = await student(uid);
+  if (st?.exam !== "حضوري" || (await centerCfg(st.center_id)).photos || await kvGet(ipadKey(uid)) === "1") return false;
+  return (await one("schedules", { user_id: uid }))?.mode === "private";
+}
 export async function setIpadExam(uid: number, on: boolean) {
   await kvSet(ipadKey(uid), on ? "1" : "");
   await logActivity(uid, on ? "📱 اختار يمتحن الحضوري بالآيباد" : "📄 رجع يمتحن الحضوري بالورقة");
@@ -263,7 +271,7 @@ async function itemCard(it: Row) {
   return {
     item: it.id as number, uid: it.user_id as number, name: st?.name ?? "طالب", exam: e?.title ?? "امتحان", at: it.at as string,
     // طالب الآيباد ما ينطبعله شي: لا ليبل ولا ورقة
-    center: await centerName(st?.center_id) || "", print: (it.catch_place === "ipad" || (it.kind !== "catchup" && it.catch_place !== "online" && await ipadExam(it.user_id))) ? "ipad" as const : cfg.print, attendedAt: it.attended_at ?? "", printed: !!await kvGet(labelKey(it.id)),
+    center: await centerName(st?.center_id) || "", print: (it.catch_place === "ipad" || (it.kind !== "catchup" && it.catch_place !== "online" && await ipadExam(it.user_id))) ? "ipad" as const : (it.kind !== "catchup" && it.catch_place !== "online" && await phoneExam(it.user_id)) ? "phone" as const : cfg.print, attendedAt: it.attended_at ?? "", printed: !!await kvGet(labelKey(it.id)),
     label: printToken("l", it.id), paper: printToken("i", it.id),
   };
 }
@@ -504,6 +512,7 @@ export async function attendAction(body: Row) {
     const it = await one("sched_items", { id: Number(body.item) });
     need(it, "الامتحان غير موجود", 404);
     need((await itemCard(it!)).print !== "ipad" || body.force === true, "هذا الطالب يمتحن بالآيباد. إذا نسى الآيباد دوس «استثناء» حتى ينطبعله ليبل");
+    need((await itemCard(it!)).print !== "phone" || body.force === true, "هذا الطالب جدوله خاص ويمتحن بتلفونه. إذا تلفونه مو وياه دوس «استثناء» حتى ينطبعله ليبل");
     await enqueue(uid, it!.id);
     return { ...await pageData(uid), card: { ...await itemCard(it!), already: true, queued: true }, notice: "🖨 انرسل للطابعة" };
   }

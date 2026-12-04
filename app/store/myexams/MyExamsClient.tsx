@@ -12,12 +12,12 @@ import { prepare, previewUrl, rememberScan, scanDefault } from "../photoPrep";
 import PenPage, { hasPenDraft, type PenHead } from "./PenPage";
 import { donePicking, pickingNow } from "../picking";
 
-type Item = { id: number; status?: string; exam?: number; skippable?: boolean; optional?: boolean; total?: number | null; gwait?: boolean; title: string; chapter: string; minutes: number; lectures?: string[]; at: string; exc?: string | null; retake?: boolean; ipad?: boolean; catchup?: boolean; state: "locked" | "open" | "missed" | "done" | "center" | "past" | "notbought" };
+type Item = { id: number; status?: string; exam?: number; skippable?: boolean; optional?: boolean; total?: number | null; gwait?: boolean; title: string; chapter: string; minutes: number; lectures?: string[]; at: string; exc?: string | null; retake?: boolean; ipad?: boolean; phone?: boolean; catchup?: boolean; state: "locked" | "open" | "missed" | "done" | "center" | "past" | "notbought" };
 type PlacePreview = { items: { title: string; at: string; locked: boolean }[]; waiting: number };
 type Preview = { items: { title: string; at: string; skip?: boolean }[]; days: number; maxPerDay: number; perWeek: number };
 type Info = {
   centerInfo?: { name: string; address: string; phone: string; whatsapp: string; telegram: string } | null;
-  slowOk?: boolean; basics?: Basics | null; viewOnly?: boolean; appLink: string; attendCode: string; myCode?: string; ipad?: boolean | null; inPerson: boolean; place: string; mode: string | null; needsChoice: boolean; repick: boolean; optional: { exam: number; title: string; chapter: string; minutes: number }[]; picks: Record<string, string> | null; late: { title: string; at: string }[]; catchup?: boolean; catchHours?: number[];
+  slowOk?: boolean; basics?: Basics | null; viewOnly?: boolean; appLink: string; attendCode: string; myCode?: string; ipad?: boolean | null; phoneExam?: boolean; inPerson: boolean; place: string; mode: string | null; needsChoice: boolean; repick: boolean; optional: { exam: number; title: string; chapter: string; minutes: number }[]; picks: Record<string, string> | null; late: { title: string; at: string }[]; catchup?: boolean; catchHours?: number[];
   catchPlan?: CatchPlan | null; early?: EarlyInfo | null; guardWait?: { pending: number[]; old: boolean; travel: string; canTravel?: boolean } | null; days: { d: number; name: string; times: { t: string; label: string; full?: boolean }[] }[]; placePreview?: PlacePreview;
   name: string; remaining: number; canDrop?: { exam: number; title: string }[]; toPlan?: { exam: number; title: string; chapter: string; skip: boolean }[]; perWeekMax?: number; pace?: Pace; needsBuild: boolean; schedule: { start: string; end: string; weekdays: number[]; hour: number; times: Record<string, string[]> | null; hol?: { from: string; to: string } | null } | null; items: Item[]; holidays: Hol[]; midHol?: { from: string; to: string; reason: string } | null; gap: number;
   today: string; nowMs?: number; minStart: string; startDays?: string[]; placeHol?: { from: string; to: string } | null; placeClosed?: { from: string; to: string } | null; table?: unknown; window: number; perDay: number; week: { i: number; name: string }[]; hours: number[]; offDays?: number[]; holiday: { start: string; days: number } | null; holReq?: { from: string; to: string; at: string } | null;
@@ -109,7 +109,7 @@ export default function MyExamsClient() {
   // الحضوري بالآيباد: يوم امتحانه الصفحة تسأل كل شوية، ومن يسجلون حضوره تنفتح أسئلته وحدها (مرة وحدة لكل امتحان)
   const autoIn = useRef(new Set<number>());
   const today = info?.today ?? "";
-  const waitingToday = !room && !!info?.items.some((i) => i.ipad && i.state === "center" && String(i.at).startsWith(today));
+  const waitingToday = !room && !!info?.items.some((i) => (i.ipad || i.phone) && i.state === "center" && String(i.at).startsWith(today));
   useEffect(() => {
     if (!waitingToday) return;
     const t = setInterval(() => { void call({ action: "info" }); }, 8000);
@@ -120,7 +120,7 @@ export default function MyExamsClient() {
   }, [waitingToday]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!info || room) return;
-    const it = info.items.find((i) => i.ipad && i.state === "open" && !autoIn.current.has(i.id));
+    const it = info.items.find((i) => (i.ipad || i.phone) && i.state === "open" && !autoIn.current.has(i.id));
     if (it) { autoIn.current.add(it.id); void enter(it.id); }
   }, [info, room]); // eslint-disable-line react-hooks/exhaustive-deps
   if (obj) return <Objection obj={obj} first={firstQ} setObj={setObj} leave={() => { const back = paper?.id; setObj(null); void (back ? openPaper(back) : call({ action: "info" })); }} />;
@@ -180,7 +180,7 @@ export default function MyExamsClient() {
         {/* الكيو آر بالرئيسية بس (طلبه 2026-11-29: «ما نخليه بامتحاناتي»)، حتى طالب الحضوري */}
         {/* 📖 شرح الآيباد محفوظ للطالب (طلبه 2026-11-28): لكل اللي يمتحن بالآيباد، لو عنده امتحان بالآيباد */}
         {info && (info.ipad || info.items.some((i) => i.ipad)) && <div className="card expad"><IpadGuideButton className="btn" /></div>}
-        {info && info.ipad !== null && info.ipad !== undefined && <IpadChoice on={info.ipad} busy={busy} call={call} />}
+        {info && info.ipad !== null && info.ipad !== undefined && <IpadChoice on={info.ipad} phone={!!info.phoneExam} busy={busy} call={call} />}
         {info && !!info.items.length && <List info={info} busy={busy} enter={enter} opt={enterOptional} paper={(id) => void openPaper(id)} file={(name) => call({ action: "lectureFile", name })} off={(ids) => call({ action: "holidayOff", holidays: ids })} cmd={call} />}
         {info?.comp && <CompCard c={info.comp} busy={busy} call={call} />}
         {/* 🧪 قائمة «اختبر نفسك» المنفصلة انشالت 2026-12-04؛ من 2026-12-05 الاختياري سطر جوه امتحانه الرسمي بالجدول (OptRow)، ويبقى بـ«🛤 مساري» هم */}
@@ -969,15 +969,17 @@ function HolRow({ h, busy, off, keep }: { h: Hol; busy: boolean; off: (ids: numb
 }
 
 /** الحضوري يختار يمتحن بالآيباد: الحساب كله لازم يكون على الآيباد (جهاز واحد) */
-function IpadChoice({ on, busy, call }: { on: boolean; busy: boolean; call: (b: Record<string, unknown>) => Promise<Info | null> }) {
+function IpadChoice({ on, phone, busy, call }: { on: boolean; phone: boolean; busy: boolean; call: (b: Record<string, unknown>) => Promise<Info | null> }) {
   const [sure, setSure] = useState(false);
   return (
     <div className="card expad">
+      {/* 📱 جدوله خاص وما مختار آيباد: كأنه إلكتروني بس بالمركز (طلبه 2026-12-05) */}
+      {phone && <div className="exhint atok" style={{ marginBottom: 10 }}>📱 <b>جدولك خاص، فامتحانك بالمركز بتلفونك:</b> ما تنطبعلك ورقة. تجي لمركزك، ومن يسجلون حضورك تنفتح أسئلتك بتلفونك وحدها والوقت يبدي. تحل على ورقتك وتصور أجوبتك وتدزها. قبل تسجيل حضورك الأسئلة مقفولة.</div>}
       <div className="exlabel">📱 تمتحن بالآيباد؟</div>
       {on ? (
         <>
           <div className="exhint atok">✅ إنت تمتحن بالآيباد. بالمركز ما تنطبعلك ورقة، ومن يسجلون حضورك تنفتح أسئلتك بالآيباد وحدها، وتجاوب بالقلم.</div>
-          <button type="button" className="exbtn adtop" disabled={busy} onClick={() => void call({ action: "ipadExam", on: false })}>📄 رجعني أمتحن بالورقة</button>
+          <button type="button" className="exbtn adtop" disabled={busy} onClick={() => void call({ action: "ipadExam", on: false })}>📄 رجعني أمتحن بلا آيباد</button>
         </>
       ) : sure ? (
         <>
@@ -989,7 +991,7 @@ function IpadChoice({ on, busy, call }: { on: boolean; busy: boolean; call: (b: 
         </>
       ) : (
         <>
-          <div className="exhint">إذا تجيب آيباد وياك للمركز، تگدر تجاوب بالقلم عليه بدال الورقة. الأسئلة تنفتح بس من يسجلون حضورك بالمركز.</div>
+          <div className="exhint">{phone ? "إذا تجيب آيباد وياك للمركز، تگدر تجاوب بالقلم عليه بدال التصوير بالتلفون." : "إذا تجيب آيباد وياك للمركز، تگدر تجاوب بالقلم عليه بدال الورقة. الأسئلة تنفتح بس من يسجلون حضورك بالمركز."}</div>
           <button type="button" className="exbtn adtop" disabled={busy} onClick={() => setSure(true)}>📱 أمتحن بالآيباد</button>
         </>
       )}
@@ -1060,7 +1062,7 @@ function List({ info, busy, enter, opt, paper, file, off, cmd }: { info: Info; b
             </tr>
           ))}
           <tr className={`mxexamrow ${i.state === "open" ? "sel" : i.state === "notbought" ? "mxlocked" : ""}${i.id === now?.id ? " mxnow" : ""}`} id={i.id === now?.id && !(i.lectures ?? []).length ? "mx-now" : undefined}>
-            <td>{i.id === now?.id && !(i.lectures ?? []).length && <span className="adentag">📍 وصلت هنا</span>}<span className="mxkind mxexam">📝 امتحان</span><b>{i.optional ? "🧪 " : ""}{i.retake ? "🔁 " : ""}{i.title}</b>{i.optional && <span className="adentag">اختبر نفسك</span>}{i.retake && <span className="adentag">إعادة</span>}{i.total !== null && i.total !== undefined && <span className="adentag">{i.total} من 100</span>}{i.gwait && <span className="adentag">👨‍👧 الدرجة عند ولي أمرك</span>}<small className="pdmode">{i.chapter} · {i.minutes} دقيقة<br />{STATE[i.state]}</small>
+            <td>{i.id === now?.id && !(i.lectures ?? []).length && <span className="adentag">📍 وصلت هنا</span>}<span className="mxkind mxexam">📝 امتحان</span><b>{i.optional ? "🧪 " : ""}{i.retake ? "🔁 " : ""}{i.title}</b>{i.optional && <span className="adentag">اختبر نفسك</span>}{i.retake && <span className="adentag">إعادة</span>}{i.total !== null && i.total !== undefined && <span className="adentag">{i.total} من 100</span>}{i.gwait && <span className="adentag">👨‍👧 الدرجة عند ولي أمرك</span>}<small className="pdmode">{i.chapter} · {i.minutes} دقيقة<br />{STATE[i.state]}{i.phone && i.state === "center" && <><br />📱 أسئلتك تنفتح بتلفونك من يسجلون حضورك</>}</small>
               {i.state === "open" && <button type="button" className="btn agbtn adtop" disabled={busy} onClick={() => enter(i.id)}>📝 ادخل الامتحان</button>}
               {i.skippable && (
                 <div className="hint adtop">هذا الامتحان مو إجباري. تگدر تحذفه من جدولك، فيصعد جدولك:

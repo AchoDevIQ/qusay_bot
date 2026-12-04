@@ -167,7 +167,7 @@ export default function StationClient() {
       try { navigator.vibrate?.(80); } catch { /* ما يهتز */ }
       setStatus(`✅ انقرا: ${c.name}. عبّر على اللي بعده، ليبله دا ينطبع`);
       printBg(r.job, c.item, c.name);
-    } else setStatus(c.print === "ipad" ? `✅ تم تسجيل حضور ${c.name}. 📱 يمتحن بالآيباد: أسئلته تنفتح هسه بالآيباد مالته وحدها، لا تطبعله شي` : c.printed ? `⚠️ ${c.name}: مطبوع له ليبل` : c.already ? `⚠️ ${c.name}: كان مسجل حضوره` : `✅ انسجل ${c.name}. مركزه يطبع ورقة كاملة`);
+    } else setStatus(c.print === "phone" ? `✅ تم تسجيل حضور ${c.name}. 📱 جدوله خاص: أسئلته تنفتح هسه بتلفونه وحدها، لا تطبعله شي` : c.print === "ipad" ? `✅ تم تسجيل حضور ${c.name}. 📱 يمتحن بالآيباد: أسئلته تنفتح هسه بالآيباد مالته وحدها، لا تطبعله شي` : c.printed ? `⚠️ ${c.name}: مطبوع له ليبل` : c.already ? `⚠️ ${c.name}: كان مسجل حضوره` : `✅ انسجل ${c.name}. مركزه يطبع ورقة كاملة`);
   });
   /** قرار الجاي بغير وقته: لكل طالب لحاله */
   const decide = (c: Card, allow: boolean) => once(async () => {
@@ -365,7 +365,10 @@ export default function StationClient() {
               <b>{last.name}</b>
               {last.printed && <div className="exhint exbad">⚠️ هذا الطالب مطبوع له ليبل</div>}
               <div className="exhint">{last.exam}</div>
-              {last.print === "ipad" ? <>
+              {last.print === "phone" ? <>
+                <div className="exhint">📱 جدوله خاص ويمتحن بتلفونه: انسجل حضوره بس، ما ينطبعله ليبل</div>
+                <button type="button" className="exbtn adtop" onClick={() => void reprint(last.item, true)}>🔓 استثناء: تلفونه مو وياه، اطبعله ليبل</button>
+              </> : last.print === "ipad" ? <>
                 <div className="exhint">📱 يمتحن بالآيباد: انسجل حضوره بس، ما ينطبعله ليبل</div>
                 <button type="button" className="exbtn adtop" onClick={() => void reprint(last.item, true)}>🔓 استثناء: نسى الآيباد، اطبعله ليبل</button>
               </> : <button type="button" className="exbtn adtop" onClick={() => void reprint(last.item)}>🏷 اطبع ليبل مرة ثانية</button>}

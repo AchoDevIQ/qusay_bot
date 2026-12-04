@@ -173,3 +173,45 @@ test("التعويض الحضوري بالآيباد (طالب ورقة): ما �
   const on = await insert("sched_items", { user_id: 83, exam_id: ex, at: stamp(), status: "waiting", kind: "catchup", fixed: 1 });
   assert.equal((await me(83, "info")).items.find((i: any) => i.id === on).ipad, false);
 });
+
+test("📱 الحضوري بالجدول الخاص بلا آيباد: ما ينطبعله شي، وأسئلته تنفتح بتلفونه بس بعد تسجيل حضوره، بلا قسم. والجدول العام يبقى على الورقة", async () => {
+  const c3 = await insert("centers", { area_id: area, name: "معهد ثالث", active: 1 });
+  const me = (uid: number, action: string, x: object = {}) => myExamAction({ token: homeToken(uid), pf: "ios", device: "dev-" + String(uid).padStart(14, "0"), action, ...x }) as Promise<any>;
+  // طالب جدوله خاص
+  await put("students", { user_id: 91, name: "حضوري خاص", exam: "حضوري", center_id: c3, created: "2026-01-01 00:00" });
+  await put("guardians", { guardian_id: 9091, student_id: 91, created: "x" });
+  await put("schedules", { user_id: 91, mode: "private", center_id: c3, created: "x" });
+  const it = await insert("sched_items", { user_id: 91, exam_id: ex, at: stamp(), status: "waiting" });
+  assert.equal(await ip.phoneExam(91), true);
+  let info = await me(91, "info");
+  assert.equal(info.phoneExam, true);
+  assert.equal(info.items.find((i: any) => i.id === it).phone, true);
+  assert.equal(info.items.find((i: any) => i.id === it).state, "center");
+  // قبل الحضور مقفول حتى لو إجه وقته: ما يمتحن من بيته
+  await assert.rejects(me(91, "openExam", { item: it }), /بتلفونك من يسجلون حضورك/);
+  const r = await at(40, "scan", { code: ip.studentCode(91) });
+  assert.equal(r.card.print, "phone");
+  assert.ok(!r.card.queued);
+  await assert.rejects(at(40, "queue", { item: it }), /يمتحن بتلفونه/);
+  info = await me(91, "info");
+  assert.equal(info.items.find((i: any) => i.id === it).state, "open");
+  // من التلفون (بلا شاشة عريضة) ينفتح، والوقت يبدي من هسه، وبلا قسم لأن المراقب موجود
+  const opened = await me(91, "openExam", { item: it });
+  assert.equal(opened.room.id, it);
+  assert.equal(opened.room.sworn, true);
+  const row = (await one("sched_items", { id: it }))!;
+  assert.equal(row.status, "started");
+  assert.ok(row.started_at && row.started_at >= row.attended_at);
+  // إذا اختار الآيباد يصير آيباد مو تلفون
+  assert.equal((await me(91, "ipadExam", { on: true })).phoneExam, false);
+  assert.equal((await me(91, "ipadExam", { on: false })).phoneExam, true);
+  // طالب الجدول العام بنفس المركز: يبقى على الورقة
+  await put("students", { user_id: 92, name: "حضوري عام", exam: "حضوري", center_id: c3, created: "2026-01-01 00:00" });
+  await put("schedules", { user_id: 92, mode: "general", center_id: c3, created: "x" });
+  const it2 = await insert("sched_items", { user_id: 92, exam_id: ex, at: stamp(), status: "waiting" });
+  assert.equal(await ip.phoneExam(92), false);
+  await assert.rejects(me(92, "openExam", { item: it2 }), /ينقدم بالمركز/);
+  const r2 = await at(40, "scan", { code: ip.studentCode(92) });
+  assert.notEqual(r2.card.print, "phone");
+  assert.notEqual(r2.card.print, "ipad");
+});
