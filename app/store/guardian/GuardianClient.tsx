@@ -151,7 +151,7 @@ export default function GuardianClient() {
                 {/* بعد الاستلام عبارة «اضغط على الزر…» تختفي (طلبه 2026-11-29) */}
                 {m.text && !/^👇 (اضغط على الزر|دوسوا «✅ استلمت)/.test(m.text.replace(/<[^>]*>/g, "").trim()) && (m.html ? <div className="txt" dangerouslySetInnerHTML={{ __html: safeHtml(m.text) }} /> : <div className="txt">{m.text}</div>)}
                 </>}
-                <small>{at12(m.at)}</small>
+                <small className="gdate">{at12(m.at)}</small>
               </div>
               {m.kb && <div className="inkb">{m.kb.map((row, i) => <div key={i} className="inrow">{row.map((b, j) => <button type="button" key={j} disabled={busy || !b.callback_data} onClick={() => void call({ action: "cb", gtoken: g, mid: m.mid, data: b.callback_data, after: last.current }).then((r) => r && merge(r))}>{b.text}</button>)}</div>)}</div>}
             </div>
@@ -164,7 +164,7 @@ export default function GuardianClient() {
               <div className="gold-h">📜 درجاته بالتطبيق القديم <small>الأحدث فوگ</small></div>
               {[...oldMarks].sort((a, b) => b.at.localeCompare(a.at)).map((m, i) => (
                 <div key={i} className="gmark">
-                  <div className="gmark-t"><b>{m.title}</b><small>{m.chapter}{m.chapter && m.at ? " · " : ""}{m.at}</small></div>
+                  <div className="gmark-t"><b>{m.title}</b>{m.chapter && <small>{m.chapter}</small>}{m.at && <small className="gdate">📅 <bdi dir="ltr">{m.at}</bdi></small>}</div>
                   <div className={"gmark-n" + (m.total === null ? " none" : "")}>{m.total !== null ? <><b>{m.total}</b><small>من 100</small></> : <small>ما انصحح</small>}</div>
                 </div>
               ))}
@@ -178,11 +178,12 @@ export default function GuardianClient() {
 }
 
 // 🕐 الوقت بنظام 12 ساعة: «2026-12-03 · 6:20 م» بدل «18:20» (طلبه 2026-12-04)
+// التاريخ معزول من اليسار لليمين حتى ما ينقلب ولا ينكسر بنص السطر (طلبه 2026-12-04: «7/2026 و13 صايرة جوه»)
 function at12(v: string) {
   const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})/.exec(v);
-  if (!m) return v.slice(0, 16);
+  if (!m) return <bdi dir="ltr">{v.slice(0, 16)}</bdi>;
   const h = Number(m[2]);
-  return `${m[1]} · ${h % 12 || 12}:${m[3]} ${h >= 12 ? "م" : "ص"}`;
+  return <>📅 <bdi dir="ltr">{m[1]}</bdi> · 🕐 {h % 12 || 12}:{m[3]} {h >= 12 ? "م" : "ص"}</>;
 }
 
 // 🧾 كل درجة ببطاقة لحالها: إطار بلون الحبر وشريط أصفر بلون التطبيق على اليمين، والدرجة كبيرة (طلبه 2026-12-04)
@@ -197,6 +198,8 @@ const GCSS = `
 .gmark-t{display:flex;flex-direction:column;gap:3px;min-width:0}
 .gmark-t b{font-size:16px;line-height:1.5}
 .gmark-t small{color:var(--mut);font-size:13px}
+.gdate{white-space:nowrap}
+.gdate bdi{unicode-bidi:isolate}
 .gmark-n{flex:none;display:flex;flex-direction:column;align-items:center;min-width:64px;padding:6px 10px;border-radius:12px;background:var(--gold);color:var(--ink2)}
 .gmark-n b{font-size:24px;line-height:1.1}
 .gmark-n small{font-size:11.5px;opacity:.85}
