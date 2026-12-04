@@ -100,7 +100,7 @@ async function copyToStaging(st: Row, acc: { lessons: string[]; exams: string[] 
     await dcQ("staging", `mutation ($d: Student_Data!) { student_insert(data: $d) }`, { d: {
       firebaseUid: fu, fullName: st.fullName, phone: st.phone, parentPhone: st.parentPhone ?? "", province: st.province, district: st.district ?? null,
       gender: st.gender, birthDate: st.birthDate, gradeLevel: st.gradeLevel ?? null, gradeConfirmed: true, curriculumLanguage: st.curriculumLanguage ?? "ar",
-      telegramId: st.telegramId ?? null, status: st.status ?? "active", academicYear: { id: cur!.academicYear?.id ?? st.academicYear?.id }, curriculum: { id: cur!.id },
+      telegramId: st.telegramId ?? null, status: st.status ?? "active", academicYearId: cur!.academicYear?.id ?? st.academicYear?.id, curriculumId: cur!.id,
     } }, true);
   }
   const D = await import("./appDevice.ts");
