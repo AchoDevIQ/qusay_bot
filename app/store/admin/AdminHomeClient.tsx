@@ -40,7 +40,8 @@ export default function AdminHomeClient() {
 
   return (
     <>
-      <AdminHeader title="⚙️ لوحة التحكم" home />
+      {/* جوه لوحة صديقه (طلبه 2026-12-04 بالصورة): بلا الرأس الكبير، واللوگو ينزل صغير بسطر «قسّم الشاشة» */}
+      {!dash && <AdminHeader title="⚙️ لوحة التحكم" home />}
       <div className="wrap">
         {!data && error && <div className="card warn exerr">⚠️ {error}</div>}
         {!data && !error && <div className="empty">جاري التحميل...</div>}
@@ -69,15 +70,13 @@ export default function AdminHomeClient() {
                 <div key={g.title} className="dsh-sec">
                   <div className="dsh-sect">{g.title}</div>
                   {g.tiles.map((t) => <Row key={t.page + t.title} t={t} />)}
+                  {/* 📰 صفحات صديقه (تطلع بتطبيقه قبل التسجيل): مندمجة بقسم المحتوى، وتنفتح بلوحته */}
+                  {dash && g.title === "📚 المحتوى" && <>
+                    <a className="dsh-row" href={`${dash}/content/blog`} target="_top"><span className="dsh-ri">📰</span><span className="dsh-rt"><b>المقالات</b><small>بالتطبيق قبل التسجيل</small></span></a>
+                    <a className="dsh-row" href={`${dash}/content/faqs`} target="_top"><span className="dsh-ri">❔</span><span className="dsh-rt"><b>الأسئلة الشائعة</b><small>بالتطبيق قبل التسجيل</small></span></a>
+                  </>}
                 </div>
               ))}
-              {dash && !found && (
-                <div className="dsh-sec">
-                  <div className="dsh-sect">📰 صفحة التطبيق قبل التسجيل</div>
-                  <a className="dsh-row" href={`${dash}/content/blog`} target="_top"><span className="dsh-ri">📰</span><span className="dsh-rt"><b>المقالات</b><small>بتطبيق صديقك قبل التسجيل</small></span></a>
-                  <a className="dsh-row" href={`${dash}/content/faqs`} target="_top"><span className="dsh-ri">❔</span><span className="dsh-rt"><b>الأسئلة الشائعة</b><small>بتطبيق صديقك قبل التسجيل</small></span></a>
-                </div>
-              )}
               <div className="dsh-more">
                 {data.owner && <button type="button" className="exbtn" disabled={busy} onClick={() => void call({ action: "asGrader" })}>✍️ شوف كمساعد مصحح</button>}
                 {data.asStudent && <button type="button" className="exbtn" disabled={busy} onClick={() => void asStudent()}>👁 شوف البوت كطالب</button>}
@@ -95,7 +94,10 @@ export default function AdminHomeClient() {
                   <div className="exhint adtop">{data.shift.todayHours ? `اليوم انحسبلك ${data.shift.todayHours} ساعة. ` : ""}سجّل البداية من توصل، والنهاية قبل ما تطلع. إذا وحدة منهن ناقصة، هاليوم ما ينحسب.</div>
                 </div>
               )}
-              <Link className="dsh-split" href={`/store/multi${search}`}><span>🗂</span><span><b>قسّم الشاشة</b><small>افتح صفحتين لو ثلاث جنب بعض</small></span></Link>
+              <div className="dsh-top">
+                {dash && <img className="dsh-logo" src="/logo.png" alt="" />}
+                <Link className="dsh-split" href={`/store/multi${search}`}><span>🗂</span><span><b>قسّم الشاشة</b><small>افتح صفحتين لو ثلاث جنب بعض</small></span></Link>
+              </div>
               <h2 className="dsh-h">⚡ يحتاجك هسه</h2>
               {needs.length ? (
                 <div className="dsh-cards">
@@ -164,7 +166,9 @@ const CSS = `
 .dsh-more{display:flex;flex-direction:column;gap:8px}
 .dsh-more .exbtn{display:block;text-align:center;text-decoration:none;width:100%}
 .dsh-h{font-size:16px;margin:4px 2px 10px}
-.dsh-split{display:flex;align-items:center;gap:12px;padding:10px 14px;margin-bottom:16px;border-radius:14px;border:1.5px dashed var(--gold);background:var(--ink2);color:var(--txt);text-decoration:none}
+.dsh-top{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.dsh-logo{width:54px;height:54px;object-fit:contain;flex:none}
+.dsh-split{flex:1;display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:14px;border:1.5px dashed var(--gold);background:var(--ink2);color:var(--txt);text-decoration:none}
 .dsh-split>span:first-child{font-size:26px}
 .dsh-split b{display:block;font-size:15px;color:var(--gold)}
 .dsh-split small{color:var(--mut);font-size:12.5px}
