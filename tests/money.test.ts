@@ -109,7 +109,8 @@ test("📊 تقرير الشهر يوصل يوم 1 الساعة 9 مرة وحد�
   assert.equal(await monthlyMoneyTick("2027-01-01 08:59:00"), 0, "قبل الساعة 9 لا");
   assert.equal(await monthlyMoneyTick("2027-01-01 09:01:00"), 1);
   assert.equal(await monthlyMoneyTick("2027-01-01 09:30:00"), 0, "مرة وحدة");
-  assert.ok(sent.some((m) => m.chat === 1 && m.text.includes("تقرير شهر 2026-12") && m.text.includes("بقالك")));
+  // الصافي ربح لو خسارة حسب داتا الفحص (اللي ينكتب بنفس يوم الفحص)
+  assert.ok(sent.some((m) => m.chat === 1 && m.text.includes("تقرير شهر 2026-12") && /بقالك|خسارة/.test(m.text)));
   assert.equal(await monthlyMoneyTick("2027-01-02 09:01:00"), 0, "يوم 1 بس");
   // ما محدد: يبدي من 2026-12-04، فتشرين الثاني كله قبله ما يوصل
   await kvSet("money_start", null as unknown as string);
