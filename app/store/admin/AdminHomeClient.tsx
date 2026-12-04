@@ -3,8 +3,8 @@
 // قائمة جانبية بأقسام مرتبة (كل قسم سطر وعدده)، وبالنص «يحتاجك هسه» (اللي بيه شي ينتظره بس) و«اليوم».
 // بالموبايل: البحث، وبعدين «يحتاجك هسه» و«اليوم»، وبعدين الأقسام تحت بعض. كل الأقسام والصلاحيات نفسها
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import { AdminHeader, StatusBar, useAdminApi } from "../adminPage";
+import { useMemo, useState } from "react";
+import { StatusBar, useAdminApi } from "../adminPage";
 
 type Tile = { page: string; icon: string; title: string; note?: string; hot?: boolean };
 type Data = { groups: { title: string; tiles: Tile[] }[]; closed?: boolean; owner?: boolean; asGrader?: boolean; asStaff?: string; asStudent?: boolean; shift?: { on: boolean; since: string; todayHours: number } | null; notice?: string };
@@ -18,17 +18,6 @@ const norm = (s: string) => s.replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").re
 export default function AdminHomeClient() {
   const { data, error, busy, call } = useAdminApi<Data>("/api/admin", "⚙️ لوحة التحكم");
   const [q, setQ] = useState("");
-  // 🗂 جوه لوحة صديقه: قائمتنا تاخذ مكان قائمته الجانبية (طلبه 2026-12-04 بالصورة)، فنضيفلها صفحاته اللي باقية عنده
-  //  (المقالات والأسئلة الشائعة، تطلع بتطبيقه قبل التسجيل)، وتنفتح بلوحته نفسها
-  const [dash, setDash] = useState("");
-  useEffect(() => {
-    let inFrame = false;
-    try { inFrame = window.self !== window.top; } catch { inFrame = true; }
-    if (!inFrame) return;
-    let o = "";
-    try { o = document.referrer ? new URL(document.referrer).origin : ""; } catch { /* */ }
-    setDash(o || "https://dashboard-staging-953018747540.europe-west4.run.app");
-  }, []);
   const search = typeof location === "undefined" ? "" : location.search;
   async function asStudent() {
     if (await call({ action: "asStudent" })) (window as unknown as { Telegram?: { WebApp?: { close?: () => void } } }).Telegram?.WebApp?.close?.();
@@ -40,11 +29,10 @@ export default function AdminHomeClient() {
 
   return (
     <>
-      {/* جوه لوحة صديقه (طلبه 2026-12-04 بالصورة): بلا الرأس الكبير، واللوگو ينزل صغير بسطر «قسّم الشاشة» */}
-      {!dash && <AdminHeader title="⚙️ لوحة التحكم" home />}
-      {/* جوه لوحة صديقه (طلبه 2026-12-04 بالصورة والفيديو): بعرض الشاشة كله، قائمتنا على حافة اليمين وبطول الشاشة لآخرها،
-          و«اليوم» جنب «يحتاجك هسه». كل عمود يتمرر لحاله، والصفحة نفسها ما تتمرر حتى ما يبقى فراغ */}
-      <div className={"wrap" + (dash ? " dshwide" : "")}>
+      {/* نفس الشكل بالبوت وجوه لوحة صديقه (طلبه 2026-12-04: «كل شي يصير هنا يصير نفسه هناك»): بلا الرأس الكبير، اللوگو صغير
+          بسطر «قسّم الشاشة»، بعرض الشاشة كله، قائمتنا على حافة اليمين وبطول الشاشة لآخرها، و«اليوم» جنب «يحتاجك هسه».
+          بالحاسبة كل عمود يتمرر لحاله والصفحة نفسها ما تتمرر حتى ما يبقى فراغ. بالموبايل تحت بعض مثل قبل */}
+      <div className="wrap dshwide">
         {!data && error && <div className="card warn exerr">⚠️ {error}</div>}
         {!data && !error && <div className="empty">جاري التحميل...</div>}
         {/* باللابتوب ماكو بوت يتسد (طلبه 2026-12-01: «شلون أسكرها؟»): يگوله وين يشوف، وزر يرجعه */}
@@ -59,7 +47,7 @@ export default function AdminHomeClient() {
           </div>
         )}
         {data && !data.closed && (
-          <div className={"dsh" + (q.trim() ? " searching" : "") + (dash ? " inframe" : "")}>
+          <div className={"dsh inframe" + (q.trim() ? " searching" : "")}>
             <Search q={q} setQ={setQ} cls="dsh-search top" />
             <aside className="dsh-side">
               <Search q={q} setQ={setQ} cls="dsh-search inside" />
@@ -92,7 +80,7 @@ export default function AdminHomeClient() {
                 </div>
               )}
               <div className="dsh-top">
-                {dash && <img className="dsh-logo" src="/logo.png" alt="" />}
+                <img className="dsh-logo" src="/logo.png" alt="" />
                 <Link className="dsh-split" href={`/store/multi${search}`}><span>🗂</span><span><b>قسّم الشاشة</b><small>افتح صفحتين لو ثلاث جنب بعض</small></span></Link>
               </div>
               <div className="dsh-board"><div>
