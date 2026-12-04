@@ -70,11 +70,6 @@ export default function AdminHomeClient() {
                 <div key={g.title} className="dsh-sec">
                   <div className="dsh-sect">{g.title}</div>
                   {g.tiles.map((t) => <Row key={t.page + t.title} t={t} />)}
-                  {/* 📰 صفحات صديقه (تطلع بتطبيقه قبل التسجيل): مندمجة بقسم المحتوى، وتنفتح بلوحته */}
-                  {dash && g.title === "📚 المحتوى" && <>
-                    <a className="dsh-row" href={`${dash}/content/blog`} target="_top"><span className="dsh-ri">📰</span><span className="dsh-rt"><b>المقالات</b><small>بالتطبيق قبل التسجيل</small></span></a>
-                    <a className="dsh-row" href={`${dash}/content/faqs`} target="_top"><span className="dsh-ri">❔</span><span className="dsh-rt"><b>الأسئلة الشائعة</b><small>بالتطبيق قبل التسجيل</small></span></a>
-                  </>}
                 </div>
               ))}
               <div className="dsh-more">

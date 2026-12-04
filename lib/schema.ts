@@ -43,6 +43,9 @@ export const SCHEMA: Record<string, Table> = {
   comp_groups: { key: "id", auto: true, cols: nulls("name", "name_key", "code", "owner_id", "kind", "status", "created", "decided_at", "decided_by") },
   comp_members: { key: "user_id", cols: nulls("group_id", "joined") },
   center_rent: { key: "id", auto: true, cols: nulls("center_id", "month", "students", "price", "amount", "created", "by_id") },
+  // 📰 المقالات و❔ الأسئلة الشائعة (2026-12-04، بدل صفحات صديقه): تطلع بالتطبيق قبل الشراء
+  articles: { key: "id", auto: true, cols: nulls("title", "body", "images", "link_url", "link_label", "published", "ord", "created", "updated", "del") },
+  faqs: { key: "id", auto: true, cols: nulls("q", "a", "active", "ord", "created", "del") },
   // 📦 المخزن (2026-12-04): دفعات المطبعة، النسخ اللي عند المكتبات والمساعدين (holder: office:رقم / staff:رقم، والسالب رجوع)، وموزعين الجملة
   stock_batches: { key: "id", auto: true, cols: nulls("product_id", "lang", "qty", "cost", "supplier", "day", "created", "by_id", "expense_id") },
   stock_held: { key: "id", auto: true, cols: nulls("product_id", "lang", "holder", "qty", "created", "by_id", "note") },

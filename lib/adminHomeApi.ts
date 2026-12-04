@@ -23,7 +23,7 @@ const ADMIN_SEC = "⚙️ الإدارة";
 const SECTIONS: [string, string[]][] = [
   ["📝 الامتحانات والتصحيح", ["grade", "graders", "gprep", "aireview", "gnotes", "objections", "leaves", "exams", "schedule", "aigrade", "qusay", "lectures", "path", "alarm", "checkpoints"]],
   ["🎓 الطلاب", ["students", "questions", "qareview", "signups", "passwords", "announce", "visibility", "polls", "birthdays", "competition"]],
-  ["📚 المحتوى", ["applectures", "booklets", "board", "curriculum"]],
+  ["📚 المحتوى", ["applectures", "booklets", "board", "curriculum", "content"]],
   ["🏫 الحضوري والمراكز", ["attend", "centers", "rent"]],
   ["🛒 المتجر والمكتبات", ["orders", "sales", "libs", "products", "fees", "online"]],
   [ADMIN_SEC, ["money", "staff", "hours", "guide", "features"]],
@@ -70,6 +70,8 @@ async function homeData(uid: number) {
   // 🔎 حلول الذكاء للأسئلة العلمية: يشوفها ويصلحها (طلبه 2026-11-23)
   if (await can(uid, "qareview")) { const { revList } = await import("./qaReview.ts"); const n = (await revList()).filter((x) => !x.state).length; people.push({ page: "qareview", icon: "🔎", title: "حلول الذكاء", note: n ? `${n} حل ما شفته` : "شفت كل الحلول", hot: n > 0 }); }
   // 💰 الصرفية بالمجمل وكل شي لحاله (طلبه 2026-11-23)
+  // 📰 المقالات والأسئلة الشائعة (بدل صفحات صديقه، 2026-12-04)
+  if (await can(uid, "content")) people.push({ page: "content", icon: "📰", title: "المقالات والأسئلة الشائعة", note: "تطلع بالتطبيق للطالب قبل ما يشتري" });
   // 💸 المصروفات: كل الفلوس بمكان واحد (طلبه 2026-12-03). الصرفية وإيجار المعاهد صارت جوه
   if (await can(uid, "expense") || await can(uid, "money")) people.push({ page: "money", icon: "💸", title: "المصروفات", note: await isAdmin(uid) ? "المصاريف، أجور المساعدين والتصحيح، الذكاء، الإيجار، والتقرير" : "سجّل مصروف" });
   // 📝 السبورة: يكتب ويشرح، ويدز شرحه لطلاب محاضرات الفصل (طلبه 2026-11-25)
