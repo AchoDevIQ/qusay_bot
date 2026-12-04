@@ -48,7 +48,7 @@ export async function oldUnseen(sid: number, now = Date.now()) {
 // 🔒 قفل التطبيق (طلبه 2026-11-29، بدل «الدراسة ما تنقفل أبداً»): ولي الأمر ما استلم 3 درجات ← التطبيق كله ينقفل على الطالب
 // غير الامتحانات (حتى ما يفوته امتحان بموعده)، ويبقى باب «👨‍👧 ولي الأمر» حتى يستلم من تلفون ابنه. ينفتح وحده أول ما يستلم
 export const LOCK_GRADES = 3;
-export const STUDY_LOCK = `التطبيق مقفول: ولي أمرك ما استلم ${LOCK_GRADES} درجات. خلي ولي أمرك يفتح «درجات ابني» بتلفونه (لو «👨‍👧 ولي الأمر» من هنا) ويدوس «📩 اضغط هنا لاستلام الدرجة»، والتطبيق ينفتحلك وحده. الامتحانات مفتوحة.`;
+export const STUDY_LOCK = `التطبيق مقفول: ولي أمرك ما استلم ${LOCK_GRADES} درجات. خلي ولي أمرك يفتح أيقونة الدرجات بتلفونه («درجات ابني» لو «درجات بنتي»، لو «👨‍👧 ولي الأمر» من هنا) ويدوس «📩 اضغط هنا لاستلام الدرجة»، والتطبيق ينفتحلك وحده. الامتحانات مفتوحة.`;
 export async function studyLocked(sid: number) {
   if (!await guardianOf(sid)) return false;
   const pending = (await pendingSeen(sid)).length, extra = await travelExtra(sid);

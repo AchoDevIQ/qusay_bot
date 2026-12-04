@@ -58,7 +58,12 @@ async function alertIfMany(sid: number, w: Watch) {
   if (w.unseen.length + w.held.length >= UNSEEN_ALERT && !w.alerted) {
     w.alerted = true;
     // 🔒 الطالب: المحاضرات انقفلت لحد ما ولي أمره يستلم (طلبه 2026-11-29)
-    try { await send(sid, "🔒 <b>التطبيق انقفل</b>\nولي أمرك ما استلم 3 درجات. خليه يفتح «درجات ابني» ويدوس «📩 اضغط هنا لاستلام الدرجة»، والتطبيق ينفتحلك وحده."); } catch (e) { console.error(e); }
+    // 👧 «درجات بنتي» للبنات (طلبه 2026-12-04)
+    try {
+      const { kid } = await import("./guardianContact.ts");
+      const title = kid((await one("students", { user_id: sid }))?.gender).title;
+      await send(sid, `🔒 <b>التطبيق انقفل</b>\nولي أمرك ما استلم 3 درجات. خليه يفتح «${title}» ويدوس «📩 اضغط هنا لاستلام الدرجة»، والتطبيق ينفتحلك وحده.`);
+    } catch (e) { console.error(e); }
     await tellOwner(sid, `⚠️ <b>ولي أمر الطالب «${esc(await nameOf(sid))}» ما فتح آخر ${w.unseen.length + w.held.length} درجات</b>\nما داس «✅ استلمت» عليهن. يمكن الطالب دا يمسح رسائل البوت من موبايل أهله، فتأكد وياهم.`);
   }
 }
