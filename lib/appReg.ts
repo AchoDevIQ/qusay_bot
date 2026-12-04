@@ -201,6 +201,8 @@ async function register(env: AppEnv, phone: string, r: Row, district: string) {
       await saveStudent(uid, "", r, null);
     }
     await put("app_links", { fu: st.fu, uid, env, chapters: "[]", created: link?.created ?? stamp(), updated: stamp() });
+    // 🆕 سجل بطريقة البوت: ياخذ الواجهة الجديدة وحده
+    await (await import("./appLink.ts")).setPilot(uid, true);
     await put("student_pass", { user_id: uid, hash: hashPassword(st.password), created: stamp() });
     // دخول الرقم يرجع نفس الرمز (ما يبدله)
     await kvSet(pwKey(st.fu), seal(st.password));

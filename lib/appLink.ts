@@ -225,6 +225,9 @@ export async function appState(form: { id?: unknown; env?: unknown; push?: unkno
     if (s) await linkAppStudent(env, s).catch((e) => console.error("app sync", e));
   }
   const uid = Number(link?.uid);
+  // 🆕 المنصة الجديدة (النسخة التجريبية = لوحتنا): كل طلابها ياخذون الواجهة الجديدة وحدهم، حتى لو انحذف تسجيله ورجع
+  //    انسجل (طلبه 2026-12-04: «من أكتب رقمي يدخلني على اللوحة القديمة»)
+  if (env === "staging" && uid && !await isPilot(uid)) await setPilot(uid, true);
   const pilot = await isPilot(uid);
   const { needsSchedule } = await import("./schedApi.ts");
   if (!pilot) return { pilot, needSchedule: false };
