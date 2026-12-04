@@ -7,7 +7,7 @@ import Thumbs from "../Thumbs";
 import { AdminHeader, Confirm, StatusBar, pageAuth, useAdminApi } from "../adminPage";
 import { CURR_OPTS, DateInput, SIDE_OPTS, Seg, cleanPhone } from "../shared";
 
-type S = { birth?: string; serial?: number | null; stopped?: boolean; withdrawn?: boolean; travel?: boolean; tonePick?: boolean; id: number; username: string; name: string; curr: string; grade: string; gov: string; side: string; area: string; phone1: string; phone2: string; exam: string; gender: string; guardian: boolean; pin?: boolean; gcode?: string; pilot?: boolean; app?: boolean; sos?: boolean; door?: boolean; gw: { lastSeen: string | null; unseen: number; blockedAt: string | null } | null; wa: string | null; device: { at: string; tried: string } | null; stop: { at: string; reason: string; what: string; chapter: string; score: number; max: number; absent: number } | null; centerId: number; center: string; created: string; updated: string };
+type S = { birth?: string; serial?: number | null; stopped?: boolean; withdrawn?: boolean; travel?: boolean; tonePick?: boolean; id: number; username: string; name: string; curr: string; grade: string; gov: string; side: string; area: string; phone1: string; phone2: string; exam: string; gender: string; guardian: boolean; pin?: boolean; gcode?: string; pilot?: boolean; moved?: boolean; app?: boolean; sos?: boolean; door?: boolean; gw: { lastSeen: string | null; unseen: number; blockedAt: string | null } | null; wa: string | null; device: { at: string; tried: string } | null; stop: { at: string; reason: string; what: string; chapter: string; score: number; max: number; absent: number } | null; centerId: number; center: string; created: string; updated: string };
 type Area = { id: number; gov: string; name: string; centers: { id: number; name: string }[] };
 type TestStudent = { id: number; name: string; curr?: string; papers: number; graded: number; chapters?: string[]; link: string; home?: string };
 type TestVersion = { id: number; exam: number; slug: string; title: string; chapter: string; model: string; qs: { n: number; max: number }[] };
@@ -424,6 +424,7 @@ function Form({ s, data, close, busy, call, inFile }: { s: S; data: Data; close:
             <Confirm label={`📱 مقفول على جهاز من ${s.device.at.slice(0, 10)}: فك القفل`} disabled={busy} onYes={() => void call({ action: "unlockDevice", id: s.id })} />
           </>
         ) : <span className="exhint">📱 لسه ما فتح صفحاته من أي جهاز</span>}
+        {s.moved && <span className="exhint">🔁 منقول من لوحة 1 (التطبيق القديم)، وفصوله ببلاش. ترجعه من «🔁 نقل الطلاب»</span>}
         {s.app ? (
           <label className="adcheck adflat">
             <input type="checkbox" checked={!!s.pilot} disabled={busy} onChange={(e) => void call({ action: "pilot", id: s.id, on: e.target.checked })} />

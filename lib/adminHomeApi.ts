@@ -22,7 +22,7 @@ type Tile = { page: string; icon: string; title: string; note?: string; hot?: bo
 const ADMIN_SEC = "⚙️ الإدارة";
 const SECTIONS: [string, string[]][] = [
   ["📝 الامتحانات والتصحيح", ["grade", "graders", "gprep", "aireview", "gnotes", "objections", "leaves", "exams", "schedule", "aigrade", "qusay", "lectures", "path", "alarm", "checkpoints"]],
-  ["🎓 الطلاب", ["students", "questions", "qareview", "signups", "passwords", "announce", "visibility", "polls", "birthdays", "competition"]],
+  ["🎓 الطلاب", ["students", "move", "questions", "qareview", "signups", "passwords", "announce", "visibility", "polls", "birthdays", "competition"]],
   ["📚 المحتوى", ["applectures", "booklets", "board", "curriculum", "content"]],
   ["🏫 الحضوري والمراكز", ["attend", "centers", "rent"]],
   ["🛒 المتجر والمكتبات", ["orders", "sales", "libs", "products", "fees", "online"]],
@@ -70,6 +70,8 @@ async function homeData(uid: number) {
   // 🔎 حلول الذكاء للأسئلة العلمية: يشوفها ويصلحها (طلبه 2026-11-23)
   if (await can(uid, "qareview")) { const { revList } = await import("./qaReview.ts"); const n = (await revList()).filter((x) => !x.state).length; people.push({ page: "qareview", icon: "🔎", title: "حلول الذكاء", note: n ? `${n} حل ما شفته` : "شفت كل الحلول", hot: n > 0 }); }
   // 💰 الصرفية بالمجمل وكل شي لحاله (طلبه 2026-11-23)
+  // 🔁 نقل الطلاب من لوحة 1 (تطبيق صديقه) للوحتنا (2026-12-04)
+  if (await isAdmin(uid)) people.push({ page: "move", icon: "🔁", title: "نقل الطلاب", note: "من لوحة 1 (التطبيق القديم) للوحتنا، ببلاش" });
   // 📰 المقالات والأسئلة الشائعة (بدل صفحات صديقه، 2026-12-04)
   if (await can(uid, "content")) people.push({ page: "content", icon: "📰", title: "المقالات والأسئلة الشائعة", note: "تطلع بالتطبيق للطالب قبل ما يشتري" });
   // 💸 المصروفات: كل الفلوس بمكان واحد (طلبه 2026-12-03). الصرفية وإيجار المعاهد صارت جوه

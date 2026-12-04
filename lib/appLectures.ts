@@ -32,6 +32,8 @@ const dcAdmin: Dc = async (env, query, variables, write) => {
   return (j.data ?? {}) as Row;
 };
 let dc: Dc = dcAdmin;
+/** 🔁 نقل الطلاب: قراءة الحقيقية وكتابة التجربة بنفس الإذن (moveStudents.ts) */
+export const appDc = (env: AppEnv, query: string, variables: Row = {}, write = false) => dc(env, query, variables, write);
 
 /** للفحوصات بس */
 export const setLecturesDcForTest = (f: Dc | null) => { dc = f ?? dcAdmin; };

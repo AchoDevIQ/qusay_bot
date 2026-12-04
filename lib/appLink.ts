@@ -210,6 +210,9 @@ export async function appState(form: { id?: unknown; env?: unknown; push?: unkno
   if (!fu) return null;
   let link = await one("app_links", { fu });
   const env: AppEnv = form.env === "staging" ? "staging" : "prod";
+  // 🔁 نقلته من لوحة 1 للوحتنا (لو رجّعته): التطبيق ينقل تلفونه وحده للمسار الثاني ويعيد تشغيل نفسه
+  const track = await (await import("./moveStudents.ts")).trackFor(fu, env).catch(() => null);
+  if (track) return { pilot: false, needSchedule: false, track };
   if (!link) {
     const s = await readAppStudent(env, String(form.id), fu).catch(() => null);
     if (!s) return { needSchedule: false, pilot: false };

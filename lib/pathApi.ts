@@ -200,6 +200,9 @@ export async function pathFor(uid: number, chArg?: unknown, envArg?: unknown) {
   const { labelChapters } = await import("./scheduleRules.ts");
   const examsBought = admin || (await scheduleChapters(uid)).flatMap((l) => labelChapters(l)).includes(chapterOf(ch));
   let blocked = false, since = 0, from = "";
+  // 🔁 منقول من لوحة 1: المحاضرات اللي قبل الامتحان اللي وصله تنفتحله كلها (-1 = كل الفصل، 0 = ولا شي)
+  const until = admin ? null : await (await import("./moveStudents.ts")).openUntil(uid, chapterOf(ch));
+  let pre = until !== null && until !== 0;
   const out: Section[] = sections.map((sec) => ({
     name: sec.name, general: sec.general,
     steps: sec.items.flatMap((x): Step[] => {
@@ -207,10 +210,11 @@ export async function pathFor(uid: number, chArg?: unknown, envArg?: unknown) {
         const pct = views.get(x.lec.id) ?? 0;
         const done = pct >= DONE_PCT;
         // الأستاذ: كل المحاضرات مفتوحة عنده، ما تنقفل (طلبه 2026-12-02: «أنا مدرس لازم مفتوح كل شيء»)
-        const state = admin ? "open" : !lecturesBought ? "buy" : done ? "done" : blocked ? "locked" : "open";
-        if (!admin && lecturesBought && !done) blocked = true;
+        const state = admin ? "open" : !lecturesBought ? "buy" : done ? "done" : pre ? "open" : blocked ? "locked" : "open";
+        if (!admin && lecturesBought && !done && !pre) blocked = true;
         return [{ kind: "lec", id: x.lec.id, title: x.lec.title, n: x.lec.n, state, pct }];
       }
+      if (pre && x.exam.id === until) pre = false;
       since++;
       if (since === 1) from = x.exam.title;
       const it = items.get(x.exam.id);

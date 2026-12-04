@@ -1,0 +1,84 @@
+// 🔁 نقل الطلاب (2026-12-04): نقرا لوحة 1 (قراءة بس)، ننسخه لبيانات التجربة بفصوله ببلاش، حسابه بالبوت وامتحاناته،
+// التطبيق يگله «انتقل»، والمحاضرات قبل الامتحان المختار تنفتح. «↩️ رجّعه» يرجعه
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "qmath-move-"));
+Object.assign(process.env, { DB_PATH: ":memory:", TOKEN: "1:test", ADMIN: "1", STORE_URL: "", PDF_DIR: tmp, CONTENT_DIR: tmp, CHROME_PATH: path.join(tmp, "none"), ASSETS_DIR: path.join(tmp, "none"), SETTINGS_FILE: path.join(tmp, "none") });
+const fsCalls: { method: string; url: string; body?: string }[] = [];
+globalThis.fetch = (async (u: unknown, init?: { method?: string; body?: unknown }) => {
+  const url = String(u);
+  if (url.includes("firestore.googleapis.com")) {
+    fsCalls.push({ method: init?.method ?? "GET", url, body: init?.body ? String(init.body) : undefined });
+    if ((init?.method ?? "GET") === "GET" && url.includes("(default)")) return new Response(JSON.stringify({ fields: { lessonChapterIds: { arrayValue: { values: [{ stringValue: "P-CH1" }] } }, examChapterIds: { arrayValue: { values: [{ stringValue: "P-CH1" }] } } } }));
+    return new Response("{}");
+  }
+  return new Response(JSON.stringify({ ok: true, result: { message_id: 1 } }));
+}) as typeof fetch;
+const { initDb, insert, find, one } = await import("../lib/db.ts");
+await initDb();
+(await import("../lib/appDevice.ts")).setAppDeviceToken(async () => "tok");
+const dcCalls: { env: string; query: string; vars: Record<string, unknown>; write: boolean }[] = [];
+const STUDENT = { id: "S1", firebaseUid: "FU1", fullName: "أحمد علي حسن كاظم", phone: "07701112222", parentPhone: "07703334444", province: "بغداد", gender: "ذكر", birthDate: "2008-01-01", gradeLevel: "sixth_preparatory", curriculumLanguage: "ar", telegramId: null, status: "active", serial: 77, curriculum: { id: "P-CUR", arabicTitle: "السادس العلمي", academicYear: { id: "P-Y", name: "2026-2027" } }, academicYear: { id: "P-Y", name: "2026-2027" } };
+(await import("../lib/appLectures.ts")).setLecturesDcForTest(async (env, query, vars, write) => {
+  dcCalls.push({ env, query, vars, write });
+  if (write) return {};
+  if (/students\(limit/.test(query)) return { students: [{ id: "S1", firebaseUid: "FU1", fullName: STUDENT.fullName, phone: STUDENT.phone, province: "بغداد", status: "active", serial: 77 }] };
+  if (/students\(where/.test(query)) return env === "prod" ? { students: [STUDENT] } : { students: [] };
+  if (/chapters\(where/.test(query)) return env === "prod" ? { chapters: [{ id: "P-CH1", orderPosition: 1, isTestChapter: false }] } : { chapters: [{ id: "S-CH1", orderPosition: 1 }] };
+  if (/answerPapers/.test(query)) return { answerPapers: [{ submittedAt: "2026-11-20T10:00:00Z", totalDegree: 80, exam: { arabicTitle: "امتحان 1", chapter: { orderPosition: 1 } } }] };
+  if (/curricula/.test(query)) return { curricula: [{ id: "S-CUR", academicYear: { id: "S-Y", name: "2026-2027" } }] };
+  return {};
+});
+const M = await import("../lib/moveStudents.ts");
+const sign = (uid: number) => {
+  const params = new URLSearchParams({ auth_date: String(Math.floor(Date.now() / 1000)), user: JSON.stringify({ id: uid }) });
+  const check = [...params.entries()].map(([k, v]) => `${k}=${v}`).sort().join("\n");
+  const key = createHmac("sha256", "WebAppData").update("1:test").digest();
+  params.set("hash", createHmac("sha256", key).update(check).digest("hex"));
+  return params.toString();
+};
+
+test("🔁 النقل: البحث، وين واصل، النسخ للتجربة ببلاش، التطبيق ينتقل، المحاضرات تنفتح، والرجوع", async () => {
+  await insert("bank_exams", { chapter: "الفصل الأول", ord: 1, pos: 1, title: "امتحان 1" });
+  await insert("bank_exams", { chapter: "الفصل الأول", ord: 2, pos: 1, title: "امتحان 2" });
+  const [e1, e2] = (await find("bank_exams")).map((e) => Number(e.id));
+  const s = await M.moveAction({ initData: sign(1), action: "search", q: "أحمد علي" }) as { found: { fu: string; name: string }[] };
+  assert.deepEqual(s.found.map((f) => f.fu), ["FU1"]);
+  const d = await M.moveAction({ initData: sign(1), action: "detail", fu: "FU1" }) as { detail: { chapters: { label: string; lec: boolean; exam: boolean; suggest: number; taken: { matched: boolean }[] }[] } };
+  const c = d.detail.chapters[0];
+  assert.equal(c.label, "الفصل الأول");
+  assert.ok(c.lec && c.exam);
+  assert.ok(c.taken[0].matched, "امتحان 1 انطابق ويا امتحاننا");
+  assert.equal(c.suggest, e2, "الاقتراح: الامتحان الجاي بعد آخر واحد امتحنه");
+  fsCalls.length = 0; dcCalls.length = 0;
+  const r = await M.moveAction({ initData: sign(1), action: "move", fu: "FU1", opens: { "الفصل الأول": e2 } }) as { notice: string };
+  assert.match(r.notice, /انتقل/);
+  // كتب بالتجربة بس، ولا مرة بالحقيقية
+  assert.ok(dcCalls.filter((x) => x.write).every((x) => x.env === "staging"));
+  assert.ok(dcCalls.some((x) => x.write && /student_insert/.test(x.query)));
+  const patch = fsCalls.find((x) => x.method === "PATCH");
+  assert.ok(patch && patch.url.includes("/staging/") && patch.body!.includes("S-CH1"), "فصوله ببيانات التجربة بأرقامها هناك");
+  assert.ok(!fsCalls.some((x) => x.method !== "GET" && x.url.includes("(default)")), "ما كتبنا بالحقيقية");
+  // حسابه بالبوت: طالب، يجرب الجديد، امتحانات فصله، وما أكو ولا بيعة
+  const link = await one("app_links", { fu: "FU1" });
+  const uid = Number(link?.uid);
+  assert.ok(await one("students", { user_id: uid }));
+  assert.ok(await (await import("../lib/appLink.ts")).isPilot(uid));
+  assert.ok(await one("exam_access", { user_id: uid, chapter: "الفصل الأول" }));
+  assert.equal((await find("orders", { user_id: uid })).length, 0, "ببلاش: ماكو بيعة تنحسب");
+  // التطبيق: من الحقيقية ينتقل للتجربة، ومن هناك ما ينتقل مرة ثانية
+  assert.equal(await M.trackFor("FU1", "prod"), "staging");
+  assert.equal(await M.trackFor("FU1", "staging"), null);
+  assert.equal(await M.openUntil(uid, "الفصل الأول"), e2);
+  assert.ok(e1 > 0);
+  // ↩️ رجّعه
+  await M.moveAction({ initData: sign(1), action: "back", fu: "FU1" });
+  assert.equal(await M.trackFor("FU1", "staging"), "stable");
+  assert.equal(await M.openUntil(uid, "الفصل الأول"), null);
+  assert.ok(!await (await import("../lib/appLink.ts")).isPilot(uid));
+});

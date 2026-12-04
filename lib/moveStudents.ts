@@ -1,0 +1,176 @@
+// 🔁 نقل الطلاب من لوحة 1 (تطبيق صديقه، البيانات الحقيقية) للوحتنا (الباب 2: مسار «إصدار التجريب» وبيانات التجربة). طلبه 2026-12-04:
+//   «أنا اللي أنقلهم، ما أريد يدوسون 7 ضربات». صفحة «🔁 نقل الطلاب» تقرا طلاب لوحة 1 (قراءة بس، ما نكتب بالحقيقية أبداً)،
+//   ولكل واحد فصوله المشتراة وآخر امتحان امتحنه. النقل:
+//   ١. ينسخ معلوماته لبيانات التجربة، وفصوله المشتراة ببلاش (student_access)، ما ينحسب بالفلوس أبداً (ماكو بيعة عدنا)
+//   ٢. حسابه بالبوت يبقى نفسه (بنفس رقم حسابه)، وينفتحله امتحانات فصوله، ويصير «يجرب التطبيق الجديد»
+//   ٣. المحاضرات اللي قبل الامتحان اللي وصله (لكل فصل) تنفتحله بمساري
+//   ٤. التطبيق يسأل السيرفر: إذا «انتقل»، ينقل تلفونه وحده للمسار الثاني (يسجل دخول مرة وحدة بنفس رقمه وكلمته)
+//   «↩️ رجّعه» يرجعه للباب 1 بنفس الطريقة
+import { find, kvGet, kvSet, one, type Row } from "./db.ts";
+import { stamp } from "./util.ts";
+import { authed, need } from "./webApi.ts";
+
+const KEY = "moved_students";        // { [fu]: { uid, at, by, opens, back? } }
+type Move = { uid: number; at: string; by: number; opens: Record<string, number>; back?: string; name: string };
+async function moves(): Promise<Record<string, Move>> { try { const j = JSON.parse(await kvGet(KEY) ?? "{}"); return j && typeof j === "object" ? j : {}; } catch { return {}; } }
+const saveMoves = (m: Record<string, Move>) => kvSet(KEY, JSON.stringify(m));
+
+const norm = (t: string) => t.replace(/[ًٌٍَُِّْـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/\s+/g, " ").trim();
+const ORD = ["", "الفصل الأول", "الفصل الثاني", "الفصل الثالث", "الفصل الرابع", "الفصل الخامس"];
+const dcQ = async (env: "prod" | "staging", q: string, v: Row = {}, write = false) => (await import("./appLectures.ts")).appDc(env, q, v, write);
+
+// ---------- قراءة لوحة 1 (الحقيقية، قراءة بس)
+let cache: { at: number; list: Row[] } | null = null;
+async function oldStudents(): Promise<Row[]> {
+  if (cache && Date.now() - cache.at < 5 * 60_000) return cache.list;
+  const all: Row[] = [];
+  for (let offset = 0; offset < 50_000; offset += 1000) {
+    const d = await dcQ("prod", `query { students(limit: 1000, offset: ${offset}) { id firebaseUid fullName phone province status serial } }`);
+    const page = (d.students as Row[] | undefined) ?? [];
+    all.push(...page);
+    if (page.length < 1000) break;
+  }
+  cache = { at: Date.now(), list: all };
+  return all;
+}
+
+export async function searchOld(q: string) {
+  const t = norm(q), digits = q.replace(/\D/g, "");
+  need(t.length >= 2, "اكتب حرفين أو أكثر من الاسم، لو رقم التلفون");
+  const mv = await moves();
+  return (await oldStudents())
+    .filter((s) => norm(String(s.fullName ?? "")).includes(t) || (digits.length >= 4 && String(s.phone ?? "").replace(/\D/g, "").includes(digits)) || String(s.serial ?? "") === q.trim())
+    .slice(0, 40)
+    .map((s) => ({ fu: String(s.firebaseUid), name: String(s.fullName ?? ""), phone: String(s.phone ?? ""), province: String(s.province ?? ""), serial: s.serial ?? null, moved: !!mv[String(s.firebaseUid)] && !mv[String(s.firebaseUid)].back }));
+}
+
+async function accessOf(env: "prod" | "staging", fu: string) {
+  const D = await import("./appDevice.ts");
+  const r = await D.call("GET", `${D.fsBase(env)}/student_access/${encodeURIComponent(fu)}`);
+  if (r.status === 404) return { lessons: [] as string[], exams: [] as string[] };
+  need(r.ok, "ما گدرنا نقرا مشتريات الطالب من التطبيق");
+  const f = ((await r.json()) as Row).fields ?? {};
+  const arr = (x: Row | undefined): string[] => ((x?.arrayValue?.values ?? []) as Row[]).map((v) => String(v.stringValue ?? "").toLowerCase()).filter(Boolean);
+  return { lessons: arr(f.lessonChapterIds), exams: arr(f.examChapterIds) };
+}
+
+const STUDENT_FIELDS = "id firebaseUid fullName phone parentPhone province district gender birthDate gradeLevel curriculumLanguage telegramId status serial curriculum { id arabicTitle academicYear { id name } } academicYear { id name }";
+
+/** طالب لوحة 1 بالتفصيل: فصوله المشتراة (محاضرات / امتحانات)، والامتحانات اللي امتحنها، واقتراح «لحد أي امتحان تنفتح المحاضرات» */
+export async function oldDetail(fu: string) {
+  const st = ((await dcQ("prod", `query ($fu: String!) { students(where: { firebaseUid: { eq: $fu } }, limit: 1) { ${STUDENT_FIELDS} } }`, { fu })).students as Row[] | undefined)?.[0];
+  need(st, "الطالب مو موجود بلوحة 1");
+  const acc = await accessOf("prod", fu);
+  const chapters = st!.curriculum?.id ? (((await dcQ("prod", `query ($c: UUID!) { chapters(where: { curriculum: { id: { eq: $c } } }, limit: 100) { id orderPosition isTestChapter } }`, { c: st!.curriculum.id })).chapters ?? []) as Row[]) : [];
+  const owned = chapters.filter((c) => !c.isTestChapter && ORD[Number(c.orderPosition)]).map((c) => ({ n: Number(c.orderPosition), label: ORD[Number(c.orderPosition)], lec: acc.lessons.includes(String(c.id).toLowerCase()), exam: acc.exams.includes(String(c.id).toLowerCase()) })).filter((c) => c.lec || c.exam);
+  const papers = ((await dcQ("prod", `query ($id: UUID!) { answerPapers(where: { student: { id: { eq: $id } }, submittedAt: { isNull: false } }, limit: 500) { submittedAt totalDegree exam { arabicTitle chapter { orderPosition } } } }`, { id: st!.id })).answerPapers ?? []) as Row[];
+  const { bookExams } = await import("./checkpoints.ts");
+  const book = await bookExams();
+  const out = [];
+  for (const c of owned) {
+    const ours = (book.get(c.label) ?? []).map((e) => ({ id: Number(e.id), title: String(e.title ?? "") }));
+    const taken = papers.filter((p) => Number(p.exam?.chapter?.orderPosition) === c.n).map((p) => {
+      const title = String(p.exam?.arabicTitle ?? "");
+      const i = ours.findIndex((e) => norm(e.title) === norm(title)) >= 0 ? ours.findIndex((e) => norm(e.title) === norm(title)) : ours.findIndex((e) => norm(e.title).includes(norm(title)) || norm(title).includes(norm(e.title)));
+      return { title, total: p.totalDegree === null || p.totalDegree === undefined ? null : Number(p.totalDegree), at: String(p.submittedAt ?? "").slice(0, 10), i };
+    });
+    const last = Math.max(-1, ...taken.map((x) => x.i));
+    // الاقتراح: الامتحان الجاي بعد آخر واحد امتحنه، ومحاضراته اللي قبله تنفتح. إذا ما امتحن ولا واحد: أول امتحان
+    const next = ours[last + 1] ?? null;
+    out.push({ ...c, exams: ours, taken: taken.map((x) => ({ title: x.title, total: x.total, at: x.at, matched: x.i >= 0 })), suggest: next ? next.id : last >= 0 ? -1 : 0 });
+  }
+  const mv = (await moves())[fu];
+  return { fu, name: String(st!.fullName ?? ""), phone: String(st!.phone ?? ""), province: String(st!.province ?? ""), lang: st!.curriculumLanguage === "en" ? "إنجليزي" : "عربي", chapters: out, moved: !!mv && !mv.back, movedAt: mv?.at ?? "" };
+}
+
+// ---------- النقل
+/** يكتب بالتجربة بس: الطالب (إذا مو موجود) وفصوله المشتراة ببلاش بنفس المنهج والفصول هناك */
+async function copyToStaging(st: Row, acc: { lessons: string[]; exams: string[] }) {
+  const fu = String(st.firebaseUid);
+  // المنهج نفسه بالتجربة (بالاسم، ونفس السنة إذا موجودة)، وفصوله بنفس الترتيب
+  const curTitle = String(st.curriculum?.arabicTitle ?? "");
+  const curs = curTitle ? (((await dcQ("staging", `query ($t: String!) { curricula(where: { arabicTitle: { eq: $t } }, limit: 20) { id academicYear { id name } } }`, { t: curTitle })).curricula ?? []) as Row[]) : [];
+  const cur = curs.find((c) => c.academicYear?.name === st.curriculum?.academicYear?.name) ?? curs[0];
+  need(cur, `المنهج «${curTitle || "؟"}» مو موجود ببيانات التجربة`);
+  const prodCh = ((await dcQ("prod", `query ($c: UUID!) { chapters(where: { curriculum: { id: { eq: $c } } }, limit: 100) { id orderPosition } }`, { c: st.curriculum.id })).chapters ?? []) as Row[];
+  const stgCh = ((await dcQ("staging", `query ($c: UUID!) { chapters(where: { curriculum: { id: { eq: $c } } }, limit: 100) { id orderPosition } }`, { c: cur!.id })).chapters ?? []) as Row[];
+  const map = (ids: string[]) => ids.map((id) => { const p = prodCh.find((c) => String(c.id).toLowerCase() === id); return p ? stgCh.find((c) => Number(c.orderPosition) === Number(p.orderPosition))?.id : null; }).filter((x): x is string => !!x).map(String);
+  const has = ((await dcQ("staging", `query ($fu: String!) { students(where: { firebaseUid: { eq: $fu } }, limit: 1) { id } }`, { fu })).students as Row[] | undefined)?.[0];
+  if (!has) {
+    await dcQ("staging", `mutation ($d: Student_Data!) { student_insert(data: $d) }`, { d: {
+      firebaseUid: fu, fullName: st.fullName, phone: st.phone, parentPhone: st.parentPhone ?? "", province: st.province, district: st.district ?? null,
+      gender: st.gender, birthDate: st.birthDate, gradeLevel: st.gradeLevel ?? null, gradeConfirmed: true, curriculumLanguage: st.curriculumLanguage ?? "ar",
+      telegramId: st.telegramId ?? null, status: st.status ?? "active", academicYear: { id: cur!.academicYear?.id ?? st.academicYear?.id }, curriculum: { id: cur!.id },
+    } }, true);
+  }
+  const D = await import("./appDevice.ts");
+  const val = (l: string[]) => ({ arrayValue: { values: l.map((s) => ({ stringValue: s })) } });
+  const w = await D.call("PATCH", `${D.fsBase("staging")}/student_access/${encodeURIComponent(fu)}?updateMask.fieldPaths=lessonChapterIds&updateMask.fieldPaths=examChapterIds`,
+    { fields: { lessonChapterIds: val(map(acc.lessons)), examChapterIds: val(map(acc.exams)) } });
+  need(w.ok, "ما گدرنا نكتب فصوله ببيانات التجربة، حاول مرة ثانية");
+}
+
+export async function moveStudent(by: number, fu: string, opens: Record<string, number>) {
+  const st = ((await dcQ("prod", `query ($fu: String!) { students(where: { firebaseUid: { eq: $fu } }, limit: 1) { ${STUDENT_FIELDS} } }`, { fu })).students as Row[] | undefined)?.[0];
+  need(st, "الطالب مو موجود بلوحة 1");
+  const acc = await accessOf("prod", fu);
+  await copyToStaging(st!, acc);
+  // حسابه بالبوت: نفس الرقم إذا موجود، وفصوله وامتحاناتها (ببلاش، بلا بيعة)
+  const chapters = st!.curriculum?.id ? (((await dcQ("prod", `query ($c: UUID!) { chapters(where: { curriculum: { id: { eq: $c } } }, limit: 100) { id orderPosition isTestChapter } }`, { c: st!.curriculum.id })).chapters ?? []) as Row[]) : [];
+  const lab = (ids: string[]) => [...new Set(chapters.filter((c) => !c.isTestChapter && ids.includes(String(c.id).toLowerCase())).map((c) => ORD[Number(c.orderPosition)]).filter(Boolean))];
+  const L = await import("./appLink.ts");
+  const uid = await L.linkAppStudent("staging", {
+    appId: String(st!.id ?? "").toLowerCase(), fu, telegramId: String(st!.telegramId ?? ""), name: String(st!.fullName ?? ""), phone: String(st!.phone ?? ""), parentPhone: String(st!.parentPhone ?? ""),
+    province: String(st!.province ?? ""), grade: String(st!.gradeLevel ?? ""), lang: st!.curriculumLanguage === "en" ? "en" : "ar", gender: String(st!.gender ?? ""), birth: String(st!.birthDate ?? ""),
+    chapters: lab([...acc.lessons, ...acc.exams]), examChapters: lab(acc.exams), lessonChapters: lab(acc.lessons), serial: Number(st!.serial) || 0,
+  });
+  await L.setPilot(uid, true);
+  const clean: Record<string, number> = {};
+  for (const [k, v] of Object.entries(opens ?? {})) if (ORD.includes(k) && Number.isInteger(Number(v))) clean[k] = Number(v);
+  const m = await moves();
+  m[fu] = { uid, at: stamp(), by, opens: clean, name: String(st!.fullName ?? "") };
+  await saveMoves(m);
+  const { logActivity } = await import("./access.ts");
+  await logActivity(uid, "🔁 انتقل من لوحة 1 (التطبيق القديم) للوحتنا، وفصوله ببلاش");
+  return `🔁 انتقل ${st!.fullName}. من يفتح التطبيق ينتقل تلفونه وحده، ويسجل دخول مرة وحدة بنفس رقمه وكلمته`;
+}
+
+export async function moveBack(fu: string) {
+  const m = await moves();
+  need(m[fu] && !m[fu].back, "هذا الطالب مو منقول");
+  m[fu].back = stamp();
+  await saveMoves(m);
+  const L = await import("./appLink.ts");
+  await L.setPilot(m[fu].uid, false);
+  return `↩️ رجع ${m[fu].name} للوحة 1. من يفتح التطبيق يرجع تلفونه للإصدار الرسمي`;
+}
+
+/** للتطبيق: «staging» ينتقل للباب 2، «stable» يرجع للباب 1، لو ماكو شي */
+export async function trackFor(fu: string, env: "prod" | "staging"): Promise<"staging" | "stable" | null> {
+  const m = (await moves())[fu];
+  if (!m) return null;
+  if (!m.back && env !== "staging") return "staging";
+  if (m.back && env === "staging") return "stable";
+  return null;
+}
+
+/** 🛤 مساري: لحد أي امتحان تنفتح المحاضرات لهذا الطالب بهذا الفصل (0 = ولا شي، -1 = كلها) */
+export async function openUntil(uid: number, label: string): Promise<number | null> {
+  const m = Object.values(await moves()).find((x) => x.uid === uid && !x.back);
+  if (!m || !(label in m.opens)) return null;
+  return Number(m.opens[label]);
+}
+export async function movedUids() { return new Set(Object.values(await moves()).filter((x) => !x.back).map((x) => x.uid)); }
+
+export async function moveAction(body: Row) {
+  const uid = await authed(body.initData, "owner");
+  const a = String(body.action ?? "list");
+  let notice = "", extra: Row = {};
+  if (a === "search") extra = { found: await searchOld(String(body.q ?? "")) };
+  else if (a === "detail") extra = { detail: await oldDetail(String(body.fu ?? "")) };
+  else if (a === "move") { notice = await moveStudent(uid, String(body.fu ?? ""), (body.opens ?? {}) as Record<string, number>); extra = { detail: await oldDetail(String(body.fu ?? "")) }; }
+  else if (a === "back") notice = await moveBack(String(body.fu ?? ""));
+  else need(a === "list", "أمر غير معروف");
+  const list = Object.entries(await moves()).map(([fu, x]) => ({ fu, name: x.name, at: x.at, back: x.back ?? "" })).sort((p, q) => q.at.localeCompare(p.at));
+  return { notice, moved: list, ...extra };
+}

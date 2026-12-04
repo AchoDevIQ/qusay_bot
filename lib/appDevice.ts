@@ -30,6 +30,8 @@ export async function call(method: string, url: string, body?: unknown) {
   if (r.status === 403) need(false, "البوت بعده ما عنده إذن على قاعدة بيانات التطبيق", 503);
   return r;
 }
+/** قاعدة Firestore مال التطبيق حسب البيانات (الحقيقية لو التجربة) */
+export const fsBase = (env: "prod" | "staging") => `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/${encodeURIComponent(DB[env])}/documents`;
 export const fuOf = async (uid: number) => encodeURIComponent(String((await one("app_links", { uid }))!.fu));
 
 /** حالة جهازه بالتطبيق: مقفول على جهاز؟ ومنين؟ وأكثر من جهاز، وحماية الشاشة */

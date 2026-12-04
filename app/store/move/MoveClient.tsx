@@ -1,0 +1,105 @@
+"use client";
+// 🔁 نقل الطلاب (2026-12-04): تدور على طالب لوحة 1 (التطبيق القديم)، تشوف فصوله المشتراة ووين واصل بالامتحانات،
+// تختار لكل فصل لحد أي امتحان تنفتح محاضراته، و«🔁 انقله». تلفونه ينتقل وحده من يفتح التطبيق
+import { useState } from "react";
+import { AdminHeader, Confirm, StatusBar, useAdminApi } from "../adminPage";
+
+type Found = { fu: string; name: string; phone: string; province: string; serial: number | null; moved: boolean };
+type Ch = { n: number; label: string; lec: boolean; exam: boolean; exams: { id: number; title: string }[]; taken: { title: string; total: number | null; at: string; matched: boolean }[]; suggest: number };
+type Detail = { fu: string; name: string; phone: string; province: string; lang: string; chapters: Ch[]; moved: boolean; movedAt: string };
+type Data = { notice: string; moved: { fu: string; name: string; at: string; back: string }[]; found?: Found[]; detail?: Detail };
+
+export default function MoveClient() {
+  const { data, error, busy, call } = useAdminApi<Data>("/api/move", "🔁 نقل الطلاب");
+  const [q, setQ] = useState("");
+  const [found, setFound] = useState<Found[] | null>(null);
+  const [detail, setDetail] = useState<Detail | null>(null);
+  async function search() { const r = await call({ action: "search", q }); if (r?.found) { setFound(r.found); setDetail(null); } }
+  async function open(fu: string) { const r = await call({ action: "detail", fu }); if (r?.detail) setDetail(r.detail); }
+  return (
+    <>
+      <AdminHeader title="🔁 نقل الطلاب" />
+      <div className="wrap">
+        {!data && error && <div className="card warn exerr">⚠️ {error}</div>}
+        {!data && !error && <div className="empty">جاري التحميل...</div>}
+        {data && (
+          <>
+            <div className="exhint tmhint">
+              تدور على طالب من لوحة 1 (التطبيق القديم مال صديقك). النقل: ينسخ معلوماته للوحتنا، فصوله المشتراة ببلاش (ما تنحسب بالفلوس)، حسابه بالبوت يبقى نفسه،
+              والمحاضرات اللي قبل الامتحان اللي تختاره تنفتحله. من يفتح التطبيق ينتقل تلفونه وحده ويسجل دخول مرة وحدة بنفس رقمه وكلمته.
+              <b> يشتغل بعد نشر نسخة التطبيق الجديدة.</b>
+            </div>
+            <div className="card">
+              <h2>🔎 دور على الطالب</h2>
+              <div className="exadd">
+                <input placeholder="الاسم، لو رقم التلفون، لو التسلسل" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void search(); }} />
+                <button type="button" className="exbtn" disabled={busy || q.trim().length < 2} onClick={() => void search()}>🔎 دور</button>
+              </div>
+              {found && !found.length && <div className="expad exhint">ما لگيت أحد.</div>}
+              {found && !!found.length && (
+                <table className="extable"><tbody>
+                  {found.map((f) => (
+                    <tr key={f.fu} className={"exrow" + (detail?.fu === f.fu ? " sel" : "")} onClick={() => void open(f.fu)} style={{ cursor: "pointer" }}>
+                      <td><b>{f.name}</b>{f.serial ? <small className="pdmode">#{f.serial}</small> : null}{f.moved ? <small className="pdmode">🔁 منقول</small> : null}</td>
+                      <td className="p"><small>{f.phone}</small></td>
+                      <td className="p"><small>{f.province}</small></td>
+                    </tr>
+                  ))}
+                </tbody></table>
+              )}
+            </div>
+            {detail && <DetailCard key={detail.fu + detail.moved} d={detail} busy={busy} call={call} />}
+            <div className="card">
+              <h2>📋 المنقولين ({data.moved.filter((m) => !m.back).length})</h2>
+              {!data.moved.length && <div className="expad exhint">بعد ما نقلت أحد.</div>}
+              <table className="extable"><tbody>
+                {data.moved.map((m) => (
+                  <tr key={m.fu}>
+                    <td><b>{m.name}</b>{m.back ? <small className="pdmode">↩️ رجع {m.back.slice(0, 10)}</small> : null}</td>
+                    <td className="p"><small>{m.at.slice(0, 16)}</small></td>
+                    <td>{!m.back && <Confirm label="↩️ رجّعه للوحة 1" disabled={busy} onYes={() => void call({ action: "back", fu: m.fu })} />}</td>
+                  </tr>
+                ))}
+              </tbody></table>
+            </div>
+          </>
+        )}
+      </div>
+      <StatusBar busy={busy} error={data ? error : ""} notice={data?.notice} />
+    </>
+  );
+}
+
+function DetailCard({ d, busy, call }: { d: Detail; busy: boolean; call: (b: Record<string, unknown>) => Promise<Data | null> }) {
+  const [opens, setOpens] = useState<Record<string, number>>(Object.fromEntries(d.chapters.map((c) => [c.label, c.suggest])));
+  return (
+    <div className="card">
+      <h2>👤 {d.name}</h2>
+      <div className="exhint">{d.phone} · {d.province} · منهج {d.lang}{d.moved ? ` · 🔁 منقول من ${d.movedAt.slice(0, 10)}` : ""}</div>
+      {!d.chapters.length && <div className="expad exhint">ما شاري ولا فصل بالتطبيق القديم.</div>}
+      {d.chapters.map((c) => (
+        <div key={c.label} className="cpbox expad adtop">
+          <b>{c.label}</b> <small className="pdmode">{c.lec && c.exam ? "محاضرات وامتحانات" : c.lec ? "محاضرات بس" : "امتحانات بس"}</small>
+          <div className="exhint">
+            {c.taken.length ? <>امتحن: {c.taken.map((t, i) => <span key={i}>{i ? "، " : ""}{t.title}{t.total !== null ? ` (${t.total})` : ""}{t.matched ? "" : " ⚠️ ما لگيته عدنا"}</span>)}</> : "ما امتحن ولا امتحان بهالفصل"}
+          </div>
+          {c.lec && (
+            <>
+              <label>تنفتحله المحاضرات لحد امتحان:</label>
+              <select aria-label="لحد أي امتحان" value={opens[c.label] ?? 0} onChange={(e) => setOpens({ ...opens, [c.label]: Number(e.target.value) })}>
+                <option value={0}>ولا شي (يبدي من أول محاضرة)</option>
+                {c.exams.map((e) => <option key={e.id} value={e.id}>قبل «{e.title}»</option>)}
+                <option value={-1}>كل محاضرات الفصل</option>
+              </select>
+            </>
+          )}
+        </div>
+      ))}
+      {!d.moved && (
+        <div className="adtop">
+          <Confirm label={`🔁 انقل ${d.name} للوحتنا`} disabled={busy || !d.chapters.length} onYes={() => void call({ action: "move", fu: d.fu, opens })} />
+        </div>
+      )}
+    </div>
+  );
+}
