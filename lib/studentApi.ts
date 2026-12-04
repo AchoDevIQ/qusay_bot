@@ -154,7 +154,10 @@ async function refundOut(id: number) {
 /** جدول الطالب بملفه، ويا اختيارات الإعادة (نسخ امتحاناته والمصححين والمصحح الثابت) */
 async function schedOut(id: number) {
   const sc = await studentSchedule(id);
-  return { id, ...sc, view: `/store/myexams?t=${viewToken(id)}&view=1`, retake: await (await import("./retakeOpts.ts")).retakeOptions(sc.items.map((i: { exam: number }) => Number(i.exam))) };
+  // ✍️📷 الدرجة بالإيد ورفع الأوراق: لازم نعرف كل امتحان انصحح لو لا
+  const rows = new Map((await find("sched_items", { user_id: id })).map((r) => [Number(r.id), r]));
+  const items = sc.items.map((i) => ({ ...i, graded: !!rows.get(Number(i.id))?.graded_at }));
+  return { id, ...sc, items, view: `/store/myexams?t=${viewToken(id)}&view=1`, retake: await (await import("./retakeOpts.ts")).retakeOptions(sc.items.map((i: { exam: number }) => Number(i.exam))) };
 }
 /** طلاب التجربة: كل واحد ويا رابط يفتح صفحة امتحاناته كأنه هو */
 async function testStudents() {
@@ -226,6 +229,16 @@ const TEST_MAX_PICS = 6, TEST_MAX_BYTES = 12 * 1024 * 1024;
 export async function studentUpload(form: FormData) {
   const uid = await authed(form.get("initData"), STUDENTS_PERM);
   if (form.get("action") === "message") return await messageAction(uid, form);
+  if (form.get("action") === "papersFor") {
+    const { uploadFor } = await import("./manualPaper.ts");
+    const pics: Buffer[] = [];
+    for (const v of form.getAll("page")) if (v instanceof File && v.size) pics.push(Buffer.from(await v.arrayBuffer()));
+    const sid = Number(form.get("id"));
+    const notice = await uploadFor(uid, sid, Number(form.get("item")), pics);
+    let filters = {};
+    try { filters = JSON.parse(String(form.get("filters") ?? "{}")); } catch { /* */ }
+    return { ...await pageData(String(form.get("q") ?? ""), filtersOf(filters), uid), notice, sched: await schedOut(sid) };
+  }
   need(await isAdmin(uid), "هذا لصاحب البوت بس", 403);
   need(form.get("action") === "testPaper", "أمر غير معروف");
   const byQ = new Map<number, Buffer[]>();
@@ -457,6 +470,10 @@ ${msg.replace("✅ ", "")}. افتح امتحاناتي وشوف المواعي�
     need(await isAdmin(uid), "هذا لصاحب البوت بس", 403);
     await startTestExam(Number(body.sid), Number(body.vid));
     notice = "📝 بدا الامتحان";
+  } else if (a === "manualMark") {
+    // ✍️ درجة بإيده لورقة صححها برّا السيستم (طلبه 2026-12-04): توصل للطالب وولي أمره مثل أي درجة
+    notice = await (await import("./manualPaper.ts")).manualMark(uid, id, Number(body.item), body.total);
+    return { ...await pageData(String(body.q ?? ""), filtersOf(body.filters), uid), notice, sched: await schedOut(id) };
   } else if (a === "examNow") {
     need(await isAdmin(uid), "هذا لصاحب البوت بس", 403);
     await startNowForTest(body.item);

@@ -1,0 +1,86 @@
+// ✍️📷 من ملف الطالب ← جدوله، لأي امتحان (طلبه 2026-12-04):
+//   ✍️ «حط درجة بإيدك»: ورقة صححها قصي العميري برّا السيستم (مثلاً طالب بالمحل). الدرجة توصل للطالب وولي أمره
+//      بالضبط مثل أي درجة: بطاقة الدرجة، «📩 اضغط هنا لاستلام الدرجة»، قفل الـ3 درجات، والسيطرة.
+//   📷 «ارفع أوراقه»: تلفون الطالب خربان، فقصي العميري يصور أوراقه ويرفعها كأنما الطالب رفعها.
+//      الورقة تروح للتصحيح العادي (المصحح أو الذكاء) ودرجتها توصل وحدها.
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+import { find, insert, one, update, type Row } from "./db.ts";
+import { logActivity } from "./access.ts";
+import { can, isAdmin, staffName, student } from "./data.ts";
+import { files } from "./files.ts";
+import { stamp } from "./util.ts";
+import { intOf, need } from "./webApi.ts";
+
+export const MANUAL_PERM = "editgrade";
+const MAX_PAGES = 20;
+const MAX_BYTES = 15 * 1024 * 1024;
+
+async function allowed(uid: number) {
+  need(await isAdmin(uid) || await can(uid, MANUAL_PERM), "هذا يحتاج صلاحية «✏️ تعديل التصحيح والدرجات بعد الحفظ»", 403);
+}
+async function itemOf(sid: number, itemId: number): Promise<Row> {
+  const it = await one("sched_items", { id: itemId });
+  need(it && Number(it.user_id) === sid, "هذا الامتحان مو لهذا الطالب");
+  need(!it!.graded_at, "هذا الامتحان انصحح قبل. تعدل درجته من «📄 أوراقه» ← «✏️ عدل التصحيح والدرجة»");
+  return it!;
+}
+async function examTitle(it: Row) {
+  return String((await one("bank_exams", { id: it.exam_id }))?.title ?? "الامتحان");
+}
+
+/** ✍️ درجة بإيده: تنحفظ وتوصل للطالب وولي أمره */
+export async function manualMark(uid: number, sid: number, itemId: number, raw: unknown) {
+  await allowed(uid);
+  const it = await itemOf(sid, itemId);
+  const total = intOf(raw, 0, 100, "اكتب الدرجة من 0 إلى 100");
+  const title = await examTitle(it);
+  await update("sched_items", { id: it.id }, { total, graded_at: stamp(), grader_id: uid, status: "done", submitted_at: it.submitted_at ?? stamp() });
+  await logActivity(sid, `✍️ ${await staffName(uid)} حط درجة بإيده لامتحان ${title}: ${total} من 100 (ورقة صححها برّا السيستم)`);
+  const { deliverGrade } = await import("./gradeApi.ts");
+  await deliverGrade(it, total, title, String((await student(sid))?.name ?? ""));
+  return `✅ انحفظت درجة ${title}: ${total} من 100، ووصلت للطالب وولي أمره`;
+}
+
+/** 📷 صور أوراقه: صفحات ورقة كاملة، وبعدها تروح للتصحيح مثل ما هو سلّمها */
+export async function uploadFor(uid: number, sid: number, itemId: number, pics: Buffer[]) {
+  await allowed(uid);
+  const it = await itemOf(sid, itemId);
+  need(pics.length > 0, "صوّر صفحة وحدة على الأقل");
+  need(pics.length <= MAX_PAGES, `أكثر شي ${MAX_PAGES} صفحة`);
+  const kinds = pics.map((b) => {
+    need(b.length <= MAX_BYTES, "صورة كبيرة هواية");
+    if (b[0] === 0xff && b[1] === 0xd8) return { ext: "jpg", mime: "image/jpeg" };
+    if (b[0] === 0x89 && b[1] === 0x50) return { ext: "png", mime: "image/png" };
+    need(false, "لازم صور (JPG لو PNG)");
+    return { ext: "", mime: "" };
+  });
+  const title = await examTitle(it);
+  // النسخة: إذا ما فتح الامتحان أبداً، ناخذ نفس النسخة اللي چانت تطلعله
+  let version = it.version_id;
+  if (!version) {
+    const e = await one("bank_exams", { id: it.exam_id });
+    const { versionOf } = await import("./examRoom.ts");
+    version = e ? await versionOf(it, e) : null;
+    need(version, "هذا الامتحان ما بيه نسخة جاهزة");
+  }
+  // «⏳ ديترفع»: المصحح والذكاء ما ياخذوها لحد ما تخلص كل الصفحات
+  await update("sched_items", { id: it.id }, { status: "uploading", version_id: version });
+  try {
+    for (let i = 0; i < pics.length; i++) {
+      const ref = path.posix.join("student_answers", String(sid), String(it.id), `q0_by${uid}_${randomUUID()}.${kinds[i].ext}`);
+      await files().write(ref, pics[i], kinds[i].mime);
+      await insert("exam_answers", { item_id: it.id, q: 0, file: ref, created: stamp() });
+    }
+  } catch (e) {
+    await update("sched_items", { id: it.id }, { status: it.status });
+    throw e;
+  }
+  const { recordUploader } = await import("./rescan.ts");
+  await recordUploader(it.id, uid);
+  await update("sched_items", { id: it.id }, { status: "done", submitted_at: it.submitted_at ?? stamp() });
+  const pages = (await find("exam_answers", { item_id: it.id })).length;
+  await logActivity(sid, `📷 ${await staffName(uid)} رفع ${pics.length} صفحة من ورقته لامتحان ${title} (بداله)`);
+  try { const { notifyGraders } = await import("./graderPay.ts"); await notifyGraders(); } catch (e) { console.error(e); }
+  return `📷 انرفعت ${pics.length} صفحة لامتحان ${title} (كل صفحات الورقة هسه ${pages})، وراحت للتصحيح. الدرجة توصل للطالب وولي أمره وحدها`;
+}

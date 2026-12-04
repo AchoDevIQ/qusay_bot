@@ -14,7 +14,7 @@ type TestVersion = { id: number; exam: number; slug: string; title: string; chap
 type Paper = { id: number; title: string; chapter: string; model: string; optional: boolean; submitted: string; graded: string; total: number | null; grader: string; ai: boolean; place?: string; marks: { n: number; max: number; mark: number | null; skip?: boolean }[]; objections: { open: number; ok: number; no: number }; pages: string[]; gradedPages: boolean };
 type StudentFile = { id: number; canEdit: boolean; fileToken: string; papers: Paper[]; orders: { id: number; created: string; state: string; cancelled: boolean; total: number; items: string[] }[]; spent: number; absences: { id: number; title: string; chapter: string; at: string }[]; attended: { id: number; title: string; at: string }[]; stops: { id: number; chapter: string; score: number; max: number; absent: number; reason: string; created: string; lifted: string }[]; questions: { id: number; status: string; created: string }[]; lectures?: { title: string; subject: string; times: number; percent: number; last: string }[]; crashes?: { at: string; model: string; os: string; ver: string; screen: string; error: string }[]; log: { what: string; created: string }[]; average: number | null; oldMarks?: { chapter: string; title: string; total: number | null; at: string }[]; retDisc?: { on: boolean; pct: number; year: string; lastYear: string; last: string[]; now: string[] } };
 type Refunds = { id: number; list: { id: string; ch: string; kind: string; amount: number; staff: string; at: string; note: string; undone: string; appError: string }[]; has: { n: number; label: string; lec: boolean; exam: boolean; lecPaid: number; examPaid: number; app: boolean; lines: { name: string; amount: number; at: string; order: number }[] }[] };
-type Data = { refunds?: Refunds | null; gdev?: { id: number; link: string; qr: string; pin?: string; wa?: string }; doorLink?: string; doorFor?: number; canMsg?: boolean; file?: StudentFile; papers?: { id: number; list: Paper[]; fileToken: string }; tests?: TestStudent[] | null; testVersions?: TestVersion[] | null; stats: Record<string, number>; results: S[]; found: number; limit: number; govs: string[]; areas: Area[]; notice: string; tryCode?: { k: number; img: string }; tryCodes?: { k: number; kind: string; img: string }[]; log?: { id: number; rows: { what: string; created: string }[] }; sched?: { id: number; view?: string; way: string; inPerson?: boolean; items: { id: number; exam?: number; title: string; at: string; state: string; status?: string; retake?: boolean; optional?: boolean; away?: boolean; ipad?: boolean }[]; perDay: number; general: number; times?: { picks: Record<string, string>; days: { d: number; name: string; times: { t: string; label: string; full?: boolean }[] }[] } | null; hol?: { from: string; to: string } | null; holReq?: { from: string; to: string } | null; retake?: RetakeOpts }; testAccts?: S[]; testCh?: Record<string, number[]>; viewLink?: { id: number; link: string; qr: string }; appDev?: { id: number; locked?: boolean; platform?: string; lockedAt?: string; multi?: boolean; protect?: boolean; error?: string; resets: number; lastReset: string } | null };
+type Data = { refunds?: Refunds | null; gdev?: { id: number; link: string; qr: string; pin?: string; wa?: string }; doorLink?: string; doorFor?: number; canMsg?: boolean; file?: StudentFile; papers?: { id: number; list: Paper[]; fileToken: string }; tests?: TestStudent[] | null; testVersions?: TestVersion[] | null; stats: Record<string, number>; results: S[]; found: number; limit: number; govs: string[]; areas: Area[]; notice: string; tryCode?: { k: number; img: string }; tryCodes?: { k: number; kind: string; img: string }[]; log?: { id: number; rows: { what: string; created: string }[] }; sched?: { id: number; view?: string; way: string; inPerson?: boolean; items: { id: number; exam?: number; title: string; at: string; state: string; status?: string; retake?: boolean; optional?: boolean; away?: boolean; ipad?: boolean; graded?: boolean; total?: number | null }[]; perDay: number; general: number; times?: { picks: Record<string, string>; days: { d: number; name: string; times: { t: string; label: string; full?: boolean }[] }[] } | null; hol?: { from: string; to: string } | null; holReq?: { from: string; to: string } | null; retake?: RetakeOpts }; testAccts?: S[]; testCh?: Record<string, number[]>; viewLink?: { id: number; link: string; qr: string }; appDev?: { id: number; locked?: boolean; platform?: string; lockedAt?: string; multi?: boolean; protect?: boolean; error?: string; resets: number; lastReset: string } | null };
 type Call = (b: Record<string, unknown>) => Promise<Data | null>;
 
 const GRADE_OPTS = [{ v: "السادس العلمي", label: "السادس" }, { v: "الخامس العلمي", label: "الخامس" }];
@@ -715,6 +715,8 @@ function SchedPanel({ sched, id, busy, call }: { sched: NonNullable<Data["sched"
           {(i.state === "locked" || i.state === "center") && <button type="button" className="exbtn adsmall" disabled={busy} onClick={() => void call({ action: "examNow", id, item: i.id })}>▶️ جربه هسه</button>}
           {!i.optional && (i.status === "done" || i.status === "missed") && <RetakePicker busy={busy} places={sched.inPerson} opts={sched.retake} exam={i.exam ?? 0} onSave={(at, where, version, grader, keep) => void call({ action: "examRetake", id, item: i.id, at, where, version, grader, keep })} />}
           {i.status === "waiting" && i.state === "locked" && <AtPicker label="⏩ قدّم الموعد" busy={busy} onSave={(at) => void call({ action: "examMove", id, item: i.id, at })} />}
+          {i.graded && i.total !== null && i.total !== undefined && <small>📝 درجته {i.total} من 100</small>}
+          {!i.graded && !i.optional && <PaperByHand id={id} item={i.id} busy={busy} call={call} />}
         </div>
       )) : <div className="exhint">ما رتب جدوله بعد.</div>}
       <div className="exadd">
@@ -722,6 +724,59 @@ function SchedPanel({ sched, id, busy, call }: { sched: NonNullable<Data["sched"
         <button type="button" className="exbtn" disabled={busy} onClick={() => void call({ action: "perDay", id, value: n })}>حفظ حده باليوم (0 = العام: {sched.general})</button>
       </div>
       {!!sched.way && <Confirm label="🗓 خليه يرتب جدوله من جديد" disabled={busy} onYes={() => void call({ action: "schedReset", id })} />}
+    </div>
+  );
+}
+
+/** ✍️📷 لأي امتحان ما انصحح (طلبه 2026-12-04): «حط درجة بإيدك» لورقة صححها برّا السيستم، لو «ارفع أوراقه» بالكاميرا بدال الطالب.
+ *  الدرجة توصل للطالب وولي أمره مثل أي درجة، والأوراق تروح للتصحيح العادي */
+function PaperByHand({ id, item, busy, call }: { id: number; item: number; busy: boolean; call: Call }) {
+  const upload = useContext(UploadCtx);
+  const [mode, setMode] = useState<"" | "mark" | "pages">("");
+  const [mark, setMark] = useState("");
+  const [pages, setPages] = useState<File[]>([]);
+  const n = Number(mark);
+  const okMark = mark.trim() !== "" && Number.isInteger(n) && n >= 0 && n <= 100;
+  if (!mode) return (
+    <div className="exline">
+      <button type="button" className="exbtn adsmall" disabled={busy} onClick={() => setMode("mark")}>✍️ حط درجة بإيدك</button>
+      <button type="button" className="exbtn adsmall" disabled={busy} onClick={() => setMode("pages")}>📷 ارفع أوراقه</button>
+    </div>
+  );
+  if (mode === "mark") return (
+    <div className="cpexam">
+      <b>✍️ درجة ورقة صححتها برّا السيستم</b>
+      <div className="exadd">
+        <input className="exnum" inputMode="numeric" aria-label="الدرجة من 100" placeholder="من 100" value={mark} onChange={(e) => setMark(e.target.value.replace(/[^\d٠-٩]/g, "").replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))))} />
+        <Confirm label={okMark ? `💾 احفظها ودزها (${n} من 100)` : "💾 احفظها ودزها"} disabled={busy || !okMark} onYes={() => void call({ action: "manualMark", id, item, total: n }).then((r) => { if (r) { setMode(""); setMark(""); } })} />
+        <button type="button" className="exbtn" onClick={() => { setMode(""); setMark(""); }}>إلغاء</button>
+      </div>
+      <div className="exhint">توصل للطالب وولي أمره مثل أي درجة (بطاقة الدرجة، و«📩 اضغط هنا لاستلام الدرجة»)، وتنحسب بالسيطرة.</div>
+    </div>
+  );
+  async function send() {
+    const f = new FormData();
+    f.set("action", "papersFor"); f.set("id", String(id)); f.set("item", String(item));
+    for (const p of pages) f.append("page", p, p.name || "page.jpg");
+    if (await upload(f)) { setMode(""); setPages([]); }
+  }
+  return (
+    <div className="cpexam">
+      <b>📷 صوّر أوراقه وارفعها بداله</b>
+      <label className="exbtn" style={{ display: "inline-block", cursor: "pointer" }}>
+        📸 صوّر صفحة
+        <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) setPages((l) => [...l, f]); e.target.value = ""; }} />
+      </label>
+      <label className="exbtn" style={{ display: "inline-block", cursor: "pointer", marginInlineStart: 6 }}>
+        🖼 من الصور
+        <input type="file" accept="image/*" multiple hidden onChange={(e) => { const fs = [...(e.target.files ?? [])]; if (fs.length) setPages((l) => [...l, ...fs]); e.target.value = ""; }} />
+      </label>
+      {!!pages.length && <div className="exhint">📄 {pages.length} صفحة جاهزة. <button type="button" className="exbtn adsmall" onClick={() => setPages((l) => l.slice(0, -1))}>↩️ شيل آخر صفحة</button></div>}
+      <div className="exline adtop">
+        <button type="button" className="btn" disabled={busy || !pages.length} onClick={() => void send()}>📤 ارفعهن ({pages.length})</button>
+        <button type="button" className="exbtn" onClick={() => { setMode(""); setPages([]); }}>إلغاء</button>
+      </div>
+      <div className="exhint">صوّر كل صفحة لحالها وبالترتيب. تنرفع كأنما الطالب رفعها، وتروح للتصحيح، ودرجتها توصل للطالب وولي أمره وحدها.</div>
     </div>
   );
 }

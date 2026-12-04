@@ -951,7 +951,14 @@ async function finishPaper(uid: number, raw: unknown, photos: Buffer[], commentI
   await keepPages(it.id, photos);
   // 🖋 صححها الأستاذ بإيده: علاماته وملاحظاته تنقرا وتنضاف لخط إيده، ودرجاته تصير مثال لتصحيح قصي
   if (ADMIN_IDS.includes(uid)) { const { queueHarvest } = await import("./inkHarvest.ts"); await queueHarvest(it.id).catch(() => false); }
-  const head = `📝 <b>تم تصحيح امتحان ${view.title}</b>\nالدرجة: <b>${total}</b> من 100`;
+  await deliverGrade(it, total, view.title, String(view.name), commentId);
+  return `✅ انحفظت الدرجة ${total} من 100`;
+}
+
+/** 📤 الدرجة توصل للطالب وولي أمره (بطاقة الدرجة، «📩 اضغط هنا لاستلام الدرجة»، الانتظار، السيطرة).
+ *  نفسها للتصحيح العادي وللدرجة اللي يحطها قصي العميري بإيده من ملف الطالب (طلبه 2026-12-04) */
+export async function deliverGrade(it: Row, total: number, title: string, fallbackName: string, commentId = 0) {
+  const head = `📝 <b>تم تصحيح امتحان ${title}</b>\nالدرجة: <b>${total}</b> من 100`;
   const chosen = commentId ? await one("grade_comments", { id: commentId }) : null;
   const c = chosen ? { text: chosen.text as string, sticker: chosen.sticker_id ? await one("stickers", { id: chosen.sticker_id }) : null }
     : await pickComment(it.user_id, total);
@@ -959,7 +966,7 @@ async function finishPaper(uid: number, raw: unknown, photos: Buffer[], commentI
   // الطالب وولي أمره توصلهم بطاقة الدرجة بس (صورة)، والأوراق المصححة يشوفوها بـ «📝 امتحاناتي»
   const st = await student(it.user_id);
   const when = String(it.started_at || it.attended_at || it.at || "");
-  const cardInfo = { name: String(st?.name ?? view.name), exam: titleFor(await one("bank_exams", { id: it.exam_id }), st?.curr) || view.title, center: (await examLabel(it.user_id)).replace(/^حضوري — /, ""), total, at: when.length >= 16 ? prettyAt(when) : when };
+  const cardInfo = { name: String(st?.name ?? fallbackName), exam: titleFor(await one("bank_exams", { id: it.exam_id }), st?.curr) || title, center: (await examLabel(it.user_id)).replace(/^حضوري — /, ""), total, at: when.length >= 16 ? prettyAt(when) : when };
   // بطاقة الطالب بيها الملصق حسب درجته، وبطاقة ولي الأمر بدون ملصق
   const sticker = await stickerData(c?.sticker);
   const card = await gradeCardPng(it.id, cardInfo);
@@ -974,7 +981,7 @@ async function finishPaper(uid: number, raw: unknown, photos: Buffer[], commentI
       if (prev && prev !== it.id) await holdGrade(it.user_id, g.guardian_id, it.id, prev);
       else {
         await deliver(g.guardian_id, SEEN_CAPTION, seenButton(it.id), card, `${head}
-الطالب: <b>${esc(String(st?.name ?? view.name))}</b>
+الطالب: <b>${esc(String(st?.name ?? fallbackName))}</b>
 
 ${SEEN_CAPTION}`);
         await guardianSent(it.user_id, g.guardian_id, it.id);
@@ -982,16 +989,15 @@ ${SEEN_CAPTION}`);
     }
     // الطالب: درجته توصله ورا ما ولي أمره يستلمها (إذا عنده ولي أمر يستلم)، وبدالها رسالة بلا رقم
     if (await paperWaits(it.user_id, it.id)) {
-      await send(it.user_id, waitText(view.title));
+      await send(it.user_id, waitText(title));
       await holdForStudent(it.user_id, { id: it.id, kind: "card", c: c?.text ?? "", sticker: (c?.sticker?.id as number | undefined) ?? null });
     } else {
       await deliver(it.user_id, "", paperBtnOf(it), studentCard, `${text}\n\n${PAPER_HINT}`);
       await sendPaperVoices(it.user_id, it.id);
     }
-    await logActivity(it.user_id, `📝 تم تصحيح امتحان ${view.title}: ${total} من 100`);
+    await logActivity(it.user_id, `📝 تم تصحيح امتحان ${title}: ${total} من 100`);
     try { await runCheckpoints(it.user_id); } catch (e) { console.error(e); }
   }
-  return `✅ انحفظت الدرجة ${total} من 100`;
 }
 
 /** بطاقة الدرجة وحدها، وبلا كتابة جنبها لأن كلشي بيها. إذا ما انرسمت، توصل الكتابة بدالها */
