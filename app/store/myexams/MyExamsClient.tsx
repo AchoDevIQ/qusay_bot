@@ -183,7 +183,7 @@ export default function MyExamsClient() {
         {info && info.ipad !== null && info.ipad !== undefined && <IpadChoice on={info.ipad} busy={busy} call={call} />}
         {info && !!info.items.length && <List info={info} busy={busy} enter={enter} paper={(id) => void openPaper(id)} file={(name) => call({ action: "lectureFile", name })} off={(ids) => call({ action: "holidayOff", holidays: ids })} cmd={call} />}
         {info?.comp && <CompCard c={info.comp} busy={busy} call={call} />}
-        {info && !!info.optional.length && <Optional info={info} busy={busy} enter={enterOptional} />}
+        {/* 🧪 «اختبر نفسك» انشال من هنا، صار بـ«🛤 مساري» بس (طلبه 2026-12-04) */}
       </div>
     </>
   );
@@ -415,7 +415,6 @@ function Choice({ info, busy, call }: { info: Info; busy: boolean; call: (b: Rec
     <div className="card">
       <h2>🗓 شلون تمتحن؟</h2>
       <div className="hmlink">
-        <div>عندك <b>{info.remaining}</b> امتحان · {info.place}</div>
         {!!info.days.length && <button type="button" className="btn" onClick={() => { haptic(); setWay("general"); }}>👥 تريد تمشي ويا الطلاب (جدول عام)</button>}
         {!!info.days.length && <div className="hint">أيام ثابتة ويا الطلاب، وتختار الوقت اللي يناسبك بكل يوم.</div>}
         <button type="button" className="btn ghost" onClick={() => { haptic(); setWay("private"); }}>👤 تريد تمشي وحدك (جدول خاص)</button>
@@ -906,26 +905,6 @@ function SelfStart({ info, exam, busy, enter }: { info: Info; exam: number; busy
         <div className="exhint adtop">أسئلة ثانية غير الامتحان الرسمي، وتنصحح مثله. الدرجة ما تنحسب بالسيطرة.<br />⚠️ مرة وحدة بس. لمن تدخل يبدي وقته ({o.minutes} دقيقة)، وما يتوقف إذا طلعت.</div>
         <button type="button" className="btn adtop" disabled={busy} onClick={() => enter(o.exam)}>🧪 ادخل الاختبار</button>
       </div>
-    </div>
-  );
-}
-
-function Optional({ info, busy, enter }: { info: Info; busy: boolean; enter: (exam: number) => void }) {
-  const [ask, setAsk] = useState(0);
-  return (
-    <div className="card">
-      <h2>🧪 اختبر نفسك قبل الامتحان الرسمي</h2>
-      <div className="expad exhint adtop">كل امتحان ينفتح مرة وحدة بس. لمن تدخل يبدي وقته، وما يتوقف إذا طلعت.</div>
-      <table className="extable"><tbody>
-        {info.optional.map((o) => (
-          <tr key={o.exam}>
-            <td><b>{o.title}</b><small className="pdmode">{o.chapter} · {o.minutes} دقيقة</small></td>
-            <td className="p">{ask === o.exam
-              ? <button type="button" className="btn" disabled={busy} onClick={() => enter(o.exam)}>متأكد؟ ادخل</button>
-              : <button type="button" className="exbtn" disabled={busy} onClick={() => setAsk(o.exam)}>ادخل</button>}</td>
-          </tr>
-        ))}
-      </tbody></table>
     </div>
   );
 }

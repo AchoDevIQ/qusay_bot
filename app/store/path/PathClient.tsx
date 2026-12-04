@@ -50,7 +50,7 @@ const EXAM: Record<string, string> = { buy: "🔒 اشتري امتحانات ا
 /** 🧪 سطر «تگدر تختبر نفسك» تحت الامتحان: يفتح «امتحاناتي» على الاختبار مباشرة */
 function SelfLine({ exam, self }: { exam: number; self: SelfTest }) {
   const go = () => `${examsLink()}&self=${exam}`;
-  if (self.state === "open") return <a className="qp-self" href={go()}><span className="qp-sic">🧪</span><span className="qp-t"><b>تگدر تختبر نفسك قبل الامتحان الرسمي</b><small>بأسئلة ثانية، وينصحح مثل الامتحان. مرة وحدة بس. دوس هنا</small></span></a>;
+  if (self.state === "open") return <a className="qp-self" href={go()}><span className="qp-sic">🧪</span><span className="qp-t"><b>إذا تريد تختبر نفسك قبل الامتحان، اضغط هنا</b><small>بأسئلة ثانية، وينصحح مثل الامتحان. مرة وحدة بس</small></span></a>;
   if (self.state === "locked") return <div className="qp-self off"><span className="qp-sic">🧪</span><span className="qp-t"><b>اختبر نفسك قبل الامتحان الرسمي</b><small>🔒 ينفتح بعد ما تكمل المحاضرات اللي قبله</small></span></div>;
   if (self.going) return <a className="qp-self" href={examsLink()}><span className="qp-sic">🧪</span><span className="qp-t"><b>بديت اختبارك الذاتي</b><small>دوس هنا وكمّله</small></span></a>;
   // انصحح: دوسة تفتح ورقته المصححة، وبيها «✋ اعتراض على الدرجة» مثل الرسمي
