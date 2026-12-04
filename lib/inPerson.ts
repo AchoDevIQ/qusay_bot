@@ -222,12 +222,13 @@ export async function ipadExam(uid: number) {
   const st = await student(uid);
   return st?.exam === "حضوري" && !(await centerCfg(st.center_id)).photos && await kvGet(ipadKey(uid)) === "1";
 }
-/** 📱 الحضوري بالجدول الخاص وما عنده آيباد (طلبه 2026-12-05): كأنه إلكتروني بس يمتحن بالمركز.
+/** 📱 الحضوري بالجدول الخاص أو البطيء وما عنده آيباد (طلبه 2026-12-05): كأنه إلكتروني بس يمتحن بالمركز.
  *  أسئلته تنفتح بتلفونه من يسجلون حضوره، يحل على ورقته ويصور أجوبته، وما ينطبعله شي. المركز المفتوحله التصوير من البيت ما يدخل */
 export async function phoneExam(uid: number) {
   const st = await student(uid);
   if (st?.exam !== "حضوري" || (await centerCfg(st.center_id)).photos || await kvGet(ipadKey(uid)) === "1") return false;
-  return (await one("schedules", { user_id: uid }))?.mode === "private";
+  // الجدول البطيء (الخامس) مثله: «همين آيباد أو تلفون»
+  return ["private", "slow"].includes(String((await one("schedules", { user_id: uid }))?.mode ?? ""));
 }
 export async function setIpadExam(uid: number, on: boolean) {
   await kvSet(ipadKey(uid), on ? "1" : "");

@@ -127,7 +127,7 @@ function Attend({ data, busy, call }: { data: Data; busy: boolean; call: Call })
           <div className={c.already ? "exhint" : "exhint atok"}>{c.already ? `⚠️ كان مسجل حضوره من ${c.attendedAt.slice(11, 16)}` : "✅ انسجل حضوره"}</div>
           <div className="exhint">{c.exam} · {c.center} · {c.at.slice(11, 16)}</div>
           {c.print === "ipad" && <div className="exhint atok">📱 يمتحن بالآيباد: لا تطبعله شي. أسئلته انفتحت بالآيباد مالته.</div>}
-          {c.print === "phone" && <div className="exhint atok">📱 جدوله خاص ويمتحن بتلفونه: لا تطبعله شي. أسئلته انفتحت بتلفونه، يحل على ورقته ويصور أجوبته.</div>}
+          {c.print === "phone" && <div className="exhint atok">📱 يمتحن بتلفونه بالمركز: لا تطبعله شي. أسئلته انفتحت بتلفونه، يحل على ورقته ويصور أجوبته.</div>}
           {c.queued && <div className="exhint atok">🖨 الليبل انرسل لمحطة الطباعة</div>}
           {c.printed && !c.queued && <div className="exhint exbad">⚠️ هذا الطالب مطبوع له ليبل</div>}
           {c.print === "ipad" && <div className="atrow">

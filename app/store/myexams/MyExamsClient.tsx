@@ -764,7 +764,7 @@ function Build({ info, busy, call }: { info: Info; busy: boolean; call: (b: Reco
 }
 
 /** 🏫 الجدول الخاص للحضوري (اتفاق 2026-12-04): خطوتين. الأولى يوم البداية من تواريخ مركزه ووقته المعتاد لكل يوم (وعطلته: يقصّرها بس).
- *  الثانية جدول بعمودين: يمين تواريخ مركزه لآخرها، يسار امتحان كل يوم. إحنا نمليه بالترتيب، وهو يسرّع بـ«➕ امتحان ثاني بهذا اليوم».
+ *  الثانية جدول بعمودين: يمين تواريخ مركزه لآخرها، يسار امتحان كل يوم. إحنا نمليه بالترتيب، وهو يسرّع بـ«⬆️ صعّده لهذا اليوم بهذا اليوم».
  *  ماكو يوم فارغ، والترتيب ثابت، ولازم يخلص ويا مركزه أو قبله */
 type TRow = { day?: string; exams?: { exam: number; title: string; at: string; skip?: boolean; extra?: boolean }[]; add?: string[]; late?: boolean; block?: "hol" | "closed"; from?: string; to?: string };
 type Table = { rows: TRow[]; end: string; genEnd: string; over: boolean; canConfirm: boolean; n: number; extra: Record<string, string[]>; dropped: { exam: number; title: string }[] };
@@ -794,6 +794,10 @@ function CenterBuild({ info, busy, call }: { info: Info; busy: boolean; call: (b
   }
   const form = () => ({ start, usual, extra, drop, ...(mid ? { holFrom, holTo } : {}) });
   const nth = ["", "ثاني", "ثالث"];
+  // الامتحان اللي جوه آخر امتحان بهذا اليوم: هو اللي يصعد إذا الطالب ضاف وقت ثاني
+  type TbRow = Table["rows"][number];
+  const flat = (tb?.rows ?? []).flatMap((r) => (r.block ? [] : r.exams ?? []));
+  const nextOf = (r: TbRow) => { const last = r.exams?.[r.exams.length - 1]; const k = last ? flat.findIndex((x) => x.exam === last.exam) : -1; return k >= 0 ? flat[k + 1] : undefined; };
   return (
     <div className="card" ref={top} style={{ scrollMarginTop: 8 }}>
       <h2>🗓 {info.schedule ? "رتب جدولك من جديد" : "رتب جدول امتحاناتك"}</h2>
@@ -815,7 +819,7 @@ function CenterBuild({ info, busy, call }: { info: Info; busy: boolean; call: (b
                 </select>
               </div>
             ))}
-            <div className="hint">هذا وقتك بكل امتحان بذاك اليوم. وإذا تريد تسرّع، بالخطوة الجاية تضيف امتحان ثاني باليوم اللي تريده وتختار وقته.</div>
+            <div className="hint">هذا وقتك بكل امتحان بذاك اليوم. وإذا تريد تسرّع، بالخطوة الجاية تصعّد امتحان لليوم اللي قبله (يصير امتحانين بنفس اليوم) وتختار وقته.</div>
             {mid && (
               <>
                 <label>🏖 عطلتك: من</label>
@@ -837,7 +841,7 @@ function CenterBuild({ info, busy, call }: { info: Info; busy: boolean; call: (b
 
         {step === 2 && tb && (
           <>
-            <div className="warn locked"><b>الخطوة 2: هذا جدولك.</b> عندك <b>{countWord(tb.n)}</b>، واحد بكل يوم من أيام مركزك بالترتيب. تريد تخلص أبكر؟ دوس <b>«➕ امتحان ثاني»</b> باليوم اللي تريده واختار وقته، وكل اللي وراه يصعد.</div>
+            <div className="warn locked"><b>الخطوة 2: هذا جدولك.</b> عندك <b>{countWord(tb.n)}</b>، واحد بكل يوم من أيام مركزك بالترتيب. تريد تخلص أبكر؟ جوه كل يوم مكتوب اسم الامتحان اللي وراه: دوس <b>«⬆️ صعّده لهذا اليوم»</b> واختار وقته، فيصير عندك امتحانين بذاك اليوم، وكل اللي وراه يصعد.</div>
             <div className="hint">ما يصير تعوف يوم من أيام مركزك بلا امتحان، وترتيب الامتحانات ما يتغير.</div>
             {/* بطاقات بألوان التطبيق (كحلي وذهبي) مثل صفحة الامتحانات بيه، بدل الجدول الأبيض (طلبه 2026-12-05) */}
             <div className="ctlist">
@@ -859,27 +863,31 @@ function CenterBuild({ info, busy, call }: { info: Info; busy: boolean; call: (b
                         <div className="ctwhen">📅 {prettyDay(r.day ?? "")} – {ampm(e.at.slice(11))}</div>
                         <div className="ctchips">
                           <span className="ctchip">حضوري</span>
-                          {e.extra && <span className="ctchip">امتحان ثاني بنفس اليوم</span>}
+                          {e.extra && <span className="ctchip">⬆️ صعد لهذا اليوم</span>}
                           {e.skip && <span className="ctchip">مو إجباري</span>}
-                          {e.extra && <button type="button" className="ctchip ctbtn" disabled={busy} aria-label={`رجّع ${e.title} ليومه`} onClick={() => { const day = r.day ?? "", t = e.at.slice(11); void load({ extra: { ...extra, [day]: (extra[day] ?? []).filter((x) => x !== t) } }); }}>➖ رجّعه</button>}
+                          {e.extra && <button type="button" className="ctchip ctbtn" disabled={busy} aria-label={`رجّع ${e.title} ليومه`} onClick={() => { const day = r.day ?? "", t = e.at.slice(11); void load({ extra: { ...extra, [day]: (extra[day] ?? []).filter((x) => x !== t) } }); }}>⬇️ رجّعه ليومه</button>}
                           {e.skip && <button type="button" className="ctchip ctbtn" disabled={busy} onClick={() => void load({ drop: [...new Set([...drop, e.exam])] })}>🗑 احذفه</button>}
                         </div>
                       </div>
                     </div>
                   ))}
                   {r.late && <div className="ctlate">⛔ هذا اليوم بعد آخر يوم لمركزك.</div>}
-                  {!!r.add?.length && (
-                    <select className="ctadd" aria-label={`امتحان ${nth[r.exams?.length ?? 1] ?? "زايد"} يوم ${prettyDay(r.day ?? "")}`} value="" disabled={busy} onChange={(e) => { const day = r.day ?? "", t = e.target.value; if (t) { haptic(); void load({ extra: { ...extra, [day]: [...(extra[day] ?? []), t].sort() } }); } }}>
-                      <option value="">➕ امتحان {nth[r.exams?.length ?? 1] ?? "زايد"}</option>
-                      {r.add.map((t) => <option key={t} value={t}>{ampm(t)}</option>)}
-                    </select>
+                  {/* ⬆️ يگول للطالب اسم الامتحان اللي جوه وراح يصعد لهذا اليوم (طلبه 2026-12-05: «يدري إن الجوه راح يصعد فوگ») */}
+                  {!!r.add?.length && nextOf(r) && (
+                    <div className="ctupbox">
+                      <div className="ctup">⬆️ تريد تصعّد <b>«{nextOf(r)!.title}»</b> لهذا اليوم؟ يصير امتحانك ال{nth[r.exams?.length ?? 1] ?? "زايد"} بيه، وكل اللي وراه يصعد وياه.</div>
+                      <select className="ctadd" aria-label={`امتحان ${nth[r.exams?.length ?? 1] ?? "زايد"} يوم ${prettyDay(r.day ?? "")}`} value="" disabled={busy} onChange={(e) => { const day = r.day ?? "", t = e.target.value; if (t) { haptic(); void load({ extra: { ...extra, [day]: [...(extra[day] ?? []), t].sort() } }); } }}>
+                        <option value="">⬆️ صعّده لهذا اليوم: اختار وقته</option>
+                        {r.add.map((t) => <option key={t} value={t}>الساعة {ampm(t)}</option>)}
+                      </select>
+                    </div>
                   )}
                 </div>
               ))}
             </div>
             {!!tb.dropped.length && <div className="hint">🗑 محذوف: {tb.dropped.map((x) => <span key={x.exam}>{x.title} <button type="button" className="exbtn" disabled={busy} onClick={() => void load({ drop: drop.filter((y) => y !== x.exam) })}>↩️ رجعه</button> </span>)}</div>}
             <div className="warn locked adtop">📊 {countWord(tb.n)}. تخلص يوم <b>{prettyDay(tb.end)}</b>.{tb.genEnd && <> 🏫 {info.place} يخلصها يوم <b>{prettyDay(tb.genEnd)}</b>.</>}</div>
-            {tb.over && <div className="hint exbad">⛔ تخلص بعد مركزك. {tb.canConfirm ? "ماكو يوم يشيل امتحان زايد، فيمشي هيج." : "خلي امتحان ثاني ببعض الأيام حتى تخلص وياهم أو قبلهم."}</div>}
+            {tb.over && <div className="hint exbad">⛔ تخلص بعد مركزك. {tb.canConfirm ? "ماكو يوم يشيل امتحان زايد، فيمشي هيج." : "صعّد امتحانات لبعض الأيام (⬆️) حتى تخلص وياهم أو قبلهم."}</div>}
             <div className="rgalert adtop">⚠️ بعد التثبيت، تگدر تغير وقت أي امتحان لحد اليوم اللي قبله (🕐 غير الوقت). غير هذا يكون عن طريق الإدارة.</div>
             <div className="atrow adtop">
               <button type="button" className="exbtn" onClick={() => { haptic(); setStep(1); }}>⬅️ رجوع</button>
@@ -974,7 +982,7 @@ function IpadChoice({ on, phone, busy, call }: { on: boolean; phone: boolean; bu
   return (
     <div className="card expad">
       {/* 📱 جدوله خاص وما مختار آيباد: كأنه إلكتروني بس بالمركز (طلبه 2026-12-05) */}
-      {phone && <div className="exhint atok" style={{ marginBottom: 10 }}>📱 <b>جدولك خاص، فامتحانك بالمركز بتلفونك:</b> ما تنطبعلك ورقة. تجي لمركزك، ومن يسجلون حضورك تنفتح أسئلتك بتلفونك وحدها والوقت يبدي. تحل على ورقتك وتصور أجوبتك وتدزها. قبل تسجيل حضورك الأسئلة مقفولة.</div>}
+      {phone && <div className="exhint atok" style={{ marginBottom: 10 }}>📱 <b>امتحانك بالمركز بتلفونك:</b> ما تنطبعلك ورقة. تجي لمركزك، ومن يسجلون حضورك تنفتح أسئلتك بتلفونك وحدها والوقت يبدي. تحل على ورقتك وتصور أجوبتك وتدزها. قبل تسجيل حضورك الأسئلة مقفولة.</div>}
       <div className="exlabel">📱 تمتحن بالآيباد؟</div>
       {on ? (
         <>

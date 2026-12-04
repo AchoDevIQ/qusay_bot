@@ -18,7 +18,7 @@ import { chapterLabel } from "./orderRules.ts";
 import { createGroup, joinGroup, leaveGroup, studentComp } from "./competition.ts";
 import { CLOSED_TEXT, LATE_TEXT, closeFinished, deleteAnswer, examLeft, myPaper, openRoom, roomState, submitRoom, takeOath } from "./examRoom.ts";
 import { send } from "./telegram.ts";
-import { DEFAULT_SETTINGS, addDays, addMinutes, advanceDays, availableDays, buildPlan, centerTable, daysLost, inHoliday, itemState, labelChapters, pickOptional, pickedAt, remapByOrder, slotDays, ampm, prettyAt, prettyDay, validDay, weekdayOf, type PlanExam, type Slot, type SchedSettings } from "./scheduleRules.ts";
+import { DEFAULT_SETTINGS, addDays, addMinutes, advanceDays, answersClose, availableDays, buildPlan, centerTable, daysLost, inHoliday, itemState, labelChapters, pickOptional, pickedAt, remapByOrder, slotDays, ampm, prettyAt, prettyDay, validDay, weekdayOf, type PlanExam, type Slot, type SchedSettings } from "./scheduleRules.ts";
 import { esc, stamp, todayStr } from "./util.ts";
 import { ApiError, authed, ensure, intOf, need } from "./webApi.ts";
 import { cronKey, verifyHomeToken, verifyViewToken } from "./webAuth.ts";
@@ -795,7 +795,7 @@ async function itemsView(uid: number, s: SchedSettings) {
     return { id: i.id, exam: i.exam_id as number, optional: i.kind === "optional", catchup: i.kind === "catchup", total: i.graded_at && !gw.has(Number(i.id)) ? i.total : null, gwait: !!i.graded_at && gw.has(Number(i.id)), title: e?.title ?? "امتحان", chapter: e?.chapter ?? "", minutes: e?.minutes ?? 75, lectures: i.kind === "optional" ? [] : lec.get(i.exam_id) ?? [], at: i.at, exc: i.exc_state ?? null, status: i.status, retake: !!i.retake_of,
       // بالآيباد بالمركز: ينتظر الحضور، ومن ينسجل تنفتح أسئلته (التعويض الحضوري هم)
       ipad: placeOf(i) === "ipad", phone: placeOf(i) === "phone", away: i.catch_place === "online",
-      state: placeOf(i) === "online" ? state : placeOf(i) === "ipad" || placeOf(i) === "phone" ? ipadState(i.status, state) : inPerson && state !== "locked" ? "past" : inPerson ? "center" : state };
+      state: placeOf(i) === "online" ? state : placeOf(i) === "phone" && i.status === "attended" && i.attended_at && now >= answersClose(String(i.attended_at), e?.minutes ?? 75, s.extra) ? "past" as const : placeOf(i) === "ipad" || placeOf(i) === "phone" ? ipadState(i.status, state) : inPerson && state !== "locked" ? "past" : inPerson ? "center" : state };
   });
 }
 /** امتحانات الفصول المشتراة اللي عندها نسخة اختيارية. كل واحد ينفتح مرة وحدة بوقت يختاره الطالب */

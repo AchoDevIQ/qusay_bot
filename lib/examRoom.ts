@@ -45,10 +45,11 @@ export async function closeFinished(uid: number, s: SchedSettings) {
     if (now >= addMinutes(it.opened_at, s.excWindow)) await update("sched_items", { id: it.id }, { status: "missed" });
   }
   // طالب الآيباد سجلوا حضوره وما فتح الأسئلة لحد ما خلص الوقت: فايت
-  // وطالب الجدول الخاص اللي يمتحن بتلفونه بالمركز مثله
-  const ipadAll = await ipadExam(uid), phoneAll = !ipadAll && await phoneExam(uid);
+  // طالب التلفون (جدول خاص) لا: ما دام انسجل حضوره فهو حاضر (طلبه 2026-12-05). إذا ما فتح الأسئلة (نسى تلفونه وانطبعله ليبل)،
+  // أوراقه تنرفع من ملفه «📷 ارفع أوراقه» أو من السكانر
+  const ipadAll = await ipadExam(uid);
   for (const it of await find("sched_items", { user_id: uid, status: "attended" })) {
-    if (!(it.catch_place === "ipad" || (it.kind !== "catchup" && it.catch_place !== "online" && (ipadAll || phoneAll)))) continue;
+    if (!(it.catch_place === "ipad" || (it.kind !== "catchup" && it.catch_place !== "online" && ipadAll))) continue;
     const e = await one("bank_exams", { id: it.exam_id });
     if (it.attended_at && now >= answersClose(it.attended_at, e?.minutes ?? 75, s.extra)) await update("sched_items", { id: it.id }, { status: "missed" });
   }
@@ -154,6 +155,11 @@ export async function openRoom(uid: number, id: unknown, s: SchedSettings, table
     need(["attended", "started", "done"].includes(String(it.status)), phone ? "أسئلتك تنفتح بتلفونك من يسجلون حضورك بالمركز" : "أسئلتك تنفتح بالآيباد من يسجلون حضورك بالمركز");
     // بالمركز ينفتح من الآيباد بس: الصفحة تقيس الشاشة (التلفون ضيق، الآيباد عريض)
     if (ipad && it.status === "attended") need(tablet === true || tablet === "1", "📱 امتحانك بالمركز ينفتح من الآيباد بس، مو من التلفون. افتحه من الآيباد", 403);
+    // 📱 بتلفونه: يبقى حاضر حتى لو ما فتحها، بس بعد ما يخلص وقتها ما تنفتح (حتى ما يفتحها من بيته بعدين)
+    if (phone && it.status === "attended") {
+      const e0 = await one("bank_exams", { id: it.exam_id });
+      need(!it.attended_at || stamp() < answersClose(String(it.attended_at), e0?.minutes ?? 75, s.extra), "خلص وقت هذا الامتحان. إنت مسجل حاضر، وإذا حليت على ورقة فالإدارة ترفع أوراقك من ملفك");
+    }
     if (it.status === "attended") {
       const now = stamp();
       await update("sched_items", { id: it.id }, { status: "started", started_at: now, opened_at: now });

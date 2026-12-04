@@ -215,3 +215,23 @@ test("📱 الحضوري بالجدول الخاص بلا آيباد: ما ين
   assert.notEqual(r2.card.print, "phone");
   assert.notEqual(r2.card.print, "ipad");
 });
+
+test("📱 الحاضر يبقى حاضر: طالب التلفون سجلوا حضوره وما فتح الأسئلة لحد ما خلص الوقت ما ينحسب فايت، وبعدها ما تنفتح. والجدول البطيء هم بتلفونه", async () => {
+  const c4 = await insert("centers", { area_id: area, name: "معهد رابع", active: 1 });
+  const me = (uid: number, action: string, x: object = {}) => myExamAction({ token: homeToken(uid), pf: "ios", device: "dev-" + String(uid).padStart(14, "0"), action, ...x }) as Promise<any>;
+  const { update } = await import("../lib/db.ts");
+  const { addMinutes } = await import("../lib/scheduleRules.ts");
+  await put("students", { user_id: 93, name: "حاضر ناسي تلفونه", exam: "حضوري", center_id: c4, created: "2026-01-01 00:00" });
+  await put("guardians", { guardian_id: 9093, student_id: 93, created: "x" });
+  await put("schedules", { user_id: 93, mode: "slow", center_id: c4, created: "x" });
+  assert.equal(await ip.phoneExam(93), true);
+  // موعده قبل 3 ساعات، وانسجل حضوره بوقتها، وما فتح الأسئلة (نسى تلفونه وانطبعله ليبل)
+  const old = addMinutes(stamp(), -180);
+  const it = await insert("sched_items", { user_id: 93, exam_id: ex, at: old, status: "attended", attended_at: old, attended_by: 40 });
+  const info = await me(93, "info");
+  assert.equal((await one("sched_items", { id: it }))!.status, "attended");
+  assert.equal(info.items.find((i: any) => i.id === it).state, "past");
+  await assert.rejects(me(93, "openExam", { item: it }), /خلص وقت هذا الامتحان/);
+  assert.equal((await one("sched_items", { id: it }))!.status, "attended");
+  void update;
+});
