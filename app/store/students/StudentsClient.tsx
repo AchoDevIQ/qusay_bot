@@ -245,7 +245,6 @@ function FileView({ s, file, data, busy, call, close }: { s: S; file: StudentFil
         <div className="exhint" dir="ltr" style={{ textAlign: "right" }}>{s.phone1}</div>
         {/* 🔢 التسلسل و🎂 المواليد و📅 يوم التسجيل: جوه ملفه (طلبه 2026-12-02) */}
         <div className="exhint">{[s.serial ? `🔢 ${s.serial}` : "", s.birth ? `🎂 المواليد ${s.birth}` : "", s.created ? `📅 سجل ${String(s.created).slice(0, 10)}` : ""].filter(Boolean).join(" · ")}</div>
-        <div className="exline adtop"><Confirm label="🔑 دز له كلمة مرور جديدة" disabled={busy} onYes={() => void call({ action: "pass", id: s.id })} /></div>
         {file && (
           <div className="adstats adstats2 adtop">
             <div><b>{file.average ?? "—"}</b>المعدل</div>
@@ -516,8 +515,7 @@ function Form({ s, data, close, busy, call, inFile }: { s: S; data: Data; close:
       )}
       <div className="exline pdactions">
         <button type="button" className="btn" disabled={busy} onClick={() => void save()}>حفظ</button>
-        {/* 🔑 بملفه صار فوگ ويا اسمه (طلبه 2026-12-04: «صعّدها فوگ، لا تخليها جوه») */}
-        {!inFile && <Confirm label="🔑 دز له كلمة مرور جديدة" disabled={busy} onYes={() => void call({ action: "pass", id: s.id })} />}
+        {/* 🔑 «دز له كلمة مرور جديدة» انشال (طلبه 2026-12-04: «مو اتفقنا بعد ما نحتاجها؟»): الطالب يدخل برقمه بس */}
       </div>
       {/* ⚠️ منطقة خطرة (مثل لوحة صديقه، طلبه 2026-12-02): الحذف بآخر الملف، بصندوق أحمر، ويسأل «متأكد؟» */}
       <div className="card warn exerr adtop">

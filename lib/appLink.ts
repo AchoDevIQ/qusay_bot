@@ -244,7 +244,9 @@ export async function appState(form: { id?: unknown; env?: unknown; push?: unkno
   const alarms = await alarmsFor(uid).catch((e) => { console.error("alarms", e); return []; });
   // اشترى من المكتبة أو المكتب (بالبوت): التطبيق يفتحله الرئيسية حتى لو الشراء ما مسجل بالتطبيق نفسه
   const { ownedChapters } = await import("./notes.ts");
-  const bought = (await ownedChapters(uid).catch(() => [])).length > 0;
+  // 🛒 المنصة الجديدة (التجريبية): حتى لو ما اشترى بعد، يروح لواجهتنا ومتجرنا، مو لشاشة الترحيب مال التطبيق القديم
+  //    (متجرها ما يشتغل بالتجريبية: «حدث خطأ أثناء تحميل المتجر»، طلبه 2026-12-04: «ماكو يطلع لي مشتريات أقدر أشتريها»)
+  const bought = env === "staging" || (await ownedChapters(uid).catch(() => [])).length > 0;
   // 🔒 ولي الأمر ما استلم 3 درجات: التطبيق يقفل المحاضرات ويطلّع هاي الرسالة (طلبه 2026-11-29)
   const gl = await import("./guardianLock.ts");
   const guardLock = await gl.studyLocked(uid) ? gl.STUDY_LOCK : "";

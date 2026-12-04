@@ -378,6 +378,8 @@ function Success({ done, onFinish }: { done: Done; onFinish?: (d: Done) => void 
       <div className="rgbody rgcenter">
         <div className="rgcheck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500" /></svg></div>
         <h2 className="rgdone">تم إنشاء حسابك بنجاح!</h2>
+        {/* 📱 بالتطبيق يدخل برقمه بس، فالرمز ما يطلعله (طلبه 2026-12-04: «مو اتفقنا بعد ما نحتاجها؟») */}
+        {onFinish ? <div className="rgalert">📱 دوس «ادخل للتطبيق». وبعدين إذا طلعت من حسابك، ترجع تدخل برقم تلفونك بس، بلا رمز.</div> : <>
         <div className="rgcard rgpass">
           <small>كلمة المرور:</small>
           <b dir="ltr">{done.password}</b>
@@ -385,6 +387,7 @@ function Success({ done, onFinish }: { done: Done; onFinish?: (d: Done) => void 
         </div>
         {/* وين يحفظه (طلبه 2026-11-26: «نسخته اوكي، بس وين اخليه؟») */}
         <div className="rgalert">📌 <b>وين تحفظه؟</b> الصقه بـ«الملاحظات» بموبايلك، أو صوّر الشاشة، أو اكتبه بورقة. ما راح يطلع مرة ثانية.<br />تحتاجه بس إذا طلعت من حسابك أو بدلت موبايلك. هسه «ادخل للتطبيق» يدخلك وحده.<br />وإذا نسيته: بشاشة الدخول دوس «نسيت الرمز السري؟».</div>
+        </>}
       </div>
       <Foot>
         <button type="button" className="rgbtn" onClick={() => { if (onFinish) onFinish(done); else if (done.url) location.href = done.url; else closeApp(); }}>{onFinish ? "ادخل للتطبيق" : "متابعة"}</button>
