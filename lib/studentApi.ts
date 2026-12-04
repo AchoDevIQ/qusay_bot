@@ -301,9 +301,13 @@ export async function studentAction(body: Row) {
     await remove("guardians", { student_id: id });
     await remove("schedules", { user_id: id });
     await remove("sched_items", { user_id: id });
+    // 📱 ربطه بحساب التطبيق ينفك هم (طلبه 2026-12-04: «يحذف كامل حتى أسوي تسجيل من جديد»). حسابه بنظام التطبيق نفسه
+    //    (الدخول والمعلومات) يتمسح من لوحة التطبيق ← الطالب ← «حذف الطالب»، لأن البوت ما عنده صلاحية عليه
+    for (const l of await find("app_links", { uid: id })) await remove("app_links", { fu: l.fu });
+    await remove("app_msgs", { uid: id });
     await logActivity(id, "🗑 انحذف تسجيله من الإدارة");
     await setSession(id, "", {});
-    notice = "🗑 انحذف تسجيله. لمن يفتح البوت يسجل من جديد، وطلباته القديمة باقية";
+    notice = "🗑 انحذف من البوت نهائياً (معلوماته وجدوله وامتحاناته وولي أمره ومحادثته). حسابه بالتطبيق: امسحه من لوحة التطبيق ← الطالب ← «حذف الطالب»، وإلا يرجع ينسجل كطالب جديد أول ما يفتح التطبيق";
   } else if (a === "pass") {
     need(await one("students", { user_id: id }), "الطالب غير موجود");
     need(await deliverPassword(id), "ما وصلت الرسالة، يمكن الطالب حاظر البوت. كلمته القديمة باقية");

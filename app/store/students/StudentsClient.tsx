@@ -522,7 +522,8 @@ function Form({ s, data, close, busy, call, inFile }: { s: S; data: Data; close:
       {/* ⚠️ منطقة خطرة (مثل لوحة صديقه، طلبه 2026-12-02): الحذف بآخر الملف، بصندوق أحمر، ويسأل «متأكد؟» */}
       <div className="card warn exerr adtop">
         <b>⚠️ منطقة خطرة</b>
-        <div className="exhint">حذف تسجيل الطالب يمسح معلوماته من البوت نهائياً، وما يرجع.</div>
+        <div className="exhint">يمسح الطالب من البوت نهائياً: معلوماته وجدوله وامتحاناته وولي أمره ومحادثته، وربطه بالتطبيق. ما يرجع.</div>
+        <div className="exhint">⚠️ حسابه بالتطبيق (رقم الدخول) يتمسح من لوحة التطبيق ← الطالب ← «حذف الطالب». إذا تريد يسجل من البداية، امسحه هناك أول، وبعدها هنا.</div>
         <Confirm label="🗑 حذف تسجيله" disabled={busy} onYes={() => void call({ action: "del", id: s.id })} />
       </div>
     </div>
