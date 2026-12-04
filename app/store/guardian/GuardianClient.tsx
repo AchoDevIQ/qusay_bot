@@ -63,11 +63,22 @@ export default function GuardianClient() {
     // 📲 تلفون ولي الأمر نفسه: الرابط هو المفتاح، تنفتح مباشرة بلا رمز
     void call({ action: "state" }).then((r) => { if (r) { setState(r); if (r.gtoken) setG(r.gtoken); } });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // 🔁 تلفون ولي الأمر نفسه: الجلسة تنتهي كل نص ساعة، فتتجدد وحدها بالرابط بلا ما يحس (طلع 2026-12-04: «مرة ترفع الدرجات ومرة ما ترفع»،
+  //    لأن بعد نص ساعة الدرجات الجديدة ما چانت توصل، ودوسة «استلمت» چانت تطلب رمز)
+  const own = !!state?.own;
+  useEffect(() => {
+    if (!own || g) return;
+    void call({ action: "state" }).then((r) => { if (r?.gtoken) setG(r.gtoken); });
+  }, [own, g]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!g) return;
     void call({ action: "list", gtoken: g }).then((r) => r && merge(r));
-    const iv = setInterval(() => { if (!document.hidden) void fetch("/api/guardian", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...auth(), action: "list", gtoken: g, after: last.current }) }).then((r) => r.ok ? r.json() : null).then((r) => r && merge(r)).catch(() => undefined); }, 5000);
-    return () => clearInterval(iv);
+    const poll = () => { if (!document.hidden) void fetch("/api/guardian", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...auth(), action: "list", gtoken: g, after: last.current }) }).then((r) => { if (r.status === 401 && own) setG(""); return r.ok ? r.json() : null; }).then((r) => r && merge(r)).catch(() => undefined); };
+    const iv = setInterval(poll, 5000);
+    // رجع للصفحة بعد ما چانت بالخلفية (قفل التلفون، تطبيق ثاني): يجيب الجديد فوراً
+    const back = () => { if (!document.hidden) poll(); };
+    document.addEventListener("visibilitychange", back);
+    return () => { clearInterval(iv); document.removeEventListener("visibilitychange", back); };
   }, [g]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [pushed, setPushed] = useState(false);
