@@ -18,7 +18,7 @@ import { chapterLabel } from "./orderRules.ts";
 import { createGroup, joinGroup, leaveGroup, studentComp } from "./competition.ts";
 import { CLOSED_TEXT, LATE_TEXT, closeFinished, deleteAnswer, examLeft, myPaper, openRoom, roomState, submitRoom, takeOath } from "./examRoom.ts";
 import { send } from "./telegram.ts";
-import { DEFAULT_SETTINGS, addDays, addMinutes, advanceDays, buildPlan, daysLost, inHoliday, itemState, labelChapters, pickOptional, pickedAt, remapByOrder, slotDays, ampm, prettyAt, prettyDay, validDay, weekdayOf, type PlanExam, type Slot, type SchedSettings } from "./scheduleRules.ts";
+import { DEFAULT_SETTINGS, addDays, addMinutes, advanceDays, availableDays, buildPlan, daysLost, inHoliday, itemState, labelChapters, pickOptional, pickedAt, remapByOrder, slotDays, ampm, prettyAt, prettyDay, validDay, weekdayOf, type PlanExam, type Slot, type SchedSettings } from "./scheduleRules.ts";
 import { esc, stamp, todayStr } from "./util.ts";
 import { ApiError, authed, ensure, intOf, need } from "./webApi.ts";
 import { cronKey, verifyHomeToken, verifyViewToken } from "./webAuth.ts";
@@ -866,6 +866,8 @@ async function studentInfo(uid: number) {
     // جدوله كامل وهو يرتب: كل الامتحانات بالترتيب، واللي «يمكن حذفه» معلم
     toPlan: left.map((e) => ({ exam: e.id as number, title: enTitle(e.id, String(e.title)), chapter: String(e.chapter), skip: skip.has(e.id) })),
     perWeekMax: s.perWeek, needsBuild: !general && left.some((e) => !planned.has(e.id)),
+    // 📅 الحضوري يختار يوم البداية من تواريخ أيام مركزه الجاية، مو بكيفه (طلبه 2026-12-04: «يطلع له التواريخ اللي بقت… مو بكيفه»)
+    startDays: place.inPerson && slots.length ? availableDays(addDays(todayStr(), 1), addDays(todayStr(), 90), [...new Set(slots.map((x) => x.d))], { ...s, excluded: [...s.excluded, ...await studentHolidayDays(uid)] }).slice(0, 16) : [],
     // الإدارة غيرت الأوقات واللي اختاره راح: يختار من جديد
     repick: general && !picksFit(slots, picksOf(sched!)),
     picks: general ? picksOf(sched!) : null,
@@ -975,6 +977,7 @@ async function planFor(uid: number, body: Row) {
     need(f.times, "اختار وقت الامتحان من أوقات مركزك");
     need(f.weekdays.every((d) => slots.some((x) => x.d === d)), "اختار من أيام مركزك بس");
     need(f.weekdays.every((d) => f.times![String(d)].every((t) => slots.some((x) => x.d === d && x.t === t))), "اختار من أوقات مركزك بس");
+    need(slots.some((x) => x.d === weekdayOf(f.start)), "اختار يوم البداية من أيام مركزك");
   } else {
     need(!f.weekdays.some((d) => s.offDays.includes(d)), `لا يوجد امتحانات في هذا اليوم: ${f.weekdays.filter((d) => s.offDays.includes(d)).map((d) => DAYS[d]).join("، ")}. اختار غيره`);
   }

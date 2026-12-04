@@ -20,7 +20,7 @@ type Info = {
   slowOk?: boolean; basics?: Basics | null; viewOnly?: boolean; appLink: string; attendCode: string; myCode?: string; ipad?: boolean | null; inPerson: boolean; place: string; mode: string | null; needsChoice: boolean; repick: boolean; optional: { exam: number; title: string; chapter: string; minutes: number }[]; picks: Record<string, string> | null; late: { title: string; at: string }[]; catchup?: boolean; catchHours?: number[];
   catchPlan?: CatchPlan | null; early?: EarlyInfo | null; guardWait?: { pending: number[]; old: boolean; travel: string; canTravel?: boolean } | null; days: { d: number; name: string; times: { t: string; label: string; full?: boolean }[] }[]; placePreview?: PlacePreview;
   name: string; remaining: number; canDrop?: { exam: number; title: string }[]; toPlan?: { exam: number; title: string; chapter: string; skip: boolean }[]; perWeekMax?: number; pace?: Pace; needsBuild: boolean; schedule: { start: string; end: string; weekdays: number[]; hour: number; times: Record<string, string[]> | null; hol?: { from: string; to: string } | null } | null; items: Item[]; holidays: Hol[]; midHol?: { from: string; to: string; reason: string } | null; gap: number;
-  today: string; minStart: string; window: number; perDay: number; week: { i: number; name: string }[]; hours: number[]; offDays?: number[]; holiday: { start: string; days: number } | null; holReq?: { from: string; to: string; at: string } | null;
+  today: string; minStart: string; startDays?: string[]; window: number; perDay: number; week: { i: number; name: string }[]; hours: number[]; offDays?: number[]; holiday: { start: string; days: number } | null; holReq?: { from: string; to: string; at: string } | null;
   preview?: Preview; notice?: string; error?: string; cp?: { key: string; image: string; text: string } | null; stop?: { image: string; bubble?: string }; comp?: Comp | null; lectureFiles?: string[]; inExam?: boolean; lateText: string; closedText: string; room?: Room; obj?: Obj; paper?: Paper;
 };
 type Hol = { id: number; ids: number[]; from: string; to: string; title: string; reason: string; cancel: boolean; kept?: boolean };
@@ -559,7 +559,9 @@ function Build({ info, busy, call }: { info: Info; busy: boolean; call: (b: Reco
   const slotsOf = (d: number) => (center ? info.days.find((x) => x.d === d)?.times.map((x) => x.t) ?? [] : hours);
   const slotsPerDay = Math.max(1, Math.min(info.perDay, 3));
   const [step, setStep] = useState(1);
-  const [start, setStart] = useState(info.minStart);
+  // 📅 الحضوري: يوم البداية من تواريخ أيام مركزه الجاية بس
+  const startDays = center ? info.startDays ?? [] : [];
+  const [start, setStart] = useState(startDays[0] ?? info.minStart);
   // الامتحانات اللي «يمكن حذفه» وحذفها من هسه
   const [drop, setDrop] = useState<number[]>([]);
   const [pace, setPace] = useState<Pace | null>(null);
@@ -637,8 +639,13 @@ function Build({ info, busy, call }: { info: Info; busy: boolean; call: (b: Reco
         {step === 1 && (
           <>
             <div className="warn locked"><b>الخطوة 1: شوكت تبدي؟</b>{old && <> اشتريت فصل جديد، فنرتب امتحاناتك الباقية من جديد.</>}</div>
-            <label>تبدي من تاريخ</label>
-            <DateInput label="تبدي من تاريخ" min={info.minStart} value={start} onChange={base(setStart)} />
+            <label>{startDays.length ? "تبدي من يوم (تواريخ امتحانات مركزك الجاية)" : "تبدي من تاريخ"}</label>
+            {startDays.length ? (
+              <select aria-label="تبدي من يوم" value={start} onChange={(e) => base(setStart)(e.target.value)}>
+                {startDays.map((d) => <option key={d} value={d}>{prettyDay(d)}</option>)}
+              </select>
+            ) : <DateInput label="تبدي من تاريخ" min={info.minStart} value={start} onChange={base(setStart)} />}
+            {!!startDays.length && <div className="hint">🏫 {info.place} يمتحن أيام {info.days.map((d) => d.name).join(" و")}، فتختار من تواريخها.</div>}
             <label>🏖 عطلتك: من</label>
             <DateInput label="عطلتك من" value={holFrom} placeholder="بدون عطلة" onChange={base(setHolFrom)} />
             <label>إلى</label>

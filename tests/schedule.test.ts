@@ -334,7 +334,11 @@ test("الحضوري: أوقات مركزه بس، وفصوله من الطلب�
   await assert.rejects(act(84, "preview", form()), /أوقات مركزك/);
   await assert.rejects(act(84, "preview", form({ weekdays: [0], times: { "0": ["08:00"] } })), /أيام مركزك/);
   await assert.rejects(act(84, "preview", form({ weekdays: [4], times: { "4": ["16:00"] } })), /أوقات مركزك/);
-  const pv = await act(84, "preview", form({ weekdays: [4], times: { "4": ["08:00", "09:30"] } }));
+  // 📅 يوم البداية هم من أيام مركزه (2026-12-04)، وتواريخها الجاية تطلعله حتى يختار منها
+  await assert.rejects(act(84, "preview", form({ start: nextWeekday(1), weekdays: [4], times: { "4": ["08:00", "09:30"] } })), /يوم البداية من أيام مركزك/);
+  const sd = (await act(84, "info")).startDays as string[];
+  assert.ok(sd.length > 0 && sd.every((d) => weekdayOf(d) === 4));
+  const pv = await act(84, "preview", form({ start: nextWeekday(4), weekdays: [4], times: { "4": ["08:00", "09:30"] } }));
   assert.ok(pv.preview.items.every((i: any) => weekdayOf(i.at.slice(0, 10)) === 4 && ["08:00", "09:30"].includes(i.at.slice(11))));
 });
 
