@@ -42,7 +42,9 @@ export default function AdminHomeClient() {
     <>
       {/* جوه لوحة صديقه (طلبه 2026-12-04 بالصورة): بلا الرأس الكبير، واللوگو ينزل صغير بسطر «قسّم الشاشة» */}
       {!dash && <AdminHeader title="⚙️ لوحة التحكم" home />}
-      <div className="wrap">
+      {/* جوه لوحة صديقه (طلبه 2026-12-04 بالصورة والفيديو): بعرض الشاشة كله، قائمتنا على حافة اليمين وبطول الشاشة لآخرها،
+          و«اليوم» جنب «يحتاجك هسه». كل عمود يتمرر لحاله، والصفحة نفسها ما تتمرر حتى ما يبقى فراغ */}
+      <div className={"wrap" + (dash ? " dshwide" : "")}>
         {!data && error && <div className="card warn exerr">⚠️ {error}</div>}
         {!data && !error && <div className="empty">جاري التحميل...</div>}
         {/* باللابتوب ماكو بوت يتسد (طلبه 2026-12-01: «شلون أسكرها؟»): يگوله وين يشوف، وزر يرجعه */}
@@ -57,7 +59,7 @@ export default function AdminHomeClient() {
           </div>
         )}
         {data && !data.closed && (
-          <div className={"dsh" + (q.trim() ? " searching" : "")}>
+          <div className={"dsh" + (q.trim() ? " searching" : "") + (dash ? " inframe" : "")}>
             <Search q={q} setQ={setQ} cls="dsh-search top" />
             <aside className="dsh-side">
               <Search q={q} setQ={setQ} cls="dsh-search inside" />
@@ -93,6 +95,7 @@ export default function AdminHomeClient() {
                 {dash && <img className="dsh-logo" src="/logo.png" alt="" />}
                 <Link className="dsh-split" href={`/store/multi${search}`}><span>🗂</span><span><b>قسّم الشاشة</b><small>افتح صفحتين لو ثلاث جنب بعض</small></span></Link>
               </div>
+              <div className="dsh-board"><div>
               <h2 className="dsh-h">⚡ يحتاجك هسه</h2>
               {needs.length ? (
                 <div className="dsh-cards">
@@ -105,6 +108,7 @@ export default function AdminHomeClient() {
                   ))}
                 </div>
               ) : <div className="dsh-calm">✅ ماكو شي ينتظرك هسه</div>}
+              </div><div>
               {!!today.length && <>
                 <h2 className="dsh-h">📅 اليوم</h2>
                 <div className="dsh-today">
@@ -113,6 +117,7 @@ export default function AdminHomeClient() {
                   ))}
                 </div>
               </>}
+              </div></div>
             </main>
           </div>
         )}
@@ -179,8 +184,14 @@ const CSS = `
 .dsh-tc{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:12px;background:var(--ink2);border:1px solid var(--line);color:var(--txt);text-decoration:none}
 .dsh-tc small{color:var(--mut);font-size:12.5px}
 .dsh-tc b{font-size:22px}
+.wrap.dshwide{max-width:none;padding:0 6px 0 12px}
 @media(min-width:900px){
   .dsh{display:grid;grid-template-columns:280px minmax(0,1fr);align-items:start;gap:20px}
+  body:has(.dsh.inframe){overflow:hidden}
+  .dsh.inframe{grid-template-columns:300px minmax(0,1fr);height:calc(100vh - 12px);margin-top:6px;align-items:stretch}
+  .dsh.inframe .dsh-side{position:static;height:100%;max-height:none;overflow:auto;padding-bottom:6px}
+  .dsh.inframe .dsh-main{height:100%;overflow:auto;padding-inline-end:4px}
+  .dsh.inframe .dsh-board{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
   .dsh-search.top{display:none}
   .dsh-search.inside{display:flex}
   .dsh.searching .dsh-main{display:block}
