@@ -265,7 +265,7 @@ export async function studentAction(body: Row) {
   const id = Number(body.id);
   let notice = "";
   let tryCode: { k: number; img: string } | undefined;
-  let gdev: { id: number; link: string; qr: string; pin?: string } | undefined;
+  let gdev: { id: number; link: string; qr: string; pin?: string; wa?: string } | undefined;
   let tryCodes: { k: number; kind: string; img: string }[] | undefined;
   if (a === "save") {
     const old = await student(id);
@@ -532,9 +532,23 @@ ${msg.replace("✅ ", "")}. افتح امتحاناتي وشوف المواعي�
     // 📲 رابط ولي الأمر لتلفونه هو (طلبه 2026-11-29: «منين أطلع الرابط؟»): صاحب البوت ياخذه من ملف الطالب ويدزه.
     // ولي الأمر يفتحه بتلفونه ويكتب الرمز: يشوف الدرجات بس، ويضيفه للشاشة الرئيسية مثل تطبيق
     need(await isAdmin(uid), "لصاحب البوت بس", 403);
+    const st = await student(id);
+    need(st, "الطالب غير موجود");
+    // ما عنده رمز بعد: ينصنع وحده (الرمز بس للفتح من تلفون ابنه؛ تلفون ولي الأمر ينفتح بالرابط بلا رمز)
+    const P = await import("./guardianPin.ts");
+    const code = await P.issuedCode(id) || await P.issuePin(id);
     const link = await (await import("./guardianPush.ts")).deviceLink(id);
-    gdev = { id, link, qr: await QRCode.toDataURL(link, { margin: 2, width: 360 }) };
-    notice = "📲 هذا رابط ولي الأمر لتلفونه. دزه إله، لو خليه يصوّر الكيو آر";
+    // 💬 الواتساب (طلبه 2026-12-04): يفتح واتساب الإدارة على رقم ولي الأمر والرسالة جاهزة، ببلاش. وبعدها خابره
+    const wa = (await import("./guardianWatch.ts")).whatsappOf(st!.phone2);
+    const text = `السلام عليكم، ولي أمر الطالب ${st!.name} المحترم.
+هذا رابط صفحتك، تستلم بيها درجات ابنك على تلفونك ببلاش، ويوصلك إشعار بكل درجة:
+${link}
+افتح الرابط، وسوي مثل ما تگلك الصفحة حتى تصير أيقونة «درجات ابني» بشاشة تلفونك.
+إذا تريد تشوف الدرجات من تلفون ابنك: صفحة «ولي الأمر» بتطبيقه، ورمزك ${code}.
+لا تنطي الرابط ولا الرمز لابنك.
+قصي العميري`;
+    gdev = { id, link, qr: await QRCode.toDataURL(link, { margin: 2, width: 360 }), pin: code, ...(wa ? { wa: `${wa}?text=${encodeURIComponent(text)}` } : {}) };
+    notice = wa ? "📲 رابط ولي الأمر جاهز. دوس «💬 دزه بالواتساب»، وبعدها خابره" : "📲 رابط ولي الأمر جاهز. رقم ولي الأمر مو مسجل صح، فانسخ الرابط ودزه بيدك";
   } else if (a === "tonePick") {
     // 🎵 النغمات الخاصة (طلبه 2026-12-01): يشوف النغمات اللي حطيتها على «👤 طلاب معينين»
     need(await isAdmin(uid), "بس صاحب البوت", 403);

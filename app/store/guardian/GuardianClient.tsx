@@ -14,7 +14,7 @@ type List = { msgs: Msg[]; last: number; answer?: string; old?: Old[] };
 const FACE_SET = false as boolean;
 
 export default function GuardianClient() {
-  const [state, setState] = useState<{ hasPin: boolean; hasFace?: boolean; name: string; own?: boolean; vapid?: string } | null>(null);
+  const [state, setState] = useState<{ hasPin: boolean; hasFace?: boolean; name: string; own?: boolean; vapid?: string; gtoken?: string } | null>(null);
   const [face, setFace] = useState<"" | "set" | "open">("");
   const [notice, setNotice] = useState("");
   const [g, setG] = useState("");
@@ -60,7 +60,8 @@ export default function GuardianClient() {
   useEffect(() => {
     const t = new URLSearchParams(location.search).get("t");
     if (t) sessionStorage.setItem("qm_t", t);
-    void call({ action: "state" }).then((r) => r && setState(r));
+    // 📲 تلفون ولي الأمر نفسه: الرابط هو المفتاح، تنفتح مباشرة بلا رمز
+    void call({ action: "state" }).then((r) => { if (r) { setState(r); if (r.gtoken) setG(r.gtoken); } });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!g) return;

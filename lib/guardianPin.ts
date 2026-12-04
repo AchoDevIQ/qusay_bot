@@ -28,6 +28,16 @@ const cleanPin = (v: unknown) => String(v ?? "").replace(/[٠-٩]/g, (d) => Stri
 const codeKey = (sid: number) => `guardian_code_${sid}`;
 /** الرمز اللي انطاه الأستاذ (يشوفه صاحب البوت بس بملف الطالب)، أو "" */
 export const issuedCode = async (sid: number) => String((await kvGet(codeKey(sid))) ?? "");
+// 👨‍👧 ولي الأمر فتح صفحته برمزه فعلاً (مو بس الإدارة طلّعت الرمز). التطبيق يخفي «اربط ولي أمرك» بس بعدها (طلبه 2026-12-04)
+const openedKey = (sid: number) => `guardian_opened_${sid}`;
+export const guardianOpened = async (sid: number) => !!await kvGet(openedKey(sid));
+export async function markOpened(sid: number) { if (!await guardianOpened(sid)) await kvSet(openedKey(sid), stamp()); }
+/** ولي أمره مربوط فعلاً: تليگرام، لو فتح برمزه مرة وحدة على الأقل */
+export async function guardianReady(sid: number) {
+  const { find } = await import("./db.ts");
+  for (const g of await find("guardians", { student_id: sid })) if (Number(g.guardian_id) !== pinGuardian(sid) || await guardianOpened(sid)) return true;
+  return false;
+}
 const EASY = ["1234", "4321", "0123", "9876"];
 /** صاحب البوت يصنع رمز ولي الأمر، أو رمز جديد والقديم يبطل (ويا الوجه المسجل وروابط تلفون ولي الأمر) */
 export async function issuePin(sid: number): Promise<string> {
@@ -36,6 +46,7 @@ export async function issuePin(sid: number): Promise<string> {
   await put("guardian_pins", { user_id: sid, hash: hashPin(p), method: "pin", fails: 0, locked_until: null, created: stamp(), face: null, face_at: null });
   await put("guardians", { guardian_id: pinGuardian(sid), student_id: sid, created: stamp() });
   await kvSet(codeKey(sid), p);
+  await kvSet(openedKey(sid), "");
   const { logActivity } = await import("./access.ts");
   await logActivity(sid, "🔑 الإدارة صنعت رمز ولي الأمر");
   // الدرجات اللي چانت تنتظر ولي أمر توصل لصفحته هسه
@@ -84,6 +95,7 @@ export async function openWithPin(sid: number, pin: unknown) {
     need(false, lock ? `الرمز انقفل نص ساعة لأن انكتب غلط ${MAX_FAILS} مرات` : `الرمز غلط. باقي ${MAX_FAILS - fails} محاولات`, 403);
   }
   if (r!.fails || r!.locked_until) await put("guardian_pins", { ...r!, fails: 0, locked_until: null });
+  await markOpened(sid);
   return guardToken(sid);
 }
 
@@ -105,6 +117,7 @@ export function verifyGuardToken(t: unknown, now = Date.now() / 1000): number | 
 /** صاحب البوت يصفّر الرمز: ولي الأمر يحط رمز جديد، ورسائله القديمة تبقى */
 export async function resetPin(sid: number) {
   await kvSet(codeKey(sid), "");
+  await kvSet(openedKey(sid), "");
   await remove("guardian_pins", { user_id: sid });
   await remove("guardians", { guardian_id: pinGuardian(sid), student_id: sid });
 }

@@ -26,6 +26,9 @@ export async function guardianAction(body: any) {
   if (own !== null) need(["state", "open", "faceOpen", "list", "cb", "pushSub"].includes(a), "هذا يصير من تلفون ابنك", 403);
   const sid = own ?? studentOf(body?.token, body?.app);
   need(await student(sid), "سجل معلوماتك أول");
+  // 📲 رابط تلفون ولي الأمر نفسه (يوصله بالواتساب من الإدارة): ينفتح مباشرة بلا رمز، الرابط هو المفتاح (طلبه 2026-12-04).
+  //    الرمز يبقى بس للفتح من تلفون ابنه. «🔄 رمز جديد» بملف الطالب يبطّل الرابط
+  if (a === "state" && own !== null) { const P = await import("./guardianPin.ts"); await P.markOpened(sid); return { ...await pinState(sid), name: String((await student(sid))?.name ?? ""), own: true, gtoken: P.guardToken(sid), vapid: (await import("./guardianPush.ts")).vapidPublic() }; }
   if (a === "state") return { ...await pinState(sid), name: String((await student(sid))?.name ?? ""), own: own !== null, vapid: (await import("./guardianPush.ts")).vapidPublic() };
   if (a === "setPin") { await setPin(sid, body.pin, body.pin2); return { ...await pinState(sid), gtoken: await openWithPin(sid, body.pin) }; }
   if (a === "open") return { gtoken: await openWithPin(sid, body.pin) };
