@@ -118,7 +118,7 @@ export default function AdminHomeClient() {
 
 /** 🔎 دور قسم: بالموبايل فوگ كلشي، وبالحاسبة جوه القائمة الجانبية */
 function Search({ q, setQ, cls }: { q: string; setQ: (v: string) => void; cls: string }) {
-  return <label className={cls}>🔎<input value={q} placeholder="دور قسم" onChange={(e) => setQ(e.target.value)} />{q && <button type="button" aria-label="امسح البحث" onClick={() => setQ("")}>✖</button>}</label>;
+  return <label className={cls}>🔎<input value={q} placeholder="ابحث عن قسم" onChange={(e) => setQ(e.target.value)} />{q && <button type="button" aria-label="امسح البحث" onClick={() => setQ("")}>✖</button>}</label>;
 }
 /** سطر قسم: أيقونة واسم، وعدده إذا بيه شي ينتظر، وملاحظته صغيرة */
 function Row({ t }: { t: Tile }) {

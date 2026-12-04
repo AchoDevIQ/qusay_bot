@@ -30,10 +30,10 @@ export default function MoveClient() {
               <b> يشتغل بعد نشر نسخة التطبيق الجديدة.</b>
             </div>
             <div className="card">
-              <h2>🔎 دور على الطالب</h2>
+              <h2>🔎 ابحث عن طالب</h2>
               <div className="exadd">
                 <input placeholder="الاسم، لو رقم التلفون، لو التسلسل" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void search(); }} />
-                <button type="button" className="exbtn" disabled={busy || q.trim().length < 2} onClick={() => void search()}>🔎 دور</button>
+                <button type="button" className="exbtn" disabled={busy || q.trim().length < 2} onClick={() => void search()}>🔎 ابحث</button>
               </div>
               {found && !found.length && <div className="expad exhint">ما لگيت أحد.</div>}
               {found && !!found.length && (
