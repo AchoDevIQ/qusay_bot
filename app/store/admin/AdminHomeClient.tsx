@@ -18,9 +18,17 @@ const norm = (s: string) => s.replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").re
 export default function AdminHomeClient() {
   const { data, error, busy, call } = useAdminApi<Data>("/api/admin", "⚙️ لوحة التحكم");
   const [q, setQ] = useState("");
-  // 🗂 جوه لوحة صديقه: الأقسام صارت بقائمتها الجانبية (طلبه 2026-12-04: «القائمة تنكتب مرة وحدة»)، فهنا تختفي
-  const [inFrame, setInFrame] = useState(false);
-  useEffect(() => { try { setInFrame(window.self !== window.top); } catch { setInFrame(true); } }, []);
+  // 🗂 جوه لوحة صديقه: قائمتنا تاخذ مكان قائمته الجانبية (طلبه 2026-12-04 بالصورة)، فنضيفلها صفحاته اللي باقية عنده
+  //  (المقالات والأسئلة الشائعة، تطلع بتطبيقه قبل التسجيل)، وتنفتح بلوحته نفسها
+  const [dash, setDash] = useState("");
+  useEffect(() => {
+    let inFrame = false;
+    try { inFrame = window.self !== window.top; } catch { inFrame = true; }
+    if (!inFrame) return;
+    let o = "";
+    try { o = document.referrer ? new URL(document.referrer).origin : ""; } catch { /* */ }
+    setDash(o || "https://dashboard-staging-953018747540.europe-west4.run.app");
+  }, []);
   const search = typeof location === "undefined" ? "" : location.search;
   async function asStudent() {
     if (await call({ action: "asStudent" })) (window as unknown as { Telegram?: { WebApp?: { close?: () => void } } }).Telegram?.WebApp?.close?.();
@@ -48,9 +56,9 @@ export default function AdminHomeClient() {
           </div>
         )}
         {data && !data.closed && (
-          <div className={"dsh" + (q.trim() ? " searching" : "") + (inFrame ? " inframe" : "")}>
-            {!inFrame && <Search q={q} setQ={setQ} cls="dsh-search top" />}
-            {!inFrame && <aside className="dsh-side">
+          <div className={"dsh" + (q.trim() ? " searching" : "")}>
+            <Search q={q} setQ={setQ} cls="dsh-search top" />
+            <aside className="dsh-side">
               <Search q={q} setQ={setQ} cls="dsh-search inside" />
               {found ? (
                 <div className="dsh-sec">
@@ -63,11 +71,18 @@ export default function AdminHomeClient() {
                   {g.tiles.map((t) => <Row key={t.page + t.title} t={t} />)}
                 </div>
               ))}
+              {dash && !found && (
+                <div className="dsh-sec">
+                  <div className="dsh-sect">📰 صفحة التطبيق قبل التسجيل</div>
+                  <a className="dsh-row" href={`${dash}/content/blog`} target="_top"><span className="dsh-ri">📰</span><span className="dsh-rt"><b>المقالات</b><small>بتطبيق صديقك قبل التسجيل</small></span></a>
+                  <a className="dsh-row" href={`${dash}/content/faqs`} target="_top"><span className="dsh-ri">❔</span><span className="dsh-rt"><b>الأسئلة الشائعة</b><small>بتطبيق صديقك قبل التسجيل</small></span></a>
+                </div>
+              )}
               <div className="dsh-more">
                 {data.owner && <button type="button" className="exbtn" disabled={busy} onClick={() => void call({ action: "asGrader" })}>✍️ شوف كمساعد مصحح</button>}
                 {data.asStudent && <button type="button" className="exbtn" disabled={busy} onClick={() => void asStudent()}>👁 شوف البوت كطالب</button>}
               </div>
-            </aside>}
+            </aside>
             <main className="dsh-main">
               {/* 🗂 تقسيم الشاشة: صفحتين لو ثلاث جنب بعض (چان مدفون بآخر القائمة، طلبه 2026-12-01 يبين فوگ) */}
               {/* 🕘 الدوام (2026-12-03): بداية ونهاية، وإذا وحدة منهن ناقصة هاليوم ما ينحسب */}
@@ -101,10 +116,6 @@ export default function AdminHomeClient() {
                   ))}
                 </div>
               </>}
-              {inFrame && <div className="dsh-more">
-                {data.owner && <button type="button" className="exbtn" disabled={busy} onClick={() => void call({ action: "asGrader" })}>✍️ شوف كمساعد مصحح</button>}
-                {data.asStudent && <button type="button" className="exbtn" disabled={busy} onClick={() => void asStudent()}>👁 شوف البوت كطالب</button>}
-              </div>}
             </main>
           </div>
         )}
@@ -171,7 +182,6 @@ const CSS = `
 .dsh-tc b{font-size:22px}
 @media(min-width:900px){
   .dsh{display:grid;grid-template-columns:280px minmax(0,1fr);align-items:start;gap:20px}
-  .dsh.inframe{grid-template-columns:minmax(0,1fr)}
   .dsh-search.top{display:none}
   .dsh-search.inside{display:flex}
   .dsh.searching .dsh-main{display:block}
