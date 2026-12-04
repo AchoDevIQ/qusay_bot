@@ -76,6 +76,8 @@ export async function appRegAction(body: Row) {
   await ensure();
   // «نسيت الرمز» يشتغل حتى لو التسجيل الجديد مطفي
   if (body?.action === "forgot") return await forgotPassword(body.phone);
+  // الدخول برقم التلفون بس (قرار قصي العميري 2026-12-04)
+  if (body?.action === "phoneLogin") return await phoneLogin(body);
   need(await appRegOn(), "التسجيل الجديد من هنا مسدود هسه. ارجع وسجل من التطبيق", 403);
   const env: AppEnv = body.env === "staging" ? "staging" : "prod";
   const phone = String(body.phone ?? "").replace(/[\s-]/g, "");
@@ -200,6 +202,83 @@ export async function forgotPassword(phoneRaw: unknown) {
   return { notice };
 }
 
+// ---------- 📱 الدخول برقم التلفون بس (قرار قصي العميري 2026-12-04: «بس رقم تليفون»)
+// الطالب يكتب رقمه ويدخل، بلا رمز سري. الحماية الوحيدة قفل الجهاز: حسابه مقفول على أول تلفون دخل منه،
+// ونفس قواعد سيرفر التطبيق (registerDeviceLock): بلا قفل، نفس الجهاز، أكثر من جهاز، إذن تبديل → يدخل. غيرها → يرفض.
+// الخطر اللي قبله: رقم ما دخل منه أحد قبل، أي واحد يعرفه يگدر يدخل أول. الطالب يتصل، والإدارة تعيد تعيين جهازه.
+// الرمز السري يبقى موجود بحساب التطبيق، بس الطالب ما يشوفه: البوت يسوي رمز مرة وحدة وينحفظ عدنا مقفول (seal)،
+// وكل دخول بعدها يرجع نفس الرمز، حتى ما ينطرد من أجهزته الثانية (تغيير الرمز يطلع الحساب من كل الأجهزة).
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const pwKey = (fu: string) => `app_pw_${fu}`;
+const tries = new Map<string, number[]>();
+/** حد للمحاولات: 6 لكل رقم و20 لكل جهاز بالساعة، حتى ما أحد يجرب أرقام وراء بعض */
+function tooMany(key: string, max: number) {
+  const now = Date.now(), list = (tries.get(key) ?? []).filter((t) => now - t < 3600_000);
+  list.push(now); tries.set(key, list);
+  if (tries.size > 5000) for (const [k, v] of tries) if (!v.some((t) => now - t < 3600_000)) tries.delete(k);
+  return list.length > max;
+}
+async function idToolkit(path: string, body: Row) {
+  const { GoogleAuth } = await import("google-auth-library");
+  const token = await new GoogleAuth({ scopes: ["https://www.googleapis.com/auth/cloud-platform"] }).getAccessToken().catch(() => null);
+  need(token, "ما گدرنا ندخلك هسه، حاول بعد شوية", 503);
+  const url = `https://identitytoolkit.googleapis.com/v1/projects/qmath-iq/${path}`, data = JSON.stringify(body);
+  let r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: data });
+  if (r.status === 403) r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, "x-goog-user-project": "qmath-iq" }, body: data });
+  if (!r.ok) console.error("identitytoolkit", path, r.status, await r.text().catch(() => ""));
+  need(r.ok, "ما گدرنا ندخلك هسه، حاول بعد شوية", 502);
+  return await r.json() as Row;
+}
+/** يقرر مثل سيرفر التطبيق: هذا الجهاز يگدر يدخل لهذا الحساب؟ */
+export function deviceAllowed(lock: Row | null, multi: boolean, globalBypass: boolean, device: string) {
+  if (globalBypass || multi || !lock) return true;
+  const id = String(lock.deviceId ?? "");
+  return id === device || lock.exempt === true || (!!id && !UUID.test(id)) || lock.allowSwitch === true;
+}
+const fsFields = (j: Row | null) => {
+  const f = (j?.fields ?? {}) as Record<string, Row>, out: Row = {};
+  for (const [k, v] of Object.entries(f)) out[k] = v.stringValue ?? v.booleanValue ?? v.timestampValue ?? null;
+  return out;
+};
+export async function phoneLogin(body: Row) {
+  const phone = String(body?.phone ?? "").replace(/[\s-]/g, "");
+  need(/^07\d{9}$/.test(phone), "رقم الهاتف غير صالح، ارجع واكتبه من جديد");
+  const device = String(body?.device ?? "").trim();
+  need(UUID.test(device), "حدّث التطبيق وجرب مرة ثانية");
+  const env: AppEnv = body.env === "staging" ? "staging" : "prod";
+  need(!tooMany(`p${phone}`, 6) && !tooMany(`d${device}`, 20), "حاولت هواية مرات. انتظر ساعة وجرب مرة ثانية", 429);
+  const found = await idToolkit("accounts:lookup", { email: [`${phone}@qusay-system.com`] });
+  const user = (found.users as Row[] | undefined)?.[0];
+  need(user?.localId, "هذا الرقم ما مسجل. ارجع وسوي حساب جديد", 404);
+  need(!user!.disabled, "حسابك موقوف. تواصل ويا الإدارة", 403);
+  const fu = String(user!.localId);
+  const { fsBase, call } = await import("./appDevice.ts");
+  const base = fsBase(env);
+  const [lockR, setR, polR] = await Promise.all([
+    call("GET", `${base}/device_locks/${encodeURIComponent(fu)}`),
+    call("GET", `${base}/student_settings/${encodeURIComponent(fu)}`),
+    call("GET", `${base}/global_settings/device_policy`),
+  ]);
+  for (const r of [lockR, setR, polR]) need(r.ok || r.status === 404, "ما گدرنا ندخلك هسه، حاول بعد شوية", 502);
+  const lock = lockR.ok ? fsFields(await lockR.json() as Row) : null;
+  const multi = setR.ok && fsFields(await setR.json() as Row).allowMultipleDevices === true;
+  const bypass = polR.ok && fsFields(await polR.json() as Row).emergencyAllowMultipleDevices === true;
+  need(deviceAllowed(lock, multi, bypass, device), "حسابك مقفول على تلفون ثاني. إذا بدلت تلفونك، تواصل ويا الإدارة حتى يفتحوه على تلفونك الجديد", 403);
+  // نفس الرمز المحفوظ، وإذا ما عنده (أول مرة)، رمز جديد بحساب التطبيق
+  let password = "";
+  const sealed = await kvGet(pwKey(fu));
+  if (sealed) password = unseal(String(sealed))?.toString("utf8") ?? "";
+  if (!password) {
+    const { newPassword } = await import("./password.ts");
+    password = newPassword() + newPassword();
+    await idToolkit("accounts:update", { localId: fu, password });
+    await kvSet(pwKey(fu), seal(password));
+  }
+  return { password };
+}
+/** رمز جديد من الإدارة: نسخة الدخول بالرقم تتحدث وياه */
+const keepPw = async (fu: string, password: string) => { await kvSet(pwKey(fu), seal(password)); };
+
 /** رمز جديد لطالب التطبيق: يتغير بحساب التطبيق نفسه (يحتاج صلاحية على مشروع التطبيق)، وينحفظ بالبوت، ويوصله بمحادثته */
 export async function resetAppPassword(uid: number) {
   const link = await one("app_links", { uid });
@@ -217,6 +296,7 @@ export async function resetAppPassword(uid: number) {
     console.error("app password reset", r.status, await r.text().catch(() => ""));
     need(false, r.status === 403 ? "ما گدرنا نغير الرمز: البوت بعده ما عنده صلاحية تغيير الرموز على مشروع التطبيق" : "ما گدرنا نغير الرمز، حاول مرة ثانية", r.status === 403 ? 403 : 502);
   }
+  await keepPw(String(link!.fu), password);
   const { remove } = await import("./db.ts");
   await put("student_pass", { user_id: uid, hash: hashPassword(password), created: stamp() });
   await remove("pass_requests", { user_id: uid });

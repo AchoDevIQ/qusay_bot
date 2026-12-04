@@ -4,7 +4,7 @@ import { useState } from "react";
 import { AdminHeader, StatusBar, useAdminApi } from "../adminPage";
 
 type Way = "wa" | "tg" | "call";
-type Data = { notice: string; text: string; phone: string; way: Way; def: string; preview: { text: string; label: string; url: string } };
+type Data = { notice: string; text: string; phone: string; way: Way; tg: string; def: string; preview: { text: string; label: string; url: string } };
 
 export default function GuardLinkClient() {
   const { data, error, busy, call } = useAdminApi<Data>("/api/guardlink", "👨‍👧 ربط ولي الأمر");
@@ -14,17 +14,22 @@ export default function GuardLinkClient() {
       <div className="wrap">
         {!data && error && <div className="card warn exerr">⚠️ {error}</div>}
         {!data && !error && <div className="empty">جاري التحميل...</div>}
-        {data && <Body key={data.text + data.phone + data.way} data={data} busy={busy} call={call} />}
+        {data && <Body key={data.text + data.phone + data.way + data.tg} data={data} busy={busy} call={call} />}
       </div>
       <StatusBar busy={busy} error={data ? error : ""} notice={data?.notice} />
     </>
   );
 }
 
+// حقول كبيرة وواضحة (طلبه 2026-12-04: «خلي الكلام اللي اكتبه داخل حقول كبيرة»)
+const BIG: React.CSSProperties = { width: "100%", boxSizing: "border-box", fontSize: 18, padding: "12px 14px", borderRadius: 12, border: "2px solid var(--line, #ccc)" };
+const LBL: React.CSSProperties = { fontSize: 16, fontWeight: 700, marginTop: 14, display: "block" };
+
 function Body({ data, busy, call }: { data: Data; busy: boolean; call: (b: Record<string, unknown>) => Promise<Data | null> }) {
   const [text, setText] = useState(data.text);
   const [phone, setPhone] = useState(data.phone);
   const [way, setWay] = useState<Way>(data.way);
+  const [tg, setTg] = useState(data.tg);
   return (
     <>
       <div className="exhint tmhint">
@@ -33,23 +38,28 @@ function Body({ data, busy, call }: { data: Data; busy: boolean; call: (b: Recor
       </div>
       <div className="card">
         <div className="form">
-          <label>الكلام (اكتب <b>{"{الرقم}"}</b> بالمكان اللي تريد يطلع بيه رقمك):</label>
-          <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} />
-          <button type="button" className="exbtn" onClick={() => setText(data.def)}>↩️ رجّع الكلام الأصلي</button>
-          <label>رقمك:</label>
-          <input dir="ltr" inputMode="numeric" placeholder="07XXXXXXXXX" value={phone} onChange={(e) => setPhone(e.target.value)} />
-          <label>الطريقة اللي يتواصل بيها (وحدة بس):</label>
+          <label style={LBL}>1️⃣ الطريقة اللي يتواصل بيها ولي الأمر (وحدة بس):</label>
           <div className="seg">
             {([["wa", "💬 واتساب"], ["tg", "✈️ تليگرام"], ["call", "📞 اتصال عادي"]] as [Way, string][]).map(([k, l]) => (
               <button type="button" key={k} className={way === k ? "on" : ""} onClick={() => setWay(k)}>{l}</button>
             ))}
           </div>
-          <button type="button" className="btn" disabled={busy} onClick={() => void call({ action: "save", text, phone, way })}>💾 احفظ</button>
+          <label style={LBL}>2️⃣ رقمك:</label>
+          <input style={BIG} dir="ltr" inputMode="numeric" placeholder="07XXXXXXXXX" value={phone} onChange={(e) => setPhone(e.target.value)} />
+          {way === "tg" && <>
+            <label style={LBL}>✈️ معرفك بتليگرام (إذا رقمك مخفي بتليگرام، ولي الأمر يوصلك بالمعرف):</label>
+            <input style={BIG} dir="ltr" placeholder="@qusay_math" value={tg} onChange={(e) => setTg(e.target.value)} />
+            <div className="exhint">إذا كتبت المعرف، الزر يفتح المعرف، ومكان {"{الرقم}"} بالكلام يطلع المعرف. إذا تركته فارغ، يفتح رقمك.</div>
+          </>}
+          <label style={LBL}>3️⃣ الكلام اللي يطلع للطالب (اكتب <b>{"{الرقم}"}</b> بالمكان اللي تريد يطلع بيه رقمك):</label>
+          <textarea style={{ ...BIG, minHeight: 150, lineHeight: 1.7 }} rows={5} value={text} onChange={(e) => setText(e.target.value)} />
+          <button type="button" className="exbtn" onClick={() => setText(data.def)}>↩️ رجّع الكلام الأصلي</button>
+          <button type="button" className="btn" style={{ fontSize: 18, padding: "14px 0", marginTop: 12 }} disabled={busy} onClick={() => void call({ action: "save", text, phone, way, tg })}>💾 احفظ</button>
         </div>
       </div>
       <div className="card">
         <h2>👀 هيچ يطلع للطالب هسه</h2>
-        <div className="cpbox expad">
+        <div className="cpbox expad" style={{ fontSize: 17, lineHeight: 1.8 }}>
           <div>👨‍👧 {data.preview.text}</div>
           <div className="adtop"><span className="exbtn">{data.preview.label}</span></div>
         </div>

@@ -6,19 +6,22 @@ import { authed, need } from "./webApi.ts";
 
 const KEY = "guardian_contact";
 export type Way = "wa" | "tg" | "call";
-type Cfg = { text: string; phone: string; way: Way };
+type Cfg = { text: string; phone: string; way: Way; tg: string };
 export const DEFAULT_TEXT = "ولي أمرك لازم يتواصل ويانا على الرقم {الرقم}، حتى ننطيه رابط استلام درجاتك.";
 const WAYS: Record<Way, string> = { wa: "💬 واتساب", tg: "✈️ تليگرام", call: "📞 اتصال" };
 
 export async function contactCfg(): Promise<Cfg> {
   try {
     const j = JSON.parse(await kvGet(KEY) ?? "{}");
-    return { text: String(j.text ?? "") || DEFAULT_TEXT, phone: String(j.phone ?? ""), way: (["wa", "tg", "call"] as Way[]).includes(j.way) ? j.way : "wa" };
-  } catch { return { text: DEFAULT_TEXT, phone: "", way: "wa" }; }
+    return { text: String(j.text ?? "") || DEFAULT_TEXT, phone: String(j.phone ?? ""), way: (["wa", "tg", "call"] as Way[]).includes(j.way) ? j.way : "wa", tg: String(j.tg ?? "") };
+  } catch { return { text: DEFAULT_TEXT, phone: "", way: "wa", tg: "" }; }
 }
 
-/** رابط الطريقة على الرقم: 07… ← واتساب 9647… / تليگرام +9647… / اتصال 07… */
-export function wayUrl(way: Way, phone: string): string {
+/** معرف تليگرام بلا @ (حروف إنگليزية وأرقام و _، من 5 لـ 32) */
+export const cleanTg = (v: unknown) => String(v ?? "").trim().replace(/^@+/, "").replace(/^https?:\/\/t\.me\//i, "");
+/** رابط الطريقة: 07… ← واتساب 9647… / تليگرام بالمعرف (إذا موجود، لأن الرقم ممكن يكون مخفي بتليگرام) لو +9647… / اتصال 07… */
+export function wayUrl(way: Way, phone: string, tg = ""): string {
+  if (way === "tg" && tg) return `https://t.me/${tg}`;
   const d = phone.replace(/\D/g, "");
   if (!/^07\d{9}$/.test(d)) return "";
   return way === "wa" ? `https://wa.me/964${d.slice(1)}` : way === "tg" ? `https://t.me/+964${d.slice(1)}` : `tel:${d}`;
@@ -27,8 +30,10 @@ export function wayUrl(way: Way, phone: string): string {
 /** للتطبيق: الكلام (والرقم بمكانه)، اسم الزر، ورابطه. بلا رقم: الكلام بس والزر يفتح صفحة ولي الأمر */
 export async function guardianNote() {
   const c = await contactCfg();
-  const url = wayUrl(c.way, c.phone);
-  return { text: c.text.replaceAll("{الرقم}", c.phone || "الإدارة"), label: url ? WAYS[c.way] : "ولي الأمر", url };
+  const url = wayUrl(c.way, c.phone, c.tg);
+  // بتليگرام بالمعرف: {الرقم} يصير @المعرف
+  const shown = c.way === "tg" && c.tg ? `@${c.tg}` : c.phone;
+  return { text: c.text.replaceAll("{الرقم}", shown || "الإدارة"), label: url ? WAYS[c.way] : "ولي الأمر", url };
 }
 
 export async function guardLinkAction(body: Row) {
@@ -41,7 +46,10 @@ export async function guardLinkAction(body: Row) {
     need(!phone || /^07\d{9}$/.test(phone), "الرقم لازم يكون 11 رقم ويبدي بـ 07");
     const way = String(body.way ?? "wa") as Way;
     need(way in WAYS, "اختار الطريقة");
-    await kvSet(KEY, JSON.stringify({ text: text || DEFAULT_TEXT, phone, way }));
+    const tg = cleanTg(body.tg);
+    need(!tg || /^[A-Za-z][A-Za-z0-9_]{4,31}$/.test(tg), "المعرف لازم يكون حروف إنگليزية وأرقام بس، مثل qusay_math");
+    need(way !== "tg" || tg || phone, "اكتب معرفك بتليگرام لو رقمك");
+    await kvSet(KEY, JSON.stringify({ text: text || DEFAULT_TEXT, phone, way, tg }));
     notice = "✅ انحفظ. يطلع للطلاب من يفتحون التطبيق، بلا تحديث";
   } else need(a === "list", "أمر غير معروف");
   return { notice, ...await contactCfg(), preview: await guardianNote(), def: DEFAULT_TEXT };
