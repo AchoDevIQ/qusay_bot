@@ -33,6 +33,12 @@ export default function GuardianClient() {
   };
   const [link, setLink] = useState<{ link: string; qr: string } | null>(null);
   // 📲 أيقونة الشاشة الرئيسية تفتح برابطه هو (طلبه 2026-11-29: «من دست يقول الرابط قديم»): ملف التطبيق بيه رابطه
+  // 🌐 الأندرويد: داخل الواتساب لو التليگرام ← كروم وحده، مرة وحدة
+  useEffect(() => {
+    if (inAppBrowser() !== "android" || new URLSearchParams(location.search).get("nc")) return;
+    try { if (sessionStorage.getItem("qm_gx")) return; sessionStorage.setItem("qm_gx", "1"); } catch { /* */ }
+    location.href = outsideUrl("android");
+  }, []);
   useEffect(() => {
     let d = "";
     try { d = new URLSearchParams(location.search).get("d") ?? localStorage.getItem("qm_gd") ?? ""; } catch { /* بلا ذاكرة */ }
@@ -244,12 +250,38 @@ function PasteLink() {
 }
 
 /** 📲 ولي الأمر على تلفونه: إذا بعده بالمتصفح، خطوة وحدة يحطها على الشاشة. ومن يفتح من الأيقونة: زر الإشعارات بس */
+// 🌐 رابط ولي الأمر انفتح داخل الواتساب لو التليگرام (متصفحهم الداخلي ما يضيف للشاشة): ننقله وحده لكروم (طلبه 2026-12-04)
+//   الأندرويد: رابط intent:// يفتح نفس الصفحة بكروم. إذا ماكو كروم يرجع لنفس الصفحة ويا nc=1 حتى ما يدور.
+//   الآيفون: x-safari-https:// يفتح بسفاري بالزر بس (أبل ما تسمح بالتثبيت التلقائي، وهاي الحركة ما تشتغل بكل البرامج).
+//   بس لرابط تلفون ولي الأمر (d=)، مو لصفحة «👨‍👧 ولي الأمر» داخل تطبيق الطالب (t=).
+function inAppBrowser(): "android" | "ios" | "" {
+  if (typeof navigator === "undefined") return "";
+  const ua = navigator.userAgent;
+  const q = new URLSearchParams(location.search);
+  if (!q.get("d") || q.get("t")) return "";
+  const nav = navigator as Navigator & { standalone?: boolean };
+  if (nav.standalone || matchMedia("(display-mode: standalone)").matches) return "";
+  if (/Android/i.test(ua)) return /; wv\)|WhatsApp|Telegram|Instagram|FBAN|FBAV|FB_IAB|Snapchat|Line\//i.test(ua) ? "android" : "";
+  const ios = /iPhone|iPad|iPod/.test(ua) || (ua.includes("Macintosh") && navigator.maxTouchPoints > 1);
+  if (!ios || /CriOS|FxiOS|EdgiOS/.test(ua)) return "";
+  return /WhatsApp|Telegram|Instagram|FBAN|FBAV|Line\//i.test(ua) || !/Safari\//.test(ua) ? "ios" : "";
+}
+function outsideUrl(kind: "android" | "ios"): string {
+  if (kind === "ios") return `x-safari-${location.href}`;
+  const q = new URLSearchParams(location.search);
+  q.set("nc", "1");
+  const back = `${location.origin}${location.pathname}?${q}`;
+  return `intent://${location.host}${location.pathname}${location.search}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(back)};end`;
+}
+
 function OwnPhone({ kid, busy, pushed, enablePush }: { kid: string; busy: boolean; pushed: boolean; enablePush: () => void }) {
   // 👦👧 «ابني» لو «بنتي» حسب الطالب (طلبه 2026-12-04)
   const your = kid === "بنتي" ? "بنتك" : "ابنك";
   const [env, setEnv] = useState<{ standalone: boolean; ios: boolean; installed: boolean } | null>(null);
   const [install, setInstall] = useState<(Event & { prompt: () => Promise<void> }) | null>(null);
+  const [inApp, setInApp] = useState<"android" | "ios" | "">("");
   useEffect(() => {
+    setInApp(inAppBrowser());
     const nav = navigator as Navigator & { standalone?: boolean };
     const standalone = !!nav.standalone || matchMedia("(display-mode: standalone)").matches;
     // 📲 ضافها للشاشة مرة وحدة: ينحفظ، فمربع «خلي الدرجات على شاشة تلفونك» ما يرجع يطلع حتى لو فتح الرابط بالمتصفح (طلبه 2026-12-04)
@@ -269,6 +301,13 @@ function OwnPhone({ kid, busy, pushed, enablePush }: { kid: string; busy: boolea
   if (!env.standalone) return (
     <div className="wrap"><div className="card"><div className="form">
       <div className="exlabel" style={{ fontSize: 19 }}>📲 خلي درجات {your} على شاشة تلفونك</div>
+      {inApp && (
+        <>
+          <div className="exhint" style={{ fontSize: 16 }}>الصفحة مفتوحة داخل برنامج المحادثة، ومنه ما تنضاف للشاشة. اضغط هنا حتى تنفتح {inApp === "ios" ? "بسفاري" : "بكروم"}:</div>
+          <a className="btn" href={outsideUrl(inApp)} style={{ display: "block", textAlign: "center", textDecoration: "none" }}>{inApp === "ios" ? "🧭 افتح بسفاري" : "🌐 افتح بكروم"}</a>
+          {inApp === "ios" && <div className="exhint">إذا ما انفتح: اضغط <b>⋯</b> لو <b>⬆️</b> ← <b>«فتح في Safari»</b>.</div>}
+        </>
+      )}
       {!env.ios && install ? (
         <button type="button" className="btn" onClick={() => void install.prompt()}>📲 ضيفها لشاشة تلفوني</button>
       ) : env.ios ? (
@@ -280,7 +319,7 @@ function OwnPhone({ kid, busy, pushed, enablePush }: { kid: string; busy: boolea
         </ol>
       ) : (
         <ol style={big}>
-          <li>إذا الصفحة مفتوحة داخل الواتساب لو التليگرام (فوگ اكو <b>✕</b>): اضغط <b>⋮</b> فوگ ← <b>«فتح في Chrome»</b>.</li>
+          <li>{inApp ? "إذا ما انفتحت بكروم وحدها" : "إذا الصفحة مفتوحة داخل الواتساب لو التليگرام (فوگ اكو ✕)"}: اضغط <b>⋮</b> فوگ ← <b>«فتح في Chrome»</b>.</li>
           <li>بكروم اضغط <b>⋮</b> فوگ ← <b>«إضافة إلى الشاشة الرئيسية»</b> لو <b>«تثبيت التطبيق»</b> ← <b>«إضافة»</b>.</li>
           <li>افتح أيقونة <b>«درجات {kid}»</b> من شاشة تلفونك.</li>
         </ol>
