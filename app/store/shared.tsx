@@ -46,6 +46,9 @@ export function PageTools() {
   const [full, setFull] = useState(false);
   // السبورة (والمتعددة) ما تتكبر: التكبير يخربط مكان الكتابة تحت الإصبع
   const multi = /^\/store\/(multi|board)/.test(usePathname() ?? "");
+  // 📱 جوه تطبيق الطالب (طلبه 2026-12-04: «الطالب شو يسوي بهاي؟»): لا تكبير ولا ملء شاشة، الأزرار تختفي والحجم الأصلي
+  const [inApp, setInApp] = useState(false);
+  useEffect(() => { setInApp(!!appKey()); }, []);
   useEffect(() => {
     try {
       const saved = Number(localStorage.getItem(inFrame() ? FRAME_ZOOM_KEY : ZOOM_KEY));
@@ -73,20 +76,21 @@ export function PageTools() {
   // صفحة التبويبات نفسها ما تتكبر أبداً: كل صفحة جواها تتكبر لحالها، حتى ما ينحسب التكبير مرتين
   useEffect(() => {
     const root = document.documentElement;
-    const apply = () => { (root.style as unknown as { zoom: string }).zoom = String(multi ? 1 : inFrame() ? frameZoom(zoom, window.innerWidth) : zoom); };
+    const apply = () => { (root.style as unknown as { zoom: string }).zoom = String(multi || inApp ? 1 : inFrame() ? frameZoom(zoom, window.innerWidth) : zoom); };
     apply();
     if (!inFrame()) return;
     root.style.overflowX = "hidden";
     document.body.style.overflowX = "clip";
     window.addEventListener("resize", apply);
     return () => window.removeEventListener("resize", apply);
-  }, [zoom, multi]);
+  }, [zoom, multi, inApp]);
   function step(d: number) {
     const next = ZOOMS[Math.min(ZOOMS.length - 1, Math.max(0, ZOOMS.indexOf(zoom) + d))];
     setZoom(next);
     try { localStorage.setItem(inFrame() ? FRAME_ZOOM_KEY : ZOOM_KEY, String(next)); } catch { /* المتصفح مانع الحفظ */ }
   }
   const w = () => tg() as unknown as FullApp | undefined;
+  if (inApp) return null;
   return (
     <div className="ptools" role="group" aria-label="حجم الصفحة">
       {!multi && <button type="button" aria-label="تكبير" disabled={zoom === ZOOMS.at(-1)} onClick={() => step(1)}>A+</button>}

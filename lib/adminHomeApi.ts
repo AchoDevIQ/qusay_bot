@@ -22,7 +22,7 @@ type Tile = { page: string; icon: string; title: string; note?: string; hot?: bo
 const ADMIN_SEC = "⚙️ الإدارة";
 const SECTIONS: [string, string[]][] = [
   ["📝 الامتحانات والتصحيح", ["grade", "graders", "gprep", "aireview", "gnotes", "objections", "leaves", "exams", "schedule", "aigrade", "qusay", "lectures", "path", "alarm", "checkpoints"]],
-  ["🎓 الطلاب", ["students", "move", "questions", "qareview", "signups", "passwords", "announce", "visibility", "polls", "birthdays", "competition"]],
+  ["🎓 الطلاب", ["students", "move", "guardlink", "questions", "qareview", "signups", "passwords", "announce", "visibility", "polls", "birthdays", "competition"]],
   ["📚 المحتوى", ["applectures", "booklets", "board", "curriculum", "content"]],
   ["🏫 الحضوري والمراكز", ["attend", "centers", "rent"]],
   ["🛒 المتجر والمكتبات", ["orders", "sales", "libs", "products", "fees", "online"]],
@@ -72,6 +72,8 @@ async function homeData(uid: number) {
   // 💰 الصرفية بالمجمل وكل شي لحاله (طلبه 2026-11-23)
   // 🔁 نقل الطلاب من لوحة 1 (تطبيق صديقه) للوحتنا (2026-12-04)
   if (await isAdmin(uid)) people.push({ page: "move", icon: "🔁", title: "نقل الطلاب", note: "من لوحة 1 (التطبيق القديم) للوحتنا، ببلاش" });
+  // 👨‍👧 كلام شريط «اربط ولي أمرك» بتطبيق الطالب، ورقمك وطريقة التواصل (طلبه 2026-12-04)
+  if (await isAdmin(uid)) people.push({ page: "guardlink", icon: "👨‍👧", title: "ربط ولي الأمر", note: "الكلام اللي يطلع للطالب، ورقمك والطريقة" });
   // 📰 المقالات والأسئلة الشائعة (بدل صفحات صديقه، 2026-12-04)
   if (await can(uid, "content")) people.push({ page: "content", icon: "📰", title: "المقالات والأسئلة الشائعة", note: "تطلع بالتطبيق للطالب قبل ما يشتري" });
   // 💸 المصروفات: كل الفلوس بمكان واحد (طلبه 2026-12-03). الصرفية وإيجار المعاهد صارت جوه

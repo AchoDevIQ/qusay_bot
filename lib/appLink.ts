@@ -249,7 +249,9 @@ export async function appState(form: { id?: unknown; env?: unknown; push?: unkno
   const slides = await (await import("./notices.ts")).slidesFor(uid).catch((e) => { console.error("slides", e); return []; });
   // 👨‍👧 ولي أمره مربوط بنظامنا؟ (تليگرام، لو فتح صفحته برمزه مرة وحدة على الأقل). لا: التطبيق يطلّعله «اربط ولي أمرك» بدل ربط تليگرام صديقه (طلبه 2026-12-04)
   const guardian = await (await import("./guardianPin.ts")).guardianReady(uid);
-  return { pilot, bought, guardian, needSchedule: await needsSchedule(uid), notices: await unreadNotices(uid), chat: await unreadChat(uid), now, alarms, guardLock, slides, ...(await toneFor(uid)) };
+  // كلام الشريط وزر التواصل من «👨‍👧 ربط ولي الأمر» بلوحة التحكم (يتغيرن بلا تحديث للتطبيق)
+  const guardianNote = guardian ? null : await (await import("./guardianContact.ts")).guardianNote().catch(() => null);
+  return { pilot, bought, guardian, guardianNote, needSchedule: await needsSchedule(uid), notices: await unreadNotices(uid), chat: await unreadChat(uid), now, alarms, guardLock, slides, ...(await toneFor(uid)) };
 }
 
 // ---------- مشاهدات المحاضرات (طلب الأستاذ 2026-11-17): التطبيق يبلغ البوت لما الطالب يفتح محاضرة ولوين وصل منها.
