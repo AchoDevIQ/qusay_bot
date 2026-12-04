@@ -4,7 +4,7 @@ import { useState } from "react";
 import { AdminHeader, StatusBar, useAdminApi } from "../adminPage";
 
 type Way = "wa" | "tg" | "call";
-type Data = { notice: string; text: string; phone: string; way: Way; tg: string; def: string; preview: { text: string; label: string; url: string } };
+type Data = { notice: string; text: string; phone: string; way: Way; tg: string; defs: Record<Way, string>; preview: { text: string; label: string; url: string } };
 
 export default function GuardLinkClient() {
   const { data, error, busy, call } = useAdminApi<Data>("/api/guardlink", "👨‍👧 ربط ولي الأمر");
@@ -30,6 +30,8 @@ function Body({ data, busy, call }: { data: Data; busy: boolean; call: (b: Recor
   const [phone, setPhone] = useState(data.phone);
   const [way, setWay] = useState<Way>(data.way);
   const [tg, setTg] = useState(data.tg);
+  // تبديل الطريقة يبدل الكلام الأصلي وياها، بس إذا الكلام مو مكتوب بإيدك
+  const pick = (k: Way) => { if (Object.values(data.defs).includes(text)) setText(data.defs[k]); setWay(k); };
   return (
     <>
       <div className="exhint tmhint">
@@ -41,7 +43,7 @@ function Body({ data, busy, call }: { data: Data; busy: boolean; call: (b: Recor
           <label style={LBL}>1️⃣ الطريقة اللي يتواصل بيها ولي الأمر (وحدة بس):</label>
           <div className="seg">
             {([["wa", "💬 واتساب"], ["tg", "✈️ تليگرام"], ["call", "📞 اتصال عادي"]] as [Way, string][]).map(([k, l]) => (
-              <button type="button" key={k} className={way === k ? "on" : ""} onClick={() => setWay(k)}>{l}</button>
+              <button type="button" key={k} className={way === k ? "on" : ""} onClick={() => pick(k)}>{l}</button>
             ))}
           </div>
           <label style={LBL}>2️⃣ رقمك:</label>
@@ -53,7 +55,7 @@ function Body({ data, busy, call }: { data: Data; busy: boolean; call: (b: Recor
           </>}
           <label style={LBL}>3️⃣ الكلام اللي يطلع للطالب (اكتب <b>{"{الرقم}"}</b> بالمكان اللي تريد يطلع بيه رقمك):</label>
           <textarea style={{ ...BIG, minHeight: 150, lineHeight: 1.7 }} rows={5} value={text} onChange={(e) => setText(e.target.value)} />
-          <button type="button" className="exbtn" onClick={() => setText(data.def)}>↩️ رجّع الكلام الأصلي</button>
+          <button type="button" className="exbtn" onClick={() => setText(data.defs[way])}>↩️ رجّع الكلام الأصلي</button>
           <button type="button" className="btn" style={{ fontSize: 18, padding: "14px 0", marginTop: 12 }} disabled={busy} onClick={() => void call({ action: "save", text, phone, way, tg })}>💾 احفظ</button>
         </div>
       </div>

@@ -7,14 +7,23 @@ import { authed, need } from "./webApi.ts";
 const KEY = "guardian_contact";
 export type Way = "wa" | "tg" | "call";
 type Cfg = { text: string; phone: string; way: Way; tg: string };
-export const DEFAULT_TEXT = "ولي أمرك لازم يتواصل ويانا على الرقم {الرقم}، حتى ننطيه رابط استلام درجاتك.";
+const OLD_DEFAULT = "ولي أمرك لازم يتواصل ويانا على الرقم {الرقم}، حتى ننطيه رابط استلام درجاتك.";
+/** الكلام الأصلي حسب الطريقة (طلبه 2026-12-04: «على الرقم» يفهمها اتصال، فبتليگرام لازم «على التليگرام») */
+export const DEFAULTS = {
+  wa: "ولي أمرك لازم يتواصل ويانا على الواتساب {الرقم}، حتى ننطيه رابط استلام درجاتك.",
+  tg: "ولي أمرك لازم يتواصل ويانا على التليگرام {الرقم}، حتى ننطيه رابط استلام درجاتك.",
+  call: "ولي أمرك لازم يتصل بينا على الرقم {الرقم}، حتى ننطيه رابط استلام درجاتك.",
+} as const;
+/** كلام أصلي (مو مكتوب بإيده): يتبدل وحده ويا الطريقة */
+const isDefault = (t: string) => !t || t === OLD_DEFAULT || (Object.values(DEFAULTS) as string[]).includes(t);
 const WAYS: Record<Way, string> = { wa: "💬 واتساب", tg: "✈️ تليگرام", call: "📞 اتصال" };
 
 export async function contactCfg(): Promise<Cfg> {
   try {
     const j = JSON.parse(await kvGet(KEY) ?? "{}");
-    return { text: String(j.text ?? "") || DEFAULT_TEXT, phone: String(j.phone ?? ""), way: (["wa", "tg", "call"] as Way[]).includes(j.way) ? j.way : "wa", tg: String(j.tg ?? "") };
-  } catch { return { text: DEFAULT_TEXT, phone: "", way: "wa", tg: "" }; }
+    const way: Way = (["wa", "tg", "call"] as Way[]).includes(j.way) ? j.way : "wa", text = String(j.text ?? "");
+    return { text: isDefault(text) ? DEFAULTS[way] : text, phone: String(j.phone ?? ""), way, tg: String(j.tg ?? "") };
+  } catch { return { text: DEFAULTS.wa, phone: "", way: "wa", tg: "" }; }
 }
 
 /** معرف تليگرام بلا @ (حروف إنگليزية وأرقام و _، من 5 لـ 32) */
@@ -49,8 +58,8 @@ export async function guardLinkAction(body: Row) {
     const tg = cleanTg(body.tg);
     need(!tg || /^[A-Za-z][A-Za-z0-9_]{4,31}$/.test(tg), "المعرف لازم يكون حروف إنگليزية وأرقام بس، مثل qusay_math");
     need(way !== "tg" || tg || phone, "اكتب معرفك بتليگرام لو رقمك");
-    await kvSet(KEY, JSON.stringify({ text: text || DEFAULT_TEXT, phone, way, tg }));
+    await kvSet(KEY, JSON.stringify({ text: isDefault(text) ? "" : text, phone, way, tg }));
     notice = "✅ انحفظ. يطلع للطلاب من يفتحون التطبيق، بلا تحديث";
   } else need(a === "list", "أمر غير معروف");
-  return { notice, ...await contactCfg(), preview: await guardianNote(), def: DEFAULT_TEXT };
+  return { notice, ...await contactCfg(), preview: await guardianNote(), defs: DEFAULTS };
 }
