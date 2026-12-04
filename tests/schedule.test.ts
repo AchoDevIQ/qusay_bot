@@ -5,7 +5,7 @@ import { createHmac } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { DEFAULT_SETTINGS, addDays, advanceDays, availableDays, buildPlan, daysLost, flattenDays, remapByOrder, groupSlots, spreadVersions, itemState, ampm, labelChapters, pickMandatory, answersClose, pickedAt, prettyAt, slotDays, pickOptional, weekdayOf } from "../lib/scheduleRules.ts";
+import { DEFAULT_SETTINGS, addDays, advanceDays, availableDays, buildPlan, daysLost, flattenDays, remapByOrder, groupSlots, spreadVersions, itemState, ampm, labelChapters, pickMandatory, answersClose, pickedAt, prettyAt, leftParts, leftText, slotDays, pickOptional, weekdayOf } from "../lib/scheduleRules.ts";
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "qmath-sched-"));
 Object.assign(process.env, { DB_PATH: ":memory:", TOKEN: "1:test", ADMIN: "1", STORE_URL: "https://x.test", PDF_DIR: tmp, CHROME_PATH: path.join(tmp, "none"), ASSETS_DIR: path.join(tmp, "none"), SETTINGS_FILE: path.join(tmp, "none") });
@@ -1465,4 +1465,22 @@ test("⏰ قبل الامتحان بـ10 دقايق: رسالة وحدة بس، 
   await notifySoon(cronKey());
   assert.ok(!calls.some((c) => Number(c.p.chat_id) === 94), "مرة وحدة");
   assert.ok((await find("sched_items", { id: near }))[0].reminded);
+});
+
+test("⏳ عداد «بعد له»: يحسب من وقت بغداد بالساعات (مو بالأيام)، وأقل من ساعة بالدقايق، ومن يجي الموعد يختفي", () => {
+  const at = "2026-12-10 08:00"; // 05:00 بالتوقيت العالمي
+  const base = Date.parse("2026-12-10T05:00:00Z");
+  assert.deepEqual(leftParts(at, base - (15 * 3600 + 20 * 60 + 5) * 1000), { h: 15, m: 20, s: 5 });
+  assert.deepEqual(leftParts(at, base - 100 * 3600 * 1000), { h: 100, m: 0, s: 0 });
+  assert.deepEqual(leftParts(at, base - 1500), { h: 0, m: 0, s: 1 });
+  assert.equal(leftParts(at, base), null);
+  assert.equal(leftParts(at, base + 60_000), null);
+  assert.equal(leftParts("", base), null);
+  assert.deepEqual(leftText({ h: 15, m: 20, s: 5 }), { big: "15 ساعة", small: "و 20 دقيقة و 05 ثانية" });
+  assert.deepEqual(leftText({ h: 100, m: 0, s: 0 }), { big: "100 ساعة", small: "و 00 دقيقة و 00 ثانية" });
+  assert.equal(leftText({ h: 1, m: 0, s: 0 }).big, "ساعة");
+  assert.equal(leftText({ h: 2, m: 0, s: 0 }).big, "ساعتين");
+  assert.equal(leftText({ h: 3, m: 0, s: 0 }).big, "3 ساعات");
+  assert.deepEqual(leftText({ h: 0, m: 12, s: 7 }), { big: "12 دقيقة", small: "و 07 ثانية" });
+  assert.equal(leftText({ h: 0, m: 5, s: 0 }).big, "5 دقايق");
 });

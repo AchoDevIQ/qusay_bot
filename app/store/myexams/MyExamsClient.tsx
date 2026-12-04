@@ -3,8 +3,8 @@
 import PhotoPick from "../PhotoPick";
 import AiCompare, { type AiQ } from "./AiCompare";
 import PdfPages from "../PdfPages";
-import { Fragment, useEffect, useRef, useState } from "react";
-import { addDays, ampm, prettyAt, prettyDay } from "../../../lib/scheduleRules.ts";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { addDays, ampm, leftParts, leftText, prettyAt, prettyDay } from "../../../lib/scheduleRules.ts";
 import BasicsCard, { type Basics } from "../BasicsCard";
 import { DateInput, deviceId, deviceNow, haptic, openOutside, platform, platformNow } from "../shared";
 import { IpadGuide, IpadGuideButton } from "./IpadGuide";
@@ -20,7 +20,7 @@ type Info = {
   slowOk?: boolean; basics?: Basics | null; viewOnly?: boolean; appLink: string; attendCode: string; myCode?: string; ipad?: boolean | null; inPerson: boolean; place: string; mode: string | null; needsChoice: boolean; repick: boolean; optional: { exam: number; title: string; chapter: string; minutes: number }[]; picks: Record<string, string> | null; late: { title: string; at: string }[]; catchup?: boolean; catchHours?: number[];
   catchPlan?: CatchPlan | null; early?: EarlyInfo | null; guardWait?: { pending: number[]; old: boolean; travel: string; canTravel?: boolean } | null; days: { d: number; name: string; times: { t: string; label: string; full?: boolean }[] }[]; placePreview?: PlacePreview;
   name: string; remaining: number; canDrop?: { exam: number; title: string }[]; toPlan?: { exam: number; title: string; chapter: string; skip: boolean }[]; perWeekMax?: number; pace?: Pace; needsBuild: boolean; schedule: { start: string; end: string; weekdays: number[]; hour: number; times: Record<string, string[]> | null; hol?: { from: string; to: string } | null } | null; items: Item[]; holidays: Hol[]; midHol?: { from: string; to: string; reason: string } | null; gap: number;
-  today: string; minStart: string; startDays?: string[]; placeHol?: { from: string; to: string } | null; placeClosed?: { from: string; to: string } | null; table?: unknown; window: number; perDay: number; week: { i: number; name: string }[]; hours: number[]; offDays?: number[]; holiday: { start: string; days: number } | null; holReq?: { from: string; to: string; at: string } | null;
+  today: string; nowMs?: number; minStart: string; startDays?: string[]; placeHol?: { from: string; to: string } | null; placeClosed?: { from: string; to: string } | null; table?: unknown; window: number; perDay: number; week: { i: number; name: string }[]; hours: number[]; offDays?: number[]; holiday: { start: string; days: number } | null; holReq?: { from: string; to: string; at: string } | null;
   preview?: Preview; notice?: string; error?: string; cp?: { key: string; image: string; text: string } | null; stop?: { image: string; bubble?: string }; comp?: Comp | null; lectureFiles?: string[]; inExam?: boolean; lateText: string; closedText: string; room?: Room; obj?: Obj; paper?: Paper;
 };
 type Hol = { id: number; ids: number[]; from: string; to: string; title: string; reason: string; cancel: boolean; kept?: boolean };
@@ -986,6 +986,24 @@ function IpadChoice({ on, busy, call }: { on: boolean; busy: boolean; call: (b: 
   );
 }
 
+/** ⏳ عداد «بعد له» جوه موعد كل امتحان جاي: يعد ثانية ثانية، ومن يوصل صفر الصفحة تتحدث وحدها حتى ينفتح الامتحان */
+function Left({ at, skew, onZero }: { at: string; skew: number; onZero: () => void }) {
+  const [, setTick] = useState(0);
+  const fired = useRef(false);
+  useEffect(() => { const t = setInterval(() => setTick((x) => x + 1), 1000); return () => clearInterval(t); }, []);
+  const p = leftParts(at, Date.now() + skew);
+  const over = !p;
+  useEffect(() => {
+    if (!over || fired.current) return;
+    fired.current = true;
+    const t = setTimeout(onZero, 1500);
+    return () => clearTimeout(t);
+  }, [over]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!p) return null;
+  const x = leftText(p);
+  return <div className="mxleft">⏳ بعد له <b>{x.big}</b><span>{x.small}</span></div>;
+}
+
 function List({ info, busy, enter, paper, file, off, cmd }: { info: Info; busy: boolean; enter: (id: number) => void; paper: (id: number) => void; file: (name: string) => Promise<unknown>; off: (ids: number[]) => Promise<unknown>; cmd: (b: Record<string, unknown>) => Promise<unknown> }) {
   // العطلة تطلع قبل أول امتحان بعدها
   // عطلة نصف السنة سطر بين الامتحانات ويا العطل الثانية
@@ -995,6 +1013,8 @@ function List({ info, busy, enter, paper, file, off, cmd }: { info: Info; busy: 
   // وين وصل الطالب: الامتحان المفتوح هسه، وإذا ماكو فآخر امتحان امتحنه (طلب الأستاذ 2026-11-22)، وإذا ماكو فالجاي.
   // الزر فوق الجدول ينزله عليه (ويا محاضراته اللي قبله)، والصفحة تنزل عليه وحدها أول ما تنفتح
   const now = info.items.find((i) => i.state === "open") ?? [...info.items].reverse().find((i) => i.state === "done") ?? info.items.find((i) => i.state === "locked" || i.state === "center");
+  // ⏳ العداد يمشي على ساعة السيرفر، مو ساعة التلفون (لو ساعته غلط العداد يبقى صح)
+  const skew = useMemo(() => (info.nowMs ? info.nowMs - Date.now() : 0), [info.nowMs]);
   const scrolled = useRef(false);
   useEffect(() => {
     if (scrolled.current || !now) return;
@@ -1040,7 +1060,7 @@ function List({ info, busy, enter, paper, file, off, cmd }: { info: Info; busy: 
               {info.mode === "slow" && !i.optional && !i.catchup && i.status === "waiting" && String(i.at).slice(0, 10) > info.today && <SlowMove info={info} item={i} busy={busy} cmd={cmd} />}
               {i.state === "done" && <button type="button" className="exbtn adtop" disabled={busy} onClick={() => paper(i.id)}>📂 ورقتي وتصحيحها</button>}
             </td>
-            <td className="adphone">{prettyAt(i.at)}</td>
+            <td className="adphone">{prettyAt(i.at)}{(i.state === "locked" || i.state === "center") && <Left at={i.at} skew={skew} onZero={() => void cmd({ action: "info" })} />}</td>
           </tr>
           </Fragment>
         ))}

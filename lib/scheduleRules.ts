@@ -232,3 +232,19 @@ export const DAY_NAMES = ["الاثنين", "الثلاثاء", "الأربعا�
 /** 2027-02-02 تصير «الثلاثاء 2/2/2027»: اسم اليوم ويا التاريخ */
 export const prettyDay = (d: string) => (validDay(d) ? `${DAY_NAMES[weekdayOf(d)]} ${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}/${d.slice(0, 4)}` : d);
 export const prettyAt = (at: string) => `${prettyDay(at.slice(0, 10))} · ${ampm(at.slice(11))}`;
+/** ⏳ عداد «بعد له» لموعد الامتحان (الموعد بوقت بغداد): ساعات ودقايق وثواني. null إذا الموعد إجه أو فات */
+export function leftParts(at: string, nowMs: number): { h: number; m: number; s: number } | null {
+  const t = Date.parse(`${String(at).slice(0, 10)}T${String(at).slice(11, 16)}:00+03:00`);
+  if (!Number.isFinite(t)) return null;
+  const sec = Math.floor((t - nowMs) / 1000);
+  return sec <= 0 ? null : { h: Math.floor(sec / 3600), m: Math.floor((sec % 3600) / 60), s: sec % 60 };
+}
+/** العدد ويا اسمه بالعراقي: ساعة، ساعتين، 3 ساعات، 15 ساعة */
+export const countWord = (n: number, one: string, two: string, few: string) => (n === 1 ? one : n === 2 ? two : n >= 3 && n <= 10 ? `${n} ${few}` : `${n} ${one}`);
+/** نص العداد: السطر الأول الساعات (أو الدقايق إذا أقل من ساعة)، والثاني الباقي */
+export function leftText(p: { h: number; m: number; s: number }): { big: string; small: string } {
+  const two = (n: number) => String(n).padStart(2, "0");
+  return p.h > 0
+    ? { big: countWord(p.h, "ساعة", "ساعتين", "ساعات"), small: `و ${two(p.m)} دقيقة و ${two(p.s)} ثانية` }
+    : { big: countWord(p.m, "دقيقة", "دقيقتين", "دقايق"), small: `و ${two(p.s)} ثانية` };
+}
