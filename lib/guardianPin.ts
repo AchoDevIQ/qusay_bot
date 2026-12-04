@@ -39,6 +39,13 @@ export async function guardianReady(sid: number) {
   return false;
 }
 const EASY = ["1234", "4321", "0123", "9876"];
+/** رمز ولي الأمر الصالح، ولو ناقص ينصنع: الرمز وسجله لازم يكونون سوة، لأن رابط تلفون ولي الأمر ينحسب من السجل.
+ *  (طلع 2026-12-04: رمز محفوظ بلا سجله، فالرابط ما انصنع وزر «📋 انسخ الرابط» اختفى من شريط الطالب) */
+export async function ensurePin(sid: number): Promise<string> {
+  const code = await issuedCode(sid);
+  if (code && await one("guardian_pins", { user_id: sid })) return code;
+  return issuePin(sid);
+}
 /** صاحب البوت يصنع رمز ولي الأمر، أو رمز جديد والقديم يبطل (ويا الوجه المسجل وروابط تلفون ولي الأمر) */
 export async function issuePin(sid: number): Promise<string> {
   let p = "";

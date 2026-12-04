@@ -536,7 +536,7 @@ ${msg.replace("✅ ", "")}. افتح امتحاناتي وشوف المواعي�
     need(st, "الطالب غير موجود");
     // ما عنده رمز بعد: ينصنع وحده (الرمز بس للفتح من تلفون ابنه؛ تلفون ولي الأمر ينفتح بالرابط بلا رمز)
     const P = await import("./guardianPin.ts");
-    const code = await P.issuedCode(id) || await P.issuePin(id);
+    const code = await P.ensurePin(id);
     const link = await (await import("./guardianPush.ts")).deviceLink(id);
     // 💬 الواتساب (طلبه 2026-12-04): يفتح واتساب الإدارة على رقم ولي الأمر والرسالة جاهزة، ببلاش. وبعدها خابره
     const wa = (await import("./guardianWatch.ts")).whatsappOf(st!.phone2);

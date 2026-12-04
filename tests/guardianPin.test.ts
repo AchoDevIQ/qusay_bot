@@ -110,3 +110,15 @@ test("تلفون ولي الأمر نفسه: رابطه يفتح الصفحة ب
   assert.equal(await verifyDeviceKey(d), null, "الرابط القديم ينبطل");
   await assert.rejects(own("state"), /انتهى/);
 });
+
+test("ensurePin: رمز محفوظ بلا سجله ينصنع من جديد، والصالح يبقى نفسه", async () => {
+  const P = await import("../lib/guardianPin.ts");
+  const db = await import("../lib/db.ts");
+  const sid = 77000123;
+  const first = await P.ensurePin(sid);
+  assert.equal(await P.ensurePin(sid), first);
+  await db.remove("guardian_pins", { user_id: sid });
+  const again = await P.ensurePin(sid);
+  assert.ok(await db.one("guardian_pins", { user_id: sid }));
+  assert.equal(await P.issuedCode(sid), again);
+});

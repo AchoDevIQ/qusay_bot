@@ -98,8 +98,7 @@ export async function guardianNote(name = "", sid?: number, gender?: unknown) {
   if (c.way === "link") {
     let url = "", copy = "";
     if (sid !== undefined) {
-      const P = await import("./guardianPin.ts");
-      if (!await P.issuedCode(sid)) await P.issuePin(sid);
+      await (await import("./guardianPin.ts")).ensurePin(sid);
       copy = shareMsg(name, await (await import("./guardianPush.ts")).deviceLink(sid), gender);
       url = `https://wa.me/?text=${encodeURIComponent(copy)}`;
     }
