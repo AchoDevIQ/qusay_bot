@@ -21,6 +21,27 @@ export const setAppReg = async (on: boolean) => kvSet(KV, on ? "1" : "0");
 export const RUSAFA_DISTRICTS = ["الأعظمية", "الصليخ", "راغبة خاتون", "الوزيرية", "الكسرة", "باب المعظم", "باب الشيخ", "الفضل", "الشورجة", "السنك", "البتاوين", "السعدون", "العلوية", "الكرادة", "الكرادة داخل", "الكرادة خارج", "العرصات", "الجادرية", "المسبح", "الزيونة", "الغدير", "البلديات", "شارع فلسطين", "المستنصرية", "القاهرة", "الحبيبية", "بغداد الجديدة", "الأمين", "النعيرية", "المشتل", "الطالبية", "الشعب", "حي أور", "الحسينية", "الراشدية", "الصدر", "جميلة", "الكمالية", "الفضيلية", "المعامل", "العبيدي", "الرستمية", "الزعفرانية", "التسعين", "حي الأمانة", "البنوك", "حي سومر", "حي الوحدة", "الحيدرخانة", "الرشيد", "النهروان", "المدائن", "بسمايه"];
 export const KARKH_DISTRICTS = ["المنصور", "اليرموك", "الحارثية", "حي الجامعة", "العدل", "الداودي", "حي الخضراء", "المأمون", "الكرخ القديمة", "الجعيفر", "الكريمات", "الشالجية", "العلاوي", "الصالحية", "حيفا", "العطيفية", "الكاظمية", "الحرية", "الشعلة", "الغزالية", "العامرية", "حي الجهاد", "حي الإعلام", "السيدية", "البياع", "حي العامل", "حي الرسالة", "الشرطة الرابعة", "الشرطة الخامسة", "أبو دشير", "حي التراث", "الدورة", "الصحة", "عرب جبور", "المعالف", "الوشاش", "الإسكان", "حي الفرات", "الرحمانية", "أبو غريب", "التاجي", "المحموديه", "اليوسفيه", "الطارمية", "الرضوانية", "هور رجب", "حي الحسين"];
 export const BAGHDAD_DISTRICTS = [...RUSAFA_DISTRICTS, ...KARKH_DISTRICTS];
+/** 🗺 مناطق بغداد من نظام التطبيق نفسه (التجريبي غير الحقيقي: 2026-12-04 التجريبي بيه 30 منطقة بس، فمنطقة مو بيه چانت توقف
+ *  «إنشاء الحساب»). بترتيب قوائمنا وجانبها، واللي بالتطبيق ومو بقوائمنا تطلع بالجانبين. إذا ما انقرت: قوائمنا */
+const distCache = new Map<AppEnv, { at: number; rusafa: string[]; karkh: string[] }>();
+async function districtsFor(env: AppEnv) {
+  const c = distCache.get(env);
+  if (c && Date.now() - c.at < 600_000) return c;
+  const set = new Set<string>();
+  try {
+    const { fsBase, call } = await import("./appDevice.ts");
+    const r = await call("GET", `${fsBase(env)}/baghdad_areas?pageSize=100`);
+    if (r.ok) {
+      const j = await r.json() as Row;
+      for (const d of (j.documents ?? []) as Row[]) for (const v of (d.fields?.districts?.arrayValue?.values ?? []) as Row[]) { const t = String(v.stringValue ?? "").trim(); if (t) set.add(t); }
+    }
+  } catch (e) { console.error("baghdad_areas", e); }
+  const has = set.size ? (d: string) => set.has(d) : () => true;
+  const extra = [...set].filter((d) => !BAGHDAD_DISTRICTS.includes(d));
+  const out = { at: Date.now(), rusafa: [...RUSAFA_DISTRICTS.filter(has), ...extra], karkh: [...KARKH_DISTRICTS.filter(has), ...extra] };
+  distCache.set(env, out);
+  return out;
+}
 const GRADE: Record<string, string> = { "السادس العلمي": "sixth_preparatory", "الخامس العلمي": "fifth_preparatory" };
 const GENDER: Record<string, string> = { "بنين": "ذكر", "بنات": "أنثى" };
 const FN: Record<AppEnv, string> = { prod: "https://europe-west4-qmath-iq.cloudfunctions.net", staging: "https://api-staging.qusay-system.com" };
@@ -36,6 +57,25 @@ async function callFn(env: AppEnv, name: string, data: Row, idToken?: string): P
   const j = (await r.json().catch(() => ({}))) as Row;
   if (!r.ok || j.error) throw new AppSysError(String(j.error?.message || `ما گدرنا نكمل التسجيل (${name})`));
   return (j.result ?? {}) as Row;
+}
+async function canSignIn(phone: string, password: string) {
+  const key = process.env.APP_WEB_API_KEY;
+  if (!key || !password) return false;
+  const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${key}`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: `${phone}@qusay-system.com`, password, returnSecureToken: true }),
+  }).catch(() => null);
+  return !!r?.ok;
+}
+async function sealedPw(fu: string) {
+  const v = await kvGet(`app_pw_${fu}`);
+  return v ? unseal(String(v))?.toString("utf8") ?? "" : "";
+}
+/** تسجيل بدا من «إنشاء الحساب» وما كمل (لهذا الرقم بهالنسخة) */
+async function pendingReg(env: AppEnv, phone: string) {
+  const v = await kvGet(`appreg_${env}_${phone}`);
+  if (!v) return null;
+  try { const plain = unseal(String(v)); return plain ? JSON.parse(plain.toString("utf8")) as { fu: string; stage: number; r?: Row; district?: string } : null; } catch { return null; }
 }
 async function signIn(phone: string, password: string) {
   const key = process.env.APP_WEB_API_KEY;
@@ -87,7 +127,8 @@ export async function appRegAction(body: Row) {
   if (a === "info") {
     const terms = await loadTerms();
     const { regFormData } = await import("./keyboards.ts");
-    return { terms, rev: termsRev(terms), registered: false, ...await regFormData(), districts: BAGHDAD_DISTRICTS, bySide: { "الرصافة": RUSAFA_DISTRICTS, "الكرخ": KARKH_DISTRICTS } };
+    const dz = await districtsFor(env);
+    return { terms, rev: termsRev(terms), registered: false, ...await regFormData(), districts: [...new Set([...dz.rusafa, ...dz.karkh])], bySide: { "الرصافة": dz.rusafa, "الكرخ": dz.karkh } };
   }
   need(a === "register", "أمر غير معروف");
   need(body.rev === termsRev(await loadTerms()), "الشروط تغيرت. ارجع وافتح التسجيل من جديد.", 409);
@@ -103,7 +144,7 @@ export async function appRegAction(body: Row) {
   need(r.phone1 === phone, "رقم هاتفك لازم نفس الرقم اللي دخلت بيه");
   need(CURRS.includes(String(r.curr)) && GRADE[String(r.grade)], "اختار المنهج وصفك");
   const district = String(form.dz ?? "").trim();
-  if (r.gov === "بغداد") need((r.side === "الكرخ" ? KARKH_DISTRICTS : r.side === "الرصافة" ? RUSAFA_DISTRICTS : BAGHDAD_DISTRICTS).includes(district), "اختار منطقتك من جانبك ببغداد");
+  if (r.gov === "بغداد") { const dz = await districtsFor(env); need((r.side === "الكرخ" ? dz.karkh : r.side === "الرصافة" ? dz.rusafa : [...dz.rusafa, ...dz.karkh]).includes(district), "اختار منطقتك من جانبك ببغداد"); }
   need(!busy.has(phone), "طلبك قيد التنفيذ، انتظر شوية");
   busy.add(phone);
   try { return await register(env, phone, r, district); } finally { busy.delete(phone); }
@@ -113,16 +154,27 @@ async function register(env: AppEnv, phone: string, r: Row, district: string) {
   // التقدم ينحفظ مشفر، حتى إذا وقف بالنص يكمل من نفس الخطوة
   const key = `appreg_${env}_${phone}`;
   const saved = await kvGet(key);
-  let st: { fu: string; password: string; stage: number } | null = null;
+  let st: { fu: string; password: string; stage: number; r?: Row; district?: string } | null = null;
   try { const plain = saved ? unseal(saved) : null; st = plain ? JSON.parse(plain.toString("utf8")) : null; } catch { st = null; }
   const keep = async () => kvSet(key, seal(JSON.stringify(st)));
   try {
+    if (st) {
+      // 🔑 دخول الرقم بدّل الرمز من وقف التسجيل: ناخذ الجديد
+      const pw = await sealedPw(st.fu);
+      if (pw) st.password = pw;
+      // 🗑 الحساب انمسح من لوحة التطبيق بعد ما وقف التسجيل: نبدي من جديد
+      if (!await canSignIn(phone, st.password)) {
+        const found = await idToolkit("accounts:lookup", { email: [`${phone}@qusay-system.com`] }).catch(() => null);
+        if (!((found?.users as Row[] | undefined) ?? []).length) { st = null; await kvSet(key, ""); }
+      }
+    }
     if (!st) {
       // ١. حساب الدخول بالتطبيق (يرجع الرمز السري)
       const made = await callFn(env, "createStudentAuthAccount", { phone });
       st = { fu: String(made.uid), password: String(made.password), stage: 1 };
-      await keep();
     }
+    st.r = r; st.district = district;
+    await keep();
     const tok = await signIn(phone, st.password);
     if (st.stage < 2) {
       // ٢. معلوماته بالتطبيق. إذا انضافت من دوسة قبل (والجواب ما وصل)، نظام التطبيق يگول «يوجد سجل طالب…»: نعتبرها خلصت ونكمل
@@ -150,6 +202,8 @@ async function register(env: AppEnv, phone: string, r: Row, district: string) {
     }
     await put("app_links", { fu: st.fu, uid, env, chapters: "[]", created: link?.created ?? stamp(), updated: stamp() });
     await put("student_pass", { user_id: uid, hash: hashPassword(st.password), created: stamp() });
+    // دخول الرقم يرجع نفس الرمز (ما يبدله)
+    await kvSet(pwKey(st.fu), seal(st.password));
     const { logActivity } = await import("./access.ts");
     await logActivity(uid, "📝 سجل من التطبيق بطريقة البوت");
     await kvSet(key, "");
@@ -267,6 +321,14 @@ export async function phoneLogin(body: Row) {
   const multi = setR.ok && fsFields(await setR.json() as Row).allowMultipleDevices === true;
   const bypass = polR.ok && fsFields(await polR.json() as Row).emergencyAllowMultipleDevices === true;
   need(deviceAllowed(lock, multi, bypass, device), "حسابك مقفول على تلفون ثاني. إذا بدلت تلفونك، تواصل ويا الإدارة حتى يفتحوه على تلفونك الجديد", 403);
+  // 📝 «إنشاء الحساب» وقف بالنص: يكمل هنا، حتى ما يروح لتكملة التسجيل القديمة مال التطبيق (طلبه 2026-12-04)
+  const half = await pendingReg(env, phone);
+  if (half && half.fu === fu) {
+    need(half.r, "تسجيلك ما كمل. تواصل ويا الإدارة حتى يكملوه", 409);
+    need(!busy.has(phone), "طلبك قيد التنفيذ، انتظر شوية");
+    busy.add(phone);
+    try { return { password: (await register(env, phone, half.r!, String(half.district ?? ""))).password }; } finally { busy.delete(phone); }
+  }
   // نفس الرمز المحفوظ، وإذا ما عنده (أول مرة)، رمز جديد بحساب التطبيق
   let password = "";
   const sealed = await kvGet(pwKey(fu));

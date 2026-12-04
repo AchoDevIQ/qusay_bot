@@ -52,11 +52,11 @@ test("مشغّل: يسوي الحساب بالتطبيق وبالبوت، وإذ
   assert.ok(info.bySide["الرصافة"].includes("بسمايه") && info.bySide["الكرخ"].includes("حي الجامعة"));
   await assert.rejects(appRegAction({ action: "register", phone, env: "staging", rev: info.rev, form: { ...form, dz: "الأعظمية" } }), /من جانبك/);
   await assert.rejects(appRegAction({ action: "register", phone, env: "staging", rev: info.rev, form }), /تليگرام/);
-  assert.deepEqual(calls.filter((c) => c !== "signIn"), ["createStudentAuthAccount", "signupCreateAccount", "completeStudentProfile"]);
+  assert.deepEqual(calls.filter((c) => c !== "signIn" && !c.startsWith("baghdad_areas")), ["createStudentAuthAccount", "signupCreateAccount", "completeStudentProfile"]);
   calls.length = 0;
   const r: any = await appRegAction({ action: "register", phone, env: "staging", rev: info.rev, form });
   assert.equal(r.password, "pass1234");
-  assert.deepEqual(calls.filter((c) => c !== "signIn"), ["completeStudentProfile"], "يكمل من الخطوة اللي وقف بيها");
+  assert.deepEqual(calls.filter((c) => c !== "signIn" && !c.startsWith("baghdad_areas")), ["completeStudentProfile"], "يكمل من الخطوة اللي وقف بيها");
   const link = await one("app_links", { fu: "fuNEW" });
   const uid = Number(link!.uid);
   assert.ok(uid >= 10_000_000_000_000);
