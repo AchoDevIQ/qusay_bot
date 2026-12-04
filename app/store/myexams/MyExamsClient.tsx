@@ -839,33 +839,44 @@ function CenterBuild({ info, busy, call }: { info: Info; busy: boolean; call: (b
           <>
             <div className="warn locked"><b>الخطوة 2: هذا جدولك.</b> عندك <b>{countWord(tb.n)}</b>، واحد بكل يوم من أيام مركزك بالترتيب. تريد تخلص أبكر؟ دوس <b>«➕ امتحان ثاني»</b> باليوم اللي تريده واختار وقته، وكل اللي وراه يصعد.</div>
             <div className="hint">ما يصير تعوف يوم من أيام مركزك بلا امتحان، وترتيب الامتحانات ما يتغير.</div>
-            <table className="extable"><tbody>
+            {/* بطاقات بألوان التطبيق (كحلي وذهبي) مثل صفحة الامتحانات بيه، بدل الجدول الأبيض (طلبه 2026-12-05) */}
+            <div className="ctlist">
               {tb.rows.map((r, n) => r.block ? (
-                <tr key={`b${n}`} className="lcrow"><td colSpan={2}><b>{r.block === "hol" ? "🏖 عطلة" : "🔒 المركز مسدود"}</b>: من {prettyDay(r.from ?? "")} إلى {prettyDay(r.to ?? "")}. ماكو امتحانات.</td></tr>
+                <div key={`b${n}`} className="ctpill"><b>{r.block === "hol" ? "🏖 عطلة" : "🔒 المركز مسدود"}</b> من {prettyDay(r.from ?? "")} إلى {prettyDay(r.to ?? "")}<br />ماكو امتحانات</div>
               ) : (
-                <tr key={r.day} className={!r.exams?.length ? "mxlocked" : ""} style={r.late ? { background: "rgba(220,38,38,.12)" } : undefined}>
-                  {/* يمين: التاريخ (اسم اليوم فوگ والتاريخ تحته، حتى يبقى العمود ضيق بالتلفون). يسار: امتحان اليوم */}
-                  <td style={{ verticalAlign: "top", width: 92, whiteSpace: "nowrap" }}><b>{prettyDay(r.day ?? "").split(" ")[0]}</b><br /><small className="pdmode" dir="ltr">{prettyDay(r.day ?? "").split(" ")[1]}</small></td>
-                  <td style={{ verticalAlign: "top" }}>
-                    {!r.exams?.length && <small className="pdmode">خلصت امتحاناتك قبل هذا اليوم</small>}
-                    {r.exams?.map((e) => (
-                      <div key={e.exam} className="exline" style={{ alignItems: "center" }}>
-                        <span style={{ flex: 1 }}><b>{e.title}</b> <small className="pdmode">{ampm(e.at.slice(11))}</small>{e.skip && <span className="pctag">مو إجباري</span>}</span>
-                        {e.extra && <button type="button" className="exbtn" disabled={busy} aria-label={`رجّع ${e.title} ليومه`} onClick={() => { const day = r.day ?? "", t = e.at.slice(11); void load({ extra: { ...extra, [day]: (extra[day] ?? []).filter((x) => x !== t) } }); }}>➖ رجّعه</button>}
-                        {e.skip && <button type="button" className="exbtn" disabled={busy} onClick={() => void load({ drop: [...new Set([...drop, e.exam])] })}>🗑 احذفه</button>}
+                <div key={r.day} className={"ctcard" + (r.late ? " late" : "") + (!r.exams?.length ? " empty" : "")}>
+                  {!r.exams?.length && (
+                    <div className="ctex">
+                      <span className="ctico">✅</span>
+                      <div className="ctbody"><b>خلصت امتحاناتك قبل هذا اليوم</b><div className="ctwhen">📅 {prettyDay(r.day ?? "")}</div></div>
+                    </div>
+                  )}
+                  {r.exams?.map((e) => (
+                    <div key={e.exam} className="ctex">
+                      <span className="ctico">📝</span>
+                      <div className="ctbody">
+                        <b>{e.title}</b>
+                        <div className="ctwhen">📅 {prettyDay(r.day ?? "")} – {ampm(e.at.slice(11))}</div>
+                        <div className="ctchips">
+                          <span className="ctchip">حضوري</span>
+                          {e.extra && <span className="ctchip">امتحان ثاني بنفس اليوم</span>}
+                          {e.skip && <span className="ctchip">مو إجباري</span>}
+                          {e.extra && <button type="button" className="ctchip ctbtn" disabled={busy} aria-label={`رجّع ${e.title} ليومه`} onClick={() => { const day = r.day ?? "", t = e.at.slice(11); void load({ extra: { ...extra, [day]: (extra[day] ?? []).filter((x) => x !== t) } }); }}>➖ رجّعه</button>}
+                          {e.skip && <button type="button" className="ctchip ctbtn" disabled={busy} onClick={() => void load({ drop: [...new Set([...drop, e.exam])] })}>🗑 احذفه</button>}
+                        </div>
                       </div>
-                    ))}
-                    {r.late && <div className="hint exbad">⛔ هذا اليوم بعد آخر يوم لمركزك.</div>}
-                    {!!r.add?.length && (
-                      <select style={{ width: "100%" }} aria-label={`امتحان ${nth[r.exams?.length ?? 1] ?? "زايد"} يوم ${prettyDay(r.day ?? "")}`} value="" disabled={busy} onChange={(e) => { const day = r.day ?? "", t = e.target.value; if (t) { haptic(); void load({ extra: { ...extra, [day]: [...(extra[day] ?? []), t].sort() } }); } }}>
-                        <option value="">➕ امتحان {nth[r.exams?.length ?? 1] ?? "زايد"}</option>
-                        {r.add.map((t) => <option key={t} value={t}>{ampm(t)}</option>)}
-                      </select>
-                    )}
-                  </td>
-                </tr>
+                    </div>
+                  ))}
+                  {r.late && <div className="ctlate">⛔ هذا اليوم بعد آخر يوم لمركزك.</div>}
+                  {!!r.add?.length && (
+                    <select className="ctadd" aria-label={`امتحان ${nth[r.exams?.length ?? 1] ?? "زايد"} يوم ${prettyDay(r.day ?? "")}`} value="" disabled={busy} onChange={(e) => { const day = r.day ?? "", t = e.target.value; if (t) { haptic(); void load({ extra: { ...extra, [day]: [...(extra[day] ?? []), t].sort() } }); } }}>
+                      <option value="">➕ امتحان {nth[r.exams?.length ?? 1] ?? "زايد"}</option>
+                      {r.add.map((t) => <option key={t} value={t}>{ampm(t)}</option>)}
+                    </select>
+                  )}
+                </div>
               ))}
-            </tbody></table>
+            </div>
             {!!tb.dropped.length && <div className="hint">🗑 محذوف: {tb.dropped.map((x) => <span key={x.exam}>{x.title} <button type="button" className="exbtn" disabled={busy} onClick={() => void load({ drop: drop.filter((y) => y !== x.exam) })}>↩️ رجعه</button> </span>)}</div>}
             <div className="warn locked adtop">📊 {countWord(tb.n)}. تخلص يوم <b>{prettyDay(tb.end)}</b>.{tb.genEnd && <> 🏫 {info.place} يخلصها يوم <b>{prettyDay(tb.genEnd)}</b>.</>}</div>
             {tb.over && <div className="hint exbad">⛔ تخلص بعد مركزك. {tb.canConfirm ? "ماكو يوم يشيل امتحان زايد، فيمشي هيج." : "خلي امتحان ثاني ببعض الأيام حتى تخلص وياهم أو قبلهم."}</div>}
