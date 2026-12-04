@@ -254,11 +254,14 @@ function PasteLink() {
 //   الأندرويد: رابط intent:// يفتح نفس الصفحة بكروم. إذا ماكو كروم يرجع لنفس الصفحة ويا nc=1 حتى ما يدور.
 //   الآيفون: x-safari-https:// يفتح بسفاري بالزر بس (أبل ما تسمح بالتثبيت التلقائي، وهاي الحركة ما تشتغل بكل البرامج).
 //   بس لرابط تلفون ولي الأمر (d=)، مو لصفحة «👨‍👧 ولي الأمر» داخل تطبيق الطالب (t=).
+type Bip = Event & { prompt: () => Promise<void> };
+let earlyBip: Bip | null = null;
+if (typeof window !== "undefined") window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); earlyBip = e as Bip; window.dispatchEvent(new Event("qm-bip")); });
 function inAppBrowser(): "android" | "ios" | "" {
   if (typeof navigator === "undefined") return "";
   const ua = navigator.userAgent;
   const q = new URLSearchParams(location.search);
-  if (!q.get("d") || q.get("t")) return "";
+  if (!q.get("d") || q.get("t") || q.get("gx")) return "";
   const nav = navigator as Navigator & { standalone?: boolean };
   if (nav.standalone || matchMedia("(display-mode: standalone)").matches) return "";
   if (/Android/i.test(ua)) return /; wv\)|WhatsApp|Telegram|Instagram|FBAN|FBAV|FB_IAB|Snapchat|Line\//i.test(ua) ? "android" : "";
@@ -271,7 +274,9 @@ function outsideUrl(kind: "android" | "ios"): string {
   const q = new URLSearchParams(location.search);
   q.set("nc", "1");
   const back = `${location.origin}${location.pathname}?${q}`;
-  return `intent://${location.host}${location.pathname}${location.search}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(back)};end`;
+  const go = new URLSearchParams(location.search);
+  go.set("gx", "1");
+  return `intent://${location.host}${location.pathname}?${go}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(back)};end`;
 }
 
 function OwnPhone({ kid, busy, pushed, enablePush }: { kid: string; busy: boolean; pushed: boolean; enablePush: () => void }) {
@@ -280,6 +285,20 @@ function OwnPhone({ kid, busy, pushed, enablePush }: { kid: string; busy: boolea
   const [env, setEnv] = useState<{ standalone: boolean; ios: boolean; installed: boolean } | null>(null);
   const [install, setInstall] = useState<(Event & { prompt: () => Promise<void> }) | null>(null);
   const [inApp, setInApp] = useState<"android" | "ios" | "">("");
+  const [again, setAgain] = useState(false);
+  // 🌐 الواتساب والتليگرام بالأندرويد يفتحون «نافذة كروم» جوه البرنامج: شكلها كروم بالضبط، فالصفحة ما تعرفها،
+  //    والأندرويد ما يخلي الصفحة تطلع منها بلا دوسة. فإذا ما طلع عرض التثبيت مال كروم خلال ثانيتين ونص، يطلع زر كبير فوگ
+  //    «🌐 افتح بكروم» (طلبه 2026-12-04: «ما نقلت لي الكروم وحدها»)
+  useEffect(() => {
+    const ua = navigator.userAgent;
+    const q = new URLSearchParams(location.search);
+    if (!/Android/i.test(ua) || /SamsungBrowser/i.test(ua) || !q.get("d") || q.get("t") || q.get("gx")) return;
+    if (earlyBip) return;
+    const t = setTimeout(() => { if (!earlyBip) setInApp((v) => v || "android"); }, 2500);
+    const got = () => clearTimeout(t);
+    window.addEventListener("qm-bip", got);
+    return () => { clearTimeout(t); window.removeEventListener("qm-bip", got); };
+  }, []);
   useEffect(() => {
     setInApp(inAppBrowser());
     const nav = navigator as Navigator & { standalone?: boolean };
@@ -287,23 +306,27 @@ function OwnPhone({ kid, busy, pushed, enablePush }: { kid: string; busy: boolea
     // 📲 ضافها للشاشة مرة وحدة: ينحفظ، فمربع «خلي الدرجات على شاشة تلفونك» ما يرجع يطلع حتى لو فتح الرابط بالمتصفح (طلبه 2026-12-04)
     let installed = standalone;
     try { if (standalone) localStorage.setItem("qm_ginst", "1"); installed ||= localStorage.getItem("qm_ginst") === "1"; } catch { /* بلا ذاكرة */ }
-    setEnv({ standalone, installed, ios: /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1) });
-    const on = (e: Event) => { e.preventDefault(); setInstall(e as Event & { prompt: () => Promise<void> }); };
+    setEnv({ standalone, installed: installed && !earlyBip, ios: /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1) });
+    const forget = () => { try { localStorage.removeItem("qm_ginst"); } catch { /* */ } };
+    if (earlyBip) { setInstall(earlyBip); forget(); }
+    const on = () => { if (earlyBip) { setInstall(earlyBip); forget(); setEnv((v) => v && !v.standalone ? { ...v, installed: false } : v); } };
     const done = () => { try { localStorage.setItem("qm_ginst", "1"); } catch { /* */ } setEnv((v) => v && { ...v, installed: true }); };
-    window.addEventListener("beforeinstallprompt", on);
+    window.addEventListener("qm-bip", on);
     window.addEventListener("appinstalled", done);
-    return () => { window.removeEventListener("beforeinstallprompt", on); window.removeEventListener("appinstalled", done); };
+    return () => { window.removeEventListener("qm-bip", on); window.removeEventListener("appinstalled", done); };
   }, []);
   if (!env) return null;
-  // ضافها: بس الدرجات، بلا مربع الإضافة
-  if (!env.standalone && env.installed) return null;
+  // ضافها: بس الدرجات، ويا سطر صغير إذا مسح الأيقونة (طلبه 2026-12-04: «بالأبل مجرد رابط ينفتح، ماكو شي يخليني أثبت»)
+  if (!env.standalone && env.installed && !again) return (
+    <div className="wrap"><button type="button" className="exbtn" style={{ width: "100%" }} onClick={() => setAgain(true)}>📲 ما لگيت أيقونة «درجات {kid}» بشاشة تلفونك؟ اضغط هنا</button></div>
+  );
   const big = { fontSize: 18, lineHeight: 1.9 } as const;
   if (!env.standalone) return (
     <div className="wrap"><div className="card"><div className="form">
       <div className="exlabel" style={{ fontSize: 19 }}>📲 خلي درجات {your} على شاشة تلفونك</div>
-      {inApp && (
+      {inApp && !(inApp === "android" && install) && (
         <>
-          <div className="exhint" style={{ fontSize: 16 }}>الصفحة مفتوحة داخل برنامج المحادثة، ومنه ما تنضاف للشاشة. اضغط هنا حتى تنفتح {inApp === "ios" ? "بسفاري" : "بكروم"}:</div>
+          <div className="exhint" style={{ fontSize: 17 }}>{inApp === "ios" ? "الصفحة مفتوحة داخل برنامج المحادثة، ومنه ما تنضاف للشاشة. اضغط هنا حتى تنفتح بسفاري:" : "أول شي اضغط هذا الزر حتى تنفتح الصفحة بكروم (من الواتساب لو التليگرام ما تنضاف للشاشة):"}</div>
           <a className="btn" href={outsideUrl(inApp)} style={{ display: "block", textAlign: "center", textDecoration: "none" }}>{inApp === "ios" ? "🧭 افتح بسفاري" : "🌐 افتح بكروم"}</a>
           {inApp === "ios" && <div className="exhint">إذا ما انفتح: اضغط <b>⋯</b> لو <b>⬆️</b> ← <b>«فتح في Safari»</b>.</div>}
         </>
@@ -312,7 +335,8 @@ function OwnPhone({ kid, busy, pushed, enablePush }: { kid: string; busy: boolea
         <button type="button" className="btn" onClick={() => void install.prompt()}>📲 ضيفها لشاشة تلفوني</button>
       ) : env.ios ? (
         <ol style={big}>
-          <li>اضغط <b>☰</b> تحت (لو زر المشاركة <b>⬆️</b>).</li>
+          <li>إذا انفتحت داخل الواتساب لو التليگرام (فوگ اكو <b>«تم»</b> لو <b>✕</b>): اضغط البوصلة <b>🧭</b> تحت لو <b>«فتح في Safari»</b>، لأن من داخلهن ما تنضاف للشاشة.</li>
+          <li>بسفاري اضغط <b>☰</b> تحت (لو زر المشاركة <b>⬆️</b>).</li>
           <li>اضغط <b>«مشاركة»</b>.</li>
           <li>انزل شوية واضغط <b>«إضافة إلى الشاشة الرئيسية»</b> ← <b>«إضافة»</b>.</li>
           <li>اطلع لشاشة تلفونك، وافتح أيقونة <b>«درجات {kid}»</b>.</li>
