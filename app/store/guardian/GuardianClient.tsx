@@ -7,7 +7,8 @@ import FaceCheck from "./FaceCheck";
 
 type Btn = { text: string; callback_data?: string };
 type Msg = { id: number; mid: number; dir: string; text: string; html: boolean; kb: Btn[][] | null; media: { t: string }[]; at: string };
-type List = { msgs: Msg[]; last: number; answer?: string };
+type Old = { chapter: string; title: string; total: number | null; at: string };
+type List = { msgs: Msg[]; last: number; answer?: string; old?: Old[] };
 
 // 📸 تسجيل الوجه مطفي (طلبه 2026-11-29): الرمز السري بس
 const FACE_SET = false as boolean;
@@ -19,6 +20,7 @@ export default function GuardianClient() {
   const [g, setG] = useState("");
   const [pin, setPin] = useState("");
   const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [oldMarks, setOldMarks] = useState<Old[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(""), [toast, setToast] = useState("");
   const last = useRef(0);
@@ -51,6 +53,7 @@ export default function GuardianClient() {
   }
   function merge(r: List) {
     setMsgs((old) => { const m = new Map(old.map((x) => [x.id, x])); for (const x of r.msgs) m.set(x.id, x); return [...m.values()].sort((a, b) => a.id - b.id); });
+    if (r.old) setOldMarks(r.old);
     if (r.last > last.current) last.current = r.last;
     if (r.answer) { setToast(r.answer); setTimeout(() => setToast(""), 3000); }
   }
@@ -134,7 +137,7 @@ export default function GuardianClient() {
       )}
       {g && !face && (
         <div className="chatlist">
-          {!msgs.length && <div className="empty">ماكو درجات بعد. كل درجة جديدة تطلع هنا.</div>}
+          {!msgs.length && !oldMarks.length && <div className="empty">ماكو درجات بعد. كل درجة جديدة تطلع هنا.</div>}
           {/* الجديد فوگ (طلبه 2026-11-29): الدرجة اللي بعده ما استلمها تطلع أول شي، بلا ما ينزل */}
           {[...msgs].reverse().map((m) => {
             // 📩 درجة بعده ما استلمها: الصورة والكتابة مخفية، بس زر الاستلام. يدوسه وتنفتحله (طلبه 2026-11-29)
@@ -153,6 +156,13 @@ export default function GuardianClient() {
             </div>
             );
           })}
+          {/* 🔁 درجاته بالتطبيق القديم قبل ما ينتقل */}
+          {!!oldMarks.length && (
+            <div className="card expad" style={{ margin: "10px 0" }}>
+              <div className="exlabel">📜 درجاته بالتطبيق القديم</div>
+              {oldMarks.map((m, i) => <div key={i} className="adsale">{m.title}<small>{m.chapter}</small><small>{m.at}</small><b>{m.total !== null ? `${m.total} من 100` : "ما انصحح"}</b></div>)}
+            </div>
+          )}
         </div>
       )}
       {toast && <div className="chattoast">{toast}</div>}

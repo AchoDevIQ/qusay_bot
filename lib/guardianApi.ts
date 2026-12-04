@@ -35,7 +35,8 @@ export async function guardianAction(body: any) {
   need(verifyGuardToken(body.gtoken) === sid, "اكتب رمزك مرة ثانية", 401);
   const gid = pinGuardian(sid);
   if (a === "faceSet") need(false, "الفتح بالرمز السري بس", 403);
-  if (a === "list") return await chatList(gid, Number(body.after) || 0);
+  // 🔁 درجات ابنه بالتطبيق القديم (إذا انتقل من لوحة 1): تطلع تحت رسائله، أول فتحة بس (after = 0)
+  if (a === "list") return { ...await chatList(gid, Number(body.after) || 0), ...(Number(body.after) ? {} : { old: await (await import("./moveStudents.ts")).oldMarks(sid) }) };
   if (a === "deviceLink") {
     const link = await (await import("./guardianPush.ts")).deviceLink(sid);
     const QR = (await import("qrcode")).default;

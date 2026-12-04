@@ -6,7 +6,7 @@
 //   ٣. المحاضرات اللي قبل الامتحان اللي وصله (لكل فصل) تنفتحله بمساري
 //   ٤. التطبيق يسأل السيرفر: إذا «انتقل»، ينقل تلفونه وحده للمسار الثاني (يسجل دخول مرة وحدة بنفس رقمه وكلمته)
 //   «↩️ رجّعه» يرجعه للباب 1 بنفس الطريقة
-import { find, kvGet, kvSet, one, type Row } from "./db.ts";
+import { find, insert, kvGet, kvSet, one, remove, type Row } from "./db.ts";
 import { stamp } from "./util.ts";
 import { authed, need } from "./webApi.ts";
 
@@ -63,17 +63,13 @@ export async function oldDetail(fu: string) {
   const acc = await accessOf("prod", fu);
   const chapters = st!.curriculum?.id ? (((await dcQ("prod", `query ($c: UUID!) { chapters(where: { curriculum: { id: { eq: $c } } }, limit: 100) { id orderPosition isTestChapter } }`, { c: st!.curriculum.id })).chapters ?? []) as Row[]) : [];
   const owned = chapters.filter((c) => !c.isTestChapter && ORD[Number(c.orderPosition)]).map((c) => ({ n: Number(c.orderPosition), label: ORD[Number(c.orderPosition)], lec: acc.lessons.includes(String(c.id).toLowerCase()), exam: acc.exams.includes(String(c.id).toLowerCase()) })).filter((c) => c.lec || c.exam);
-  const papers = ((await dcQ("prod", `query ($id: UUID!) { answerPapers(where: { student: { id: { eq: $id } }, submittedAt: { isNull: false } }, limit: 500) { submittedAt totalDegree exam { arabicTitle chapter { orderPosition } } } }`, { id: st!.id })).answerPapers ?? []) as Row[];
+  const taken0 = await takenOf(st!);
   const { bookExams } = await import("./checkpoints.ts");
   const book = await bookExams();
   const out = [];
   for (const c of owned) {
     const ours = (book.get(c.label) ?? []).map((e) => ({ id: Number(e.id), title: String(e.title ?? "") }));
-    const taken = papers.filter((p) => Number(p.exam?.chapter?.orderPosition) === c.n).map((p) => {
-      const title = String(p.exam?.arabicTitle ?? "");
-      const i = ours.findIndex((e) => norm(e.title) === norm(title)) >= 0 ? ours.findIndex((e) => norm(e.title) === norm(title)) : ours.findIndex((e) => norm(e.title).includes(norm(title)) || norm(title).includes(norm(e.title)));
-      return { title, total: p.totalDegree === null || p.totalDegree === undefined ? null : Number(p.totalDegree), at: String(p.submittedAt ?? "").slice(0, 10), i };
-    });
+    const taken = taken0.filter((t) => t.n === c.n).map((t) => ({ ...t, i: ours.findIndex((e) => e.id === t.exam) }));
     const last = Math.max(-1, ...taken.map((x) => x.i));
     // الاقتراح: الامتحان الجاي بعد آخر واحد امتحنه، ومحاضراته اللي قبله تنفتح. إذا ما امتحن ولا واحد: أول امتحان
     const next = ours[last + 1] ?? null;
@@ -84,6 +80,34 @@ export async function oldDetail(fu: string) {
 }
 
 // ---------- النقل
+/** امتحاناته بلوحة 1 (المسلّمة)، وكل واحد شنو يقابله من امتحاناتنا بنفس الفصل (بالاسم). exam = 0 إذا ما لگيناه */
+async function takenOf(st: Row) {
+  const papers = ((await dcQ("prod", `query ($id: UUID!) { answerPapers(where: { student: { id: { eq: $id } }, submittedAt: { isNull: false } }, limit: 500) { submittedAt totalDegree exam { arabicTitle chapter { orderPosition } } } }`, { id: st.id })).answerPapers ?? []) as Row[];
+  const { bookExams } = await import("./checkpoints.ts");
+  const book = await bookExams();
+  return papers.map((p) => {
+    const n = Number(p.exam?.chapter?.orderPosition);
+    const title = String(p.exam?.arabicTitle ?? "");
+    const ours = (book.get(ORD[n] ?? "") ?? []) as Row[];
+    const hit = ours.find((e) => norm(String(e.title ?? "")) === norm(title)) ?? ours.find((e) => norm(String(e.title ?? "")).includes(norm(title)) || norm(title).includes(norm(String(e.title ?? ""))));
+    return { n, label: ORD[n] ?? "", title, total: p.totalDegree === null || p.totalDegree === undefined ? null : Number(p.totalDegree), at: String(p.submittedAt ?? "").slice(0, 10), exam: hit ? Number(hit.id) : 0 };
+  }).sort((a, b) => a.at.localeCompare(b.at));
+}
+
+/** 🔁 درجاته بالتطبيق القديم تنحفظ عدنا (طلبه 2026-12-04: «ينقلون درجاتهم»): بملفه، بمساري، وبصفحة ولي أمره. منفصلة عن تصحيحنا */
+export async function saveOldMarks(uid: number, st: Row) {
+  await remove("old_marks", { user_id: uid });
+  for (const t of await takenOf(st)) {
+    if (!t.label) continue;
+    await insert("old_marks", { user_id: uid, chapter: t.label, exam_id: t.exam || null, title: t.title, total: t.total, at: t.at, created: stamp() });
+  }
+}
+
+/** الدرجات القديمة لطالب منقول (الأقدم أول) */
+export async function oldMarks(uid: number) {
+  return (await find("old_marks", { user_id: uid }, { order: ["at", "id"] })).map((r) => ({ chapter: String(r.chapter ?? ""), exam: Number(r.exam_id) || 0, title: String(r.title ?? ""), total: r.total === null || r.total === undefined ? null : Number(r.total), at: String(r.at ?? "") }));
+}
+
 /** يكتب بالتجربة بس: الطالب (إذا مو موجود) وفصوله المشتراة ببلاش بنفس المنهج والفصول هناك */
 async function copyToStaging(st: Row, acc: { lessons: string[]; exams: string[] }) {
   const fu = String(st.firebaseUid);
@@ -125,14 +149,15 @@ export async function moveStudent(by: number, fu: string, opens: Record<string, 
     chapters: lab([...acc.lessons, ...acc.exams]), examChapters: lab(acc.exams), lessonChapters: lab(acc.lessons), serial: Number(st!.serial) || 0,
   });
   await L.setPilot(uid, true);
+  await saveOldMarks(uid, st!);
   const clean: Record<string, number> = {};
   for (const [k, v] of Object.entries(opens ?? {})) if (ORD.includes(k) && Number.isInteger(Number(v))) clean[k] = Number(v);
   const m = await moves();
   m[fu] = { uid, at: stamp(), by, opens: clean, name: String(st!.fullName ?? "") };
   await saveMoves(m);
   const { logActivity } = await import("./access.ts");
-  await logActivity(uid, "🔁 انتقل من لوحة 1 (التطبيق القديم) للوحتنا، وفصوله ببلاش");
-  return `🔁 انتقل ${st!.fullName}. من يفتح التطبيق ينتقل تلفونه وحده، ويسجل دخول مرة وحدة بنفس رقمه وكلمته`;
+  await logActivity(uid, "🔁 انتقل من لوحة 1 (التطبيق القديم) للوحتنا، وفصوله ببلاش، ودرجاته القديمة وياه");
+  return `🔁 انتقل ${st!.fullName} ودرجاته القديمة وياه. من يفتح التطبيق ينتقل تلفونه وحده، ويسجل دخول مرة وحدة بنفس رقمه وكلمته`;
 }
 
 export async function moveBack(fu: string) {
@@ -142,6 +167,7 @@ export async function moveBack(fu: string) {
   await saveMoves(m);
   const L = await import("./appLink.ts");
   await L.setPilot(m[fu].uid, false);
+  await remove("old_marks", { user_id: m[fu].uid });
   return `↩️ رجع ${m[fu].name} للوحة 1. من يفتح التطبيق يرجع تلفونه للإصدار الرسمي`;
 }
 

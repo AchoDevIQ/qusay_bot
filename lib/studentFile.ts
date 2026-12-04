@@ -43,6 +43,8 @@ export async function studentFile(uid: number) {
     crashes: await (await import("./appCrash.ts")).crashesOf(uid),
     // خصم طالب العام: شنو اشترى السنة اللي فاتت (عليه خصم هالسنة)، وشنو اشترى هالسنة (عليه خصم السنة الجاية)
     retDisc: await (await import("./returnDisc.ts")).retFileInfo(uid),
+    // 🔁 درجاته بالتطبيق القديم إذا انتقل من لوحة 1
+    oldMarks: await (await import("./moveStudents.ts")).oldMarks(uid),
     average: graded.length ? Math.round(graded.reduce((t, p) => t + Number(p.total), 0) / graded.length) : null,
   };
 }

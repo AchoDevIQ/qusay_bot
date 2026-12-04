@@ -97,6 +97,7 @@ async function init() {
     CREATE TABLE IF NOT EXISTS articles(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, body TEXT, images TEXT, link_url TEXT, link_label TEXT, published INTEGER, ord INTEGER, created TEXT, updated TEXT, del INTEGER);
     CREATE TABLE IF NOT EXISTS faqs(id INTEGER PRIMARY KEY AUTOINCREMENT, q TEXT, a TEXT, active INTEGER, ord INTEGER, created TEXT, del INTEGER);
     CREATE TABLE IF NOT EXISTS stock_batches(id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER, lang TEXT, qty INTEGER, cost INTEGER, supplier TEXT, day TEXT, created TEXT, by_id INTEGER, expense_id INTEGER);
+    CREATE TABLE IF NOT EXISTS old_marks(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, chapter TEXT, exam_id INTEGER, title TEXT, total REAL, at TEXT, created TEXT);
     CREATE TABLE IF NOT EXISTS stock_held(id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER, lang TEXT, holder TEXT, qty INTEGER, created TEXT, by_id INTEGER, note TEXT);
     CREATE TABLE IF NOT EXISTS distributors(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, phone TEXT, gov TEXT, note TEXT, active INTEGER, created TEXT);
     CREATE TABLE IF NOT EXISTS dist_sales(id INTEGER PRIMARY KEY AUTOINCREMENT, dist_id INTEGER, product_id INTEGER, lang TEXT, qty INTEGER, price INTEGER, total INTEGER, created TEXT, by_id INTEGER, del INTEGER);

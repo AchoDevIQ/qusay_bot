@@ -75,10 +75,14 @@ test("🔁 النقل: البحث، وين واصل، النسخ للتجربة 
   assert.equal(await M.trackFor("FU1", "prod"), "staging");
   assert.equal(await M.trackFor("FU1", "staging"), null);
   assert.equal(await M.openUntil(uid, "الفصل الأول"), e2);
+  // 📜 درجاته القديمة انتقلت: بملفه، وبمساري امتحان 1 «درجتك 80 (بالتطبيق القديم)»
+  assert.deepEqual((await M.oldMarks(uid)).map((m) => [m.chapter, m.title, m.total, m.exam]), [["الفصل الأول", "امتحان 1", 80, e1]]);
+  assert.equal(((await (await import("../lib/studentFile.ts")).studentFile(uid)).oldMarks ?? []).length, 1);
   assert.ok(e1 > 0);
   // ↩️ رجّعه
   await M.moveAction({ initData: sign(1), action: "back", fu: "FU1" });
   assert.equal(await M.trackFor("FU1", "staging"), "stable");
   assert.equal(await M.openUntil(uid, "الفصل الأول"), null);
+  assert.equal((await M.oldMarks(uid)).length, 0, "رجع: درجاته القديمة تنشال من عدنا");
   assert.ok(!await (await import("../lib/appLink.ts")).isPilot(uid));
 });

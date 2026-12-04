@@ -48,6 +48,8 @@ export const SCHEMA: Record<string, Table> = {
   faqs: { key: "id", auto: true, cols: nulls("q", "a", "active", "ord", "created", "del") },
   // 📦 المخزن (2026-12-04): دفعات المطبعة، النسخ اللي عند المكتبات والمساعدين (holder: office:رقم / staff:رقم، والسالب رجوع)، وموزعين الجملة
   stock_batches: { key: "id", auto: true, cols: nulls("product_id", "lang", "qty", "cost", "supplier", "day", "created", "by_id", "expense_id") },
+  // 🔁 درجات الطالب المنقول من التطبيق القديم (لوحة 1): تنحفظ وقت النقل، وتنعرض بملفه وبمساري وبصفحة ولي أمره
+  old_marks: { key: "id", auto: true, cols: nulls("user_id", "chapter", "exam_id", "title", "total", "at", "created") },
   stock_held: { key: "id", auto: true, cols: nulls("product_id", "lang", "holder", "qty", "created", "by_id", "note") },
   distributors: { key: "id", auto: true, cols: nulls("name", "phone", "gov", "note", "active", "created") },
   dist_sales: { key: "id", auto: true, cols: nulls("dist_id", "product_id", "lang", "qty", "price", "total", "created", "by_id", "del") },
