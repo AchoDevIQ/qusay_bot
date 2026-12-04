@@ -15,7 +15,11 @@ export const DEFAULTS = {
   call: "ولي أمرك لازم يتصل بينا على الرقم {الرقم}، حتى ننطيه رابط استلام درجاتك.",
 } as const;
 /** كلام أصلي (مو مكتوب بإيده): يتبدل وحده ويا الطريقة */
-const isDefault = (t: string) => !t || t === OLD_DEFAULT || (Object.values(DEFAULTS) as string[]).includes(t);
+// ولو كتب رقمه بين الأقواس بدل {الرقم} (مثل «{0770…}») يبقى كلام أصلي
+const isDefault = (t: string) => {
+  const n = t.replace(/\{[^{}]*\}/g, "{الرقم}");
+  return !n || n === OLD_DEFAULT || (Object.values(DEFAULTS) as string[]).includes(n);
+};
 const WAYS: Record<Way, string> = { wa: "💬 واتساب", tg: "✈️ تليگرام", call: "📞 اتصال" };
 
 export async function contactCfg(): Promise<Cfg> {
@@ -30,10 +34,11 @@ export async function contactCfg(): Promise<Cfg> {
 export const cleanTg = (v: unknown) => String(v ?? "").trim().replace(/^@+/, "").replace(/^https?:\/\/t\.me\//i, "");
 /** رابط الطريقة: 07… ← واتساب 9647… / تليگرام بالمعرف (إذا موجود، لأن الرقم ممكن يكون مخفي بتليگرام) لو +9647… / اتصال 07… */
 export function wayUrl(way: Way, phone: string, tg = ""): string {
-  if (way === "tg" && tg) return `https://t.me/${tg}`;
+  // تليگرام برابطه الخاص (tg://): يفتح تطبيق تليگرام مباشرة. رابط t.me بتلفونه (2026-12-04) فتح قائمة «اختار تطبيق» بدل تليگرام
+  if (way === "tg" && tg) return `tg://resolve?domain=${tg}`;
   const d = phone.replace(/\D/g, "");
   if (!/^07\d{9}$/.test(d)) return "";
-  return way === "wa" ? `https://wa.me/964${d.slice(1)}` : way === "tg" ? `https://t.me/+964${d.slice(1)}` : `tel:${d}`;
+  return way === "wa" ? `https://wa.me/964${d.slice(1)}` : way === "tg" ? `tg://resolve?phone=964${d.slice(1)}` : `tel:${d}`;
 }
 
 /** للتطبيق: الكلام (والرقم بمكانه)، اسم الزر، ورابطه. بلا رقم: الكلام بس والزر يفتح صفحة ولي الأمر */
@@ -42,7 +47,9 @@ export async function guardianNote() {
   const url = wayUrl(c.way, c.phone, c.tg);
   // بتليگرام بالمعرف: {الرقم} يصير @المعرف
   const shown = c.way === "tg" && c.tg ? `@${c.tg}` : c.phone;
-  return { text: c.text.replaceAll("{الرقم}", shown || "الإدارة"), label: url ? WAYS[c.way] : "ولي الأمر", url };
+  // الأقواس تنشال: لو كتب رقمه بمكان {الرقم} وخلى الأقواس، الطالب ما يشوفها
+  const text = c.text.replaceAll("{الرقم}", shown || "الإدارة").replace(/\{([^{}]*)\}/g, "$1");
+  return { text, label: url ? WAYS[c.way] : "ولي الأمر", url };
 }
 
 export async function guardLinkAction(body: Row) {
