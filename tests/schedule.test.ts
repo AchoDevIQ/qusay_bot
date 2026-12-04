@@ -1327,6 +1327,45 @@ test("🗓 الجدول الخاص بالأسبوع: جدوله كامل، كم 
   assert.equal(again.toPlan.length, 10);
 });
 
+test("🔁 المنقول يبدي من امتحانه المختار، والخاص يخلص ويا مكانه أو قبله، و«شوكت تريد تخلص؟» (2026-12-04)", async () => {
+  await bank("الفصل الستون", 6, "zx1");
+  await bank("الفصل السبعون", 3, "zx2");
+  await student(121);
+  await put("exam_access", { user_id: 121, chapter: "الفصل الستون", order_id: 1, created: "1" });
+  await put("exam_access", { user_id: 121, chapter: "الفصل السبعون", order_id: 1, created: "1" });
+  const six = (await find("bank_exams", { chapter: "الفصل الستون" })).sort((a, b) => a.ord - b.ord);
+  assert.equal((await act(121, "info")).toPlan.length, 9);
+  // انتقل من لوحة 1: الفصل الستون يبدي من ثالث امتحان، والسبعون خلّصه هناك
+  await kvSet("moved_students", JSON.stringify({ FUX: { uid: 121, at: "x", by: 1, opens: { "الفصل الستون": six[2].id, "الفصل السبعون": -1 }, name: "ط" } }));
+  const info = await act(121, "info");
+  assert.deepEqual(info.toPlan.map((x: any) => x.exam), six.slice(2).map((e) => e.id));
+  const from = nextWeekday(0, 14);
+  const free = (await act(121, "pace", { start: from })).pace;
+  assert.equal(free.n, 4);
+  assert.equal(free.genEnd, "");
+  assert.ok(free.options.every((o: any) => !o.late));
+  // مكانه يخلص هاي الامتحانات بيوم بين أسرع وأبطأ اختيار: الأبطأ ينمنع
+  const slow = free.options[0], fast = free.options[free.options.length - 1];
+  assert.ok(fast.end < slow.end);
+  const gen = addDays(slow.end, -1);
+  await put("place_dates", { center_id: 0, exam_id: six[5].id, day: gen, versions: "{}" });
+  const pace = (await act(121, "pace", { start: from })).pace;
+  assert.equal(pace.genEnd, gen);
+  assert.ok(pace.options.every((o: any) => !!o.late === o.end > gen));
+  assert.equal(pace.options[0].late, true);
+  assert.equal(pace.minK, Math.min(...pace.options.filter((o: any) => !o.late).map((o: any) => o.k)));
+  // يوم النهاية: بعد مكانه يرفض، وأبكر من الأسرع يرفض، ويوم صحيح يختارله العدد
+  assert.match((await act(121, "pace", { start: from, wish: addDays(gen, 1) })).pace.wish.msg, /يخلص يوم/);
+  assert.match((await act(121, "pace", { start: from, wish: addDays(fast.end, -1) })).pace.wish.msg, /أسرع شي/);
+  const ok = (await act(121, "pace", { start: from, wish: gen })).pace.wish;
+  assert.equal(ok.k, pace.minK);
+  // والتثبيت بعدد أقل من اللازم يرفض
+  const one16 = (ds: number[]) => Object.fromEntries(ds.map((d) => [String(d), ["16:00"]]));
+  await assert.rejects(act(121, "preview", { start: from, weekdays: [0, 3], times: one16([0, 3]), holFrom: "", holTo: "", pack: true }), /على الأقل/);
+  await sqlRun("DELETE FROM place_dates WHERE center_id = 0 AND exam_id = ?", six[5].id);
+  await kvSet("moved_students", "{}");
+});
+
 test("⏰ قبل الامتحان بـ10 دقايق: رسالة وحدة بس، والحضوري والبعيد ما توصلهم", async () => {
   const { notifySoon } = await import("../lib/examRoom.ts");
   const { cronKey } = await import("../lib/webAuth.ts");

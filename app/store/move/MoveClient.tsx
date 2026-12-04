@@ -85,11 +85,11 @@ function DetailCard({ d, busy, call }: { d: Detail; busy: boolean; call: (b: Rec
           </div>
           {c.lec && (
             <>
-              <label>تنفتحله المحاضرات لحد امتحان:</label>
+              <label>يبدي امتحاناته من (والمحاضرات اللي قبله تنفتحله):</label>
               <select aria-label="لحد أي امتحان" value={opens[c.label] ?? 0} onChange={(e) => setOpens({ ...opens, [c.label]: Number(e.target.value) })}>
-                <option value={0}>ولا شي (يبدي من أول محاضرة)</option>
-                {c.exams.map((e) => <option key={e.id} value={e.id}>قبل «{e.title}»</option>)}
-                <option value={-1}>كل محاضرات الفصل</option>
+                <option value={0}>أول الفصل (يبدي من أول محاضرة وأول امتحان)</option>
+                {c.exams.map((e) => <option key={e.id} value={e.id}>من «{e.title}»</option>)}
+                <option value={-1}>خلّص الفصل (كل محاضراته مفتوحة، وبلا امتحانات)</option>
               </select>
             </>
           )}

@@ -544,10 +544,11 @@ function MyHoliday({ info, busy, call }: { info: Info; busy: boolean; call: (b: 
   );
 }
 
-type Pace = { n: number; nAll: number; chapters: string[]; later: string[]; options: { k: number; end: string; all: string | null }[] };
+type Pace = { n: number; nAll: number; chapters: string[]; later: string[]; options: { k: number; end: string; all: string | null; late?: boolean }[]; genEnd?: string; place?: string; minK?: number; wish?: { day: string; k?: number; end?: string; msg?: string } };
 const countWord = (k: number) => (k === 1 ? "امتحان واحد" : k === 2 ? "امتحانين" : k <= 10 ? `${k} امتحانات` : `${k} امتحان`);
 
-/** الجدول الخاص بأربع خطوات: تاريخ البداية، جدوله كامل (ويحذف اللي مو إجباري)، كم امتحان بالأسبوع، الأيام والأوقات */
+/** الجدول الخاص بأربع خطوات: تاريخ البداية، امتحاناته بالترتيب (ويحذف اللي مو إجباري)، شوكت يخلص (وكم بالأسبوع)، الأيام والأوقات.
+ *  كل خطوة تطلع وحدها والصفحة تصعد لبدايتها (طلبه 2026-12-04: «الطالب هيك راح يتيه») */
 function Build({ info, busy, call }: { info: Info; busy: boolean; call: (b: Record<string, unknown>) => Promise<Info | null> }) {
   const old = info.schedule;
   // الحضوري: أيام مركزه وأوقاته بس. الإلكتروني: أي يوم، ومن ساعات الإدارة
@@ -568,6 +569,13 @@ function Build({ info, busy, call }: { info: Info; busy: boolean; call: (b: Reco
   // كل يوم إله وقته: الطالب يگدر يمتحن الأحد ب8 والثلاثاء ب4
   const [perDay, setPerDayTimes] = useState<Record<string, string[]>>(() => old?.times ?? (old ? Object.fromEntries((old.weekdays ?? []).map((d) => [String(d), [`${String(old.hour).padStart(2, "0")}:00`]])) : {}));
   const [shown, setShown] = useState<Preview | null>(null);
+  // 📅 «شوكت تريد تخلص؟»: اليوم اللي اختاره، وجواب السيرفر عليه
+  const [wishDay, setWishDay] = useState("");
+  const [wishMsg, setWishMsg] = useState("");
+  // ⬆️ كل خطوة تصعد لبدايتها، والجدول بتواريخه يطلع گدامه أول ما ينحسب
+  const top = useRef<HTMLDivElement>(null), shownAt = useRef<HTMLDivElement>(null), first = useRef(true);
+  useEffect(() => { if (first.current) { first.current = false; return; } top.current?.scrollIntoView({ block: "start" }); }, [step]);
+  useEffect(() => { if (shown) shownAt.current?.scrollIntoView({ block: "start" }); }, [shown]);
   // عطلته: تبدي بعطلة نصف السنة مال الإدارة (أو اللي اختارها قبل)، ويغيرها أو يحذفها
   const adminHol = info.holiday ? { from: info.holiday.start, to: addDays(info.holiday.start, info.holiday.days - 1) } : { from: "", to: "" };
   const [holFrom, setHolFrom] = useState(old?.hol ? old.hol.from : adminHol.from);
@@ -589,8 +597,20 @@ function Build({ info, busy, call }: { info: Info; busy: boolean; call: (b: Reco
     if (!r?.pace) return;
     setPace(r.pace);
     // اللي كان مرتب جدوله قبل يبقى على عدده إذا بعده من الاختيارات
-    if (!r.pace.options.some((o) => o.k === k)) setK(r.pace.options.some((o) => o.k === total) ? total : 0);
+    const free = r.pace.options.filter((o) => !o.late);
+    if (!free.some((o) => o.k === k)) setK(free.some((o) => o.k === total) ? total : 0);
+    setWishDay(""); setWishMsg("");
     setStep(3);
+  }
+  // يختار يوم النهاية: السيرفر يگله إذا بيه امتحان بمكانه، ويختارله كم امتحان بالأسبوع
+  async function wish(day: string) {
+    setWishDay(day); setWishMsg(""); setShown(null);
+    if (!day) return;
+    const r = await call({ action: "pace", start, holFrom, holTo, drop, wish: day });
+    if (!r?.pace) return;
+    setPace(r.pace);
+    const w = r.pace.wish;
+    if (w?.k) { setK(w.k); setWishMsg(""); } else { setK(0); setWishMsg(w?.msg ?? ""); }
   }
   // اختيار وقت الامتحان رقم n يمسح اللي بعده إذا صار قبله
   const pick = (l: string[], n: number, t: string) => { const out = l.slice(0, n); if (t) out[n] = t; return out; };
@@ -609,7 +629,7 @@ function Build({ info, busy, call }: { info: Info; busy: boolean; call: (b: Reco
   );
   const Back = ({ to }: { to: number }) => <button type="button" className="exbtn" onClick={() => { haptic(); setShown(null); setStep(to); }}>⬅️ رجوع</button>;
   return (
-    <div className="card">
+    <div className="card" ref={top} style={{ scrollMarginTop: 8 }}>
       <h2>🗓 {old ? "رتب جدولك من جديد" : "رتب جدول امتحاناتك"}</h2>
       <div className="form">
         <div className="pcsteps">{[1, 2, 3, 4].map((n) => <span key={n} className={n === step ? "on" : n < step ? "done" : ""}>{n}</span>)}</div>
@@ -630,13 +650,15 @@ function Build({ info, busy, call }: { info: Info; busy: boolean; call: (b: Reco
                 ? <button type="button" className="exbtn" onClick={() => { base(setHolFrom)(""); setHolTo(""); }}>بدون عطلة</button>
                 : info.holiday ? <button type="button" className="exbtn" onClick={() => { base(setHolFrom)(adminHol.from); setHolTo(adminHol.to); }}>رجّع عطلة نصف السنة</button> : null}
             </div>
-            <button type="button" className="btn agbtn adtop" disabled={!start || !holOk} onClick={() => { haptic(); setStep(2); }}>التالي: شوف جدولك كامل</button>
+            <button type="button" className="btn agbtn adtop" disabled={!start || !holOk} onClick={() => { haptic(); setStep(2); }}>التالي: شوف امتحاناتك</button>
           </>
         )}
 
         {step === 2 && (
           <>
-            <div className="warn locked"><b>الخطوة 2: هذا جدولك كامل.</b> عندك <b>{countWord(left)}</b>.{list.some((x) => x.skip) && <> الامتحان المكتوب جنبه «مو إجباري» تگدر تحذفه من جدولك.</>}</div>
+            <div className="warn locked"><b>الخطوة 2: هاي امتحاناتك بالترتيب.</b> عندك <b>{countWord(left)}</b>.{list.some((x) => x.skip) && <> الامتحان المكتوب جنبه «مو إجباري» تگدر تحذفه من جدولك.</>}</div>
+            {/* التواريخ ما تنعرف قبل ما يختار شوكت يخلص وأيامه (طلبه 2026-12-04: «طلع لي الجدول بدون تواريخ، شلون راح أعرف؟») */}
+            <div className="hint">📅 تاريخ ووقت كل امتحان يطلعلك بآخر خطوة، بعد ما تختار شوكت تخلص وأيامك.</div>
             <table className="extable"><tbody>
               {list.map((x, n) => {
                 const gone = drop.includes(x.exam);
@@ -655,20 +677,31 @@ function Build({ info, busy, call }: { info: Info; busy: boolean; call: (b: Reco
             </tbody></table>
             <div className="atrow adtop">
               <Back to={1} />
-              <button type="button" className="btn agbtn" disabled={busy || !left} onClick={() => void toPace()}>{busy ? "جاري الحساب..." : "التالي: كم امتحان بالأسبوع؟"}</button>
+              <button type="button" className="btn agbtn" disabled={busy || !left} onClick={() => void toPace()}>{busy ? "جاري الحساب..." : "التالي: شوكت تريد تخلص؟"}</button>
             </div>
           </>
         )}
 
         {step === 3 && pace && (
           <>
-            <div className="warn locked"><b>الخطوة 3: كم امتحان تريد بالأسبوع؟</b> كل اختيار مكتوب جواه شوكت تخلص.</div>
+            <div className="warn locked"><b>الخطوة 3: شوكت تريد تخلص؟</b> عندك <b>{countWord(pace.n)}</b>.
+              {pace.genEnd && <> 🏫 {pace.place} يخلص هاي الامتحانات يوم <b>{prettyDay(pace.genEnd)}</b>، فلازم تخلص وياهم أو قبلهم.</>}</div>
             {!pace.options.length && <div className="hint exbad">ماكو أيام تكفي للامتحانات. راجع الإدارة.</div>}
+            {!!pace.options.length && (
+              <>
+                <label>أريد أخلص يوم</label>
+                <DateInput label="أريد أخلص يوم" min={start} value={wishDay} placeholder="اختار يوم النهاية" onChange={(d) => void wish(d)} />
+                {wishMsg && <div className="hint exbad">⚠️ {wishMsg}</div>}
+                {wishDay && !wishMsg && chosen && <div className="hint">✅ حتى تخلص بهذا اليوم تمتحن <b>{countWord(chosen.k)} بالأسبوع</b>، وتخلص تقريباً يوم <b>{prettyDay(chosen.end)}</b>.</div>}
+                <label>لو اختار كم امتحان بالأسبوع (كل اختيار مكتوب جواه شوكت تخلص)</label>
+              </>
+            )}
             {pace.options.map((o) => (
-              <button type="button" key={o.k} className={`pcopt ${k === o.k ? "on" : ""}`} onClick={() => { haptic(); change(setK)(o.k); }}>
+              <button type="button" key={o.k} disabled={!!o.late} style={o.late ? { opacity: 0.5 } : undefined} className={`pcopt ${k === o.k ? "on" : ""}`} onClick={() => { haptic(); setWishDay(""); setWishMsg(""); change(setK)(o.k); }}>
                 <b>{k === o.k ? "✅ " : ""}{countWord(o.k)} بالأسبوع</b>
                 <span>تخلص {pace.chapters.join(" و")} تقريباً يوم <b>{prettyDay(o.end)}</b></span>
-                {o.all && <span>وإذا كملت هيج واشتريت {pace.later.join(" و")}، تخلص المنهج كله تقريباً يوم <b>{prettyDay(o.all)}</b></span>}
+                {o.late && <span>⛔ ما يصير: تخلص بعد {pace.place}.</span>}
+                {!o.late && o.all && <span>وإذا كملت هيج واشتريت {pace.later.join(" و")}، تخلص المنهج كله تقريباً يوم <b>{prettyDay(o.all)}</b></span>}
               </button>
             ))}
             <div className="atrow adtop">
@@ -707,7 +740,7 @@ function Build({ info, busy, call }: { info: Info; busy: boolean; call: (b: Reco
             )}
             {shown && (
               <>
-                <div className="warn locked adtop">📊 {countWord(shown.items.length)}، {countWord(k)} بالأسبوع. آخر امتحان يوم <b>{prettyDay(shown.items[shown.items.length - 1].at.slice(0, 10))}</b>.</div>
+                <div className="warn locked adtop" ref={shownAt} style={{ scrollMarginTop: 8 }}>📊 {countWord(shown.items.length)}، {countWord(k)} بالأسبوع. آخر امتحان يوم <b>{prettyDay(shown.items[shown.items.length - 1].at.slice(0, 10))}</b>.</div>
                 <table className="extable"><tbody>{shown.items.map((i) => <tr key={i.title + i.at}><td>{i.title}{i.skip && <span className="pctag">مو إجباري</span>}</td><td className="adphone">{prettyAt(i.at)}</td></tr>)}</tbody></table>
                 <div className="rgalert adtop">⚠️ بعد التثبيت، تگدر تغير وقت أي امتحان لحد اليوم اللي قبله (🕐 غير الوقت). غير هذا يكون عن طريق الإدارة.</div>
                 <div className="atrow adtop">

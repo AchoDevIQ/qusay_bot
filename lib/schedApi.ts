@@ -337,7 +337,13 @@ export async function perDayFor(uid: number, s: SchedSettings) { return Number(a
 
 /** فصول جدول الطالب. الحضوري ما يفتح شي بالبوت، فتنحسب من طلباته المستلمة */
 export async function scheduleChapters(uid: number): Promise<string[]> {
-  const out = (await find("exam_access", { user_id: uid }, { order: ["created", "chapter"] })).map((r) => r.chapter as string);
+  // بترتيب الشراء. الفصول اللي انضافت بنفس اللحظة (المنقول من لوحة 1، وطالب التطبيق) تمشي بترتيب المنهج، مو بالحروف
+  //    (چان «الخامس» يطلع قبل «الرابع»، 2026-12-04)
+  const book = await allChapters();
+  const pos = (c: string) => { const i = book.indexOf(labelChapters(c)[0]); return i < 0 ? 999 : i; };
+  const out = (await find("exam_access", { user_id: uid }, { order: ["created", "chapter"] }))
+    .sort((a, b) => String(a.created ?? "").localeCompare(String(b.created ?? "")) || pos(String(a.chapter)) - pos(String(b.chapter)) || String(a.chapter).localeCompare(String(b.chapter)))
+    .map((r) => r.chapter as string);
   const st = await student(uid);
   if (st?.exam !== "حضوري") return out;
   const orders = await find("orders", { user_id: uid }, { where: (o) => (o.printed === 1 || o.printed === 3) && String(o.created) >= String(st.created), order: ["id"] });
@@ -353,7 +359,22 @@ export async function scheduleChapters(uid: number): Promise<string[]> {
 }
 /** الامتحانات الإجبارية من الفصول اللي اشتراها، بترتيبها */
 export async function boughtExams(uid: number) {
-  return await examsFor(await scheduleChapters(uid));
+  return await afterMoved(uid, await examsFor(await scheduleChapters(uid)));
+}
+/** 🔁 المنقول من لوحة 1 (التطبيق القديم): امتحاناته تبدي من الامتحان اللي انختار له بالنقل، مو من أول الفصل الأول.
+ *  اللي قبله امتحنه هناك، والفصل اللي خلّصه (-1) ما يرجع يمتحنه (طلبه 2026-12-04: «أنا ما راح أبدي من الفصل الأول…
+ *  گلت له من التكامل») */
+async function afterMoved(uid: number, rows: Row[]) {
+  const opens = await (await import("./moveStudents.ts")).movedOpens(uid).catch(() => null);
+  if (!opens) return rows;
+  const gone = new Set<number>();
+  for (const [label, v] of Object.entries(opens)) {
+    if (!v) continue;
+    const ch = rows.filter((e) => String(e.chapter) === label);
+    const i = v === -1 ? ch.length : ch.findIndex((e) => e.id === v);
+    for (const e of ch.slice(0, Math.max(0, i))) gone.add(e.id);
+  }
+  return rows.filter((e) => !gone.has(e.id));
 }
 /** فصول المنهج بترتيبها (من البنك) */
 async function allChapters() {
@@ -969,6 +990,9 @@ async function planFor(uid: number, body: Row) {
     need(f.times, "اختار وقت الامتحان لكل يوم");
     const week = f.weekdays.reduce((t, d) => t + (f.times![String(d)]?.length ?? 0), 0);
     need(week <= s.perWeek, `أكثر شي ${s.perWeek} امتحانات بالأسبوع. احذف يوم أو وقت`);
+    // 🏫 ما ينزل عن العدد اللي يخلصه ويا مكانه (نفس حساب خطوة «شوكت تخلص»)
+    const p = await paceInfo(uid, body);
+    need(!p.genEnd || !p.minK || week >= p.minK, `${p.place} يخلص يوم ${prettyDay(p.genEnd)}، فلازم ${p.minK} امتحانات بالأسبوع على الأقل حتى تخلص وياهم`);
   }
   const settings = { ...withOwnHol(s, f.hol), excluded: [...s.excluded, ...await studentHolidayDays(uid)] };
   return { f, left, drop, plan: buildPlan(toPlanExams(left), { ...f, perDay: await perDayFor(uid, s), settings }) };
@@ -984,8 +1008,8 @@ async function paceInfo(uid: number, body: Row) {
   const all = await allChapters();
   const last = Math.max(-1, ...mine.flatMap(labelChapters).map((c) => all.indexOf(c)));
   const later = all.filter((_, i) => i > last);
-  const left = remaining(await examsFor(mine), items).filter((e) => !drop.has(e.id));
-  const whole = remaining(await examsFor([...mine, ...later]), items).filter((e) => !drop.has(e.id));
+  const left = remaining(await afterMoved(uid, await examsFor(mine)), items).filter((e) => !drop.has(e.id));
+  const whole = remaining(await afterMoved(uid, await examsFor([...mine, ...later])), items).filter((e) => !drop.has(e.id));
   const place = await placeFor(uid);
   // أيام مركزه للحضوري، وكل الأيام إلا المحجوبة للإلكتروني
   const centerDays = place.inPerson ? new Set((await placeSlots(place.centerId)).map((x) => x.d)) : null;
@@ -1007,8 +1031,39 @@ async function paceInfo(uid: number, body: Row) {
     return plan.ok && plan.items.length ? plan.items[plan.items.length - 1].at.slice(0, 10) : null;
   };
   const low = Math.min(2, s.perWeek);
-  const options = Array.from({ length: s.perWeek - low + 1 }, (_, i) => low + i).map((k) => ({ k, end: endOf(left, k), all: later.length ? endOf(whole, k) : null })).filter((o) => o.end);
-  return { n: left.length, nAll: whole.length, chapters: mine, later, options };
+  const raw = Array.from({ length: s.perWeek - low + 1 }, (_, i) => low + i).map((k) => ({ k, end: endOf(left, k), all: later.length ? endOf(whole, k) : null })).filter((o) => o.end) as { k: number; end: string; all: string | null }[];
+  // 🏫 جدول مكانه العام (مركزه، لو الإلكتروني) شوكت يخلص هاي الامتحانات: الخاص لازم يخلص وياهم أو قبلهم
+  //    (طلبه 2026-12-04: «هذا المعهد يخلص 2/4، غصباً عليه يمتحن هالگد حتى يخلص وياهم أو قبلهم»).
+  //    إذا حتى أسرع اختيار يخلص بعدهم، يبقى الأسرع بس
+  const pd = await placeDays(place.centerId);
+  const lastGen = left.map((e) => String(pd.get(e.id) ?? "")).filter(Boolean).sort().pop() ?? "";
+  const genEnd = lastGen > start ? lastGen : "";
+  const fits = raw.filter((o) => !genEnd || o.end <= genEnd);
+  const allowed = new Set((fits.length ? fits : raw.slice(-1)).map((o) => o.k));
+  const options = raw.map((o) => ({ ...o, late: !allowed.has(o.k) }));
+  const open = options.filter((o) => !o.late);
+  const minK = open.length ? Math.min(...open.map((o) => o.k)) : 0;
+  // 📅 «شوكت تريد تخلص؟»: اليوم لازم يكون يوم بيه امتحان بمكانه، ونختارله أقل عدد بالأسبوع يخلصه بيه
+  let wish: { day: string; k?: number; end?: string; msg?: string } | undefined;
+  if (validDay(body.wish)) {
+    const day = body.wish as string;
+    const dayOk = (d: string) => usable.includes(weekdayOf(d)) && !inHoliday(d, settings) && !settings.excluded.includes(d);
+    const count = (k: number) => (k === 2 ? "امتحانين" : `${k} امتحانات`);
+    const fastest = open.length ? open.reduce((a, b) => (b.end < a.end ? b : a)) : null;
+    if (!fastest) wish = { day, msg: "ماكو أيام تكفي للامتحانات. راجع الإدارة" };
+    else if (genEnd && day > genEnd) wish = { day, msg: `${place.label} يخلص يوم ${prettyDay(genEnd)}، فآخر يوم تگدر تختاره هو ${prettyDay(genEnd)}.` };
+    else if (day < fastest.end) wish = { day, msg: `أسرع شي تخلص يوم ${prettyDay(fastest.end)}، بـ${count(fastest.k)} بالأسبوع. اختار يوم ${prettyDay(fastest.end)} أو بعده.` };
+    else if (!dayOk(day)) {
+      let near = "";
+      for (let d = addDays(day, -1); d >= fastest.end; d = addDays(d, -1)) if (dayOk(d)) { near = d; break; }
+      wish = { day, msg: `ماكو امتحان بـ${place.label} يوم ${prettyDay(day)}.${near ? ` أقرب يوم بيه امتحان قبله: ${prettyDay(near)}.` : ""}` };
+    } else {
+      // أقل عدد بالأسبوع يخلص بيه قبل هذا اليوم أو بيه
+      const hit = open.filter((o) => o.end <= day).sort((a, b) => a.k - b.k)[0] ?? fastest;
+      wish = { day, k: hit.k, end: hit.end };
+    }
+  }
+  return { n: left.length, nAll: whole.length, chapters: mine, later, options, genEnd, place: place.label, minK, wish };
 }
 async function saveItems(uid: number, f: Row & { times?: Record<string, string[]>; hol?: OwnHol; pack?: boolean }, items: { examId: number; at: string }[]) {
   await tx(async () => {

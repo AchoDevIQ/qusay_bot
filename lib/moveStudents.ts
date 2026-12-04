@@ -198,6 +198,11 @@ export async function openUntil(uid: number, label: string): Promise<number | nu
   if (!m || !(label in m.opens)) return null;
   return Number(m.opens[label]);
 }
+/** 🗓 جدول المنقول: لكل فصل، الامتحان اللي يبدي منه (0 = من أول الفصل، -1 = خلّص الفصل كله). null = مو منقول */
+export async function movedOpens(uid: number): Promise<Record<string, number> | null> {
+  const m = Object.values(await moves()).find((x) => Number(x.uid) === uid && !x.back);
+  return m ? m.opens ?? {} : null;
+}
 export async function movedUids() { return new Set(Object.values(await moves()).filter((x) => !x.back).map((x) => x.uid)); }
 
 export async function moveAction(body: Row) {
