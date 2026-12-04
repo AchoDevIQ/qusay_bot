@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { AdminHeader, StatusBar, useAdminApi } from "../adminPage";
 
-type Way = "wa" | "tg" | "call";
+type Way = "wa" | "tg" | "call" | "link";
 type Data = { notice: string; text: string; phone: string; way: Way; tg: string; defs: Record<Way, string>; preview: { text: string; label: string; url: string } };
 
 export default function GuardLinkClient() {
@@ -37,23 +37,26 @@ function Body({ data, busy, call }: { data: Data; busy: boolean; call: (b: Recor
       <div className="exhint tmhint">
         الطالب اللي ولي أمره بعده ما مربوط يطلعله شريط بالصفحة الرئيسية بالتطبيق، بيه هذا الكلام وزر يفتح الطريقة اللي تختارها على رقمك.
         ولي الأمر يتواصل وياك، وإنت تدزله رابطه من ملف الطالب ← «📲 رابط ولي الأمر لتلفونه». أي تغيير هنا يطلع للطلاب بلا تحديث للتطبيق.
+        وبـ«📤 الطالب يدز الرابط»: الزر يفتح واتساب الطالب والرسالة جاهزة بيها رابط ولي أمره، يختار ولي أمره ويدزها. وهو نفس الرابط اللي بملف الطالب، فإذا ما وصل لولي الأمر تنطيه نفسه.
       </div>
       <div className="card">
         <div className="form">
           <label style={LBL}>1️⃣ الطريقة اللي يتواصل بيها ولي الأمر (وحدة بس):</label>
           <div className="seg">
-            {([["wa", "💬 واتساب"], ["tg", "✈️ تليگرام"], ["call", "📞 اتصال عادي"]] as [Way, string][]).map(([k, l]) => (
+            {([["wa", "💬 واتساب"], ["tg", "✈️ تليگرام"], ["call", "📞 اتصال عادي"], ["link", "📤 الطالب يدز الرابط"]] as [Way, string][]).map(([k, l]) => (
               <button type="button" key={k} className={way === k ? "on" : ""} onClick={() => pick(k)}>{l}</button>
             ))}
           </div>
-          <label style={LBL}>2️⃣ رقمك:</label>
-          <input style={BIG} dir="ltr" inputMode="numeric" placeholder="07XXXXXXXXX" value={phone} onChange={(e) => setPhone(e.target.value)} />
+          {way === "link" ? <div className="exhint">⚠️ الطالب يگدر يفتح الرابط بنفسه بدل ما يدزه، وساعتها الدرجات توصله هو والشريط يختفي. فخابر ولي الأمر وتأكد إنه وصله.</div> : <>
+            <label style={LBL}>2️⃣ رقمك:</label>
+            <input style={BIG} dir="ltr" inputMode="numeric" placeholder="07XXXXXXXXX" value={phone} onChange={(e) => setPhone(e.target.value)} />
+          </>}
           {way === "tg" && <>
             <label style={LBL}>✈️ معرفك بتليگرام (إذا رقمك مخفي بتليگرام، ولي الأمر يوصلك بالمعرف):</label>
             <input style={BIG} dir="ltr" placeholder="@qusay_math" value={tg} onChange={(e) => setTg(e.target.value)} />
             <div className="exhint">إذا كتبت المعرف، الزر يفتح المعرف، ومكان {"{الرقم}"} بالكلام يطلع المعرف. إذا تركته فارغ، يفتح رقمك.</div>
           </>}
-          <label style={LBL}>3️⃣ الكلام اللي يطلع للطالب (اكتب <b>{"{الرقم}"}</b> بالمكان اللي تريد يطلع بيه رقمك):</label>
+          <label style={LBL}>3️⃣ الكلام اللي يطلع للطالب{way !== "link" && <> (اكتب <b>{"{الرقم}"}</b> بالمكان اللي تريد يطلع بيه رقمك)</>}:</label>
           <textarea style={{ ...BIG, minHeight: 150, lineHeight: 1.7 }} rows={5} value={text} onChange={(e) => setText(e.target.value)} />
           <button type="button" className="exbtn" onClick={() => setText(data.defs[way])}>↩️ رجّع الكلام الأصلي</button>
           <button type="button" className="btn" style={{ fontSize: 18, padding: "14px 0", marginTop: 12 }} disabled={busy} onClick={() => void call({ action: "save", text, phone, way, tg })}>💾 احفظ</button>

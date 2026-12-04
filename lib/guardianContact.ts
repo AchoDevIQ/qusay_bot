@@ -5,7 +5,7 @@ import { kvGet, kvSet, type Row } from "./db.ts";
 import { authed, need } from "./webApi.ts";
 
 const KEY = "guardian_contact";
-export type Way = "wa" | "tg" | "call";
+export type Way = "wa" | "tg" | "call" | "link";
 type Cfg = { text: string; phone: string; way: Way; tg: string };
 const OLD_DEFAULT = "ولي أمرك لازم يتواصل ويانا على الرقم {الرقم}، حتى ننطيه رابط استلام درجاتك.";
 /** الكلام الأصلي حسب الطريقة (طلبه 2026-12-04: «على الرقم» يفهمها اتصال، فبتليگرام لازم «على التليگرام») */
@@ -13,6 +13,7 @@ export const DEFAULTS = {
   wa: "ولي أمرك لازم يتواصل ويانا على الواتساب {الرقم}، حتى ننطيه رابط استلام درجاتك.",
   tg: "ولي أمرك لازم يتواصل ويانا على التليگرام {الرقم}، حتى ننطيه رابط استلام درجاتك.",
   call: "ولي أمرك لازم يتصل بينا على الرقم {الرقم}، حتى ننطيه رابط استلام درجاتك.",
+  link: "دز رابط ولي أمرك إله حتى يستلم درجاتك على تلفونه. لا تفتحه إنت.",
 } as const;
 /** كلام أصلي (مو مكتوب بإيده): يتبدل وحده ويا الطريقة */
 // ولو كتب رقمه بين الأقواس بدل {الرقم} (مثل «{0770…}») يبقى كلام أصلي
@@ -20,31 +21,57 @@ const isDefault = (t: string) => {
   const n = t.replace(/\{[^{}]*\}/g, "{الرقم}");
   return !n || n === OLD_DEFAULT || (Object.values(DEFAULTS) as string[]).includes(n);
 };
-const WAYS: Record<Way, string> = { wa: "💬 واتساب", tg: "✈️ تليگرام", call: "📞 اتصال" };
+const WAYS: Record<Way, string> = { wa: "💬 واتساب", tg: "✈️ تليگرام", call: "📞 اتصال", link: "📤 دز الرابط لولي أمرك" };
 
 export async function contactCfg(): Promise<Cfg> {
   try {
     const j = JSON.parse(await kvGet(KEY) ?? "{}");
-    const way: Way = (["wa", "tg", "call"] as Way[]).includes(j.way) ? j.way : "wa", text = String(j.text ?? "");
+    const way: Way = (["wa", "tg", "call", "link"] as Way[]).includes(j.way) ? j.way : "wa", text = String(j.text ?? "");
     return { text: isDefault(text) ? DEFAULTS[way] : text, phone: String(j.phone ?? ""), way, tg: String(j.tg ?? "") };
   } catch { return { text: DEFAULTS.wa, phone: "", way: "wa", tg: "" }; }
 }
 
 /** معرف تليگرام بلا @ (حروف إنگليزية وأرقام و _، من 5 لـ 32) */
 export const cleanTg = (v: unknown) => String(v ?? "").trim().replace(/^@+/, "").replace(/^https?:\/\/t\.me\//i, "");
-/** رابط الطريقة: 07… ← واتساب 9647… / تليگرام بالمعرف (إذا موجود، لأن الرقم ممكن يكون مخفي بتليگرام) لو +9647… / اتصال 07… */
-export function wayUrl(way: Way, phone: string, tg = ""): string {
+/** رابط الطريقة: 07… ← واتساب 9647… / تليگرام بالمعرف (إذا موجود، لأن الرقم ممكن يكون مخفي بتليگرام) لو +9647… / اتصال 07…
+ *  msg: رسالة تنكتب جاهزة بمربع الكتابة (واتساب وتليگرام، الاتصال ما بيه) */
+export function wayUrl(way: Exclude<Way, "link">, phone: string, tg = "", msg = ""): string {
+  const q = msg ? `text=${encodeURIComponent(msg)}` : "";
   // تليگرام برابطه الخاص (tg://): يفتح تطبيق تليگرام مباشرة. رابط t.me بتلفونه (2026-12-04) فتح قائمة «اختار تطبيق» بدل تليگرام
-  if (way === "tg" && tg) return `tg://resolve?domain=${tg}`;
+  if (way === "tg" && tg) return `tg://resolve?domain=${tg}${q ? `&${q}` : ""}`;
   const d = phone.replace(/\D/g, "");
   if (!/^07\d{9}$/.test(d)) return "";
-  return way === "wa" ? `https://wa.me/964${d.slice(1)}` : way === "tg" ? `tg://resolve?phone=964${d.slice(1)}` : `tel:${d}`;
+  return way === "wa" ? `https://wa.me/964${d.slice(1)}${q ? `?${q}` : ""}` : way === "tg" ? `tg://resolve?phone=964${d.slice(1)}${q ? `&${q}` : ""}` : `tel:${d}`;
 }
 
-/** للتطبيق: الكلام (والرقم بمكانه)، اسم الزر، ورابطه. بلا رقم: الكلام بس والزر يفتح صفحة ولي الأمر */
-export async function guardianNote() {
+/** ✍️ الرسالة الجاهزة بالواتساب والتليگرام (طلبه 2026-12-04): بيها اسم الطالب الكامل، حتى تعرف هذا ولي أمر منو قبل ما يگلك */
+export const guardianMsg = (name: string) =>
+  `السلام عليكم، آني ولي أمر الطالب ${name.trim().replace(/\s+/g, " ")}. أريد رابط استلام درجاته.`;
+
+/** 📤 رسالة الطالب لولي أمره ويا رابط صفحته (بلا الرمز: الرمز بس للإدارة، حتى الطالب ما يفتح صفحة ولي الأمر بتطبيقه) */
+export const shareMsg = (name: string, link: string) =>
+  `السلام عليكم، هذا رابط صفحة ولي أمر الطالب ${name.trim().replace(/\s+/g, " ")}. تستلم بيها درجاته على تلفونك ببلاش، ويوصلك إشعار بكل درجة:
+${link}
+افتح الرابط، وسوي مثل ما تگلك الصفحة حتى تصير أيقونة «درجات ابني» بشاشة تلفونك.
+قصي العميري`;
+
+/** للتطبيق: الكلام (والرقم بمكانه)، اسم الزر، ورابطه. بلا رقم: الكلام بس والزر يفتح صفحة ولي الأمر.
+ *  name: اسم الطالب الكامل، ينكتب بالرسالة الجاهزة (بلاه الرابط يفتح المحادثة فارغة).
+ *  sid: الطالب، لطريقة «📤 الطالب يدز الرابط»: الزر يفتح الواتساب والرسالة جاهزة بيها رابط ولي أمره */
+export async function guardianNote(name = "", sid?: number) {
   const c = await contactCfg();
-  const url = wayUrl(c.way, c.phone, c.tg);
+  // 📤 الطالب ياخذ رابط ولي أمره ويدزه إله (طلبه 2026-12-04). نفس الرابط اللي يطلع بملف الطالب «📲 رابط ولي الأمر لتلفونه»،
+  //    فإذا ما وصل لولي الأمر، الإدارة تنطيه نفسه. ما عنده رمز بعد: ينصنع وحده (مثل ملف الطالب)
+  if (c.way === "link") {
+    let url = "";
+    if (sid !== undefined) {
+      const P = await import("./guardianPin.ts");
+      if (!await P.issuedCode(sid)) await P.issuePin(sid);
+      url = `https://wa.me/?text=${encodeURIComponent(shareMsg(name, await (await import("./guardianPush.ts")).deviceLink(sid)))}`;
+    }
+    return { text: c.text.replace(/\{([^{}]*)\}/g, "$1"), label: WAYS.link, url };
+  }
+  const url = wayUrl(c.way, c.phone, c.tg, name.trim() ? guardianMsg(name) : "");
   // بتليگرام بالمعرف: {الرقم} يصير @المعرف
   const shown = c.way === "tg" && c.tg ? `@${c.tg}` : c.phone;
   // الأقواس تنشال: لو كتب رقمه بمكان {الرقم} وخلى الأقواس، الطالب ما يشوفها
