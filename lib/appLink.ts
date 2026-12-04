@@ -247,7 +247,9 @@ export async function appState(form: { id?: unknown; env?: unknown; push?: unkno
   const guardLock = await gl.studyLocked(uid) ? gl.STUDY_LOCK : "";
   // 🖼 الشريط الإعلاني من صفحة الإشعارات (بعد نشر نسخة التطبيق الجديدة يبدل شريط التطبيق القديم)
   const slides = await (await import("./notices.ts")).slidesFor(uid).catch((e) => { console.error("slides", e); return []; });
-  return { pilot, bought, needSchedule: await needsSchedule(uid), notices: await unreadNotices(uid), chat: await unreadChat(uid), now, alarms, guardLock, slides, ...(await toneFor(uid)) };
+  // 👨‍👧 ولي أمره مربوط بنظامنا؟ (تليگرام، لو رمز ولي الأمر من الإدارة). لا: التطبيق يطلّعله «اربط ولي أمرك» بدل ربط تليگرام صديقه (طلبه 2026-12-04)
+  const guardian = !!await (await import("./access.ts")).guardianOf(uid);
+  return { pilot, bought, guardian, needSchedule: await needsSchedule(uid), notices: await unreadNotices(uid), chat: await unreadChat(uid), now, alarms, guardLock, slides, ...(await toneFor(uid)) };
 }
 
 // ---------- مشاهدات المحاضرات (طلب الأستاذ 2026-11-17): التطبيق يبلغ البوت لما الطالب يفتح محاضرة ولوين وصل منها.
