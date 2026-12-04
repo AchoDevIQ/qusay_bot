@@ -276,6 +276,8 @@ export default function RegFlow({ D, app }: { D: RegData; app?: AppMode }) {
         <div className="rgnote">⚠️ بعد إنشاء الحساب ما تگدر تغير معلوماتك إلا عن طريق الإدارة، فاكتبها صح.</div>
       </div>
       <Foot>
+        {/* ⚠️ الخطأ يطلع هم جنب الزر نفسه، حتى ما يضيع فوگ الصفحة (طلبه 2026-12-04) */}
+        {sendErr && <div className="rgcard rgbad" role="alert" style={{ marginBottom: 8 }}>⚠️ ما انشأ الحساب: {sendErr}</div>}
         <button type="button" className="rgbtn" onClick={() => void submit()}>إنشاء الحساب</button>
         <button type="button" className="rgback" onClick={() => page(T)}>رجوع</button>
       </Foot>

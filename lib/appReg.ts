@@ -96,6 +96,7 @@ export async function appRegAction(body: Row) {
   const { studentFromForm } = await import("./student.ts");
   const form = (body.form ?? {}) as Row;
   const { errs, r } = await studentFromForm(form, false);
+  if (errs.length) console.error("appreg form refused:", errs.join("، "));
   need(!errs.length, errs.join("، "));
   need(r.gender, "اختار بنين لو بنات");
   need(r.birth, "اختار تاريخ ميلادك: اليوم والشهر والسنة");
@@ -124,12 +125,12 @@ async function register(env: AppEnv, phone: string, r: Row, district: string) {
     }
     const tok = await signIn(phone, st.password);
     if (st.stage < 2) {
-      // ٢. معلوماته بالتطبيق
+      // ٢. معلوماته بالتطبيق. إذا انضافت من دوسة قبل (والجواب ما وصل)، نظام التطبيق يگول «يوجد سجل طالب…»: نعتبرها خلصت ونكمل
       await callFn(env, "signupCreateAccount", {
         fullName: r.name, parentPhone: r.phone2, province: r.gov, gender: GENDER[String(r.gender)] ?? r.gender, birthDate: r.birth,
         profilePhotoUrl: "", acceptedTermIds: [], gradeLevel: GRADE[String(r.grade)],
         ...(r.gov === "بغداد" ? { district } : {}), ...(String(r.area ?? "").trim() ? { addressDetails: String(r.area).trim() } : {}),
-      }, tok);
+      }, tok).catch((e) => { if (e instanceof AppSysError && /يوجد سجل طالب مرتبط/.test(e.message)) return {}; throw e; });
       st.stage = 2;
       await keep();
     }
@@ -158,6 +159,8 @@ async function register(env: AppEnv, phone: string, r: Row, district: string) {
     } catch (e) { console.error(e); }
     return { password: st.password, phone };
   } catch (e) {
+    // 🧾 السبب ينكتب بسجل السيرفر (بلا رقم الطالب)، حتى نعرف وين وقف (طلبه 2026-12-04: «أدوس إنشاء حساب وما يوديني للخطوة الثالثة»)
+    console.error(`appreg register failed at stage ${st?.stage ?? 0} (${env}):`, e instanceof Error ? e.message : e);
     if (e instanceof AppSysError) {
       const msg = e.message;
       // نظام التطبيق يطلب ربط تليگرام (محظور): الإدارة لازم تطفي هذا الشرط
