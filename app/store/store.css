@@ -594,7 +594,7 @@ label.chk{display:inline-flex;align-items:center;gap:6px;margin:4px 0;padding:8p
 .gk-auto{font-size:13px;font-weight:800;color:#6ee7a8}
 .pen-guide{max-height:88vh;overflow:auto}.pen-guide h3{margin:14px 0 4px;font-size:17px}
 /* 📍 وين وصلت (طلبه 2026-11-28): صفوف الخطوة الحالية بلون التطبيق الكحلي، حتى تبين */
-.mxleft{direction:rtl;text-align:left;margin-top:5px;font-size:12px;line-height:1.5;color:var(--mut);white-space:nowrap;font-variant-numeric:tabular-nums}.mxleft b{color:var(--gold);font-size:13px}.mxleft span{display:block;font-size:11px}tr.mxnow .mxleft{color:#cfd8e8}tr.mxnow .mxleft b{color:#F9C445}tr.mxnow .exbtn{color:#F9C445}
+.mxleft{direction:rtl;text-align:left;margin-top:5px;font-size:12px;line-height:1.5;color:var(--mut);white-space:nowrap;font-variant-numeric:tabular-nums}.mxleft b{color:var(--gold);font-size:13px}.mxleft span{display:block;font-size:11px}.mxopt{border:1px dashed var(--gold2,#CEA239);border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.6}.mxopt>b{display:block}tr.mxoptrow>td{padding-top:0;border-top:0}tr.mxnow .mxopt{border-color:#F9C445;color:#fff}tr.mxnow .mxleft{color:#cfd8e8}tr.mxnow .mxleft b{color:#F9C445}tr.mxnow .exbtn{color:#F9C445}
 tr.mxnow>td{background:#141F33!important;color:#fff!important}tr.mxnow>td small,tr.mxnow>td .pdmode{color:#cfd8e8!important}tr.mxnow .adentag{background:#F9C445;color:#141F33;font-size:13px;padding:2px 9px}
 tr.mxnow .mxkind.mxexam{color:#F9C445!important;border-color:#F9C445!important;background:transparent!important}
 /* 🪪 كودي بالرئيسية (طلبه 2026-11-29): زر صغير تحت الترحيب، ويفتح الكود كبير */

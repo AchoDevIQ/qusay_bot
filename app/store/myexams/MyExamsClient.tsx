@@ -181,9 +181,9 @@ export default function MyExamsClient() {
         {/* 📖 شرح الآيباد محفوظ للطالب (طلبه 2026-11-28): لكل اللي يمتحن بالآيباد، لو عنده امتحان بالآيباد */}
         {info && (info.ipad || info.items.some((i) => i.ipad)) && <div className="card expad"><IpadGuideButton className="btn" /></div>}
         {info && info.ipad !== null && info.ipad !== undefined && <IpadChoice on={info.ipad} busy={busy} call={call} />}
-        {info && !!info.items.length && <List info={info} busy={busy} enter={enter} paper={(id) => void openPaper(id)} file={(name) => call({ action: "lectureFile", name })} off={(ids) => call({ action: "holidayOff", holidays: ids })} cmd={call} />}
+        {info && !!info.items.length && <List info={info} busy={busy} enter={enter} opt={enterOptional} paper={(id) => void openPaper(id)} file={(name) => call({ action: "lectureFile", name })} off={(ids) => call({ action: "holidayOff", holidays: ids })} cmd={call} />}
         {info?.comp && <CompCard c={info.comp} busy={busy} call={call} />}
-        {/* 🧪 «اختبر نفسك» انشال من هنا، صار بـ«🛤 مساري» بس (طلبه 2026-12-04) */}
+        {/* 🧪 قائمة «اختبر نفسك» المنفصلة انشالت 2026-12-04؛ من 2026-12-05 الاختياري سطر جوه امتحانه الرسمي بالجدول (OptRow)، ويبقى بـ«🛤 مساري» هم */}
       </div>
     </>
   );
@@ -1004,7 +1004,7 @@ function Left({ at, skew, onZero }: { at: string; skew: number; onZero: () => vo
   return <div className="mxleft">⏳ بعد له <b>{x.big}</b><span>{x.small}</span></div>;
 }
 
-function List({ info, busy, enter, paper, file, off, cmd }: { info: Info; busy: boolean; enter: (id: number) => void; paper: (id: number) => void; file: (name: string) => Promise<unknown>; off: (ids: number[]) => Promise<unknown>; cmd: (b: Record<string, unknown>) => Promise<unknown> }) {
+function List({ info, busy, enter, opt, paper, file, off, cmd }: { info: Info; busy: boolean; enter: (id: number) => void; opt: (exam: number) => void; paper: (id: number) => void; file: (name: string) => Promise<unknown>; off: (ids: number[]) => Promise<unknown>; cmd: (b: Record<string, unknown>) => Promise<unknown> }) {
   // العطلة تطلع قبل أول امتحان بعدها
   // عطلة نصف السنة سطر بين الامتحانات ويا العطل الثانية
   const hols: Hol[] = [...info.holidays, ...(info.midHol ? [{ id: 0, ids: [], title: "", cancel: false, ...info.midHol }] : [])].sort((a, b) => a.from.localeCompare(b.from));
@@ -1062,11 +1062,29 @@ function List({ info, busy, enter, paper, file, off, cmd }: { info: Info; busy: 
             </td>
             <td className="adphone">{prettyAt(i.at)}{(i.state === "locked" || i.state === "center") && <Left at={i.at} skew={skew} onZero={() => void cmd({ action: "info" })} />}</td>
           </tr>
+          {/* 🧪 الاختياري سطر كامل بعرض الجدول جوه امتحانه الرسمي (العمود ضيق على التلفون) */}
+          {!i.optional && !info.viewOnly && info.optional.some((o) => o.exam === i.exam) && <tr className={"mxoptrow" + (i.id === now?.id ? " mxnow" : "")}><td colSpan={2}><OptRow o={info.optional.find((o) => o.exam === i.exam)!} busy={busy} enter={opt} /></td></tr>}
           </Fragment>
         ))}
         {holLast.map((h) => <HolRow key={h.id} h={h} busy={busy} off={off} keep={(ids) => cmd({ action: "holidayKeep", holidays: ids })} />)}
       </tbody></table>
       {!info.inPerson && <div className="expad exhint adtop">تگدر تدخل الامتحان خلال {info.window} دقيقة من موعده. الامتحان اللي يفوت وقته ما يرجع.</div>}
+    </div>
+  );
+}
+
+/** 🧪 الامتحان الاختياري جوه امتحانه الرسمي بالجدول (طلبه 2026-12-05): ظاهر للكل، ينفتح بأي وقت قبل الرسمي، وإلكتروني حتى للحضوري.
+ *  أول دوسة تطلع التنبيه (مرة وحدة والوقت يبدي)، والثانية تدخله */
+function OptRow({ o, busy, enter }: { o: { exam: number; title: string; minutes: number }; busy: boolean; enter: (exam: number) => void }) {
+  const [ask, setAsk] = useState(false);
+  return (
+    <div className="mxopt">
+      <b>🧪 امتحان اختياري</b>
+      <div>تگدر تمتحنه بأي وقت تريده قبل الرسمي، من تلفونك أو آيبادك. أسئلته غير الرسمي، ويتصحح مثله، ودرجته ما تنحسب.</div>
+      {!ask ? <button type="button" className="exbtn adtop" disabled={busy} onClick={() => setAsk(true)}>🧪 امتحن الاختياري</button> : <>
+        <div className="adtop">⚠️ مرة وحدة بس. أول ما تدخل يبدي وقته (<b>{o.minutes} دقيقة</b>) وما يتوقف إذا طلعت، ومن يخلص الوقت ينسد.</div>
+        <div className="exline"><button type="button" className="exbtn" disabled={busy} onClick={() => enter(o.exam)}>✅ ابدي هسه</button><button type="button" className="exbtn" disabled={busy} onClick={() => setAsk(false)}>↩️ مو هسه</button></div>
+      </>}
     </div>
   );
 }
