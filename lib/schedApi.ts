@@ -18,7 +18,7 @@ import { chapterLabel } from "./orderRules.ts";
 import { createGroup, joinGroup, leaveGroup, studentComp } from "./competition.ts";
 import { CLOSED_TEXT, LATE_TEXT, closeFinished, deleteAnswer, examLeft, myPaper, openRoom, roomState, submitRoom, takeOath } from "./examRoom.ts";
 import { send } from "./telegram.ts";
-import { DEFAULT_SETTINGS, addDays, addMinutes, advanceDays, availableDays, buildPlan, daysLost, inHoliday, itemState, labelChapters, pickOptional, pickedAt, remapByOrder, slotDays, ampm, prettyAt, prettyDay, validDay, weekdayOf, type PlanExam, type Slot, type SchedSettings } from "./scheduleRules.ts";
+import { DEFAULT_SETTINGS, addDays, addMinutes, advanceDays, availableDays, buildPlan, centerTable, daysLost, inHoliday, itemState, labelChapters, pickOptional, pickedAt, remapByOrder, slotDays, ampm, prettyAt, prettyDay, validDay, weekdayOf, type PlanExam, type Slot, type SchedSettings } from "./scheduleRules.ts";
 import { esc, stamp, todayStr } from "./util.ts";
 import { ApiError, authed, ensure, intOf, need } from "./webApi.ts";
 import { cronKey, verifyHomeToken, verifyViewToken } from "./webAuth.ts";
@@ -442,7 +442,16 @@ const saveHolidays = (list: Holiday[]) => kvSet(HOL_KEY, JSON.stringify(list));
 const inRange = (d: string, r: Range) => d >= r.from && d <= r.to;
 const daysOf = (r: Range) => { const out: string[] = []; for (let d = r.from; d <= r.to; d = addDays(d, 1)) out.push(d); return out; };
 /** أيام عطل الطالب الخاص اللي ما لغاها: ما ينحط بيها امتحان إذا انعاد جدوله */
-const studentHolidayDays = async (uid: number) => (await holidays()).filter((h) => !h.insert).flatMap((h) => h.students.filter((x) => x.uid === uid && x.on).flatMap(daysOf));
+/** 🔒 الفترة المقفولة لكل مركز (المساعدين ما موجودين، طلبه 2026-12-04): الحضوري الخاص ما يمتحن بيها أبداً، حتى لو قصّر عطلته */
+const CLOSED = "center_closed";
+async function closedMap(): Promise<Record<string, Range>> { try { const j = JSON.parse(await kvGet(CLOSED) ?? "{}"); return j && typeof j === "object" ? j : {}; } catch { return {}; } }
+async function closedFor(center: number): Promise<Range | null> { const r = (await closedMap())[String(center)]; return r?.from && r?.to ? r : null; }
+const studentHolidayDays = async (uid: number) => {
+  const own = (await holidays()).filter((h) => !h.insert).flatMap((h) => h.students.filter((x) => x.uid === uid && x.on).flatMap(daysOf));
+  const place = await placeFor(uid);
+  const shut = place.inPerson ? await closedFor(place.centerId) : null;
+  return shut ? [...own, ...daysOf(shut)] : own;
+};
 /** يوم ينفع للامتحان: من أيامه، مو عطلة ولا مستثنى ولا داخل عطلة امتحان ثانية */
 const dayOk = (weekdays: Set<number>, s: SchedSettings, ranges: Range[]) => (d: string) =>
   weekdays.has(weekdayOf(d)) && !inHoliday(d, s) && !s.excluded.includes(d) && !ranges.some((r) => inRange(d, r));
@@ -866,6 +875,9 @@ async function studentInfo(uid: number) {
     // جدوله كامل وهو يرتب: كل الامتحانات بالترتيب، واللي «يمكن حذفه» معلم
     toPlan: left.map((e) => ({ exam: e.id as number, title: enTitle(e.id, String(e.title)), chapter: String(e.chapter), skip: skip.has(e.id) })),
     perWeekMax: s.perWeek, needsBuild: !general && left.some((e) => !planned.has(e.id)),
+    // 🏫 الحضوري الخاص: عطلة نصف السنة مال مركزه (يقصّرها بس)، والفترة المقفولة (ما يمتحن بيها أبداً)
+    placeHol: place.inPerson ? await midFor(place.centerId, s) : null,
+    placeClosed: place.inPerson ? await closedFor(place.centerId) : null,
     // 📅 الحضوري يختار يوم البداية من تواريخ أيام مركزه الجاية، مو بكيفه (طلبه 2026-12-04: «يطلع له التواريخ اللي بقت… مو بكيفه»)
     startDays: place.inPerson && slots.length ? availableDays(addDays(todayStr(), 1), addDays(todayStr(), 90), [...new Set(slots.map((x) => x.d))], { ...s, excluded: [...s.excluded, ...await studentHolidayDays(uid)] }).slice(0, 16) : [],
     // الإدارة غيرت الأوقات واللي اختاره راح: يختار من جديد
@@ -1000,6 +1012,56 @@ async function planFor(uid: number, body: Row) {
   const settings = { ...withOwnHol(s, f.hol), excluded: [...s.excluded, ...await studentHolidayDays(uid)] };
   return { f, left, drop, plan: buildPlan(toPlanExams(left), { ...f, perDay: await perDayFor(uid, s), settings }) };
 }
+/** 🏫 جدول الحضوري الخاص على تواريخ مركزه: يوم البداية من تواريخه، وقته المعتاد لكل يوم، والامتحان الثاني بأيام يختارها.
+ *  العطلة عطلة مركزه ويقصّرها بس، والفترة المقفولة ما تنلمس. لازم يخلص ويا مركزه أو قبله */
+async function centerTableFor(uid: number, body: Row) {
+  const s0 = await schedSettings();
+  await closeMissed(uid, s0);
+  const place = await placeFor(uid);
+  need(place.inPerson, "هذا الجدول للحضوري بس");
+  const slots = await placeSlots(place.centerId);
+  need(slots.length, "مركزك ما بيه أوقات بعد");
+  const start = String(body.start ?? "");
+  need(validDay(start) && start >= addDays(todayStr(), 1), "اختار يوم البداية");
+  const mid = await midFor(place.centerId, s0);
+  // عطلته: الأصل عطلة مركزه كاملة. يقصّرها من أولها وآخرها، أو يشيلها. ما يطولها ولا ينقلها
+  let hol: OwnHol | undefined;
+  if (mid && (body.holFrom !== undefined || body.holTo !== undefined)) {
+    const hf = String(body.holFrom ?? ""), ht = String(body.holTo ?? "");
+    if (!hf && !ht) hol = { from: "", to: "" };
+    else {
+      need(validDay(hf) && validDay(ht) && hf <= ht, "اختار عطلتك من تاريخ إلى تاريخ");
+      need(hf >= mid.from && ht <= mid.to, `تگدر تقصّر العطلة بس: بين ${prettyDay(mid.from)} و${prettyDay(mid.to)}`);
+      if (hf !== mid.from || ht !== mid.to) hol = { from: hf, to: ht };
+    }
+  }
+  const settings = { ...withOwnHol(await placeSettings(place.centerId, s0), hol), excluded: [...s0.excluded, ...await studentHolidayDays(uid)] };
+  need(slots.some((x) => x.d === weekdayOf(start)) && !inHoliday(start, settings) && !settings.excluded.includes(start), "اختار يوم البداية من تواريخ مركزك");
+  const all = remaining(await boughtExams(uid), await find("sched_items", { user_id: uid }));
+  const skippable = new Set(await skippableExams());
+  const drop = [...new Set((Array.isArray(body.drop) ? body.drop : []).map(Number))];
+  need(drop.every((x) => skippable.has(x) && all.some((e) => e.id === x)), "هذا الامتحان ما يمكن حذفه");
+  const left = all.filter((e) => !drop.includes(e.id));
+  need(left.length, "حذفت كل الامتحانات. خلي واحد على الأقل");
+  const usual: Record<string, string> = {};
+  for (const [k, v] of Object.entries((body.usual ?? {}) as Row)) usual[String(k)] = String(v ?? "");
+  const extra: Record<string, string[]> = {};
+  for (const [k, v] of Object.entries((body.extra ?? {}) as Row)) if (validDay(k) && Array.isArray(v)) extra[k] = v.map(String).filter((t) => /^\d{2}:\d{2}$/.test(t)).sort();
+  const perDay = Math.max(1, Math.min(await perDayFor(uid, s0), 3));
+  const pd = await placeDays(place.centerId);
+  const lastGen = left.map((e) => String(pd.get(e.id) ?? "")).filter(Boolean).sort().pop() ?? "";
+  const genEnd = lastGen > start ? lastGen : "";
+  const t = centerTable(toPlanExams(left), { start, slots, usual, extra, perDay, settings, until: genEnd });
+  // الأيام اللي أخذت امتحان زايد فعلاً (اللي وره آخر امتحان تنهمل)
+  const used: Record<string, string[]> = {};
+  if (t.ok) for (const r of t.rows) if (r.exams.length > 1) used[r.day] = r.exams.slice(1).map((x) => x.at.slice(11));
+  // يخلص بعد مركزه؟ ما ينثبت، إلا إذا ماكو ولا يوم قبلها يشيل امتحان زايد
+  const over = t.ok && !!genEnd && t.end > genEnd;
+  const stuck = t.ok && t.rows.filter((r) => r.day <= genEnd).every((r) => !r.add.length);
+  const shut = await closedFor(place.centerId);
+  const holR = settings.holidayStart && settings.holidayDays > 0 ? { from: settings.holidayStart, to: addDays(settings.holidayStart, settings.holidayDays - 1) } : null;
+  return { place, slots, start, usual, used, left, drop, all, hol, t, genEnd, over, canConfirm: !over || stuck, holR, shut };
+}
 /** «كم امتحان بالأسبوع؟»: لكل اختيار، شوكت يخلص الفصول اللي اشتراها، وشوكت يخلص المنهج كله إذا كمل بنفس الوتيرة واشترى الباقي */
 async function paceInfo(uid: number, body: Row) {
   const s = await schedSettings();
@@ -1106,9 +1168,37 @@ export async function myExamAction(body: Row) {
     const notice = a === "slowSave" ? await slowSave(id, body.items) : await slowMove(id, body.item, body.at);
     return { ...await studentInfo(id), notice };
   }
-  if (["placePreview", "joinPlace", "preview", "confirm", "pace", "movePick", "moveTime", "lateCatchup", "lateKeep", "latePrivate"].includes(String(a))) await (await import("./basics.ts")).needBasics(id);
+  if (["placePreview", "joinPlace", "preview", "confirm", "pace", "table", "tableConfirm", "movePick", "moveTime", "lateCatchup", "lateKeep", "latePrivate"].includes(String(a))) await (await import("./basics.ts")).needBasics(id);
   if (a === "setBasics") { await (await import("./basics.ts")).setBasics(id, body); return await studentInfo(id); }
   if (a === "pace") return { ...await studentInfo(id), pace: await paceInfo(id, body) };
+  if (a === "table" || a === "tableConfirm") {
+    const info = await studentInfo(id);
+    need(info.needsBuild, "جدولك مثبت. لتغييره تواصل ويا قصي العميري");
+    const c = await centerTableFor(id, body);
+    need(c.t.ok, c.t.ok ? "" : c.t.error);
+    if (!c.t.ok) return {};
+    const titles = new Map(c.all.map((e) => [e.id, String(e.title)]));
+    const skip = new Set(await skippableExams());
+    if (a === "table") {
+      // الصفوف بتواريخها، وبينها العطلة والفترة المقفولة بمكانهن
+      const blocks = [c.holR ? { block: "hol", ...c.holR } : null, c.shut && !(c.holR && c.shut.from >= c.holR.from && c.shut.to <= c.holR.to) ? { block: "closed", ...c.shut } : null]
+        .filter((b): b is { block: string; from: string; to: string } => !!b && b.to >= c.start).sort((x, y) => x.from.localeCompare(y.from));
+      const rows: Row[] = [];
+      for (const r of c.t.rows) {
+        while (blocks.length && blocks[0].from < r.day) rows.push(blocks.shift()!);
+        rows.push({ day: r.day, add: r.add, late: !!c.genEnd && r.day > c.genEnd && r.exams.length > 0, exams: r.exams.map((x, i) => ({ exam: x.examId, title: titles.get(x.examId) ?? "", at: x.at, skip: skip.has(x.examId), extra: i > 0 })) });
+      }
+      return { ...info, table: { rows, end: c.t.end, genEnd: c.genEnd, over: c.over, canConfirm: c.canConfirm, n: c.t.items.length, extra: c.used, dropped: c.drop.map((x) => ({ exam: x, title: titles.get(x) ?? "" })) } };
+    }
+    need(c.canConfirm, `تخلص يوم ${prettyDay(c.t.end)}، بعد ${c.place.label} (${prettyDay(c.genEnd)}). خلي امتحان ثاني ببعض الأيام حتى تخلص وياهم أو قبلهم`);
+    // 🪑 المقاعد تنحسب على وقته المعتاد بس. الامتحان الثاني باليوم ينقبل حتى لو وقته ممتلي (قراره 2026-12-04)
+    { const why = await seatProblems(c.place.centerId, c.t.rows.filter((r) => r.exams.length).map((r) => r.exams[0]), await student(id), id); need(!why, why); }
+    const wds = [...new Set(c.slots.map((x) => x.d))];
+    await saveItems(id, { start: c.start, end: c.t.end, weekdays: wds, hour: Number(String(c.usual[String(wds[0])]).slice(0, 2)), times: Object.fromEntries(wds.map((w) => [String(w), [c.usual[String(w)]]])), hol: c.hol, pack: true }, c.t.items);
+    for (const x of c.drop) await insert("sched_items", { user_id: id, exam_id: x, at: stamp(), status: "skipped" });
+    await logActivity(id, `🗓 ثبت جدول امتحاناته على تواريخ مركزه: ${c.t.items.length} امتحان، آخرها ${c.t.end}${Object.keys(c.used).length ? `، وبـ${Object.keys(c.used).length} يوم أكثر من امتحان` : ""}${c.drop.length ? `، وحذف ${c.drop.length}` : ""}`);
+    return { ...await studentInfo(id), notice: "✅ انثبت جدولك" };
+  }
   if (a === "preview" || a === "confirm") {
     const info = await studentInfo(id);
     need(info.needsBuild, "جدولك مثبت. لتغييره تواصل ويا قصي العميري");
@@ -1261,6 +1351,8 @@ export async function myExamAction(body: Row) {
     // الطالب الخاص يطلب يغير عطلته بعد ما ثبت جدوله: ينتظر موافقة الإدارة
     const sc = await one("schedules", { user_id: id });
     need(sc && sc.mode !== "general", "هذا لطالب الجدول الخاص");
+    // 🏫 الحضوري: عطلته عطلة مركزه، يقصّرها وهو يرتب جدوله بس. بعد التثبيت تتغير عن طريق الإدارة
+    need(a === "holRequestCancel" || !(await placeFor(id)).inPerson, "عطلتك عطلة مركزك. لتغييرها تواصل ويا الإدارة");
     const rest = (await holRequests()).filter((r) => r.uid !== id);
     if (a === "holRequestCancel") { await saveHolRequests(rest); return { ...await studentInfo(id), notice: "انلغى طلبك" }; }
     const h = holFromBody(body);
@@ -1565,6 +1657,18 @@ export async function schedAdminAction(body: Row) {
     need(center === 0 || await one("centers", { id: center }), "المركز غير موجود");
     await setSeatLimits(center, body.seats);
     notice = "✅ انحفظ عدد الطلاب بكل وقت";
+  } else if (a === "saveClosed") {
+    const center = Number(body.center);
+    need(center > 0 && await one("centers", { id: center }), "المركز غير موجود");
+    const from = String(body.from ?? ""), to = String(body.to ?? "");
+    const map = await closedMap();
+    if (!from && !to) { delete map[String(center)]; notice = "🗑 انحذفت الفترة المقفولة. الطالب يگدر يقصّر العطلة كلها"; }
+    else {
+      need(validDay(from) && validDay(to) && from <= to, "اختار الفترة من تاريخ إلى تاريخ");
+      map[String(center)] = { from, to };
+      notice = `🔒 انقفل المركز من ${prettyDay(from)} إلى ${prettyDay(to)}: ماكو امتحانات جدول خاص بيها`;
+    }
+    await kvSet(CLOSED, JSON.stringify(map));
   } else if (a === "saveSlots") {
     const center = Number(body.center);
     need(center === 0 || await one("centers", { id: center }), "المركز غير موجود");
@@ -1851,6 +1955,7 @@ async function placesPage(center: number) {
     // عطلة نصف السنة بهذا المكان، وهل تختلف عن الباقي
     mid: await midFor(center, await schedSettings()), midOwn: !!(await midPlaces())[String(center)],
     slots: await placeSlots(center), students: (await find("schedules", { mode: "general", center_id: center })).length,
+    closed: await closedFor(center),
     // عدد البنين والبنات بكل وقت، والمحجوز منه
     seats: await seatsView(center, await placeSlots(center)),
     rows: exams.map((e) => {

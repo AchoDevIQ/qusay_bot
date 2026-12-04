@@ -20,7 +20,7 @@ type Info = {
   slowOk?: boolean; basics?: Basics | null; viewOnly?: boolean; appLink: string; attendCode: string; myCode?: string; ipad?: boolean | null; inPerson: boolean; place: string; mode: string | null; needsChoice: boolean; repick: boolean; optional: { exam: number; title: string; chapter: string; minutes: number }[]; picks: Record<string, string> | null; late: { title: string; at: string }[]; catchup?: boolean; catchHours?: number[];
   catchPlan?: CatchPlan | null; early?: EarlyInfo | null; guardWait?: { pending: number[]; old: boolean; travel: string; canTravel?: boolean } | null; days: { d: number; name: string; times: { t: string; label: string; full?: boolean }[] }[]; placePreview?: PlacePreview;
   name: string; remaining: number; canDrop?: { exam: number; title: string }[]; toPlan?: { exam: number; title: string; chapter: string; skip: boolean }[]; perWeekMax?: number; pace?: Pace; needsBuild: boolean; schedule: { start: string; end: string; weekdays: number[]; hour: number; times: Record<string, string[]> | null; hol?: { from: string; to: string } | null } | null; items: Item[]; holidays: Hol[]; midHol?: { from: string; to: string; reason: string } | null; gap: number;
-  today: string; minStart: string; startDays?: string[]; window: number; perDay: number; week: { i: number; name: string }[]; hours: number[]; offDays?: number[]; holiday: { start: string; days: number } | null; holReq?: { from: string; to: string; at: string } | null;
+  today: string; minStart: string; startDays?: string[]; placeHol?: { from: string; to: string } | null; placeClosed?: { from: string; to: string } | null; table?: unknown; window: number; perDay: number; week: { i: number; name: string }[]; hours: number[]; offDays?: number[]; holiday: { start: string; days: number } | null; holReq?: { from: string; to: string; at: string } | null;
   preview?: Preview; notice?: string; error?: string; cp?: { key: string; image: string; text: string } | null; stop?: { image: string; bubble?: string }; comp?: Comp | null; lectureFiles?: string[]; inExam?: boolean; lateText: string; closedText: string; room?: Room; obj?: Obj; paper?: Paper;
 };
 type Hol = { id: number; ids: number[]; from: string; to: string; title: string; reason: string; cancel: boolean; kept?: boolean };
@@ -170,8 +170,8 @@ export default function MyExamsClient() {
         )}
         {info?.needsChoice && !info.basics && <Choice info={info} busy={busy} call={call} />}
         {info && !info.basics && !info.needsChoice && info.needsBuild && info.mode === "slow" && <SlowBuild info={info} busy={busy} call={call} />}
-        {info && !info.basics && !info.needsChoice && info.needsBuild && info.mode !== "slow" && <Build info={info} busy={busy} call={call} />}
-        {info && info.mode !== "general" && info.mode !== "slow" && info.schedule && !info.needsBuild && <MyHoliday info={info} busy={busy} call={call} />}
+        {info && !info.basics && !info.needsChoice && info.needsBuild && info.mode !== "slow" && (info.inPerson && info.startDays?.length ? <CenterBuild info={info} busy={busy} call={call} /> : <Build info={info} busy={busy} call={call} />)}
+        {info && info.mode !== "general" && info.mode !== "slow" && info.schedule && !info.needsBuild && !info.inPerson && <MyHoliday info={info} busy={busy} call={call} />}
         {info && info.mode === "general" && !info.repick && <MyTimes info={info} busy={busy} call={call} />}
         {info && selfExam > 0 && !info.viewOnly && <SelfStart info={info} exam={selfExam} busy={busy} enter={enterOptional} />}
         {info?.early && !info.repick && !info.late.length && !info.viewOnly && <EarlyCard e={info.early} busy={busy} call={call} />}
@@ -406,7 +406,7 @@ function Choice({ info, busy, call }: { info: Info; busy: boolean; call: (b: Rec
     return (
       <>
         {!!info.days.length && <button type="button" className="exbtn adtop" onClick={() => setWay("")}>⬅️ رجوع</button>}
-        <Build info={info} busy={busy} call={call} />
+        {info.inPerson && info.startDays?.length ? <CenterBuild info={info} busy={busy} call={call} /> : <Build info={info} busy={busy} call={call} />}
       </>
     );
   }
@@ -418,7 +418,7 @@ function Choice({ info, busy, call }: { info: Info; busy: boolean; call: (b: Rec
         {!!info.days.length && <button type="button" className="btn" onClick={() => { haptic(); setWay("general"); }}>👥 تريد تمشي ويا الطلاب (جدول عام)</button>}
         {!!info.days.length && <div className="hint">أيام ثابتة ويا الطلاب، وتختار الوقت اللي يناسبك بكل يوم.</div>}
         <button type="button" className="btn ghost" onClick={() => { haptic(); setWay("private"); }}>👤 تريد تمشي وحدك (جدول خاص)</button>
-        <div className="hint">إنت ترتب امتحاناتك: كم امتحان بالأسبوع، وأيامك ووقت كل يوم، وتحذف الامتحانات اللي مو إجبارية.</div>
+        <div className="hint">{info.inPerson ? "تمشي على تواريخ مركزك وتبدي باليوم اللي تختاره، وتسرّع بامتحانين باليوم حتى تخلص أبكر." : "إنت ترتب امتحاناتك: كم امتحان بالأسبوع، وأيامك ووقت كل يوم، وتحذف الامتحانات اللي مو إجبارية."}</div>
         {info.slowOk && <button type="button" className="btn ghost" onClick={() => { haptic(); setWay("slow"); }}>🐢 جدول بطيء (لطلاب الخامس)</button>}
         {info.slowOk && <div className="hint">إنت تحط تاريخ ووقت كل امتحان بإيدك، على راحتك.</div>}
       </div>
@@ -756,6 +756,124 @@ function Build({ info, busy, call }: { info: Info; busy: boolean; call: (b: Reco
                 </div>
               </>
             )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** 🏫 الجدول الخاص للحضوري (اتفاق 2026-12-04): خطوتين. الأولى يوم البداية من تواريخ مركزه ووقته المعتاد لكل يوم (وعطلته: يقصّرها بس).
+ *  الثانية جدول بعمودين: يمين تواريخ مركزه لآخرها، يسار امتحان كل يوم. إحنا نمليه بالترتيب، وهو يسرّع بـ«➕ امتحان ثاني بهذا اليوم».
+ *  ماكو يوم فارغ، والترتيب ثابت، ولازم يخلص ويا مركزه أو قبله */
+type TRow = { day?: string; exams?: { exam: number; title: string; at: string; skip?: boolean; extra?: boolean }[]; add?: string[]; late?: boolean; block?: "hol" | "closed"; from?: string; to?: string };
+type Table = { rows: TRow[]; end: string; genEnd: string; over: boolean; canConfirm: boolean; n: number; extra: Record<string, string[]>; dropped: { exam: number; title: string }[] };
+function CenterBuild({ info, busy, call }: { info: Info; busy: boolean; call: (b: Record<string, unknown>) => Promise<Info | null> }) {
+  const startDays = info.startDays ?? [];
+  const mid = info.placeHol ?? null, shut = info.placeClosed ?? null;
+  const [step, setStep] = useState(1);
+  const [start, setStart] = useState(startDays[0] ?? "");
+  // وقته المعتاد لكل يوم من أيام مركزه: أول وقت بيه مكان
+  const [usual, setUsual] = useState<Record<string, string>>(() => Object.fromEntries(info.days.map((d) => [String(d.d), (d.times.find((x) => !x.full) ?? d.times[0])?.t ?? ""])));
+  const [extra, setExtra] = useState<Record<string, string[]>>({});
+  const [drop, setDrop] = useState<number[]>([]);
+  const [holFrom, setHolFrom] = useState(mid?.from ?? "");
+  const [holTo, setHolTo] = useState(mid?.to ?? "");
+  const [tb, setTb] = useState<Table | null>(null);
+  const top = useRef<HTMLDivElement>(null), first = useRef(true);
+  useEffect(() => { if (first.current) { first.current = false; return; } top.current?.scrollIntoView({ block: "start" }); }, [step]);
+  const holBad = !!mid && ((!!holFrom || !!holTo) && (!holFrom || !holTo || holTo < holFrom || holFrom < mid.from || holTo > mid.to));
+  const ready = !!start && info.days.every((d) => usual[String(d.d)]) && !holBad;
+  // كل تغيير ينحسب بالسيرفر، ويرجع الجدول بتواريخه
+  async function load(x: { extra?: Record<string, string[]>; drop?: number[] } = {}) {
+    const r = await call({ action: "table", start, usual, extra: x.extra ?? extra, drop: x.drop ?? drop, ...(mid ? { holFrom, holTo } : {}) });
+    if (!r?.table) return false;
+    const t = r.table as Table;
+    setTb(t); setExtra(t.extra); if (x.drop) setDrop(x.drop);
+    return true;
+  }
+  const form = () => ({ start, usual, extra, drop, ...(mid ? { holFrom, holTo } : {}) });
+  const nth = ["", "ثاني", "ثالث"];
+  return (
+    <div className="card" ref={top} style={{ scrollMarginTop: 8 }}>
+      <h2>🗓 {info.schedule ? "رتب جدولك من جديد" : "رتب جدول امتحاناتك"}</h2>
+      <div className="form">
+        <div className="pcsteps">{[1, 2].map((n) => <span key={n} className={n === step ? "on" : n < step ? "done" : ""}>{n}</span>)}</div>
+
+        {step === 1 && (
+          <>
+            <div className="warn locked"><b>الخطوة 1: شوكت تبدي، وبيا وقت؟</b> 🏫 {info.place} يمتحن أيام {info.days.map((d) => d.name).join(" و")}.</div>
+            <label>تبدي من يوم (تواريخ امتحانات مركزك الجاية)</label>
+            <select aria-label="تبدي من يوم" value={start} onChange={(e) => { setStart(e.target.value); setExtra({}); setTb(null); }}>
+              {startDays.map((d) => <option key={d} value={d}>{prettyDay(d)}</option>)}
+            </select>
+            {info.days.map((d) => (
+              <div key={d.d}>
+                <label>وقتك يوم {d.name}</label>
+                <select aria-label={`وقتك يوم ${d.name}`} value={usual[String(d.d)] ?? ""} onChange={(e) => { setUsual({ ...usual, [String(d.d)]: e.target.value }); setExtra({}); setTb(null); }}>
+                  {d.times.map((x) => <option key={x.t} value={x.t} disabled={!!x.full}>{ampm(x.t)}{x.full ? " (ممتلي)" : ""}</option>)}
+                </select>
+              </div>
+            ))}
+            <div className="hint">هذا وقتك بكل امتحان بذاك اليوم. وإذا تريد تسرّع، بالخطوة الجاية تضيف امتحان ثاني باليوم اللي تريده وتختار وقته.</div>
+            {mid && (
+              <>
+                <label>🏖 عطلتك: من</label>
+                <DateInput label="عطلتك من" min={mid.from} value={holFrom} placeholder="بدون عطلة" onChange={(v) => { setHolFrom(v); setExtra({}); setTb(null); }} />
+                <label>إلى</label>
+                <DateInput label="عطلتك إلى" min={holFrom || mid.from} value={holTo} placeholder="بدون عطلة" onChange={(v) => { setHolTo(v); setExtra({}); setTb(null); }} />
+                <div className="hint">عطلة مركزك من {prettyDay(mid.from)} إلى {prettyDay(mid.to)}، وما بيها امتحانات. تگدر تقصّرها من أولها لو من آخرها بس، ما تطولها ولا تنقلها.{" "}
+                  {(holFrom || holTo)
+                    ? <button type="button" className="exbtn" onClick={() => { setHolFrom(""); setHolTo(""); setExtra({}); setTb(null); }}>بدون عطلة</button>
+                    : <button type="button" className="exbtn" onClick={() => { setHolFrom(mid.from); setHolTo(mid.to); setExtra({}); setTb(null); }}>رجّع العطلة كاملة</button>}
+                </div>
+                {holBad && <div className="hint exbad">عطلتك لازم تبقى بين {prettyDay(mid.from)} و{prettyDay(mid.to)}، و«إلى» بعد «من».</div>}
+              </>
+            )}
+            {shut && <div className="hint">🔒 من {prettyDay(shut.from)} إلى {prettyDay(shut.to)} المركز مسدود، فما بيه امتحانات{mid ? " حتى لو قصّرت عطلتك" : ""}.</div>}
+            <button type="button" className="btn agbtn adtop" disabled={busy || !ready} onClick={async () => { haptic(); if (await load()) setStep(2); }}>{busy ? "جاري الحساب..." : "التالي: شوف جدولك بتواريخه"}</button>
+          </>
+        )}
+
+        {step === 2 && tb && (
+          <>
+            <div className="warn locked"><b>الخطوة 2: هذا جدولك.</b> عندك <b>{countWord(tb.n)}</b>، واحد بكل يوم من أيام مركزك بالترتيب. تريد تخلص أبكر؟ دوس <b>«➕ امتحان ثاني»</b> باليوم اللي تريده واختار وقته، وكل اللي وراه يصعد.</div>
+            <div className="hint">ما يصير تعوف يوم من أيام مركزك بلا امتحان، وترتيب الامتحانات ما يتغير.</div>
+            <table className="extable"><tbody>
+              {tb.rows.map((r, n) => r.block ? (
+                <tr key={`b${n}`} className="lcrow"><td colSpan={2}><b>{r.block === "hol" ? "🏖 عطلة" : "🔒 المركز مسدود"}</b>: من {prettyDay(r.from ?? "")} إلى {prettyDay(r.to ?? "")}. ماكو امتحانات.</td></tr>
+              ) : (
+                <tr key={r.day} className={!r.exams?.length ? "mxlocked" : ""} style={r.late ? { background: "rgba(220,38,38,.12)" } : undefined}>
+                  {/* يمين: التاريخ (اسم اليوم فوگ والتاريخ تحته، حتى يبقى العمود ضيق بالتلفون). يسار: امتحان اليوم */}
+                  <td style={{ verticalAlign: "top", width: 92, whiteSpace: "nowrap" }}><b>{prettyDay(r.day ?? "").split(" ")[0]}</b><br /><small className="pdmode" dir="ltr">{prettyDay(r.day ?? "").split(" ")[1]}</small></td>
+                  <td style={{ verticalAlign: "top" }}>
+                    {!r.exams?.length && <small className="pdmode">خلصت امتحاناتك قبل هذا اليوم</small>}
+                    {r.exams?.map((e) => (
+                      <div key={e.exam} className="exline" style={{ alignItems: "center" }}>
+                        <span style={{ flex: 1 }}><b>{e.title}</b> <small className="pdmode">{ampm(e.at.slice(11))}</small>{e.skip && <span className="pctag">مو إجباري</span>}</span>
+                        {e.extra && <button type="button" className="exbtn" disabled={busy} aria-label={`رجّع ${e.title} ليومه`} onClick={() => { const day = r.day ?? "", t = e.at.slice(11); void load({ extra: { ...extra, [day]: (extra[day] ?? []).filter((x) => x !== t) } }); }}>➖ رجّعه</button>}
+                        {e.skip && <button type="button" className="exbtn" disabled={busy} onClick={() => void load({ drop: [...new Set([...drop, e.exam])] })}>🗑 احذفه</button>}
+                      </div>
+                    ))}
+                    {r.late && <div className="hint exbad">⛔ هذا اليوم بعد آخر يوم لمركزك.</div>}
+                    {!!r.add?.length && (
+                      <select style={{ width: "100%" }} aria-label={`امتحان ${nth[r.exams?.length ?? 1] ?? "زايد"} يوم ${prettyDay(r.day ?? "")}`} value="" disabled={busy} onChange={(e) => { const day = r.day ?? "", t = e.target.value; if (t) { haptic(); void load({ extra: { ...extra, [day]: [...(extra[day] ?? []), t].sort() } }); } }}>
+                        <option value="">➕ امتحان {nth[r.exams?.length ?? 1] ?? "زايد"}</option>
+                        {r.add.map((t) => <option key={t} value={t}>{ampm(t)}</option>)}
+                      </select>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody></table>
+            {!!tb.dropped.length && <div className="hint">🗑 محذوف: {tb.dropped.map((x) => <span key={x.exam}>{x.title} <button type="button" className="exbtn" disabled={busy} onClick={() => void load({ drop: drop.filter((y) => y !== x.exam) })}>↩️ رجعه</button> </span>)}</div>}
+            <div className="warn locked adtop">📊 {countWord(tb.n)}. تخلص يوم <b>{prettyDay(tb.end)}</b>.{tb.genEnd && <> 🏫 {info.place} يخلصها يوم <b>{prettyDay(tb.genEnd)}</b>.</>}</div>
+            {tb.over && <div className="hint exbad">⛔ تخلص بعد مركزك. {tb.canConfirm ? "ماكو يوم يشيل امتحان زايد، فيمشي هيج." : "خلي امتحان ثاني ببعض الأيام حتى تخلص وياهم أو قبلهم."}</div>}
+            <div className="rgalert adtop">⚠️ بعد التثبيت، تگدر تغير وقت أي امتحان لحد اليوم اللي قبله (🕐 غير الوقت). غير هذا يكون عن طريق الإدارة.</div>
+            <div className="atrow adtop">
+              <button type="button" className="exbtn" onClick={() => { haptic(); setStep(1); }}>⬅️ رجوع</button>
+              <button type="button" className="btn agbtn" disabled={busy || !tb.canConfirm} onClick={() => void call({ action: "tableConfirm", ...form() })}>✅ ثبت جدولي</button>
+            </div>
           </>
         )}
       </div>

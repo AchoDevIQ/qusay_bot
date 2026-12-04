@@ -1370,6 +1370,81 @@ test("🔁 المنقول يبدي من امتحانه المختار، والخ
   await kvSet("moved_students", "{}");
 });
 
+test("🏫 الجدول الخاص للحضوري على تواريخ مركزه: امتحان بكل يوم، «➕ امتحان ثاني»، العطلة يقصّرها بس، والفترة المقفولة (2026-12-04)", async () => {
+  const admin = sign(1);
+  const area = await insert("areas", { gov: "بغداد", name: "زيونة" });
+  const c = await insert("centers", { area_id: area, name: "أثر" });
+  // المركز: سبت (5) وثلاثاء (1)، وكل يوم بيه 3 أوقات
+  await schedAdminAction({ action: "saveSlots", center: c, initData: admin, slots: [5, 1].flatMap((d) => ["08:00", "12:00", "17:00"].map((t) => ({ d, t }))) });
+  await bank("الفصل الثمانون", 5, "zw1");
+  await student(130, "حضوري");
+  await put("students", { ...(await find("students", { user_id: 130 }))[0], center_id: c });
+  await put("exam_access", { user_id: 130, chapter: "الفصل الثمانون", order_id: 1, created: "1" });
+  const ex = (await find("bank_exams", { chapter: "الفصل الثمانون" })).sort((a, b) => a.ord - b.ord).map((e) => e.id as number);
+  const info = await act(130, "info");
+  assert.ok(info.startDays.length > 0 && info.startDays.every((d: string) => [5, 1].includes(weekdayOf(d))));
+  const start = info.startDays.find((d: string) => weekdayOf(d) === 5 && d >= addDays(todayStr(), 21))!;
+  const usual = { "5": "08:00", "1": "12:00" };
+  const days = (t: any) => t.rows.filter((r: any) => r.exams?.length).map((r: any) => r.day);
+  // وقت ناقص، ويوم بداية مو من أيام المركز: يرفض
+  await assert.rejects(act(130, "table", { start, usual: { "5": "08:00" } }), /وقتك ليوم الثلاثاء/);
+  await assert.rejects(act(130, "table", { start: addDays(start, 1), usual }), /تواريخ مركزك/);
+  // امتحان بكل تاريخ من تواريخ المركز بالترتيب وبوقته المعتاد، وبلا يوم فارغ
+  const t1 = (await act(130, "table", { start, usual })).table;
+  assert.equal(t1.n, 5);
+  assert.deepEqual(days(t1), [start, addDays(start, 3), addDays(start, 7), addDays(start, 10), addDays(start, 14)]);
+  assert.deepEqual(t1.rows.flatMap((r: any) => r.exams.map((e: any) => e.exam)), ex);
+  assert.deepEqual(t1.rows.map((r: any) => r.exams[0].at.slice(11)), ["08:00", "12:00", "08:00", "12:00", "08:00"]);
+  assert.equal(t1.end, addDays(start, 14));
+  // أول يوم يشيل امتحان ثاني بوقت بعد نهاية الأول (60 دقيقة + الفاصل)، وآخر يوم لا (ماكو امتحان وراه)
+  assert.deepEqual(t1.rows[0].add, ["12:00", "17:00"]);
+  assert.deepEqual(t1.rows[4].add, []);
+  // ➕ امتحان ثاني بأول يوم الساعة 5 (مو ورا الأول مباشرة): اللي وراه يصعد، والترتيب نفسه
+  const extra = { [start]: ["17:00"] };
+  const t2 = (await act(130, "table", { start, usual, extra })).table;
+  assert.deepEqual(t2.rows[0].exams.map((e: any) => [e.exam, e.at.slice(11), e.extra]), [[ex[0], "08:00", false], [ex[1], "17:00", true]]);
+  assert.deepEqual(days(t2), [start, addDays(start, 3), addDays(start, 7), addDays(start, 10)]);
+  assert.deepEqual(t2.rows.flatMap((r: any) => r.exams.map((e: any) => e.exam)), ex);
+  assert.equal(t2.end, addDays(start, 10));
+  assert.deepEqual(t2.extra, extra);
+  // وقت ثاني قبل ما يخلص الأول: يرفض
+  await assert.rejects(act(130, "table", { start, usual, extra: { [start]: ["08:00"] } }), /بعده ما خالص/);
+  // 🏖 عطلة المركز بنص الجدول: تواريخها تنعبر وتطلع كسطر. يقصّرها بس، ما يطولها
+  const cur = await schedSettings();
+  const hs = addDays(start, 2), he = addDays(start, 11);
+  await kvSet("sched_settings", JSON.stringify({ ...cur, holidayStart: hs, holidayDays: 10 }));
+  const t3 = (await act(130, "table", { start, usual })).table;
+  assert.deepEqual(days(t3).slice(0, 2), [start, addDays(start, 14)]);
+  assert.deepEqual(t3.rows.filter((r: any) => r.block).map((r: any) => [r.block, r.from, r.to]), [["hol", hs, he]]);
+  await assert.rejects(act(130, "table", { start, usual, holFrom: addDays(hs, -1), holTo: he }), /تقصّر العطلة بس/);
+  const t4 = (await act(130, "table", { start, usual, holFrom: addDays(hs, 5), holTo: he })).table;   // قصّرها من أولها: الثلاثاء (بداية + 3) رجع يوم امتحان
+  assert.deepEqual(days(t4).slice(0, 3), [start, addDays(start, 3), addDays(start, 14)]);
+  // 🔒 الفترة المقفولة لهذا المركز: حتى لو شال العطلة كلها ما يمتحن بيها
+  const saved = await schedAdminAction({ action: "saveClosed", center: c, from: addDays(start, 3), to: addDays(start, 7), initData: admin }) as any;
+  assert.deepEqual(saved.closed, { from: addDays(start, 3), to: addDays(start, 7) });
+  const t5 = (await act(130, "table", { start, usual, holFrom: "", holTo: "" })).table;
+  assert.deepEqual(days(t5).slice(0, 2), [start, addDays(start, 10)]);
+  assert.deepEqual(t5.rows.filter((r: any) => r.block).map((r: any) => r.block), ["closed"]);
+  await schedAdminAction({ action: "saveClosed", center: c, from: "", to: "", initData: admin });
+  await kvSet("sched_settings", JSON.stringify(cur));
+  // 🏫 مركزه يخلص هاي الامتحانات قبل ما يخلص هو بامتحان باليوم: ما ينثبت إلا يضيف امتحان ثاني
+  await put("place_dates", { center_id: c, exam_id: ex[4], day: addDays(start, 10), versions: "{}" });
+  const late = (await act(130, "table", { start, usual })).table;
+  assert.equal(late.over, true);
+  assert.equal(late.canConfirm, false);
+  assert.equal(late.rows.find((r: any) => r.day === addDays(start, 14)).late, true);
+  await assert.rejects(act(130, "tableConfirm", { start, usual }), /خلي امتحان ثاني/);
+  const okT = (await act(130, "table", { start, usual, extra })).table;
+  assert.equal(okT.over, false);
+  // التثبيت: نفس المواعيد تنحفظ، وجدوله خاص
+  const done = await act(130, "tableConfirm", { start, usual, extra });
+  assert.equal(done.needsBuild, false);
+  const ats = done.items.filter((i: any) => !i.optional && i.state !== "notbought").map((i: any) => String(i.at)).sort();
+  assert.deepEqual(ats, [`${start} 08:00`, `${start} 17:00`, `${addDays(start, 3)} 12:00`, `${addDays(start, 7)} 08:00`, `${addDays(start, 10)} 12:00`]);
+  assert.equal((await one("schedules", { user_id: 130 }))!.mode, "private");
+  await sqlRun("DELETE FROM place_dates WHERE center_id = ?", c);
+});
+
 test("⏰ قبل الامتحان بـ10 دقايق: رسالة وحدة بس، والحضوري والبعيد ما توصلهم", async () => {
   const { notifySoon } = await import("../lib/examRoom.ts");
   const { cronKey } = await import("../lib/webAuth.ts");

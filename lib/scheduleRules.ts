@@ -97,6 +97,45 @@ export function buildPlan(exams: PlanExam[], o: { start: string; end: string; we
   const weeks = Math.max(1, Math.ceil((parse(last).getTime() - parse(start).getTime() + DAY_MS) / (7 * DAY_MS)));
   return { ok: true, items, days: o.pack ? perDayIdx.size : days.length, maxPerDay, perWeek: Math.ceil(n / weeks) };
 }
+/** 🏫 الجدول الخاص للحضوري (اتفاق 2026-12-04): تواريخ مركزه من يوم بدايته، وامتحاناته بالترتيب، واحد بكل تاريخ بوقته المعتاد.
+ *  يسرّع بطريقة وحدة: امتحان ثاني (أو ثالث) بنفس اليوم بوقت يختاره من أوقات المركز، فكل اللي وراه يصعد.
+ *  ماكو يوم فارغ: كل تاريخ من تواريخ المركز بيه امتحان لحد ما يخلصن. الترتيب ما يتغير أبداً.
+ *  until: الصفوف تكمل لهذا اليوم حتى بعد ما يخلص (يشوف تواريخ مركزه لآخرها) */
+export type TableRow = { day: string; exams: PlanItem[]; add: string[] };
+export function centerTable(exams: PlanExam[], o: { start: string; slots: Slot[]; usual: Record<string, string>; extra: Record<string, string[]>; perDay: number; settings: SchedSettings; until?: string }):
+  { ok: false; error: string } | { ok: true; items: PlanItem[]; rows: TableRow[]; end: string } {
+  const s = o.settings;
+  const wds = [...new Set(o.slots.map((x) => x.d))];
+  const timesOf = (w: number) => o.slots.filter((x) => x.d === w).map((x) => x.t).sort();
+  if (!exams.length) return { ok: false, error: "ماكو امتحانات تنحسب بالجدول." };
+  for (const w of wds) if (!timesOf(w).includes(o.usual[String(w)] ?? "")) return { ok: false, error: `اختار وقتك ليوم ${DAY_NAMES[w]} من أوقات مركزك.` };
+  const rows: TableRow[] = [], items: PlanItem[] = [];
+  let next = 0;
+  const horizon = addDays(o.start, 1100);
+  for (let d = o.start; d <= horizon && (next < exams.length || (!!o.until && d <= o.until)); d = addDays(d, 1)) {
+    const w = weekdayOf(d);
+    if (!wds.includes(w) || inHoliday(d, s) || s.excluded.includes(d)) continue;
+    const all = timesOf(w), row: TableRow = { day: d, exams: [], add: [] };
+    if (next < exams.length) {
+      let free = -1;
+      for (const t of [o.usual[String(w)], ...(o.extra[d] ?? [])].slice(0, Math.max(1, o.perDay))) {
+        if (next >= exams.length) break;
+        const m = toMinutes(t);
+        if (!all.includes(t)) return { ok: false, error: "اختار وقت الامتحان الثاني من أوقات مركزك." };
+        if (free >= 0 && m < free) return { ok: false, error: `⏰ ما يصير تختار ${ampm(t)}، لأن الامتحان اللي قبله بعده ما خالص. اختار وقت من الساعة ${ampm(`${p2(Math.floor(free / 60))}:${p2(free % 60)}`)} وطالع.` };
+        const e = exams[next++];
+        const it = { examId: e.id, at: `${d} ${t}` };
+        row.exams.push(it); items.push(it);
+        free = m + e.minutes + s.gap;
+      }
+      // الأوقات اللي تشيل امتحان زايد بهذا اليوم (إذا بقى امتحان وراه ينسحب)
+      if (row.exams.length < o.perDay && next < exams.length) row.add = all.filter((t) => toMinutes(t) >= free);
+    }
+    rows.push(row);
+  }
+  if (next < exams.length) return { ok: false, error: "تواريخ مركزك ما تكفي لهاي الامتحانات. راجع الإدارة." };
+  return { ok: true, items, rows, end: items[items.length - 1].at.slice(0, 10) };
+}
 const ORDINAL = ["الأول", "الثاني", "الثالث", "الرابع"];
 /** 16:30 تصير 990 دقيقة. الوقت الغلط -1 */
 const toMinutes = (t: string) => (/^\d{2}:\d{2}$/.test(t) ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3)) : -1);

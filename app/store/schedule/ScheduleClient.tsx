@@ -13,7 +13,7 @@ const hh = (h: number) => `${String(h).padStart(2, "0")}:00`;
 type Slot = { d: number; t: string };
 type Row = { exam: number; chapter: string; title: string; date: string; inserted?: number; hols?: { id: number; from: string; reason: string }[]; versions: Record<string, number>; models: { id: number; model: string }[] };
 type Seat = { d: number; t: string; limit: { b: number; g: number }; taken: { b: number; g: number } };
-type Data = { seats?: Seat[]; cronUrl: string; optionalOpen: boolean; gallery: boolean; window: number; extra: number; excWindow: number; perDay: number; perWeek: number; gap: number; holidayStart: string; holidayDays: number; holidayNote: string; mid: { from: string; to: string } | null; midOwn: boolean; fromHour: number; toHour: number; offDays: number[]; excluded: string[]; places: { id: number; name: string }[]; center: number; slots: Slot[]; students: number; rows: Row[]; canLoad: boolean; canLoadDates: boolean; week: { i: number; name: string }[]; schedules: number; notice: string; holidays: Hol[]; holReqs?: { uid: number; name: string; want: string; now: string; at: string }[]; earlyOpen?: boolean; early?: { uid: number; name: string; with: boolean; last: string }[] };
+type Data = { closed?: { from: string; to: string } | null; seats?: Seat[]; cronUrl: string; optionalOpen: boolean; gallery: boolean; window: number; extra: number; excWindow: number; perDay: number; perWeek: number; gap: number; holidayStart: string; holidayDays: number; holidayNote: string; mid: { from: string; to: string } | null; midOwn: boolean; fromHour: number; toHour: number; offDays: number[]; excluded: string[]; places: { id: number; name: string }[]; center: number; slots: Slot[]; students: number; rows: Row[]; canLoad: boolean; canLoadDates: boolean; week: { i: number; name: string }[]; schedules: number; notice: string; holidays: Hol[]; holReqs?: { uid: number; name: string; want: string; now: string; at: string }[]; earlyOpen?: boolean; early?: { uid: number; name: string; with: boolean; last: string }[] };
 type Hol = { id: number; title: string; days: number; reason: string; places: { center: number; text: string }[]; students: number };
 type Act = (b: Record<string, unknown>) => Promise<Data | null>;
 
@@ -160,6 +160,7 @@ function Place({ d, busy, act }: { d: Data; busy: boolean; act: Act }) {
         </select>
         <div className="exhint">{d.students} طالب ويا الطلاب بهذا المكان. كل طالب يختار وقت لكل يوم بكيفه.</div>
         <Slots key={`${d.center}|${JSON.stringify(d.slots)}`} d={d} busy={busy} act={act} />
+        {d.center > 0 && <Closed key={`${d.center}|${JSON.stringify(d.closed ?? null)}`} d={d} busy={busy} act={act} />}
         {!!d.seats?.length && <Seats key={`${d.center}|${JSON.stringify(d.seats)}`} d={d} busy={busy} act={act} />}
         <Dates key={`${d.center}|${JSON.stringify(d.rows)}|${JSON.stringify(d.slots)}`} d={d} busy={busy} act={act} />
         {!!d.holReqs?.length && (
@@ -208,6 +209,29 @@ function Seats({ d, busy, act }: { d: Data; busy: boolean; act: Act }) {
         })}
       </tbody></table>
       <button type="button" className="btn adtop" style={{ width: "auto" }} disabled={busy} onClick={() => void act({ action: "saveSeats", seats: Object.fromEntries(Object.entries(lim).map(([k, v]) => [k, { b: Number(v.b) || 0, g: Number(v.g) || 0 }])) })}>💾 حفظ العدد</button>
+    </div>
+  );
+}
+
+/** 🔒 الفترة المقفولة لهذا المركز (المساعدين ما موجودين): الحضوري بالجدول الخاص ما يمتحن بيها، حتى لو قصّر عطلته.
+ *  أسرع طريقة: دوسة وحدة تقفل عطلة نصف السنة كلها (طلبه 2026-12-04: «بسرعة أضيف الفترة المقفولة») */
+function Closed({ d, busy, act }: { d: Data; busy: boolean; act: Act }) {
+  const [from, setFrom] = useState(d.closed?.from ?? d.mid?.from ?? "");
+  const [to, setTo] = useState(d.closed?.to ?? d.mid?.to ?? "");
+  const bad = !from || !to || to < from;
+  return (
+    <div className="exfoot">
+      <div className="exlabel">🔒 فترة مقفولة (المساعدين ما موجودين)</div>
+      <div className="exhint">{d.closed ? <>✅ المركز مقفول من <b>{prettyDay(d.closed.from)}</b> إلى <b>{prettyDay(d.closed.to)}</b>: طالب الجدول الخاص ما يمتحن بيها، حتى لو قصّر عطلته.</> : "ما محطوطة: طالب الجدول الخاص يگدر يقصّر عطلته كلها ويمتحن بأيام المركز اللي بيها."}</div>
+      {d.mid && <button type="button" className="btn" disabled={busy} onClick={() => void act({ action: "saveClosed", from: d.mid!.from, to: d.mid!.to })}>🔒 اقفل عطلة نصف السنة كلها (دوسة وحدة)</button>}
+      <div className="exline adtop">
+        <div><small>من</small><DateInput label="الفترة المقفولة من" value={from} onChange={setFrom} /></div>
+        <div><small>إلى</small><DateInput label="الفترة المقفولة إلى" min={from} value={to} onChange={setTo} /></div>
+      </div>
+      <div className="exline">
+        <button type="button" className="exbtn" disabled={busy || bad} onClick={() => void act({ action: "saveClosed", from, to })}>💾 احفظ هاي الفترة</button>
+        {d.closed && <button type="button" className="exbtn" disabled={busy} onClick={() => void act({ action: "saveClosed", from: "", to: "" })}>🗑 احذفها</button>}
+      </div>
     </div>
   );
 }
