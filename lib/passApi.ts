@@ -18,13 +18,13 @@ export async function passAction(body: Row) {
   await authed(body?.initData, "students");
   const a = String(body.action ?? "");
   let notice = "";
-  // طالب التطبيق (نسى رمزه وما يگدر يدخل): الرمز يتغير بحساب التطبيق ويطلعلك هنا، تدزه إله بالواتساب
+  // طالب التطبيق (نسى رمزه وما يگدر يدخل): الرمز يتغير بحساب التطبيق ويطلعلك هنا، تدزه إله بالتليگرام
   const shown: { id: number; name: string; phone: string; password: string }[] = [];
   const { resetAppPassword } = await import("./appReg.ts");
   if (a === "one") {
     const id = Number(body.id);
     need(await one("pass_requests", { user_id: id }), "هذا الطلب مو موجود");
-    if (await one("app_links", { uid: id })) { shown.push(await resetAppPassword(id)); notice = "✅ انعمل رمز جديد. دزه للطالب من زر الواتساب"; }
+    if (await one("app_links", { uid: id })) { shown.push(await resetAppPassword(id)); notice = "✅ انعمل رمز جديد. انسخ الرسالة ودزها للطالب بالتليگرام"; }
     else {
       need(await deliverPassword(id), "ما وصلت الرسالة، يمكن الطالب حاظر البوت. كلمته القديمة باقية");
       notice = "✅ وصلت الكلمة للطالب";

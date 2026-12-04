@@ -5,9 +5,11 @@ import { AdminHeader, Confirm, StatusBar, useAdminApi } from "../adminPage";
 type Req = { id: number; name: string; grade: string; phone: string; created: string; app?: boolean };
 type Shown = { id: number; name: string; phone: string; password: string };
 type Data = { requests: Req[]; notice: string; shown?: Shown[] };
-// واتساب الطالب برسالة بيها رمزه الجديد (07… ← 9647…)
-const wa = (s: Shown) => `https://wa.me/964${s.phone.replace(/^0/, "")}?text=${encodeURIComponent(`رمزك السري الجديد لتطبيق قصي العميري: ${s.password}
-ادخل بيه ويا رقمك ${s.phone}`)}`;
+// ✈️ تليگرام (طلبه 2026-12-04: «أتعامل ويا الطالب بالتليگرام مو بالواتساب»): زر يفتح محادثته برقمه (07… ← +9647…)،
+// وزر ينسخ الرسالة تلصقها هناك (تليگرام ما يسمح نحط الرسالة جاهزة بمحادثة شخص)
+const tg = (s: Shown) => `https://t.me/+964${s.phone.replace(/^0/, "")}`;
+const msg = (s: Shown) => `رمزك السري الجديد لتطبيق قصي العميري: ${s.password}
+ادخل بيه ويا رقمك ${s.phone}`;
 
 export default function PasswordsClient() {
   const { data, error, busy, call } = useAdminApi<Data>("/api/passwords", "🔑 طلبات كلمة المرور");
@@ -22,11 +24,12 @@ export default function PasswordsClient() {
           <div className="card">
             <h2>🔑 الرموز الجديدة</h2>
             <div className="form">
-              <div className="exhint">هاي تطلع هسه بس. دز كل رمز لطالبه من زر الواتساب، ووصله هم بمحادثة التطبيق.</div>
+              <div className="exhint">هاي تطلع هسه بس. لكل طالب: «📋 انسخ الرسالة»، وبعدها «✈️ افتح تليگرامه» (تنفتح محادثته برقمه) والصق الرسالة ودزها.</div>
               {data.shown.map((s) => (
                 <div key={s.id} className="exline">
                   <span>{s.name}: <b dir="ltr">{s.password}</b></span>
-                  <a className="exbtn" href={wa(s)} target="_blank" rel="noreferrer">💬 دزه بالواتساب</a>
+                  <button type="button" className="exbtn" onClick={() => void navigator.clipboard?.writeText(msg(s))}>📋 انسخ الرسالة</button>
+                  <a className="exbtn" href={tg(s)} target="_blank" rel="noreferrer">✈️ افتح تليگرامه</a>
                 </div>
               ))}
             </div>
