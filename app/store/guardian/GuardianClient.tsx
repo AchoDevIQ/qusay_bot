@@ -257,7 +257,8 @@ function OwnPhone({ kid, busy, pushed, enablePush }: { kid: string; busy: boolea
       ) : (
         <ol style={big}>
           <li>اضغط <b>⋮</b> فوگ.</li>
-          <li>اضغط <b>«إضافة إلى الشاشة الرئيسية»</b> لو <b>«تثبيت التطبيق»</b>.</li>
+          <li>اضغط <b>«إضافة إلى الشاشة الرئيسية»</b> لو <b>«تثبيت التطبيق»</b> ← <b>«إضافة»</b>.</li>
+          <li>ما لگيتها؟ اضغط <b>«فتح في Chrome»</b> لو <b>«فتح في Samsung Browser»</b>، وعيد الخطوة.</li>
           <li>افتح أيقونة <b>«درجات {kid}»</b> من شاشة تلفونك.</li>
         </ol>
       )}
