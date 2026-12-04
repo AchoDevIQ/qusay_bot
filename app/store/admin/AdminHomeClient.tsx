@@ -134,7 +134,7 @@ function Row({ t }: { t: Tile }) {
 
 const CSS = `
 .dsh{display:flex;flex-direction:column;gap:14px;margin-top:12px}
-.dsh-side{order:2;display:flex;flex-direction:column;gap:10px}
+.dsh-side{order:2;display:flex;flex-direction:column;gap:16px}
 .dsh-main{order:1;min-width:0}
 .dsh-search.inside{display:none}
 .dsh.searching .dsh-main{display:none}
@@ -142,7 +142,8 @@ const CSS = `
 .dsh-search input{flex:1;min-width:0;padding:11px 0;border:0;background:transparent;color:var(--txt);font:inherit;font-size:15px;outline:none}
 .dsh-search button{border:0;background:transparent;color:var(--mut);font-size:15px;cursor:pointer}
 .dsh-sec{border:1px solid var(--line);border-radius:14px;background:var(--ink2);padding:6px}
-.dsh-sect{color:var(--gold);font-size:13px;font-weight:800;padding:6px 8px 4px}
+/* اسم القسم بإطار ذهبي حتى تبين بداية كل قسم (طلبه 2026-12-04: «اسم القسم ما قاعد يتميز») */
+.dsh-sect{color:var(--gold);font-size:15px;font-weight:800;padding:8px 12px;margin:0 0 6px;border:1.5px solid var(--gold);border-radius:10px;background:rgba(249,196,69,.12)}
 .dsh-row{display:flex;align-items:center;gap:10px;padding:8px;border-radius:10px;color:var(--txt);text-decoration:none}
 .dsh-row:hover,.dsh-row:active{background:var(--ink3)}
 .dsh-ri{font-size:19px;width:26px;text-align:center;flex:none}
