@@ -161,10 +161,9 @@ export default function GuardianClient() {
           {/* آخر درجة أول وحدة، وكل درجة ببطاقة مفصولة بلون التطبيق (طلبه 2026-12-04: «ولي الأمر ما راح يميز درجة عن درجة») */}
           {!!oldMarks.length && (
             <div className="gold-sec">
-              <div className="gold-h">📜 درجاته بالتطبيق القديم <small>الأحدث فوگ</small></div>
               {[...oldMarks].sort((a, b) => b.at.localeCompare(a.at)).map((m, i) => (
                 <div key={i} className="gmark">
-                  <div className="gmark-t"><b>{m.title}</b>{m.chapter && <small>{m.chapter}</small>}{m.at && <small className="gdate">📅 <bdi dir="ltr">{m.at}</bdi></small>}</div>
+                  <div className="gmark-t"><b>{m.title}</b>{m.chapter && <small>{m.chapter}</small>}{m.at && <small className="gdate">{dayDate(m.at)}</small>}</div>
                   <div className={"gmark-n" + (m.total === null ? " none" : "")}>{m.total !== null ? <><b>{m.total}</b><small>من 100</small></> : <small>ما انصحح</small>}</div>
                 </div>
               ))}
@@ -179,11 +178,19 @@ export default function GuardianClient() {
 
 // 🕐 الوقت بنظام 12 ساعة: «2026-12-03 · 6:20 م» بدل «18:20» (طلبه 2026-12-04)
 // التاريخ معزول من اليسار لليمين حتى ما ينقلب ولا ينكسر بنص السطر (طلبه 2026-12-04: «7/2026 و13 صايرة جوه»)
+// 📅 اليوم ويا التاريخ (طلبه 2026-12-04: «5/8 شو صادف»): «الأربعاء 5/8/2026»، اليوم/الشهر/السنة
+const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+function dayDate(v: string) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v);
+  if (!m) return <bdi dir="ltr">{v.slice(0, 10)}</bdi>;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  return <>📅 {DAYS[new Date(y, mo - 1, d).getDay()]} <bdi dir="ltr">{`${d}/${mo}/${y}`}</bdi></>;
+}
 function at12(v: string) {
   const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})/.exec(v);
   if (!m) return <bdi dir="ltr">{v.slice(0, 16)}</bdi>;
   const h = Number(m[2]);
-  return <>📅 <bdi dir="ltr">{m[1]}</bdi> · 🕐 {h % 12 || 12}:{m[3]} {h >= 12 ? "م" : "ص"}</>;
+  return <>{dayDate(m[1])} · 🕐 {h % 12 || 12}:{m[3]} {h >= 12 ? "م" : "ص"}</>;
 }
 
 // 🧾 كل درجة ببطاقة لحالها: إطار بلون الحبر وشريط أصفر بلون التطبيق على اليمين، والدرجة كبيرة (طلبه 2026-12-04)
@@ -192,8 +199,6 @@ const GCSS = `
 .gpage .bubble{width:100%;box-sizing:border-box;border:2px solid var(--gold);border-inline-start:7px solid var(--gold2bg,var(--gold2));border-radius:14px;padding:10px 14px;box-shadow:0 2px 6px rgba(20,31,51,.08)}
 .gpage .bubble small{display:block;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);color:var(--mut)}
 .gold-sec{margin:6px 0 16px}
-.gold-h{font-size:17px;font-weight:800;margin:0 2px 10px;display:flex;align-items:baseline;gap:8px}
-.gold-h small{font-size:12.5px;font-weight:600;color:var(--mut)}
 .gmark{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;margin-bottom:12px;background:var(--ink2);border:2px solid var(--gold);border-inline-start:7px solid var(--gold2bg,var(--gold2));border-radius:14px;box-shadow:0 2px 6px rgba(20,31,51,.08)}
 .gmark-t{display:flex;flex-direction:column;gap:3px;min-width:0}
 .gmark-t b{font-size:16px;line-height:1.5}
@@ -231,16 +236,24 @@ function PasteLink() {
 function OwnPhone({ kid, busy, pushed, enablePush }: { kid: string; busy: boolean; pushed: boolean; enablePush: () => void }) {
   // 👦👧 «ابني» لو «بنتي» حسب الطالب (طلبه 2026-12-04)
   const your = kid === "بنتي" ? "بنتك" : "ابنك";
-  const [env, setEnv] = useState<{ standalone: boolean; ios: boolean } | null>(null);
+  const [env, setEnv] = useState<{ standalone: boolean; ios: boolean; installed: boolean } | null>(null);
   const [install, setInstall] = useState<(Event & { prompt: () => Promise<void> }) | null>(null);
   useEffect(() => {
     const nav = navigator as Navigator & { standalone?: boolean };
-    setEnv({ standalone: !!nav.standalone || matchMedia("(display-mode: standalone)").matches, ios: /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1) });
+    const standalone = !!nav.standalone || matchMedia("(display-mode: standalone)").matches;
+    // 📲 ضافها للشاشة مرة وحدة: ينحفظ، فمربع «خلي الدرجات على شاشة تلفونك» ما يرجع يطلع حتى لو فتح الرابط بالمتصفح (طلبه 2026-12-04)
+    let installed = standalone;
+    try { if (standalone) localStorage.setItem("qm_ginst", "1"); installed ||= localStorage.getItem("qm_ginst") === "1"; } catch { /* بلا ذاكرة */ }
+    setEnv({ standalone, installed, ios: /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1) });
     const on = (e: Event) => { e.preventDefault(); setInstall(e as Event & { prompt: () => Promise<void> }); };
+    const done = () => { try { localStorage.setItem("qm_ginst", "1"); } catch { /* */ } setEnv((v) => v && { ...v, installed: true }); };
     window.addEventListener("beforeinstallprompt", on);
-    return () => window.removeEventListener("beforeinstallprompt", on);
+    window.addEventListener("appinstalled", done);
+    return () => { window.removeEventListener("beforeinstallprompt", on); window.removeEventListener("appinstalled", done); };
   }, []);
   if (!env) return null;
+  // ضافها: بس الدرجات، بلا مربع الإضافة
+  if (!env.standalone && env.installed) return null;
   const big = { fontSize: 18, lineHeight: 1.9 } as const;
   if (!env.standalone) return (
     <div className="wrap"><div className="card"><div className="form">
