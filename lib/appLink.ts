@@ -139,6 +139,8 @@ export async function linkAppStudent(env: AppEnv, s: AppStudent): Promise<number
   });
   // مشتريات التطبيق لهالسنة الدراسية: السنة الجاية ياخذ عليها خصم طالب العام
   await (await import("./returnDisc.ts")).recordAppBuys(uid, s.examChapters, s.lessonChapters ?? []);
+  // 🔗 منقول من لوحة 1 وانحذف تسجيله ورجع انربط برقم جديد: درجاته القديمة تلحگه (طلبه 2026-12-04)
+  await (await import("./moveStudents.ts")).followUid(s.fu, uid).catch((e) => console.error("follow uid", e));
   return uid;
 }
 export async function nextAppUid() {

@@ -6,7 +6,7 @@
 //   ٣. المحاضرات اللي قبل الامتحان اللي وصله (لكل فصل) تنفتحله بمساري
 //   ٤. التطبيق يسأل السيرفر: إذا «انتقل»، ينقل تلفونه وحده للمسار الثاني (يسجل دخول مرة وحدة بنفس رقمه وكلمته)
 //   «↩️ رجّعه» يرجعه للباب 1 بنفس الطريقة
-import { find, insert, kvGet, kvSet, one, remove, type Row } from "./db.ts";
+import { find, insert, kvGet, kvSet, one, remove, update, type Row } from "./db.ts";
 import { stamp } from "./util.ts";
 import { authed, need } from "./webApi.ts";
 
@@ -101,6 +101,18 @@ export async function saveOldMarks(uid: number, st: Row) {
     if (!t.label) continue;
     await insert("old_marks", { user_id: uid, chapter: t.label, exam_id: t.exam || null, title: t.title, total: t.total, at: t.at, created: stamp() });
   }
+}
+
+/** 🔗 الطالب المنقول انحذف تسجيله ورجع انربط برقم جديد: درجاته القديمة وسجل نقله يلحگونه للرقم الجديد
+ *  (طلبه 2026-12-04: «قصي كاطع چان عنده درجتين… لازم ما تروح الدرجات») */
+export async function followUid(fu: string, uid: number) {
+  const m = await moves();
+  const mv = m[fu];
+  if (!mv || mv.back || !uid || Number(mv.uid) === uid) return false;
+  await update("old_marks", { user_id: Number(mv.uid) }, { user_id: uid });
+  m[fu] = { ...mv, uid };
+  await saveMoves(m);
+  return true;
 }
 
 /** الدرجات القديمة لطالب منقول (الأقدم أول) */

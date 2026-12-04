@@ -316,12 +316,27 @@ function OwnPhone({ kid, busy, pushed, enablePush }: { kid: string; busy: boolea
     return () => { window.removeEventListener("qm-bip", on); window.removeEventListener("appinstalled", done); };
   }, []);
   if (!env) return null;
+  // 🔔 الإشعارات: الآيفون يحتاج الأيقونة على الشاشة أول، بس الأندرويد يشتغل من كروم عادي. فبالأندرويد المربع يطلع على طول،
+  //    حتى لو الإضافة للشاشة ما مشت (طلبه 2026-12-04: «الأندرويد ما طلب مني إشعارات»). داخل الواتساب ما يشتغل، فهناك بعد الكروم
+  const pushBox = pushed ? null : (
+    <div className="wrap"><div className="card"><div className="form">
+      <div className="exlabel" style={{ fontSize: 19 }}>🔔 {env.standalone ? "خطوة أخيرة: " : ""}حتى يوصلك إشعار بكل درجة</div>
+      <button type="button" className="btn" disabled={busy} onClick={enablePush}>🔔 فعّل الإشعارات</button>
+      <div className="exhint">إذا سألك التلفون، اضغط «سماح».</div>
+    </div></div></div>
+  );
+  const pushHere = !env.standalone && !env.ios && !inApp ? pushBox : null;
   // ضافها: بس الدرجات، ويا سطر صغير إذا مسح الأيقونة (طلبه 2026-12-04: «بالأبل مجرد رابط ينفتح، ماكو شي يخليني أثبت»)
   if (!env.standalone && env.installed && !again) return (
-    <div className="wrap"><button type="button" className="exbtn" style={{ width: "100%" }} onClick={() => setAgain(true)}>📲 ما لگيت أيقونة «درجات {kid}» بشاشة تلفونك؟ اضغط هنا</button></div>
+    <>
+      {pushHere}
+      <div className="wrap"><button type="button" className="exbtn" style={{ width: "100%" }} onClick={() => setAgain(true)}>📲 ما لگيت أيقونة «درجات {kid}» بشاشة تلفونك؟ اضغط هنا</button></div>
+    </>
   );
   const big = { fontSize: 18, lineHeight: 1.9 } as const;
   if (!env.standalone) return (
+    <>
+    {pushHere}
     <div className="wrap"><div className="card"><div className="form">
       <div className="exlabel" style={{ fontSize: 19 }}>📲 خلي درجات {your} على شاشة تلفونك</div>
       {inApp && !(inApp === "android" && install) && (
@@ -349,13 +364,7 @@ function OwnPhone({ kid, busy, pushed, enablePush }: { kid: string; busy: boolea
         </ol>
       )}
     </div></div></div>
+    </>
   );
-  if (pushed) return null;
-  return (
-    <div className="wrap"><div className="card"><div className="form">
-      <div className="exlabel" style={{ fontSize: 19 }}>🔔 خطوة أخيرة: حتى يوصلك إشعار بكل درجة</div>
-      <button type="button" className="btn" disabled={busy} onClick={enablePush}>🔔 فعّل الإشعارات</button>
-      <div className="exhint">إذا سألك التلفون، اضغط «سماح».</div>
-    </div></div></div>
-  );
+  return pushBox;
 }

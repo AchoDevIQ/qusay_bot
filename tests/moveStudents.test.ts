@@ -86,3 +86,14 @@ test("🔁 النقل: البحث، وين واصل، النسخ للتجربة 
   assert.equal((await M.oldMarks(uid)).length, 0, "رجع: درجاته القديمة تنشال من عدنا");
   assert.ok(!await (await import("../lib/appLink.ts")).isPilot(uid));
 });
+
+test("🔗 المنقول انحذف ورجع انربط برقم جديد: درجاته القديمة تلحگه (2026-12-04)", async () => {
+  const { kvSet } = await import("../lib/db.ts");
+  await kvSet("moved_students", JSON.stringify({ FU9: { uid: 900, at: "x", by: 1, opens: {}, name: "ط" } }));
+  await insert("old_marks", { user_id: 900, chapter: "الفصل الأول", exam_id: null, title: "اوميكا", total: 54, at: "2026-07-13", created: "x" });
+  assert.equal(await M.followUid("FU9", 901), true);
+  assert.deepEqual((await M.oldMarks(901)).map((m) => m.total), [54]);
+  assert.equal((await M.oldMarks(900)).length, 0);
+  assert.equal(await M.followUid("FU9", 901), false, "نفس الرقم: ما يسوي شي");
+  assert.equal(await M.followUid("NOPE", 5), false, "مو منقول: ما يسوي شي");
+});
