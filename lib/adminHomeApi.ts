@@ -21,8 +21,9 @@ import { verifyInitData } from "./webAuth.ts";
 type Tile = { page: string; icon: string; title: string; note?: string; hot?: boolean };
 const ADMIN_SEC = "⚙️ الإدارة";
 const SECTIONS: [string, string[]][] = [
-  ["📝 الامتحانات والتصحيح", ["grade", "graders", "gprep", "aireview", "gnotes", "objections", "leaves", "exams", "schedule", "aigrade", "qusay", "lectures", "path", "alarm", "checkpoints"]],
+  // 🎓 الطلاب أول قسم (طلبه 2026-12-04: «أحتاجه أكثر»)
   ["🎓 الطلاب", ["students", "move", "guardlink", "questions", "qareview", "signups", "passwords", "announce", "visibility", "polls", "birthdays", "competition"]],
+  ["📝 الامتحانات والتصحيح", ["grade", "graders", "gprep", "aireview", "gnotes", "objections", "leaves", "exams", "schedule", "aigrade", "qusay", "lectures", "path", "alarm", "checkpoints"]],
   ["📚 المحتوى", ["applectures", "booklets", "board", "curriculum", "content"]],
   ["🏫 الحضوري والمراكز", ["attend", "centers", "rent"]],
   ["🛒 المتجر والمكتبات", ["orders", "sales", "libs", "products", "fees", "online"]],
