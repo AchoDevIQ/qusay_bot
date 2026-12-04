@@ -167,7 +167,16 @@ export async function pathFor(uid: number, chArg?: unknown, envArg?: unknown) {
   const appCh = await appChapters(uid);
   const chs = [1, 2, 3, 4, 5].filter((c) => owned.includes(chapterOf(c)));
   need(chs.length, "بعدك ما شاري فصل. من المتجر اشتري المحاضرات أو الامتحانات، وبعدها يطلعلك مسارك");
-  const ch = chs.includes(Number(chArg)) ? Number(chArg) : chs[0];
+  // 🛤 أول ما ينفتح مساري: فصل امتحانه الجاي بالجدول، مو أول فصل شاريه (طلبه 2026-12-05: مثبت جدول التكامل
+  //    ومساري فتحله الفصل الأول، فما شاف سيطرات التكامل)
+  let first = chs[0];
+  if (!admin && !chs.includes(Number(chArg))) {
+    const nowS = (await import("./util.ts")).stamp();
+    const nxt = (await find("sched_items", { user_id: uid })).filter((i) => i.status === "waiting" && i.kind !== "optional" && String(i.at ?? "") > nowS).sort((a, b) => String(a.at).localeCompare(String(b.at)))[0];
+    const ex = nxt ? await one("bank_exams", { id: Number(nxt.exam_id) }) : null;
+    first = chs.find((c) => chapterOf(c) === String(ex?.chapter ?? "")) ?? first;
+  }
+  const ch = chs.includes(Number(chArg)) ? Number(chArg) : first;
   // ↩️ استرجاع فصل: محاضراته مسدودة حتى لو اشتراها بالتطبيق
   const lecturesBought = (lecCh.includes(ch) || appCh.includes(chapterOf(ch))) && (admin || !(await (await import("./refunds.ts")).revokedOf(uid)).lec.has(chapterOf(ch)));
   // المحاضرات

@@ -107,6 +107,8 @@ export async function setAlarmCfg(raw: Row) {
   return c;
 }
 const toneKey = (uid: number) => `alarm_tone_${uid}`;
+/** اختار نغمته بنفسه؟ (اللي ما اختار، صفحة جدوله تفتحله النغمات حتى يختار) */
+export const tonePicked = async (uid: number) => !!(await kvGet(toneKey(uid)));
 export async function toneOf(uid: number): Promise<ToneId> {
   // نغمته إذا بعده يشوفها (انسدت عنه نغمة خاصة: يرجع للأساسية، ومن تنفتح ترجعله)
   const all = await tonesFor(uid), t = await kvGet(toneKey(uid));
@@ -150,6 +152,11 @@ export async function pushSound(uid: number, type: string): Promise<{ channel: s
   return { channel: type === "bot_exam" ? `exam_alarm_${t}_v1` : `notif_${t}_v1`, ios: t.startsWith("c") ? `${t}.wav` : `tone_${t}.wav` };
 }
 
+/** الطالب الحضوري ما إله منبه امتحان: يمتحن بالمركز، فلا التطبيق يرن ولا يسأله عن المنبه */
+export async function noAlarm(uid: number) {
+  return (await (await import("./data.ts")).student(uid))?.exam === "حضوري";
+}
+
 const when = (m: number) => (m >= 60 ? (m === 60 ? "ساعة" : m === 120 ? "ساعتين" : `${m / 60} ساعات`) : `${m} دقيقة`);
 /** «2026-12-01 16:00» بتوقيت بغداد ← ISO */
 const iso = (at: string) => `${at.replace(" ", "T").slice(0, 16)}:00+03:00`;
@@ -158,6 +165,8 @@ const iso = (at: string) => `${at.replace(" ", "T").slice(0, 16)}:00+03:00`;
 export async function alarmsFor(uid: number, now = stamp()) {
   const cfg = await alarmCfg();
   if (!cfg.on) return [];
+  // 🏫 الحضوري بلا منبه (طلبه 2026-12-05: «المفروض ماكو منبه الطالب الحضوري، هاي الطالب الإلكتروني يختار المنبه»)
+  if (await noAlarm(uid)) return [];
   const exams = new Map((await find("bank_exams")).map((e) => [Number(e.id), String(e.title ?? "")]));
   const out: { key: string; at: string; title: string; body: string }[] = [];
   for (const it of await find("sched_items", { user_id: uid })) {

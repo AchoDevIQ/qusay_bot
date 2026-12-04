@@ -39,7 +39,7 @@ export async function nowCards(uid: number, now = stamp()): Promise<NowCard[]> {
   for (const i of items) {
     const at = String(i.at ?? "");
     if (i.status !== "waiting" || at <= now || at.slice(0, 10) > tomorrow) continue;
-    out.push({ kind: "exam", id: Number(i.id), title: `📝 ${title(i)}`, text: `${when(at)} · ${where(i)}`, go: "exams" });
+    out.push({ kind: "exam", hot: true, id: Number(i.id), title: `📝 ${title(i)}`, text: `${when(at)} · ${where(i)}`, go: "exams" });
   }
   // تصويت ينتظر صوته: التطبيق يفتح «الإشعارات» (صفحتنا)، وفوكها زر التصويت. ما يحتاج تحديث للتطبيق
   const { openFor } = await import("./polls.ts");
@@ -60,7 +60,7 @@ export async function nowCards(uid: number, now = stamp()): Promise<NowCard[]> {
   // ٦. ماكو شي: امتحانه الجاي
   if (!out.some((c) => c.kind === "exam")) {
     const next = items.find((i) => i.status === "waiting" && String(i.at ?? "") > now);
-    if (next) out.push({ kind: "next", id: Number(next.id), title: "📅 امتحانك الجاي", text: `${title(next)} · ${when(String(next.at))} · ${where(next)}`, go: "exams" });
+    if (next) out.push({ kind: "next", id: Number(next.id), hot: true, title: "📅 امتحانك الجاي", text: `${title(next)} · ${when(String(next.at))} · ${where(next)}`, go: "exams" });
   }
   return out.slice(0, MAX);
 }

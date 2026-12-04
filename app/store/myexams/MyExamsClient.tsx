@@ -181,6 +181,8 @@ export default function MyExamsClient() {
         {/* 📖 شرح الآيباد محفوظ للطالب (طلبه 2026-11-28): لكل اللي يمتحن بالآيباد، لو عنده امتحان بالآيباد */}
         {info && (info.ipad || info.items.some((i) => i.ipad)) && <div className="card expad"><IpadGuideButton className="btn" /></div>}
         {info && info.ipad !== null && info.ipad !== undefined && <IpadChoice on={info.ipad} phone={!!info.phoneExam} busy={busy} call={call} />}
+        {/* ⏰ المنبه للإلكتروني بس (طلبه 2026-12-05): بعد ما يثبت جدوله يختار نغمته من هنا. الحضوري بلا منبه */}
+        {info && !info.inPerson && !info.viewOnly && !info.needsChoice && !info.needsBuild && info.items.some((i) => i.status === "waiting" && !i.optional) && <ToneCard />}
         {info && !!info.items.length && <List info={info} busy={busy} enter={enter} opt={enterOptional} paper={(id) => void openPaper(id)} file={(name) => call({ action: "lectureFile", name })} off={(ids) => call({ action: "holidayOff", holidays: ids })} cmd={call} />}
         {info?.comp && <CompCard c={info.comp} busy={busy} call={call} />}
         {/* 🧪 قائمة «اختبر نفسك» المنفصلة انشالت 2026-12-04؛ من 2026-12-05 الاختياري سطر جوه امتحانه الرسمي بالجدول (OptRow)، ويبقى بـ«🛤 مساري» هم */}
@@ -1025,6 +1027,55 @@ function Left({ at, skew, onZero }: { at: string; skew: number; onZero: () => vo
   return <div className="mxleft">⏳ بعد له <b>{x.big}</b><span>{x.small}</span></div>;
 }
 
+/** ⏰ نغمة منبه الامتحان (طلبه 2026-12-05): الطالب الإلكتروني يسمع النغمات ويختار وحدة.
+ *  النغمة اللي مخليها قصي العميري عليها مستطيل ذهبي، ويگدر يختار غيرها. اللي بعده ما اختار تنفتحله القائمة وحدها */
+type ToneRow = { id: string; name: string; url: string };
+function ToneCard() {
+  const [d, setD] = useState<{ tones: ToneRow[]; tone: string; def: string; picked: boolean } | null>(null);
+  const [open, setOpen] = useState(false);
+  const [playing, setPlaying] = useState("");
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const api = async (body: Record<string, unknown>) => {
+    try {
+      const r = await fetch("/api/alarm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ t: new URLSearchParams(location.search).get("t") ?? "", ...body }) });
+      if (!r.ok) return null;
+      const j = await r.json(); setD(j); return j as { picked: boolean };
+    } catch { return null; }
+  };
+  const stop = () => { const a = audio.current; audio.current = null; if (a) { a.pause(); a.currentTime = 0; } setPlaying(""); };
+  useEffect(() => { void api({ action: "state" }).then((j) => { if (j && !j.picked) setOpen(true); }); return stop; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const play = (t: ToneRow) => {
+    const same = playing === t.id;
+    stop();
+    if (same) return;
+    try { const a = new Audio(t.url); audio.current = a; a.onended = () => { if (audio.current === a) stop(); }; setPlaying(t.id); void a.play().catch(() => { if (audio.current === a) stop(); }); } catch { /* ما يشتغل الصوت */ }
+  };
+  if (!d || !d.tones.length) return null;
+  const mine = d.tones.find((t) => t.id === d.tone);
+  return (
+    <div className="card mxtone">
+      <h2>⏰ منبه امتحاناتك</h2>
+      <div className="expad">
+        {!open ? (
+          <div className="mxtonenow"><span>يرن بوقت كل امتحان بنغمة <b>{mine?.name ?? ""}</b></span><button type="button" className="exbtn" onClick={() => { haptic(); setOpen(true); }}>🎵 غيّر النغمة</button></div>
+        ) : (
+          <>
+            <div className="exhint">تلفونك يرن وحده بوقت كل امتحان. دوس ▶ تسمع النغمة، ودوس اسمها تختارها. اللي عليها المستطيل الذهبي هي نغمة قصي العميري، وتگدر تختار غيرها.</div>
+            {d.tones.map((t) => (
+              <div key={t.id} className={"mxtonerow" + (t.id === d.def ? " def" : "") + (t.id === d.tone ? " on" : "")}>
+                <button type="button" className="mxtoneplay" aria-label={playing === t.id ? "سكت" : "اسمع"} onClick={() => play(t)}>{playing === t.id ? "⏹" : "▶"}</button>
+                <button type="button" className="mxtonename" onClick={() => { haptic(); void api({ action: "tone", tone: t.id }); }}>{t.name}{t.id === d.def && <small>⭐ نغمة قصي العميري</small>}</button>
+                {t.id === d.tone && <span className="mxtoneok">✓ نغمتك</span>}
+              </div>
+            ))}
+            {d.picked && <button type="button" className="btn agbtn adtop" onClick={() => { stop(); setOpen(false); }}>✅ تمام</button>}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function List({ info, busy, enter, opt, paper, file, off, cmd }: { info: Info; busy: boolean; enter: (id: number) => void; opt: (exam: number) => void; paper: (id: number) => void; file: (name: string) => Promise<unknown>; off: (ids: number[]) => Promise<unknown>; cmd: (b: Record<string, unknown>) => Promise<unknown> }) {
   // العطلة تطلع قبل أول امتحان بعدها
   // عطلة نصف السنة سطر بين الامتحانات ويا العطل الثانية
@@ -1070,7 +1121,7 @@ function List({ info, busy, enter, opt, paper, file, off, cmd }: { info: Info; b
             </tr>
           ))}
           <tr className={`mxexamrow ${i.state === "open" ? "sel" : i.state === "notbought" ? "mxlocked" : ""}${i.id === now?.id ? " mxnow" : ""}`} id={i.id === now?.id && !(i.lectures ?? []).length ? "mx-now" : undefined}>
-            <td>{i.id === now?.id && !(i.lectures ?? []).length && <span className="adentag">📍 وصلت هنا</span>}<span className="mxkind mxexam">📝 امتحان</span><b>{i.optional ? "🧪 " : ""}{i.retake ? "🔁 " : ""}{i.title}</b>{i.optional && <span className="adentag">اختبر نفسك</span>}{i.retake && <span className="adentag">إعادة</span>}{i.total !== null && i.total !== undefined && <span className="adentag">{i.total} من 100</span>}{i.gwait && <span className="adentag">👨‍👧 الدرجة عند ولي أمرك</span>}<small className="pdmode">{i.chapter} · {i.minutes} دقيقة<br />{STATE[i.state]}{i.phone && i.state === "center" && <><br />📱 أسئلتك تنفتح بتلفونك من يسجلون حضورك</>}</small>
+            <td>{i.id === now?.id && <span className="mxnext">⭐ امتحانك الجاي</span>}{i.id === now?.id && !(i.lectures ?? []).length && <span className="adentag">📍 وصلت هنا</span>}<span className="mxkind mxexam">📝 امتحان</span><b>{i.optional ? "🧪 " : ""}{i.retake ? "🔁 " : ""}{i.title}</b>{i.optional && <span className="adentag">اختبر نفسك</span>}{i.retake && <span className="adentag">إعادة</span>}{i.total !== null && i.total !== undefined && <span className="adentag">{i.total} من 100</span>}{i.gwait && <span className="adentag">👨‍👧 الدرجة عند ولي أمرك</span>}<small className="pdmode">{i.chapter} · {i.minutes} دقيقة<br />{STATE[i.state]}{i.phone && i.state === "center" && <><br />📱 أسئلتك تنفتح بتلفونك من يسجلون حضورك</>}</small>
               {i.state === "open" && <button type="button" className="btn agbtn adtop" disabled={busy} onClick={() => enter(i.id)}>📝 ادخل الامتحان</button>}
               {i.skippable && (
                 <div className="hint adtop">هذا الامتحان مو إجباري. تگدر تحذفه من جدولك، فيصعد جدولك:

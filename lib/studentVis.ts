@@ -16,7 +16,7 @@ export const VIS_TILES = [
   { key: "myq", title: "📂 أسئلتي" },
   { key: "me", title: "👤 معلوماتي" },
   { key: "exams", title: "📝 امتحاناتي" },
-  { key: "notes", title: "📚 ملازمي" },
+  { key: "notes", title: "📝 الراصد" },
   { key: "vote", title: "🗳 التصويت" },
   { key: "board", title: "📝 السبورة" },
 ] as const;

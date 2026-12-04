@@ -8,7 +8,7 @@ type Tone = { id: string; name: string; url: string; custom?: boolean; show?: Sh
 type Center = { id: number; name: string };
 type Alarm = { key: string; at: string; title: string; body: string };
 type Cfg = { on: boolean; before: number[]; night: boolean; tone: string };
-type Data = { tones: Tone[]; tone: string; notifTone?: string; alarms: Alarm[]; admin: boolean; cfg: Cfg | null; centers?: Center[]; notice?: string };
+type Data = { def?: string; inPerson?: boolean; tones: Tone[]; tone: string; notifTone?: string; alarms: Alarm[]; admin: boolean; cfg: Cfg | null; centers?: Center[]; notice?: string };
 const OFF: { m: number; t: string }[] = [{ m: 120, t: "قبل ساعتين" }, { m: 60, t: "قبل ساعة" }, { m: 30, t: "قبل نص ساعة" }, { m: 10, t: "قبل 10 دقايق" }, { m: 0, t: "بوقت الامتحان" }];
 const SR = 22050, MAX_S = 29;
 /** أي صوت (MP3، تسجيل، فيديو…) ← WAV مونو، أقل من 30 ثانية، بعلو مضبوط ويخفت بآخره: هيج يرن بالآيفون والأندرويد */
@@ -69,16 +69,21 @@ export default function AlarmClient() {
       <header><img src="/app-logo.png" alt="" /><div><b>⏰ منبه امتحاناتي</b><small>يرن وحده قبل كل امتحان وبوقته</small></div></header>
       {err && <div className="qa-msg">{err}</div>}
       {d && <>
-        <section>
+        {/* 🏫 الحضوري بلا منبه امتحان (طلبه 2026-12-05): يمتحن بالمركز. الإلكتروني يختار نغمته، ونغمة قصي العميري عليها مستطيل */}
+        {d.inPerson ? <section>
+          <h2>🏫 إنت طالب حضوري</h2>
+          <p>امتحانك بالمركز، فماكو منبه امتحان على تلفونك. المنبه للطالب الإلكتروني بس.</p>
+        </section> : <section>
           <h2>⏰ نغمة الامتحان</h2>
-          <p>ترن بوقت امتحانك وقبله. دوس ▶ تسمعها، ودوس الاسم تختارها. هاي النغمة مميزة: ما تنختار لباقي الإشعارات.</p>
+          <p>ترن بوقت امتحانك وقبله. دوس ▶ تسمعها، ودوس الاسم تختارها. اللي عليها المستطيل الذهبي هي نغمة قصي العميري، وتگدر تختار غيرها. هاي النغمة مميزة: ما تنختار لباقي الإشعارات.</p>
           {d.tones.map((t) => (
-            <div key={t.id} className={`qa-tone${d.tone === t.id ? " on" : ""}`}>
+            <div key={t.id} className={`qa-tone${d.tone === t.id ? " on" : ""}${d.def === t.id ? " def" : ""}`}>
               <button type="button" className="qa-play" aria-label={playing === t.id ? "سكت" : "اسمع"} onClick={() => play(t)}>{playing === t.id ? "⏹" : "▶"}</button>
-              <button type="button" className="qa-name" onClick={() => void api({ action: "tone", tone: t.id })}>{t.name}{d.tone === t.id ? " ✓" : ""}</button>
+              <button type="button" className="qa-name" onClick={() => void api({ action: "tone", tone: t.id })}><span>{t.name}{d.def === t.id && <small className="qa-def">⭐ نغمة قصي العميري</small>}</span></button>
+              {d.tone === t.id && <span className="qa-ok">✓ نغمتك</span>}
             </div>
           ))}
-        </section>
+        </section>}
         {/* 🔔 باقي الإشعارات (طلبه 2026-11-29): غير نغمة الامتحان، حتى يعرف من الصوت إن هذا مو امتحان */}
         <section>
           <h2>🔔 نغمة باقي الإشعارات</h2>
@@ -87,7 +92,7 @@ export default function AlarmClient() {
             <span className="qa-play" aria-hidden>📱</span>
             <button type="button" className="qa-name" onClick={() => void api({ action: "notifTone", tone: "" })}>صوت التلفون العادي{!d.notifTone ? " ✓" : ""}</button>
           </div>
-          {d.tones.map((t) => t.id === d.tone ? (
+          {d.tones.map((t) => t.id === d.tone && !d.inPerson ? (
             <div key={t.id} className="qa-tone qa-locked"><span className="qa-play" aria-hidden>🔒</span><span className="qa-name">{t.name} (نغمة الامتحان)</span></div>
           ) : (
             <div key={t.id} className={`qa-tone${d.notifTone === t.id ? " on" : ""}`}>
@@ -96,12 +101,12 @@ export default function AlarmClient() {
             </div>
           ))}
         </section>
-        <section>
+        {!d.inPerson && <section>
           <h2>📅 منبهاتك الجاية</h2>
           {!d.alarms.length && <p>ماكو منبهات هسه. من تختار أوقات امتحاناتك تطلع هنا وحدها.</p>}
           {d.alarms.slice(0, 12).map((a) => <div key={a.key} className="qa-al"><b>{a.title}</b><small>{fmt(a.at)} · {a.body}</small></div>)}
           <p className="qa-note">إذا تبدل موعد امتحان، المنبه يتبدل وحده أول ما تفتح التطبيق.</p>
-        </section>
+        </section>}
         {d.admin && cfg && <section className="qa-admin">
           <h2>⚙️ شوكت يرن (لكل الطلاب)</h2>
           <label className="qa-check"><input type="checkbox" checked={cfg.on} onChange={(e) => setCfg({ ...cfg, on: e.target.checked })} /> المنبه شغّال</label>
@@ -195,33 +200,37 @@ function ShowPick({ t, centers, api }: { t: Tone; centers: Center[]; api: (b: Re
 }
 
 const CSS = `
-.qa{min-height:100vh;background:#F5F6FA;color:#141F33;font-family:QAppAr,Cairo,Tahoma,sans-serif;padding-bottom:40px}
-.qa header{display:flex;align-items:center;gap:12px;background:#141F33;color:#fff;padding:10px 16px;border-bottom:3px solid #F6C94A}
+.qa{min-height:100vh;background:#F5F6FA;color:#fff;font-family:QAppAr,Cairo,Tahoma,sans-serif;padding-bottom:40px}
+.qa header{display:flex;align-items:center;gap:12px;background:linear-gradient(#1F2E4A,#121C2F);color:#fff;padding:10px 16px;border-bottom:3px solid #FFC947}
 .qa header img{width:44px;height:44px;object-fit:cover;object-position:52% 54%;transform:scale(1.5)}
-.qa header div{display:flex;flex-direction:column}.qa header b{color:#F6C94A;font-size:19px}.qa header small{color:#C9D1E0}
-.qa section{margin:14px 16px 0;background:#fff;border-radius:14px;padding:14px;border:1px solid #E6E9F0}
-.qa h2{margin:0 0 6px;font-size:17px}.qa p{margin:4px 0;color:#5C667A;line-height:1.7}
-.qa-tone{display:flex;align-items:center;gap:10px;margin-top:8px;border:1px solid #E6E9F0;border-radius:12px;padding:6px}.qa-locked{opacity:.55;background:#F3F4F6}.qa-locked .qa-name{cursor:default}
-.qa-tone.on{border:2px solid #F6C94A}
-.qa-save2{background:#fff!important;color:#141F33!important;border:1.5px solid #F6C94A!important;margin-top:8px}
-.qa-show{display:block;margin-top:6px;font-weight:400}.qa-show small{display:block;color:#6B7280;font-size:12px;margin-top:4px}.qa-centers{display:block;margin-top:6px}
-.qa-play{width:44px;height:44px;border-radius:50%;border:0;background:#141F33;color:#F6C94A;font-size:16px}
-.qa-name{flex:1;min-height:44px;border:0;background:none;font:inherit;font-weight:800;text-align:right;color:#141F33}
-.qa-al{display:flex;flex-direction:column;border-right:4px solid #F6C94A;background:#F5F6FA;border-radius:8px;padding:8px 10px;margin-top:8px}
-.qa-al small{color:#5C667A;line-height:1.6}
+.qa header div{display:flex;flex-direction:column}.qa header b{color:#FFC947;font-size:19px}.qa header small{color:#C9D1E0}
+.qa section{margin:14px 16px 0;background:linear-gradient(135deg,#1C2A44,#141F33);color:#fff;border-radius:16px;padding:14px;border:1px solid rgba(255,201,71,.22);box-shadow:0 4px 14px rgba(20,31,51,.22)}
+.qa h2{margin:0 0 6px;font-size:17px;color:#FFC947}.qa p{margin:4px 0;color:#b9c4d8;line-height:1.7}
+.qa-tone{display:flex;align-items:center;gap:10px;margin-top:8px;border:1px solid rgba(255,201,71,.22);border-radius:12px;padding:6px;background:#243352}.qa-locked{opacity:.55}.qa-locked .qa-name{cursor:default}
+.qa-tone.on{background:rgba(255,201,71,.16)}
+.qa-tone.def{border:2.5px solid #FFC947;box-shadow:0 0 0 3px rgba(255,201,71,.18)}
+.qa-def{display:block;color:#FFC947;font-size:12px;font-weight:700}
+.qa-ok{flex:none;padding:3px 10px;border-radius:999px;background:#FFC947;color:#141F33;font-weight:800;font-size:13px}
+.qa-save2{background:transparent!important;color:#FFC947!important;border:1.5px solid #FFC947!important;margin-top:8px}
+.qa-show{display:block;margin-top:6px;font-weight:400}.qa-show small{display:block;color:#b9c4d8;font-size:12px;margin-top:4px}.qa-centers{display:block;margin-top:6px}
+.qa-play{width:44px;height:44px;flex:none;border-radius:50%;border:0;background:#FFC947;color:#141F33;font-size:16px;display:flex;align-items:center;justify-content:center}
+.qa-name{flex:1;min-height:44px;border:0;background:none;font:inherit;font-weight:800;text-align:right;color:#fff}
+.qa-al{display:flex;flex-direction:column;border-right:4px solid #FFC947;background:#243352;border-radius:8px;padding:8px 10px;margin-top:8px}
+.qa-al small{color:#b9c4d8;line-height:1.6}
 .qa-note{font-size:13px}
 .qa-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-.qa-chips button{min-height:44px;padding:0 12px;border:1px solid #D5DAE5;background:#fff;border-radius:10px;font:inherit;font-weight:700;color:#141F33}
-.qa-chips button.on{background:#141F33;color:#F6C94A;border-color:#141F33}
+.qa-chips button{min-height:44px;padding:0 12px;border:1px solid rgba(255,201,71,.35);background:#243352;border-radius:10px;font:inherit;font-weight:700;color:#fff}
+.qa-chips button.on{background:#FFC947;color:#141F33;border-color:#FFC947}
 .qa-check{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700}.qa-check input{width:22px;height:22px}
 .qa-l{margin-top:10px;font-weight:700}
-.qa-save{margin-top:12px;width:100%;min-height:50px;border:0;border-radius:12px;background:#141F33;color:#F6C94A;font:inherit;font-weight:800;font-size:17px}
-.qa-btn{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid #141F33;background:#fff;border-radius:10px;font:inherit;font-weight:700;color:#141F33;cursor:pointer}
-.qa-btn.on{background:#141F33;color:#F6C94A}
+.qa-save{margin-top:12px;width:100%;min-height:50px;border:0;border-radius:12px;background:#FFC947;color:#141F33;font:inherit;font-weight:800;font-size:17px}
+.qa-save:disabled{opacity:.5}
+.qa-btn{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid #FFC947;background:transparent;border-radius:10px;font:inherit;font-weight:700;color:#FFC947;cursor:pointer}
+.qa-btn.on{background:#FFC947;color:#141F33}
 .qa-ready{margin-top:10px;display:flex;flex-direction:column;gap:8px}.qa-ready audio{width:100%}
-.qa-in{min-height:44px;border:1px solid #D5DAE5;border-radius:10px;padding:0 12px;font:inherit}
+.qa-in{min-height:44px;border:1px solid rgba(255,201,71,.35);border-radius:10px;padding:0 12px;font:inherit;background:#243352;color:#fff}
 .qa-del{width:44px;height:44px;border:0;background:none;font-size:18px}
 .qa-name{display:flex;align-items:center}
-.qa-msg{margin:40px 16px;text-align:center;font-size:18px}
-.qa-toast{position:fixed;left:16px;right:16px;bottom:20px;background:#141F33;color:#fff;border-radius:12px;padding:12px;text-align:center;font-weight:700}
+.qa-msg{margin:40px 16px;text-align:center;font-size:18px;color:#141F33}
+.qa-toast{position:fixed;left:16px;right:16px;bottom:20px;background:#FFC947;color:#141F33;border-radius:12px;padding:12px;text-align:center;font-weight:800;box-shadow:0 6px 20px rgba(0,0,0,.3)}
 `;

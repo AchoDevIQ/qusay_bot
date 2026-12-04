@@ -51,7 +51,8 @@ export default function NotesClient() {
   const [open, setOpen] = useState<Book | null>(null);
   const [start, setStart] = useState(1);
   const [tocOf, setTocOf] = useState<Book | null>(null);
-  const [chapter, setChapter] = useState("");
+  // 📘 «الحل النموذجي» من قائمة الراصد: الملزمة تنفتح على الحل مباشرة
+  const [solFirst, setSolFirst] = useState(false);
   const [viewLang, setViewLang] = useState("en");
   useEffect(() => { try { const l = localStorage.getItem("ntlang"); if (l) setViewLang(l); } catch { /* ما ينقرا */ } }, []);
   useEffect(() => { post({ action: "list" }).then((j: { books: Book[] }) => {
@@ -66,62 +67,52 @@ export default function NotesClient() {
     document.addEventListener("contextmenu", stop);
     return () => document.removeEventListener("contextmenu", stop);
   }, []);
-  if (open) return <Reader book={open} start={start} onClose={(saved) => { setBooks((l) => l?.map((b) => (b.id === open.id ? { ...b, saved } : b)) ?? l); setOpen(null); setStart(1); }} />;
+  if (open) return <Reader book={open} start={start} startSol={solFirst} onClose={(saved) => { setSolFirst(false); setBooks((l) => l?.map((b) => (b.id === open.id ? { ...b, saved } : b)) ?? l); setOpen(null); setStart(1); }} />;
   if (tocOf) return <TocPanel book={tocOf} onClose={() => setTocOf(null)} onPick={(n) => { void post({ action: "open", book: tocOf.id }).catch(() => undefined); setStart(n); setOpen(tocOf); setTocOf(null); }} />;
   // صاحب البوت يشوف ملازم المنهجين: يختار عربي لو إنجليزي، فيطلعله بكل فصل نفس اللي يطلع للطالب
   const langs = [...new Set((books ?? []).map((b) => b.lang ?? "all").filter((l) => l !== "all"))];
   const pickLang = langs.length > 1 ? (langs.includes(viewLang) ? viewLang : langs[0]) : "";
-  // 📝 الراصد ما يطلع للطالب (طلبه 2026-12-03)
-  const shown = (books ?? []).filter((b) => b.kind !== "rasid" && (!pickLang || (b.lang ?? "all") === "all" || b.lang === pickLang));
-  const chapters = [...new Set(shown.map((b) => b.chapter))];
-  // فصل واحد: يفتح أقسامه مباشرة. أكثر من فصل: يختار الفصل أول
-  const ch = chapter || (chapters.length === 1 ? chapters[0] : "");
+  // 📝 الراصد بس (طلبه 2026-12-05): «ماكو شيء اسمه ملازمي… تبقى بس الراصد، الفصل الأول الثاني الثالث وهكذا،
+  //    والراصد بزرين: اليمنى سؤال وفراغ يحل بيه الطالب، واليسرى الجواب النموذجي». باقي الدفاتر جوه كل محاضرة
+  const shown = (books ?? []).filter((b) => b.kind === "rasid" && (!pickLang || (b.lang ?? "all") === "all" || b.lang === pickLang));
+  const ORDER = ["الفصل الأول", "الفصل الثاني", "الفصل الثالث", "الفصل الرابع", "الفصل الخامس"];
+  const rank = (c: string) => { const i = ORDER.indexOf(c); return i < 0 ? ORDER.length : i; };
+  const chapters = [...new Set(shown.map((b) => b.chapter))].sort((x, y) => rank(x) - rank(y));
+  const openBook = (b: Book, sol: boolean) => { haptic(); void post({ action: "open", book: b.id }).catch(() => undefined); setSolFirst(sol); setStart(sol && b.saved ? Math.min(b.saved, b.pages) : 1); setOpen(b); };
   return (
     <>
-      <header><img src="/logo.png" alt="" /><h1>قصي العميري</h1><p>📘 ملازمي{ch ? ` · ${ch}` : ""}</p></header>
+      <header><img src="/logo.png" alt="" /><h1>قصي العميري</h1><p>📝 الراصد</p></header>
       <div className="wrap">
         {error && <div className="card warn exerr">⚠️ {error}</div>}
         {!books && !error && <div className="empty">جاري التحميل...</div>}
-        {books && !books.length && <div className="empty">ماكو ملازم لفصولك بعد.</div>}
+        {books && !shown.length && <div className="empty">ماكو راصد لفصولك بعد.</div>}
         {pickLang && (
           <div className="card ntlang">
-            {langs.map((l) => <button type="button" key={l} className={"btn" + (l === pickLang ? " on" : "")} onClick={() => { haptic(); setViewLang(l); setChapter(""); try { localStorage.setItem("ntlang", l); } catch { /* ما ينحفظ */ } }}>{l === "en" ? "🇬🇧 إنجليزي" : "🇮🇶 عربي"}</button>)}
+            {langs.map((l) => <button type="button" key={l} className={"btn" + (l === pickLang ? " on" : "")} onClick={() => { haptic(); setViewLang(l); try { localStorage.setItem("ntlang", l); } catch { /* ما ينحفظ */ } }}>{l === "en" ? "🇬🇧 إنجليزي" : "🇮🇶 عربي"}</button>)}
           </div>
         )}
-        {!ch && !!chapters.length && (
-          <div className="card">
-            <h2>اختار الفصل</h2>
-            <div className="ntlist">{chapters.map((c) => <button type="button" key={c} className="btn" onClick={() => { haptic(); setChapter(c); }}>📚 {c}</button>)}</div>
-          </div>
-        )}
-        {ch && (
-          <div className="card">
-            {chapters.length > 1 && <button type="button" className="gk-btn" onClick={() => setChapter("")}>⬅️ الفصول</button>}
-            <h2>{ch}</h2>
-            <div className="ntlist">
-              {shown.filter((b) => b.chapter === ch).map((b) => {
-                const sec = SECTION_NAMES[b.section ?? ""];
-                return (
-                  <div key={b.id} className="ntbook">
-                    <button type="button" className="exbtn" onClick={() => { haptic(); void post({ action: "open", book: b.id }).catch(() => undefined); setOpen(b); }}>{sec ? sec[0] : b.kind === "rasid" ? "📝" : "📘"} {sec ? sec[1] : b.title} <small>({b.pages} صفحة{b.saved ? ` · 🔖 وصلت ص${b.saved}` : ""})</small></button>
-                    <button type="button" className="exbtn ntindex" onClick={() => { haptic(); setTocOf(b); }}>📑 المواضيع</button>
+        {chapters.map((c) => {
+          const list = shown.filter((b) => b.chapter === c);
+          return (
+            <div className="card" key={c}>
+              <h2>📝 راصد {c}</h2>
+              {list.map((b) => (
+                <div key={b.id} className="expad ntrasidrow">
+                  {list.length > 1 && <b>{b.title}</b>}
+                  <div className="ntrasidbtns">
+                    <button type="button" className="btn agbtn" onClick={() => openBook(b, false)}>📝 السؤال وفراغ تحل بيه</button>
+                    <button type="button" className="btn ntsolbtn" onClick={() => openBook(b, true)}>📘 الجواب النموذجي</button>
                   </div>
-                );
-              })}
+                  <div className="ntrasidfoot"><small>{b.pages} صفحة{b.saved ? ` · 🔖 وصلت ص${b.saved}` : ""}</small><button type="button" className="exbtn ntindex" onClick={() => { haptic(); setTocOf(b); }}>📑 الأسئلة</button></div>
+                </div>
+              ))}
             </div>
-          </div>
-        )}
+          );
+        })}
       </div>
     </>
   );
 }
-/** أسماء أقسام الفصل (نفس lib/notes.ts SECTIONS) */
-const SECTION_NAMES: Record<string, [string, string]> = {
-  book: ["📘", "دفتر المحاضرات (أسئلة وأمثلة الكتاب)"],
-  wz: ["📗", "دفتر المحاضرات (الأسئلة الوزارية)"],
-  ith: ["📙", "دفتر المحاضرات (الأسئلة الإثرائية)"],
-  rasid: ["📝", "الراصد (رصد جميع الأسئلة الوزارية)"],
-};
 
 // الملزمة صفحات ورا بعض مثل ملف PDF: الطالب يسحب للأسفل ويقلب، ويكتب برقم الصفحة حتى يروح لها.
 // بس الصفحات القريبة من اللي يشوفها تنرسم (الباقي مربع فارغ بنفس الحجم)، حتى الموبايل ما يثقل والسيرفر ما ينضغط
@@ -163,7 +154,7 @@ function TocPanel({ book, onPick, onClose }: { book: Book; onPick: (page: number
   );
 }
 
-function Reader({ book, start = 1, onClose }: { book: Book; start?: number; onClose: (saved: number) => void }) {
+function Reader({ book, start = 1, startSol = false, onClose }: { book: Book; start?: number; startSol?: boolean; onClose: (saved: number) => void }) {
   const [page, setPage] = useState(1);
   const [bookmark] = useState(book.saved && book.saved <= book.pages ? book.saved : 0);
   const [tool, setTool] = useState<Tool>("hand");
@@ -182,7 +173,7 @@ function Reader({ book, start = 1, onClose }: { book: Book; start?: number; onCl
   const [clip, setClip] = useState("");
   const [clipMark, setClipMark] = useState<Mark | null>(null);
   // 📝 الراصد: رقم الصفحة اللي مفتوح حلها النموذجي (0 = يشوف حله هو)
-  const [sol, setSol] = useState(0);
+  const [sol, setSol] = useState(startSol && book.sol ? Math.max(1, start) : 0);
   const stage = useRef<HTMLDivElement>(null);
   const sheets = useRef(new Map<number, SheetApi>());
   const undo = useRef<{ n: number; prev: Stroke[] }[]>([]);
@@ -325,9 +316,15 @@ function Reader({ book, start = 1, onClose }: { book: Book; start?: number; onCl
       {!!sol && (
         <div className="ntsol">
           <div className="ntbar ntrasid">
-            <button type="button" className="gk-btn ntsolback" onClick={() => { haptic(); setSol(0); }}>⬅️ رجوع</button>
-            <button type="button" className="gk-btn" onClick={() => setSol(0)}>📝 حلي</button>
+            <button type="button" className="gk-btn ntsolback" onClick={() => { haptic(); if (startSol) void (async () => { await flushAll(); onClose(page > 1 ? page : bookmark); })(); else setSol(0); }}>⬅️ رجوع</button>
+            <button type="button" className="gk-btn" onClick={() => { const n = sol; setSol(0); requestAnimationFrame(() => go(n)); }}>📝 حلي</button>
             <button type="button" className="gk-btn on">📘 الحل النموذجي · صفحة {sol}</button>
+          </div>
+          {/* ◀ ▶ يقلب صفحات الحل النموذجي وهو بيه (طلبه 2026-12-05: زر الجواب النموذجي لحاله بالراصد) */}
+          <div className="ntbar ntsolnav">
+            <button type="button" className="gk-btn" disabled={sol <= 1} onClick={() => { haptic(); setSol(sol - 1); }}>▶ اللي قبلها</button>
+            <span>صفحة <b>{sol}</b> من {book.pages}</span>
+            <button type="button" className="gk-btn" disabled={sol >= book.pages} onClick={() => { haptic(); setSol(sol + 1); }}>اللي بعدها ◀</button>
           </div>
           <img src={pageSrc(book.id, sol) + "&sol=1"} alt="الحل النموذجي" />
           {/* 🎬 فيديو الحل جوه «الحل النموذجي» نفسه (طلبه 2026-12-03: «الفيديو جوا مال الحل ماكو») */}

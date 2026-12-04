@@ -102,3 +102,17 @@ test("🎵 النغمات: الموجودة للكل، والجديدة تختا
   assert.equal(await A.toneOf(31), "cnew", "انفتحت: يرجعله اختياره");
   await kvSet("alarm_tones", "[]");
 });
+
+test("🏫 الحضوري بلا منبه، والإلكتروني منبهه يبقى، و«اختار نغمته؟»", async () => {
+  await A.setAlarmCfg({ before: [0] });
+  const e = await insert("bank_exams", { slug: "p", chapter: "الفصل الرابع", ord: 1, title: "المساحات", minutes: 60 });
+  await put("students", { user_id: 31, name: "حضوري", exam: "حضوري", created: "x" });
+  await put("students", { user_id: 32, name: "إلكتروني", exam: "إلكتروني", created: "x" });
+  for (const u of [31, 32]) await insert("sched_items", { user_id: u, exam_id: e, at: "2026-12-20 16:00", status: "waiting" });
+  assert.equal(await A.noAlarm(31), true);
+  assert.deepEqual(await A.alarmsFor(31, "2026-12-01 10:00"), [], "الحضوري ما يرن عنده شي");
+  assert.equal((await A.alarmsFor(32, "2026-12-01 10:00")).length, 1, "الإلكتروني يرن بوقت امتحانه");
+  assert.equal(await A.tonePicked(32), false);
+  await A.setTone(32, "bell");
+  assert.equal(await A.tonePicked(32), true);
+});

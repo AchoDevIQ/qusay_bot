@@ -123,8 +123,10 @@ test("📝 الراصد: صفحته عليها اسم الطالب بالهدر�
   const page = async (color: string) => { const c = createCanvas(700, 990); const g = c.getContext("2d"); g.fillStyle = color; g.fillRect(0, 0, 700, 990); return Buffer.from(await c.encode("jpeg", 90)); };
   await insert("note_books", { title: "الراصد (رصد جميع الأسئلة الوزارية للفصل الثالث)", chapter: "الفصل الثالث", lang: "all", file: "r1", pages: 2, kind: "rasid", created: "2026-11-14 10:00" });
   const r = (await myBooks(10)).find((b) => b.kind === "rasid")!;
-  // 📝 الراصد ما يطلع بقائمة ملازم الطالب أبداً (طلبه 2026-12-03)، بس صفحاته تبقى لجواب السؤال العلمي
-  assert.ok(!(await act(10, "list")).books.some((b: any) => b.id === r.id));
+  // 📝 الراصد يطلع بقائمة الطالب ويا «الحل النموذجي» دائماً (طلبه 2026-12-05: صفحة الملازم بيها الراصد بس، بزرين)
+  const inList = (await act(10, "list")).books.find((b: any) => b.id === r.id);
+  assert.equal(inList?.kind, "rasid");
+  assert.equal(inList?.sol, true);
   await files().write("notes/r1/p1.jpg", await page("#26282c"), "image/jpeg");
   await files().write("notes/r1/s1.jpg", await page("#ffffff"), "image/jpeg");
   const mine = await loadImage(await notePage(homeToken(10), r.id, 1, "android", dev(10)));

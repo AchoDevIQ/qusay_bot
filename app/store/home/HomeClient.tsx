@@ -96,7 +96,7 @@ export default function HomeClient() {
     ...(data?.myq ? [{ key: "myq", title: "أسئلتي" }] : []),
     { key: "me", title: "معلوماتي" },
     ...(data?.exams ? [{ key: "exams", title: "امتحاناتي" }] : []),
-    ...(data?.notes ? [{ key: "notes", title: "ملازمي" }] : []),
+    ...(data?.notes ? [{ key: "notes", title: "الراصد", note: "أسئلة الوزاري لكل فصل: حلها وشوف الجواب النموذجي" }] : []),
     // 📝 السبورة: يكتب عليها، وشروحات الأستاذ توصله هنا
     ...(data?.board ? [{ key: "board", title: "السبورة", note: "سبورتك خارج المحاضرات، وشروحات الأستاذ" }] : []),
     // التصويت يطلع بس إذا أكو تصويت مفتوح إله وبعده ما صوت

@@ -171,6 +171,7 @@ export default function PathClient() {
     {p?.teacher && p.edit && <ExamPlaceBox exam={s} edit={p.edit} teach={teach} />}
     </Fragment>
   ) : null;
+  const cps = (p?.sections ?? []).flatMap((s) => s.steps.filter((x) => x.kind === "cp")) as Extract<Step, { kind: "cp" }>[];
   const progress = p ? (() => { const l = p.sections.flatMap((s) => s.steps.filter((x) => x.kind === "lec")) as Extract<Step, { kind: "lec" }>[]; return { done: l.filter((x) => x.state === "done").length, all: l.length }; })() : null;
   return (
     <div className="qp" dir="rtl">
@@ -189,11 +190,13 @@ export default function PathClient() {
       {err && <div className="qp-msg">{err}</div>}
       {!err && !p && <div className="qp-msg">جاري التحميل...</div>}
       {p && !p.sections.length && <div className="qp-msg">بعده ما أكو محاضرات بهذا الفصل</div>}
+      {/* 🚦 وين السيطرة؟ (طلبه 2026-12-05: «وين أكو سيطرة؟»): سطر فوك يگول كم سيطرة بهذا الفصل ووين، ودوسته توديه لها */}
+      {p && cps.length > 0 && <div className="qp-cpsum"><b>🚦 بهذا الفصل {cps.length === 1 ? "سيطرة وحدة" : cps.length === 2 ? "سيطرتين" : `${cps.length} سيطرات`}</b>{cps.map((c) => <button key={c.exam} type="button" onClick={() => document.getElementById(`qp-cp-${c.exam}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}>بعد «{c.title}» ⬅️</button>)}</div>}
       {p && splitAtCp(p.sections).map((part, i) => part.band ? (
-        <div key={`b${i}`} className="qp-gate">
+        <div key={`b${i}`} className="qp-gate" id={`qp-cp-${part.band.exam}`}>
           <i className="qp-stripes" />
           <div className="qp-gin">
-            <span className="qp-bico">🛡</span>
+            <span className="qp-bico">🚦</span>
             <span className="qp-t"><b>سيطرة{part.band.title ? ` بعد «${part.band.title}»` : ""}</b><small>{cpRule(part.band)}</small></span>
           </div>
           <i className="qp-stripes" />
@@ -723,4 +726,35 @@ a.qp-step{text-decoration:none}
 @media (max-width:520px){.qp-pv{grid-template-columns:1fr}}
 .qp-msg{max-width:600px;margin:40px auto;padding:0 16px;text-align:center;font-size:18px;line-height:1.8}
 .qp-toast{position:fixed;left:16px;right:16px;bottom:20px;background:#141F33;color:#fff;border-radius:12px;padding:12px 14px;text-align:center;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.qp-ch button{background:#1C2A44;color:#fff;border-color:rgba(255,201,71,.35)}
+.qp-ch button.on{background:#FFC947;color:#141F33;border-color:#FFC947}
+.qp-sec{background:linear-gradient(135deg,#1C2A44,#141F33);color:#fff;border:1px solid rgba(255,201,71,.22);border-right:5px solid #FFC947;box-shadow:0 4px 14px rgba(20,31,51,.22)}
+.qp-sec.gen{border:1.5px solid #FFC947;border-right:5px solid #FFC947}
+.qp-head small{color:#b9c4d8}.qp-arr{color:#FFC947}
+.qp-num{background:#243352;color:#FFC947;border:1px solid rgba(255,201,71,.35)}.qp-sec.done .qp-num{background:#FFC947;color:#141F33}
+.qp-steps{border-top:1px solid rgba(255,201,71,.18)}
+.qp-step{background:#243352;border:1px solid rgba(255,201,71,.2);color:#fff}
+.qp-step.lec{border-right:5px solid #FFC947}
+.qp-step.exam{background:#1F2E4A;border-right:5px solid #FFC947}.qp-step.exam.open{background:rgba(255,201,71,.16);border:2px solid #FFC947;border-right:5px solid #FFC947}
+.qp-ic{color:#FFC947}.qp-step.lec.done .qp-ic{background:#FFC947;color:#141F33}.qp-ic.play{background:#FFC947;color:#141F33}
+.qp-t small{color:#b9c4d8}.qp-t .qp-when{color:#FFD97A}
+.qp-left{background:#FFC947;color:#141F33}
+.qp-self{border:1.5px dashed #FFC947;background:rgba(255,201,71,.10);color:#fff}.qp-self small{color:#b9c4d8}.qp-self.used{background:#243352}.qp-self .qp-sic{background:#FFC947}
+.qp-go{background:linear-gradient(135deg,#1C2A44,#141F33);border:2px solid #FFC947;color:#FFC947}
+.qp-addcp{background:transparent;border:1px dashed #FFC947;color:#FFC947}
+.qp-try{background:linear-gradient(135deg,#1C2A44,#141F33);border:1px dashed rgba(255,201,71,.5)}.qp-tryhead{color:#b9c4d8}.qp-trybtn{background:transparent;border-color:#FFC947;color:#FFC947}
+.qp-cpsum{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 16px 0;padding:10px 12px;border-radius:14px;background:linear-gradient(135deg,#FFD97A,#FFC947);color:#141F33;box-shadow:0 3px 10px rgba(20,31,51,.18)}
+.qp-cpsum b{font-size:15px}.qp-cpsum button{min-height:38px;border:0;border-radius:10px;background:#141F33;color:#FFC947;font:inherit;font-weight:700;font-size:13px;padding:0 10px}
+.qp-gate{background:linear-gradient(135deg,#FFD97A,#FFC947);color:#141F33;border:2px solid #141F33;box-shadow:0 4px 16px rgba(20,31,51,.3);scroll-margin-top:90px}
+.qp-gate .qp-t b{font-size:19px;color:#141F33}.qp-gate .qp-t small{color:#2b3650;font-weight:700;font-size:14px;line-height:1.7}
+.qp-bico{font-size:32px}
+.qp-box{background:#141F33;color:#fff;border-top:3px solid #FFC947}.qp-dh{color:#b9c4d8}
+.qp-l input,.qp-small{background:#243352;color:#fff;border-color:rgba(255,201,71,.35)}
+.qp-chips button{background:#243352;color:#fff;border-color:rgba(255,201,71,.35)}.qp-chips button.on{background:#FFC947;color:#141F33;border-color:#FFC947}
+.qp-err{color:#FFB4A9}
+.qp-btns button{background:#243352;color:#fff;border-color:rgba(255,201,71,.35)}.qp-btns .ok{background:#FFC947;color:#141F33;border-color:#FFC947}.qp-btns .bad{color:#FFB4A9;border-color:#FFB4A9}
+.qp-pic{border-color:rgba(255,201,71,.25)}.qp-pic small{color:#b9c4d8}.qp-pic img,.qp-pic video{background:#243352}.qp-nopic{border-color:rgba(255,201,71,.35);color:#b9c4d8}.qp-up{border-color:#FFC947;color:#FFC947}
+.qp-pvbtn{background:transparent;border-color:#FFC947;color:#FFC947}.qp-pvcol{background:#243352}.qp-pvcol small{color:#b9c4d8}.qp-media{background:#1C2A44}
+.qp-bub,.qp-msgx{background:#1C2A44;color:#fff;border-color:rgba(255,201,71,.25)}
+.qp-toast{background:#FFC947;color:#141F33}
 `;
