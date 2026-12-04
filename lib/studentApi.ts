@@ -540,14 +540,15 @@ ${msg.replace("✅ ", "")}. افتح امتحاناتي وشوف المواعي�
     const link = await (await import("./guardianPush.ts")).deviceLink(id);
     // 💬 الواتساب (طلبه 2026-12-04): يفتح واتساب الإدارة على رقم ولي الأمر والرسالة جاهزة، ببلاش. وبعدها خابره
     const wa = (await import("./guardianWatch.ts")).whatsappOf(st!.phone2);
-    const text = `السلام عليكم، ولي أمر الطالب ${st!.name} المحترم.
-هذا رابط صفحتك، تستلم بيها درجات ابنك على تلفونك ببلاش، ويوصلك إشعار بكل درجة:
+    const GC = await import("./guardianContact.ts"), k = GC.kid(st!.gender);
+    const text = `السلام عليكم، ولي أمر ${k.who} ${st!.name} المحترم.
+هذا رابط صفحتك، تستلم بيها درجات ${k.your} على تلفونك ببلاش، ويوصلك إشعار بكل درجة:
 ${link}
 
-${(await import("./guardianContact.ts")).INSTALL_STEPS}
+${GC.installSteps(k.title)}
 
-إذا تريد تشوف الدرجات من تلفون ابنك: صفحة «ولي الأمر» بتطبيقه، ورمزك ${code}.
-لا تنطي الرابط ولا الرمز لابنك.
+إذا تريد تشوف الدرجات من تلفون ${k.your}: صفحة «ولي الأمر» ${k.girl ? "بتطبيقها" : "بتطبيقه"}، ورمزك ${code}.
+لا تنطي الرابط ولا الرمز ${k.girl ? "لبنتك" : "لابنك"}.
 قصي العميري`;
     gdev = { id, link, qr: await QRCode.toDataURL(link, { margin: 2, width: 360 }), pin: code, ...(wa ? { wa: `${wa}?text=${encodeURIComponent(text)}` } : {}) };
     notice = wa ? "📲 رابط ولي الأمر جاهز. دوس «💬 دزه بالواتساب»، وبعدها خابره" : "📲 رابط ولي الأمر جاهز. رقم ولي الأمر مو مسجل صح، فانسخ الرابط ودزه بيدك";

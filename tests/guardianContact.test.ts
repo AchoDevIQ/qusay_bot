@@ -36,3 +36,16 @@ test("📤 رسالة الطالب لولي أمره بيها اسمه والر�
   assert.match(m, /\nhttps:\/\/x\/store\/guardian\?d=d5\.1\.abc\n/);
   assert.doesNotMatch(m, /رمز/);
 });
+
+test("👦👧 ابني لو بنتي حسب الطالب", async () => {
+  const { kid, shareMsg, guardianMsg } = await import("../lib/guardianContact.ts");
+  assert.equal(kid("بنات").title, "درجات بنتي");
+  assert.equal(kid("أنثى").title, "درجات بنتي");
+  assert.equal(kid("بنين").title, "درجات ابني");
+  assert.equal(kid("").title, "درجات ابني");
+  const girl = shareMsg("زهراء علي حسن", "https://x", "بنات");
+  assert.match(girl, /ولي أمر الطالبة زهراء علي حسن\. تستلم بيها درجاتها/);
+  assert.match(girl, /أيقونة «درجات بنتي»/);
+  assert.doesNotMatch(girl, /ابني/);
+  assert.match(guardianMsg("زهراء علي", "أنثى"), /ولي أمر الطالبة زهراء علي\. أريد رابط استلام درجاتها\./);
+});

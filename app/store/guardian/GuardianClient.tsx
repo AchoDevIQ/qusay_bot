@@ -14,7 +14,7 @@ type List = { msgs: Msg[]; last: number; answer?: string; old?: Old[] };
 const FACE_SET = false as boolean;
 
 export default function GuardianClient() {
-  const [state, setState] = useState<{ hasPin: boolean; hasFace?: boolean; name: string; own?: boolean; vapid?: string; gtoken?: string } | null>(null);
+  const [state, setState] = useState<{ hasPin: boolean; hasFace?: boolean; name: string; kid?: string; own?: boolean; vapid?: string; gtoken?: string } | null>(null);
   const [face, setFace] = useState<"" | "set" | "open">("");
   const [notice, setNotice] = useState("");
   const [g, setG] = useState("");
@@ -87,8 +87,8 @@ export default function GuardianClient() {
   const digits = (v: string) => v.replace(/[^\d٠-٩]/g, "").slice(0, 4);
 
   return (
-    <div className="chatpage">
-      <style>{CHAT_CSS}</style>
+    <div className="chatpage gpage">
+      <style>{CHAT_CSS + GCSS}</style>
       <header style={{ padding: "16px 14px" }}><h1 style={{ fontSize: 24 }}>👨‍👧 ولي الأمر</h1>{state?.name && <p>درجات {state.name.split(" ").slice(0, 2).join(" ")}</p>}</header>
       {!state && !error && <div className="empty">جاري التحميل...</div>}
       {error && <div className="chaterr">⚠️ {error}</div>}
@@ -128,7 +128,7 @@ export default function GuardianClient() {
         </div></div></div>
       )}
       {/* 📲 تلفون ولي الأمر: خطوة وحدة بسيطة حسب تلفونه (طلبه 2026-11-29: «بسّطها، بيهم ما يعرفون») */}
-      {g && !face && state?.own && <OwnPhone busy={busy} pushed={pushed} enablePush={() => void enablePush()} />}
+      {g && !face && state?.own && <OwnPhone kid={state.kid || "ابني"} busy={busy} pushed={pushed} enablePush={() => void enablePush()} />}
       {/* 📸 الوجه انشال (طلبه 2026-11-29: «الطالب يخلي صورة أبوه ويضحك علينا»): الرمز السري بس */}
       {FACE_SET && g && !face && state && !state.hasFace && !state.own && (
         <div className="wrap"><div className="card"><div className="form">
@@ -151,17 +151,23 @@ export default function GuardianClient() {
                 {/* بعد الاستلام عبارة «اضغط على الزر…» تختفي (طلبه 2026-11-29) */}
                 {m.text && !/^👇 (اضغط على الزر|دوسوا «✅ استلمت)/.test(m.text.replace(/<[^>]*>/g, "").trim()) && (m.html ? <div className="txt" dangerouslySetInnerHTML={{ __html: safeHtml(m.text) }} /> : <div className="txt">{m.text}</div>)}
                 </>}
-                <small>{m.at.slice(0, 16)}</small>
+                <small>{at12(m.at)}</small>
               </div>
               {m.kb && <div className="inkb">{m.kb.map((row, i) => <div key={i} className="inrow">{row.map((b, j) => <button type="button" key={j} disabled={busy || !b.callback_data} onClick={() => void call({ action: "cb", gtoken: g, mid: m.mid, data: b.callback_data, after: last.current }).then((r) => r && merge(r))}>{b.text}</button>)}</div>)}</div>}
             </div>
             );
           })}
           {/* 🔁 درجاته بالتطبيق القديم قبل ما ينتقل */}
+          {/* آخر درجة أول وحدة، وكل درجة ببطاقة مفصولة بلون التطبيق (طلبه 2026-12-04: «ولي الأمر ما راح يميز درجة عن درجة») */}
           {!!oldMarks.length && (
-            <div className="card expad" style={{ margin: "10px 0" }}>
-              <div className="exlabel">📜 درجاته بالتطبيق القديم</div>
-              {oldMarks.map((m, i) => <div key={i} className="adsale">{m.title}<small>{m.chapter}</small><small>{m.at}</small><b>{m.total !== null ? `${m.total} من 100` : "ما انصحح"}</b></div>)}
+            <div className="gold-sec">
+              <div className="gold-h">📜 درجاته بالتطبيق القديم <small>الأحدث فوگ</small></div>
+              {[...oldMarks].sort((a, b) => b.at.localeCompare(a.at)).map((m, i) => (
+                <div key={i} className="gmark">
+                  <div className="gmark-t"><b>{m.title}</b><small>{m.chapter}{m.chapter && m.at ? " · " : ""}{m.at}</small></div>
+                  <div className={"gmark-n" + (m.total === null ? " none" : "")}>{m.total !== null ? <><b>{m.total}</b><small>من 100</small></> : <small>ما انصحح</small>}</div>
+                </div>
+              ))}
             </div>
           )}
         </div>
@@ -170,6 +176,32 @@ export default function GuardianClient() {
     </div>
   );
 }
+
+// 🕐 الوقت بنظام 12 ساعة: «2026-12-03 · 6:20 م» بدل «18:20» (طلبه 2026-12-04)
+function at12(v: string) {
+  const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})/.exec(v);
+  if (!m) return v.slice(0, 16);
+  const h = Number(m[2]);
+  return `${m[1]} · ${h % 12 || 12}:${m[3]} ${h >= 12 ? "م" : "ص"}`;
+}
+
+// 🧾 كل درجة ببطاقة لحالها: إطار بلون الحبر وشريط أصفر بلون التطبيق على اليمين، والدرجة كبيرة (طلبه 2026-12-04)
+const GCSS = `
+.gpage .chatrow{max-width:100%;margin:0 0 16px}
+.gpage .bubble{width:100%;box-sizing:border-box;border:2px solid var(--gold);border-inline-start:7px solid var(--gold2bg,var(--gold2));border-radius:14px;padding:10px 14px;box-shadow:0 2px 6px rgba(20,31,51,.08)}
+.gpage .bubble small{display:block;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);color:var(--mut)}
+.gold-sec{margin:6px 0 16px}
+.gold-h{font-size:17px;font-weight:800;margin:0 2px 10px;display:flex;align-items:baseline;gap:8px}
+.gold-h small{font-size:12.5px;font-weight:600;color:var(--mut)}
+.gmark{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;margin-bottom:12px;background:var(--ink2);border:2px solid var(--gold);border-inline-start:7px solid var(--gold2bg,var(--gold2));border-radius:14px;box-shadow:0 2px 6px rgba(20,31,51,.08)}
+.gmark-t{display:flex;flex-direction:column;gap:3px;min-width:0}
+.gmark-t b{font-size:16px;line-height:1.5}
+.gmark-t small{color:var(--mut);font-size:13px}
+.gmark-n{flex:none;display:flex;flex-direction:column;align-items:center;min-width:64px;padding:6px 10px;border-radius:12px;background:var(--gold);color:var(--ink2)}
+.gmark-n b{font-size:24px;line-height:1.1}
+.gmark-n small{font-size:11.5px;opacity:.85}
+.gmark-n.none{background:var(--ink3);color:var(--mut)}
+`;
 
 /** يلصق رابط ولي الأمر (اللي بيه d=...) وتنفتح الصفحة بيه، وينحفظ بالتلفون */
 function PasteLink() {
@@ -193,7 +225,9 @@ function PasteLink() {
 }
 
 /** 📲 ولي الأمر على تلفونه: إذا بعده بالمتصفح، خطوة وحدة يحطها على الشاشة. ومن يفتح من الأيقونة: زر الإشعارات بس */
-function OwnPhone({ busy, pushed, enablePush }: { busy: boolean; pushed: boolean; enablePush: () => void }) {
+function OwnPhone({ kid, busy, pushed, enablePush }: { kid: string; busy: boolean; pushed: boolean; enablePush: () => void }) {
+  // 👦👧 «ابني» لو «بنتي» حسب الطالب (طلبه 2026-12-04)
+  const your = kid === "بنتي" ? "بنتك" : "ابنك";
   const [env, setEnv] = useState<{ standalone: boolean; ios: boolean } | null>(null);
   const [install, setInstall] = useState<(Event & { prompt: () => Promise<void> }) | null>(null);
   useEffect(() => {
@@ -207,7 +241,7 @@ function OwnPhone({ busy, pushed, enablePush }: { busy: boolean; pushed: boolean
   const big = { fontSize: 18, lineHeight: 1.9 } as const;
   if (!env.standalone) return (
     <div className="wrap"><div className="card"><div className="form">
-      <div className="exlabel" style={{ fontSize: 19 }}>📲 خلي درجات ابنك على شاشة تلفونك</div>
+      <div className="exlabel" style={{ fontSize: 19 }}>📲 خلي درجات {your} على شاشة تلفونك</div>
       {!env.ios && install ? (
         <button type="button" className="btn" onClick={() => void install.prompt()}>📲 ضيفها لشاشة تلفوني</button>
       ) : env.ios ? (
@@ -215,13 +249,13 @@ function OwnPhone({ busy, pushed, enablePush }: { busy: boolean; pushed: boolean
           <li>اضغط <b>☰</b> تحت (لو زر المشاركة <b>⬆️</b>).</li>
           <li>اضغط <b>«مشاركة»</b>.</li>
           <li>انزل شوية واضغط <b>«إضافة إلى الشاشة الرئيسية»</b> ← <b>«إضافة»</b>.</li>
-          <li>اطلع لشاشة تلفونك، وافتح أيقونة <b>«درجات ابني»</b>.</li>
+          <li>اطلع لشاشة تلفونك، وافتح أيقونة <b>«درجات {kid}»</b>.</li>
         </ol>
       ) : (
         <ol style={big}>
           <li>اضغط <b>⋮</b> فوگ.</li>
           <li>اضغط <b>«إضافة إلى الشاشة الرئيسية»</b> لو <b>«تثبيت التطبيق»</b>.</li>
-          <li>افتح أيقونة <b>«درجات ابني»</b> من شاشة تلفونك.</li>
+          <li>افتح أيقونة <b>«درجات {kid}»</b> من شاشة تلفونك.</li>
         </ol>
       )}
     </div></div></div>

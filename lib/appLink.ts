@@ -251,7 +251,7 @@ export async function appState(form: { id?: unknown; env?: unknown; push?: unkno
   const guardian = await (await import("./guardianPin.ts")).guardianReady(uid);
   // كلام الشريط وزر التواصل من «👨‍👧 ربط ولي الأمر» بلوحة التحكم (يتغيرن بلا تحديث للتطبيق).
   // الزر يفتح الواتساب لو التليگرام والرسالة مكتوبة بيها اسم الطالب الكامل (طلبه 2026-12-04)
-  const guardianNote = guardian ? null : await (await import("./guardianContact.ts")).guardianNote(String((await student(uid))?.name ?? ""), uid).catch((e) => { console.error("guardian note", e); return null; });
+  const guardianNote = guardian ? null : await (await import("./guardianContact.ts")).guardianNote(String((await student(uid))?.name ?? ""), uid, (await student(uid))?.gender).catch((e) => { console.error("guardian note", e); return null; });
   return { pilot, bought, guardian, guardianNote, needSchedule: await needsSchedule(uid), notices: await unreadNotices(uid), chat: await unreadChat(uid), now, alarms, guardLock, slides, ...(await toneFor(uid)) };
 }
 

@@ -458,7 +458,8 @@ function Form({ s, data, close, busy, call, inFile }: { s: S; data: Data; close:
             </div>
           </div>
         )}
-        {s.pin && <Confirm label="🔐 شيل رمز ولي الأمر" disabled={busy} onYes={() => void call({ action: "resetPin", id: s.id })} />}
+        {/* 🔐 إلغاء ربط ولي الأمر: يطلع كل ما اكو رمز (طلبه 2026-12-04: «وين ألغي هذا الرابط؟ ما يطلع لي») */}
+        {(s.pin || !!s.gcode) && <Confirm label="🔐 ألغِ ربط ولي الأمر (رابطه ورمزه يبطلون)" disabled={busy} onYes={() => void call({ action: "resetPin", id: s.id })} />}
         {/* ✈️ «ولي أمري مسافر» مخفي عن الكل، صاحب البوت يفتحه لهذا الطالب بس (طلبه 2026-11-29) */}
         {s.gcode !== undefined && <button type="button" className="exbtn" disabled={busy} onClick={() => void call({ action: "travelAllow", id: s.id })}>{s.travel ? "✈️ سد عنه «ولي أمري مسافر»" : "✈️ افتحله «ولي أمري مسافر»"}</button>}
         {/* 🎵 النغمات الخاصة (طلبه 2026-12-01): يشوف النغمات اللي على «طلاب معينين» (ونغمات المراكز). الأدمن بس */}
