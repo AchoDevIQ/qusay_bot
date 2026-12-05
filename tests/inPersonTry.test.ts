@@ -463,6 +463,7 @@ test("⏩ المقدَّم بالمركز بالآيباد أو بالتلفون
     const id = await insert("sched_items", { user_id: -k, exam_id: vs[0].exam_id, at: now, status: "waiting", kind: "early", fixed: 1, catch_place: place, notified: "test" });
     const card = await markAttendance(-k, 2);
     assert.deepEqual([card.item, card.print, card.late, card.already], [id, place, false, false], place);
+    assert.equal(card.special, "early", "المساعد يشوف إنه استثنائي لأنه مقدِّم");
     const it = (await one("sched_items", { id }))!;
     assert.equal(it.status, "attended", "انسجل حضوره");
     assert.ok(it.attended_at && it.version_id, "وانحددت نسخته حتى تنفتح أسئلته");
@@ -471,6 +472,42 @@ test("⏩ المقدَّم بالمركز بالآيباد أو بالتلفون
   await update("students", { user_id: -k }, { exam: "حضوري", center_id: c });
   await insert("sched_items", { user_id: -k, exam_id: vs[0].exam_id, at: now, status: "waiting", kind: "early", fixed: 1, catch_place: "online", notified: "test" });
   await assert.rejects(markAttendance(-k, 2), /ما عنده امتحان|غير مشترك/);
+  // واللي ما إجا (لو ما امتحن من بيته) غياب، حضوري لو إلكتروني، مقدَّم لو لا
+  const { isAbsent } = await import("../lib/absences.ts");
+  const { addMinutes } = await import("../lib/scheduleRules.ts");
+  for (const place of ["phone", "ipad", "online"]) assert.equal(isAbsent({ status: "waiting", kind: "early", catch_place: place, at: addMinutes(now, -600) }, 30, now), true, place);
+});
+
+test("🔒 امتحان الجلسة ما يوگف المسرّع والمبطئ والمقدِّم: يعدون بامتحانهم هم، والمساعد ما يبدل الجلسة", async () => {
+  const { addTestStudent } = await import("../lib/gradeApi.ts");
+  const { attendAction } = await import("../lib/inPerson.ts");
+  const { homeToken } = await import("../lib/webAuth.ts");
+  const { update, put } = await import("../lib/db.ts");
+  const { stamp } = await import("../lib/util.ts");
+  const area = await insert("areas", { gov: "بغداد", name: "جلسة ومسرّع" });
+  const c = await insert("centers", { area_id: area, name: "مركز الجلسة 2", active: 1 });
+  const [v, v2] = (await find("bank_versions", { kind: "mandatory" })).filter((x, i, all) => all.findIndex((y) => y.exam_id === x.exam_id) === i);
+  const me = `tk:${homeToken(1)}`, now = stamp();
+  const scan = (k: number) => attendAction({ action: "scan", code: studentCode(-k), initData: me }) as Promise<any>;
+  const mk = async (mode: string, kind: string | null, place: string | null) => {
+    const k = await addTestStudent();
+    await update("students", { user_id: -k }, { exam: "حضوري", center_id: c });
+    await put("schedules", { user_id: -k, mode, center_id: c, picks: "{}", created: "1" });
+    const id = await insert("sched_items", { user_id: -k, exam_id: v2.exam_id, at: now, status: "waiting", kind, catch_place: place, notified: "test" });
+    return { k, id };
+  };
+  // الجلسة على الامتحان v، وهذولة امتحانهم اليوم v2
+  await attendAction({ action: "lock", center: c, exam: v.exam_id, initData: me });
+  const fast = await mk("private", null, null), slow = await mk("slow", null, null), early = await mk("general", "early", "phone"), plain = await mk("general", null, null);
+  for (const [who, special] of [[fast, "fast"], [slow, "slow"], [early, "early"]] as const) {
+    const card = (await scan(who.k)).card;
+    assert.deepEqual([card.item, card.late, card.print, card.special], [who.id, false, "phone", special], special);
+  }
+  // إعادة قراية نفس الطالب: «كان مسجل حضوره»، مو رفض
+  assert.equal((await scan(fast.k)).card.already, true);
+  // الطالب العادي (ويا الطلاب) بغير امتحان الجلسة: بعده ينرفض
+  await assert.rejects(scan(plain.k), /غير مشترك|ما إله موعد/);
+  await attendAction({ action: "lock", center: 0, exam: 0, initData: me });
 });
 
 test("🪪 الكيو آر منا لكل الطلاب، وكيو آر بطاقة التطبيق القديم بعده ينقرا بالجهاز", async () => {

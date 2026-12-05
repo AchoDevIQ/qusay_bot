@@ -10,7 +10,8 @@ const SERVICES = ["000018f0-0000-1000-8000-00805f9b34fb", "e7810a71-73ae-499d-8c
 const MM = 8;   // 8 نقاط بالملم
 type Job = { id: number; name: string; b64: string };
 // late: يحتاج قرار (جاي بغير وقته wrongTime، لو من مركز ثاني away). exc: هذا الحساب عنده صلاحية الاستثناء
-type Card = { item: number; name: string; exam: string; print: string; at: string; already: boolean; late?: boolean; printed?: boolean; wrongTime?: boolean; away?: string; exc?: boolean };
+type Card = { item: number; name: string; exam: string; print: string; at: string; already: boolean; late?: boolean; printed?: boolean; wrongTime?: boolean; away?: string; exc?: boolean; special?: string };
+const SPECIAL: Record<string, string> = { fast: "⭐ طالب استثنائي لأنه يسرّع (جدوله خاص)", early: "⭐ طالب استثنائي لأنه يسرّع (مقدِّم هذا الامتحان قبل جماعته)", slow: "⭐ طالب استثنائي لأنه يبطئ (جدول بطيء)" };
 type Leave = { item: number; name: string; exam: string; n: number; at: string };
 type Reply = { job?: Job | null; card?: Card; ok?: boolean; pos?: { dx: number; dy: number }; exc?: boolean; leaves?: Leave[] };
 
@@ -167,7 +168,7 @@ export default function StationClient() {
       try { navigator.vibrate?.(80); } catch { /* ما يهتز */ }
       setStatus(`✅ انقرا: ${c.name}. عبّر على اللي بعده، ليبله دا ينطبع`);
       printBg(r.job, c.item, c.name);
-    } else setStatus(c.print === "phone" ? `✅ تم تسجيل حضور ${c.name}. 📱 يمتحن بتلفونه: أسئلته تنفتح هسه بتلفونه وحدها، لا تطبعله شي` : c.print === "ipad" ? `✅ تم تسجيل حضور ${c.name}. 📱 يمتحن بالآيباد: أسئلته تنفتح هسه بالآيباد مالته وحدها، لا تطبعله شي` : c.printed ? `⚠️ ${c.name}: مطبوع له ليبل` : c.already ? `⚠️ ${c.name}: كان مسجل حضوره` : `✅ انسجل ${c.name}. مركزه يطبع ورقة كاملة`);
+    } else setStatus((c.special ? SPECIAL[c.special] + ". " : "") + (c.print === "phone" ? `✅ تم تسجيل حضور ${c.name}. 📱 يمتحن بتلفونه: أسئلته تنفتح هسه بتلفونه وحدها، لا تطبعله شي` : c.print === "ipad" ? `✅ تم تسجيل حضور ${c.name}. 📱 يمتحن بالآيباد: أسئلته تنفتح هسه بالآيباد مالته وحدها، لا تطبعله شي` : c.printed ? `⚠️ ${c.name}: مطبوع له ليبل` : c.already ? `⚠️ ${c.name}: كان مسجل حضوره` : `✅ انسجل ${c.name}. مركزه يطبع ورقة كاملة`));
   });
   /** قرار الجاي بغير وقته: لكل طالب لحاله */
   const decide = (c: Card, allow: boolean) => once(async () => {
@@ -338,6 +339,7 @@ export default function StationClient() {
             {c.away && <div className="exhint exbad">🏫 من مركز ثاني: {c.away}</div>}
             {(c.wrongTime || !c.away) && <div className="exhint exbad">⏰ جاي بغير وقته. موعده: <span dir="ltr">{c.at}</span></div>}
             <div className="exhint">{c.exam}</div>
+            {!!c.special && <div className="exhint atstar">{SPECIAL[c.special]}</div>}
             {!c.exc && <div className="exhint">🔒 هذا الحساب ما عنده صلاحية الاستثناء. قصي العميري يعطيها من 👥 المساعدين ← «🔓 فتح امتحان فايت باستثناء»، وبعدها سد الصفحة وافتحها.</div>}
             <div className="atrow adtop">
               {c.exc && <button type="button" className="btn" onClick={() => void decide(c, true)}>🔓 استثناء، دخّله</button>}
@@ -365,6 +367,7 @@ export default function StationClient() {
               <b>{last.name}</b>
               {last.printed && <div className="exhint exbad">⚠️ هذا الطالب مطبوع له ليبل</div>}
               <div className="exhint">{last.exam}</div>
+              {!!last.special && <div className="exhint atstar">{SPECIAL[last.special]}</div>}
               {last.print === "phone" ? <>
                 <div className="exhint">📱 يمتحن بتلفونه بالمركز: انسجل حضوره بس، ما ينطبعله ليبل</div>
                 <button type="button" className="exbtn adtop" onClick={() => void reprint(last.item, true)}>🔓 استثناء: تلفونه مو وياه، اطبعله ليبل</button>

@@ -265,6 +265,24 @@ async function todayItem(uid: number) {
   const gap = (at: string) => Math.abs(new Date(at.replace(" ", "T")).getTime() - new Date(now.replace(" ", "T")).getTime());
   return list.sort((a, b) => gap(a.at) - gap(b.at))[0] ?? null;
 }
+/** ⭐ طالب استثنائي بعين المساعد (طلبه 2026-12-05: «يكتب له إنه هذا الطالب استثنائي لأن يسرّع أو لأن يبطئ»):
+ *  fast = جدوله خاص (يسرّع)، early = مقدِّم هذا الامتحان قبل جماعته، slow = جدول بطيء (الخامس) */
+async function specialOf(it: Row): Promise<"" | "fast" | "early" | "slow"> {
+  if (it.kind === "early") return "early";
+  const mode = String((await one("schedules", { user_id: it.user_id }))?.mode ?? "");
+  return mode === "slow" ? "slow" : mode === "private" ? "fast" : "";
+}
+/** امتحان اليوم مال الطالب الاستثنائي (مسرّع، مبطئ، مقدِّم، أو موعد بالآيباد/التلفون بمركزه) غير امتحان الجلسة */
+async function ownToday(uid: number, not: number) {
+  const today = todayStr(), now = stamp(), todays: Row[] = [];
+  for (const i of await find("sched_items", { user_id: uid })) {
+    if (i.kind === "optional" || i.catch_place === "online" || !LIVE.has(i.status) || Number(i.exam_id) === not || !String(i.at).startsWith(today)) continue;
+    if (i.catch_place === "ipad" || i.catch_place === "phone" || await specialOf(i)) todays.push(i);
+  }
+  const open = todays.filter((i) => i.status !== "attended");
+  const gap = (at: string) => Math.abs(new Date(at.replace(" ", "T")).getTime() - new Date(now.replace(" ", "T")).getTime());
+  return (open.length ? open : todays).sort((x, y) => gap(x.at) - gap(y.at))[0] ?? null;
+}
 async function itemCard(it: Row) {
   const st = await student(it.user_id);
   const e = await one("bank_exams", { id: it.exam_id });
@@ -273,6 +291,7 @@ async function itemCard(it: Row) {
     item: it.id as number, uid: it.user_id as number, name: st?.name ?? "طالب", exam: e?.title ?? "امتحان", at: it.at as string,
     // طالب الآيباد ما ينطبعله شي: لا ليبل ولا ورقة
     center: await centerName(st?.center_id) || "", print: it.catch_place === "phone" ? "phone" as const : (it.catch_place === "ipad" || (it.kind !== "catchup" && it.catch_place !== "online" && await ipadExam(it.user_id))) ? "ipad" as const : (it.kind !== "catchup" && it.catch_place !== "online" && await phoneExam(it.user_id)) ? "phone" as const : cfg.print, attendedAt: it.attended_at ?? "", printed: !!await kvGet(labelKey(it.id)),
+    special: await specialOf(it),
     label: printToken("l", it.id), paper: printToken("i", it.id),
   };
 }
@@ -301,10 +320,14 @@ async function lockedItem(st: Row, uid: number, lock: { center: number; exam: nu
   // من مركز ثاني: ما ينرفض هنا. إذا مشتري وعنده امتحان، markAttendance ترجعه كارت استثناء
   if (!lock.exam) return await todayItem(uid);
   const e = await one("bank_exams", { id: lock.exam });
-  const { boughtExams } = await import("./schedApi.ts");
-  if (!(await boughtExams(uid)).some((x) => x.id === lock.exam)) need(false, `🚫 ${st.name}: غير مشترك في ${e?.chapter ?? "فصل هذا الامتحان"}، فما إله امتحان ولا استثناء`);
   const mine = (await find("sched_items", { user_id: uid, exam_id: lock.exam })).filter((i) => i.kind !== "optional");
   const live = mine.find((i) => LIVE.has(i.status) && i.catch_place !== "online");
+  // ⭐ المسرّع والمبطئ والمقدِّم (طلبه 2026-12-05: «مئات الطلاب، القى حل أسهل»): امتحانه اليوم غير امتحان الجلسة،
+  // فيعدي بامتحانه هو والمساعد ما يبدل الجلسة ويرجعها. إذا امتحان الجلسة إله وبوقته، امتحان الجلسة أول
+  const own = await ownToday(uid, lock.exam);
+  if (own && (!live || live.status === "attended" || !await onTime(live))) return own;
+  const { boughtExams } = await import("./schedApi.ts");
+  if (!(await boughtExams(uid)).some((x) => x.id === lock.exam)) need(false, `🚫 ${st.name}: غير مشترك في ${e?.chapter ?? "فصل هذا الامتحان"}، فما إله امتحان ولا استثناء`);
   if (!live) need(false, mine.some((i) => i.status === "done") ? `⛔ ${st.name} امتحن ${e?.title ?? "هذا الامتحان"} قبل` : `⛔ ${st.name} ما إله موعد بامتحان ${e?.title ?? ""}`);
   return live!;
 }
@@ -496,7 +519,7 @@ export async function attendAction(body: Row) {
     if (center) need(await one("centers", { id: center }), "المركز غير موجود");
     if (exam) need(await one("bank_exams", { id: exam }), "الامتحان غير موجود");
     await kvSet(lockKey(uid), JSON.stringify(center || exam ? { center, exam, day: todayStr() } : null));
-    return { ...await pageData(uid), notice: center || exam ? "🔒 انحفظ امتحان الجلسة. الكود اللي ما يطابقه ينرفض" : "🔓 انشال امتحان الجلسة" };
+    return { ...await pageData(uid), notice: center || exam ? "🔒 انحفظ امتحان الجلسة. الكود اللي ما يطابقه ينرفض، إلا المسرّع والمبطئ والمقدِّم: يعدي بامتحانه هو وحده" : "🔓 انشال امتحان الجلسة" };
   }
   if (a === "rejectLate") {
     await decideLate(uid, body.item, false);

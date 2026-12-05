@@ -7,7 +7,8 @@ import { openOutside, scanQr } from "../shared";
 import RescanList, { type Rescan } from "./RescanList";
 import { deviceApp } from "../../../lib/deviceApp.ts";
 
-type Card = { item: number; uid: number; name: string; exam: string; at: string; center: string; print: "label" | "paper" | "ipad" | "phone"; attendedAt: string; label: string; paper: string; already: boolean; queued?: boolean; late?: boolean; printed?: boolean; wrongTime?: boolean; away?: string };
+type Card = { item: number; uid: number; name: string; exam: string; at: string; center: string; print: "label" | "paper" | "ipad" | "phone"; attendedAt: string; label: string; paper: string; already: boolean; queued?: boolean; late?: boolean; printed?: boolean; wrongTime?: boolean; away?: string; special?: string };
+const SPECIAL: Record<string, string> = { fast: "⭐ طالب استثنائي لأنه يسرّع (جدوله خاص)", early: "⭐ طالب استثنائي لأنه يسرّع (مقدِّم هذا الامتحان قبل جماعته)", slow: "⭐ طالب استثنائي لأنه يبطئ (جدول بطيء)" };
 type Center = { id: number; name: string; print: "label" | "paper"; photos: boolean };
 type Exam = { id: number; title: string; chapter: string; versions: { id: number; pageMap: number[][] | null; model: string; token: string }[] };
 type Cam = { item: number; name: string; uid: number; exam: string; qs: number[]; have: number[]; sent: boolean };
@@ -60,7 +61,7 @@ function SessionLock({ data, busy, call }: { data: Data; busy: boolean; call: Ca
     <div className="card expad">
       <div className="exlabel">🔒 امتحان الجلسة (اختياري)</div>
       {data.lock ? (
-        <div className="exhint atok">✅ هسه: {lockedCenter?.name ?? "كل المراكز"} · {lockedExam?.title ?? "أي امتحان"}. الكود اللي ما يطابقه ينرفض ويگولك ليش. ينتهي بنهاية اليوم.</div>
+        <div className="exhint atok">✅ هسه: {lockedCenter?.name ?? "كل المراكز"} · {lockedExam?.title ?? "أي امتحان"}. الكود اللي ما يطابقه ينرفض ويگولك ليش. ⭐ المسرّع والمبطئ والمقدِّم يعدون بامتحانهم هم وحدهم، فما تبدل الجلسة. ينتهي بنهاية اليوم.</div>
       ) : (
         <div className="exhint">بدونه: كل طالب ينطبع ليبل الامتحان اللي عنده اليوم. وياه: تختار المركز والامتحان أول، والطالب اللي مو من المركز، أو غير مشترك بالفصل، أو ما عنده هذا الامتحان، ينرفض ويطلع السبب.</div>
       )}
@@ -115,6 +116,7 @@ function Attend({ data, busy, call }: { data: Data; busy: boolean; call: Call })
           {c.away && <div className="exhint exbad">🏫 من مركز ثاني: {c.away}</div>}
           {(c.wrongTime || !c.away) && <div className="exhint exbad">⏰ جاي بغير وقته. موعده: <span dir="ltr">{c.at}</span></div>}
           <div className="exhint">{c.exam} · {c.center}</div>
+          {!!c.special && <div className="exhint atstar">{SPECIAL[c.special]}</div>}
           <div className="atrow">
             <button type="button" className="btn" disabled={busy} onClick={() => void call({ action: "except", item: c.item }).then(afterAttend)}>🔓 استثناء</button>
             <button type="button" className="exbtn" disabled={busy} onClick={() => void call({ action: "rejectLate", item: c.item })}>❌ رفض</button>
@@ -126,6 +128,7 @@ function Attend({ data, busy, call }: { data: Data; busy: boolean; call: Call })
           <b>{c.name}</b> <span dir="ltr">#{c.uid}</span>
           <div className={c.already ? "exhint" : "exhint atok"}>{c.already ? `⚠️ كان مسجل حضوره من ${c.attendedAt.slice(11, 16)}` : "✅ انسجل حضوره"}</div>
           <div className="exhint">{c.exam} · {c.center} · {c.at.slice(11, 16)}</div>
+          {!!c.special && <div className="exhint atstar">{SPECIAL[c.special]}</div>}
           {c.print === "ipad" && <div className="exhint atok">📱 يمتحن بالآيباد: لا تطبعله شي. أسئلته انفتحت بالآيباد مالته.</div>}
           {c.print === "phone" && <div className="exhint atok">📱 يمتحن بتلفونه بالمركز: لا تطبعله شي. أسئلته انفتحت بتلفونه، يحل على ورقته ويصور أجوبته.</div>}
           {c.queued && <div className="exhint atok">🖨 الليبل انرسل لمحطة الطباعة</div>}
