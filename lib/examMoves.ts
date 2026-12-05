@@ -11,7 +11,7 @@ import { esc, stamp } from "./util.ts";
 import { need } from "./webApi.ts";
 
 const AT = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/;
-function validAt(raw: unknown) {
+export function validAt(raw: unknown) {
   const at = String(raw ?? "").replace("T", " ").slice(0, 16);
   need(AT.test(at) && !Number.isNaN(Date.parse(at.replace(" ", "T") + ":00Z")), "اختار اليوم والساعة");
   need(at > stamp(), "الموعد لازم يكون بعد هسه");

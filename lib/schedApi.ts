@@ -21,7 +21,16 @@ import { send } from "./telegram.ts";
 import { DEFAULT_SETTINGS, addDays, addMinutes, advanceDays, answersClose, availableDays, buildPlan, centerTable, daysLost, inHoliday, itemState, labelChapters, pickOptional, pickedAt, remapByOrder, slotDays, ampm, prettyAt, prettyDay, validDay, weekdayOf, type PlanExam, type Slot, type SchedSettings } from "./scheduleRules.ts";
 import { esc, stamp, todayStr } from "./util.ts";
 import { ApiError, authed, ensure, intOf, need } from "./webApi.ts";
-import { cronKey, verifyHomeToken, verifyViewToken } from "./webAuth.ts";
+import { cronKey, verifyHomeToken, verifyManageToken, verifyViewToken } from "./webAuth.ts";
+import { AsyncLocalStorage } from "node:async_hooks";
+
+// 🗓 «أرتب جدوله أنا» (طلبه 2026-12-05: «أنا أبو اللوحة… أسوي جدول للطالب، وممكن أمسح أي امتحان يعجبني»):
+// صاحب اللوحة (لو المساعد اللي عنده صلاحية الجدول) فاتح صفحة امتحانات الطالب حتى يرتب جدوله بداله.
+// بهذا الوضع كل امتحان يمكن حذفه (مو بس المؤشر «يمكن حذفه»)، والحضوري ينحطله لحد 3 امتحانات بيوم واحد
+const ownerMode = new AsyncLocalStorage<{ by: number }>();
+const skipIds = async (): Promise<number[]> => (ownerMode.getStore() ? (await find("bank_exams")).map((e) => Number(e.id)) : await skippableExams());
+const MANAGE_ACTIONS = new Set(["info", "setBasics", "pace", "table", "tableConfirm", "preview", "confirm", "placePreview", "joinPlace", "slowSave", "slowMove", "movePick", "moveTime", "skipExam", "keepExam", "holidayKeep", "holidayOff", "lateCatchup", "lateKeep", "latePrivate"]);
+const MANAGE_FIXES = new Set(["tableConfirm", "confirm", "joinPlace", "slowSave"]);
 
 export const SCHED_PERM = "schedule";
 export async function schedSettings(): Promise<SchedSettings> {
@@ -842,7 +851,7 @@ async function studentInfo(uid: number) {
   const byId = new Map((await find("bank_exams")).map((e) => [e.id as number, e]));
   const enTitle = (exam: number, title: string) => (st?.curr === "إنجليزي" && byId.get(exam)?.title_en) || title;
   const lec = await lectureMap();
-  const skip = new Set(await skippableExams()), kept = new Set(await keptExams(uid));
+  const skip = new Set(await skipIds()), kept = new Set(await keptExams(uid));
   if (general) {
     const mine = new Set(bought.map((e) => e.id));
     const allExams = new Map((await find("bank_exams")).map((e) => [e.id, e]));
@@ -1001,7 +1010,7 @@ async function planFor(uid: number, body: Row) {
   if (!place.inPerson && f.times) need(Object.values(f.times).flat().every((t) => { const h = Number(t.slice(0, 2)); return h >= s.fromHour && h <= s.toHour; }), `الامتحان يبدي من الساعة ${ampm(`${String(s.fromHour).padStart(2, "0")}:00`)} إلى ${ampm(`${String(s.toHour).padStart(2, "0")}:00`)} بس`);
   const all = remaining(await boughtExams(uid), await find("sched_items", { user_id: uid }));
   // الامتحانات اللي «يمكن حذفه» وشالها وهو يرتب: ما تدخل الجدول
-  const skippable = new Set(await skippableExams());
+  const skippable = new Set(await skipIds());
   const drop = [...new Set((Array.isArray(body.drop) ? body.drop : []).map(Number))];
   need(drop.every((x) => skippable.has(x) && all.some((e) => e.id === x)), "هذا الامتحان ما يمكن حذفه");
   const left = all.filter((e) => !drop.includes(e.id));
@@ -1043,7 +1052,7 @@ async function centerTableFor(uid: number, body: Row) {
   const settings = { ...withOwnHol(await placeSettings(place.centerId, s0), hol), excluded: [...s0.excluded, ...await studentHolidayDays(uid)] };
   need(slots.some((x) => x.d === weekdayOf(start)) && !inHoliday(start, settings) && !settings.excluded.includes(start), "اختار يوم البداية من تواريخ مركزك");
   const all = remaining(await boughtExams(uid), await find("sched_items", { user_id: uid }));
-  const skippable = new Set(await skippableExams());
+  const skippable = new Set(await skipIds());
   const drop = [...new Set((Array.isArray(body.drop) ? body.drop : []).map(Number))];
   need(drop.every((x) => skippable.has(x) && all.some((e) => e.id === x)), "هذا الامتحان ما يمكن حذفه");
   const left = all.filter((e) => !drop.includes(e.id));
@@ -1052,7 +1061,7 @@ async function centerTableFor(uid: number, body: Row) {
   for (const [k, v] of Object.entries((body.usual ?? {}) as Row)) usual[String(k)] = String(v ?? "");
   const extra: Record<string, string[]> = {};
   for (const [k, v] of Object.entries((body.extra ?? {}) as Row)) if (validDay(k) && Array.isArray(v)) extra[k] = v.map(String).filter((t) => /^\d{2}:\d{2}$/.test(t)).sort();
-  const perDay = Math.max(1, Math.min(await perDayFor(uid, s0), 3));
+  const perDay = ownerMode.getStore() ? 3 : Math.max(1, Math.min(await perDayFor(uid, s0), 3));
   const pd = await placeDays(place.centerId);
   const lastGen = left.map((e) => String(pd.get(e.id) ?? "")).filter(Boolean).sort().pop() ?? "";
   const genEnd = lastGen > start ? lastGen : "";
@@ -1157,17 +1166,36 @@ export async function myExamAction(body: Row) {
     if (va === "paper") return { ...await studentInfo(viewed), viewOnly: true, paper: await myPaper(viewed, body.item) };
     return { ...await studentInfo(viewed), viewOnly: true };
   }
-  const uid = verifyHomeToken(body?.token);
+  // 🗓 صاحب اللوحة يرتب جدول الطالب بداله: أزرار ترتيب الجدول بس، بلا قفل جهاز ولا قفل ولي الأمر
+  const mg = verifyManageToken(body?.token);
+  if (mg && !ownerMode.getStore()) {
+    need(await isAdmin(mg.by) || await (await import("./data.ts")).can(mg.by, SCHED_PERM), "ما عندك صلاحية الجدول", 403);
+    const ma = String(body.action ?? "");
+    need(MANAGE_ACTIONS.has(ma), "🗓 هنا ترتب جدول الطالب بس. هذا الزر للطالب نفسه");
+    need(await student(mg.uid), "الطالب غير موجود");
+    return await ownerMode.run({ by: mg.by }, async () => {
+      const r = await myExamAction(body) as Row;
+      if (ma !== "info" && !["pace", "table", "preview", "placePreview"].includes(ma)) {
+        const who = await (await import("./data.ts")).staffName(mg.by);
+        await logActivity(mg.uid, `🗓 الإدارة (${who}) ${MANAGE_FIXES.has(ma) ? "رتبت جدول امتحاناته بداله" : "غيرت بجدول امتحاناته"}`);
+        await send(mg.uid, MANAGE_FIXES.has(ma) ? "🗓 <b>انثبت جدول امتحاناتك.</b> افتح امتحاناتي وشوف المواعيد." : "🗓 <b>تغير جدول امتحاناتك.</b> افتح امتحاناتي وشوف المواعيد.");
+      }
+      return { ...r, manage: true };
+    });
+  }
+  const uid = mg ? mg.uid : verifyHomeToken(body?.token);
   need(uid !== null, "هذا الرابط قديم. اكتب /start بالبوت وافتح القائمة من جديد", 401);
   const id = uid!;
   const a = String(body.action ?? "");
   need(await student(id), "سجل معلوماتك أول");
-  await checkDevice(id, body.device);
-  await checkPhone(id, body.pf);
-  // الموقوف: يدخل بس على الامتحان اللي فتحته الإدارة إله
-  await checkStopped(id, ["openExam", "oath", "delAnswer", "submitExam", "examLeft"].includes(a) ? body.item ?? -1 : undefined);
+  if (!mg) {
+    await checkDevice(id, body.device);
+    await checkPhone(id, body.pf);
+    // الموقوف: يدخل بس على الامتحان اللي فتحته الإدارة إله
+    await checkStopped(id, ["openExam", "oath", "delAnswer", "submitExam", "examLeft"].includes(a) ? body.item ?? -1 : undefined);
+  }
   // سلّم أول امتحان: الحساب ينقفل لحد ما يربط ولي أمره
-  need(!await needsGuardian(id), "🔒 حسابك مقفول لحد ما تربط ولي أمرك. افتح 🏠 القائمة الرئيسية وسوي الخطوات، أو شوف الرسالة برسائلك.");
+  need(!!mg || !await needsGuardian(id), "🔒 حسابك مقفول لحد ما تربط ولي أمرك. افتح 🏠 القائمة الرئيسية وسوي الخطوات، أو شوف الرسالة برسائلك.");
   if (a === "slowSave" || a === "slowMove") {
     await (await import("./basics.ts")).needBasics(id);
     const notice = a === "slowSave" ? await slowSave(id, body.items) : await slowMove(id, body.item, body.at);
@@ -1183,7 +1211,7 @@ export async function myExamAction(body: Row) {
     need(c.t.ok, c.t.ok ? "" : c.t.error);
     if (!c.t.ok) return {};
     const titles = new Map(c.all.map((e) => [e.id, String(e.title)]));
-    const skip = new Set(await skippableExams());
+    const skip = new Set(await skipIds());
     if (a === "table") {
       // الصفوف بتواريخها، وبينها العطلة والفترة المقفولة بمكانهن
       const blocks = [c.holR ? { block: "hol", ...c.holR } : null, c.shut && !(c.holR && c.shut.from >= c.holR.from && c.shut.to <= c.holR.to) ? { block: "closed", ...c.shut } : null]
@@ -1212,7 +1240,7 @@ export async function myExamAction(body: Row) {
     if (!plan.ok) return {};
     const titles = new Map(left.map((e) => [e.id, e.title]));
     // الامتحانات اللي «يمكن حذفه» تتعلم بالمعاينة، حتى يعرف من هسه شنو يگدر يشيل بعد التثبيت
-    const skip = new Set(await skippableExams());
+    const skip = new Set(await skipIds());
     if (a === "preview") return { ...await studentInfo(id), preview: { items: plan.items.map((i) => ({ title: titles.get(i.examId), at: i.at, skip: skip.has(i.examId) })), days: plan.days, maxPerDay: plan.maxPerDay, perWeek: plan.perWeek } };
     { const why = await seatProblems((await placeFor(id)).centerId, plan.items, await student(id), id); need(!why, why); }
     await saveItems(id, f, plan.items);
@@ -1381,7 +1409,7 @@ export async function myExamAction(body: Row) {
     need(sc && sc.mode !== "general", "هذا لطالب الجدول الخاص");
     const it = await one("sched_items", { id: Number(body.item), user_id: id });
     need(it?.status === "waiting" && !it.kind && it.at > stamp(), "هذا الامتحان ما يتغير هسه");
-    need((await skippableExams()).includes(it!.exam_id), "هذا الامتحان ما يمكن حذفه");
+    need((await skipIds()).includes(it!.exam_id), "هذا الامتحان ما يمكن حذفه");
     const title = String((await one("bank_exams", { id: it!.exam_id }))?.title ?? "");
     if (a === "keepExam") {
       await kvSet(`skip_keep_${id}`, JSON.stringify([...new Set([...await keptExams(id), it!.exam_id])]));
@@ -1984,6 +2012,52 @@ export async function studentSchedule(uid: number) {
   let times = null;
   if (sc?.mode === "general") { const slots = await placeSlots(sc.center_id); times = { picks: picksOf(sc), days: daysView(slots, await fullTimes(sc.center_id, slots, await student(uid), uid)) }; }
   return { way, times, inPerson: (await student(uid))?.exam === "حضوري", items: await itemsView(uid, s), perDay: Number(await kvGet(`sched_perday_${uid}`)) || 0, general: s.perDay, hol, holReq: (await holRequests()).find((r) => r.uid === uid) ?? null };
+}
+/** 🗓 صاحب اللوحة يرتب الجدول بداله: الترتيب الحالي ينشال بلا ما توصل الطالب رسالة «رتب جدولك» */
+export async function clearForManage(uid: number, by: string) {
+  await remove("sched_items", { user_id: uid, status: "waiting" }, { where: (r) => !r.fixed });
+  await remove("schedules", { user_id: uid });
+  await logActivity(uid, `🗓 الإدارة (${by}) فتحت جدوله حتى ترتبه بداله`);
+}
+/** 🗑 الإدارة تحذف أي امتحان من جدول الطالب (حتى اللي مو مؤشر «يمكن حذفه»). shift: كل امتحان بعده ياخذ موعد اللي قبله.
+ *  المحذوف ما ينحسب غياب ولا تنحطله درجة، ويرجع بـ «↩️ رجّعه» */
+export async function dropExam(uid: number, itemId: unknown, shift: boolean, by: string) {
+  const it = await one("sched_items", { id: Number(itemId), user_id: uid });
+  need(it?.status === "waiting" && it.kind !== "optional" && String(it.at) > stamp(), "هذا الامتحان بدا أو خلص، ما ينحذف");
+  const title = String((await one("bank_exams", { id: it!.exam_id }))?.title ?? "");
+  // «ويا الطلاب» مواعيده من تواريخ مكانه، فما يصعد شي: يبقى الباقي بمكانه دائماً
+  const general = (await one("schedules", { user_id: uid }))?.mode === "general";
+  const later = shift && !general ? (await find("sched_items", { user_id: uid, status: "waiting" }, { order: ["at"] })).filter((x) => !x.fixed && !x.kind && x.notified !== "test" && x.at > it!.at) : [];
+  const slots = [it!.at as string, ...later.map((x) => x.at as string)];
+  await tx(async () => {
+    await update("sched_items", { id: it!.id }, { status: "skipped", fixed: it!.fixed || "dropped" });
+    for (const [k, x] of later.entries()) await update("sched_items", { id: x.id }, { at: slots[k], notified: null });
+  });
+  await logActivity(uid, `🗑 الإدارة (${by}) حذفت امتحان ${title} من جدوله${later.length ? "، وصعد جدوله" : ""}`);
+  await send(uid, `🗑 <b>انحذف امتحان ${esc(title)} من جدولك.</b>${later.length ? "\nوتقدمت مواعيد الامتحانات اللي بعده. افتح امتحاناتي وشوف المواعيد." : ""}`);
+  return `🗑 انحذف ${title} من جدوله${later.length ? `، وصعد ${later.length} امتحان بعده` : "، والباقي بمكانه"}، ووصله خبر`;
+}
+/** ↩️ يرجع الامتحان المحذوف: «ويا الطلاب» يرجع بتاريخ مكانه وحده، والجدول الخاص بالموعد اللي تختاره */
+export async function undropExam(uid: number, itemId: unknown, at: string | null, by: string) {
+  const it = await one("sched_items", { id: Number(itemId), user_id: uid });
+  need(it?.status === "skipped", "هذا الامتحان مو محذوف");
+  const title = String((await one("bank_exams", { id: it!.exam_id }))?.title ?? "");
+  const sc = await one("schedules", { user_id: uid });
+  if (sc?.mode === "general") {
+    await remove("sched_items", { id: it!.id });
+    await syncGeneral(uid, sc, await schedSettings());
+  } else {
+    need(at, "اختار موعده");
+    await update("sched_items", { id: it!.id }, { status: "waiting", at, notified: null, fixed: "moved" });
+  }
+  await logActivity(uid, `↩️ الإدارة (${by}) رجعت امتحان ${title} لجدوله`);
+  await send(uid, `↩️ <b>رجع امتحان ${esc(title)} لجدولك.</b> افتح امتحاناتي وشوف موعده.`);
+  return `↩️ رجع ${title} لجدوله، ووصله خبر`;
+}
+/** الامتحانات المحذوفة من جدوله (حتى ترجعها) */
+export async function droppedOf(uid: number) {
+  const exams = new Map((await find("bank_exams")).map((e) => [e.id, e]));
+  return (await find("sched_items", { user_id: uid, status: "skipped" })).filter((i) => i.kind !== "early_skip").map((i) => ({ id: Number(i.id), title: String(exams.get(i.exam_id)?.title ?? "") }));
 }
 export async function resetSchedule(uid: number) {
   await remove("sched_items", { user_id: uid, status: "waiting" }, { where: (r) => !r.fixed });

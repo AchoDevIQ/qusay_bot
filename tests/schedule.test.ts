@@ -888,6 +888,62 @@ test("🗑 امتحان يمكن حذفه: الأصل ما ينحذف، وإذا
   await examAction({ action: "skippable", id: now[0].exam, on: false, initData: admin });
 });
 
+test("🗓 أرتب جدوله أنا: صاحب اللوحة يرتب جدول الطالب بداله، يحذف أي امتحان ويرجعه، والطالب يبقى مثل قبل (2026-12-05)", async () => {
+  const admin = sign(1);
+  const { manageToken } = await import("../lib/webAuth.ts");
+  await student(131);
+  await put("exam_access", { user_id: 131, chapter: "الفصل الأول", order_id: 1, created: "1" });
+  // الرابط من ملف الطالب، وبلا جهاز ولا قفل
+  const g: any = await studentAction({ action: "schedManage", id: 131, initData: admin });
+  assert.match(g.go, /^\/store\/myexams\?t=m131\./);
+  const token = new URL("http://x" + g.go).searchParams.get("t")!;
+  const mg = (action: string, extra: object = {}) => myExamAction({ token, action, ...extra }) as Promise<any>;
+  const info = await mg("info");
+  assert.equal(info.manage, true);
+  assert.ok(info.needsChoice || info.needsBuild);
+  // أزرار الامتحان نفسه للطالب بس، واللي ما عنده صلاحية الجدول ما يدخل
+  await assert.rejects(mg("openExam", { item: 1 }), /للطالب نفسه/);
+  await assert.rejects(myExamAction({ token: manageToken(131, 999), action: "info" }) as Promise<any>, /صلاحية الجدول/);
+  // يرتبه ويحذف امتحان مو مؤشر «يمكن حذفه» وهو يرتب
+  const every = { weekdays: [0, 1, 2, 3, 4, 5, 6], times: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [String(d), ["15:00"]])) };
+  const firstExam = info.toPlan[0].exam;
+  assert.ok(info.toPlan.every((e: any) => e.skip), "بوضع الإدارة كل امتحان يمكن حذفه");
+  await assert.rejects(act(131, "confirm", form({ ...every, drop: [firstExam] })), /ما يمكن حذفه/);   // الطالب نفسه ما يگدر
+  const done = await mg("confirm", form({ ...every, drop: [firstExam] }));
+  assert.equal(done.manage, true);
+  const items = done.items.filter((i: any) => !i.optional);
+  assert.ok(items.length >= 2 && !items.some((i: any) => i.exam === firstExam));
+  assert.ok(items.every((i: any) => i.skippable));
+  // الطالب يشوف جدوله المثبت، وما يگدر يحذف منه
+  const mine = await act(131, "info");
+  assert.ok(!mine.manage && !mine.needsBuild);
+  assert.ok(mine.items.filter((i: any) => !i.optional).every((i: any) => !i.skippable));
+  await assert.rejects(act(131, "skipExam", { item: items[0].id }), /ما يمكن حذفه/);
+  // من ملفه: «احذفه والباقي يبقى بمكانه»
+  const before = items.map((i: any) => [i.id, i.at]);
+  const v: any = await studentAction({ action: "examDrop", id: 131, item: items[0].id, shift: false, initData: admin });
+  assert.match(v.notice, /والباقي بمكانه/);
+  assert.ok(v.sched.dropped.some((x: any) => x.id === items[0].id));
+  assert.deepEqual(v.sched.items.filter((i: any) => !i.optional).map((i: any) => [i.id, i.at]), before.slice(1));
+  // ↩️ يرجعه بيوم بيه امتحان ثاني: امتحانين بيوم واحد
+  const day = String(items[1].at).slice(0, 10);
+  const u: any = await studentAction({ action: "examUndrop", id: 131, item: items[0].id, at: `${day}T19:00`, initData: admin });
+  assert.match(u.notice, /رجع/);
+  assert.equal(u.sched.items.filter((i: any) => String(i.at).startsWith(day)).length, 2, "امتحانين بيوم واحد");
+  assert.ok(!u.sched.dropped.some((x: any) => x.id === items[0].id));
+  // «احذفه وصعّد الجدول»: اللي بعده ياخذ موعده (اللي موعده انحط باليد يبقى)
+  if (items.length >= 3) {
+    const s2: any = await studentAction({ action: "examDrop", id: 131, item: items[1].id, shift: true, initData: admin });
+    assert.match(s2.notice, /صعد/);
+    assert.equal(s2.sched.items.find((i: any) => i.id === items[2].id).at, items[1].at);
+  }
+  // «من جديد»: ترتيبه ينشال ويرجع يترتب
+  const again: any = await studentAction({ action: "schedManage", id: 131, fresh: true, initData: admin });
+  const t2 = new URL("http://x" + again.go).searchParams.get("t")!;
+  const i2: any = await myExamAction({ token: t2, action: "info" });
+  assert.ok(i2.needsChoice || i2.needsBuild);
+});
+
 test("🕐 الطالب الخاص يغير وقت امتحان بنفس يومه قبل 24 ساعة منه، وما يتداخل ويا امتحانه الثاني", async () => {
   await student(104);
   await put("exam_access", { user_id: 104, chapter: "الفصل الأول", order_id: 1, created: "1" });

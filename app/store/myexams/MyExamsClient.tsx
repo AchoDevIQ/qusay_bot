@@ -17,7 +17,7 @@ type PlacePreview = { items: { title: string; at: string; locked: boolean }[]; w
 type Preview = { items: { title: string; at: string; skip?: boolean }[]; days: number; maxPerDay: number; perWeek: number };
 type Info = {
   centerInfo?: { name: string; address: string; phone: string; whatsapp: string; telegram: string } | null;
-  slowOk?: boolean; basics?: Basics | null; viewOnly?: boolean; appLink: string; attendCode: string; myCode?: string; ipad?: boolean | null; phoneExam?: boolean; inPerson: boolean; place: string; mode: string | null; needsChoice: boolean; repick: boolean; optional: { exam: number; title: string; chapter: string; minutes: number }[]; picks: Record<string, string> | null; late: { title: string; at: string }[]; catchup?: boolean; catchHours?: number[];
+  slowOk?: boolean; basics?: Basics | null; viewOnly?: boolean; manage?: boolean; appLink: string; attendCode: string; myCode?: string; ipad?: boolean | null; phoneExam?: boolean; inPerson: boolean; place: string; mode: string | null; needsChoice: boolean; repick: boolean; optional: { exam: number; title: string; chapter: string; minutes: number }[]; picks: Record<string, string> | null; late: { title: string; at: string }[]; catchup?: boolean; catchHours?: number[];
   catchPlan?: CatchPlan | null; early?: EarlyInfo | null; guardWait?: { pending: number[]; old: boolean; travel: string; canTravel?: boolean } | null; days: { d: number; name: string; times: { t: string; label: string; full?: boolean }[] }[]; placePreview?: PlacePreview;
   name: string; remaining: number; canDrop?: { exam: number; title: string }[]; toPlan?: { exam: number; title: string; chapter: string; skip: boolean }[]; perWeekMax?: number; pace?: Pace; needsBuild: boolean; schedule: { start: string; end: string; weekdays: number[]; hour: number; times: Record<string, string[]> | null; hol?: { from: string; to: string } | null } | null; items: Item[]; holidays: Hol[]; midHol?: { from: string; to: string; reason: string } | null; gap: number;
   today: string; nowMs?: number; minStart: string; startDays?: string[]; placeHol?: { from: string; to: string } | null; placeClosed?: { from: string; to: string } | null; table?: unknown; window: number; perDay: number; week: { i: number; name: string }[]; hours: number[]; offDays?: number[]; holiday: { start: string; days: number } | null; holReq?: { from: string; to: string; at: string } | null;
@@ -119,7 +119,7 @@ export default function MyExamsClient() {
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", back); };
   }, [waitingToday]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!info || room) return;
+    if (!info || room || info.manage) return;
     const it = info.items.find((i) => (i.ipad || i.phone) && i.state === "open" && !autoIn.current.has(i.id));
     if (it) { autoIn.current.add(it.id); void enter(it.id); }
   }, [info, room]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -137,7 +137,16 @@ export default function MyExamsClient() {
       <div className="wrap">
         {fromOwner && <button type="button" className="exbtn" style={{ marginBottom: 10 }} onClick={() => history.back()}>⬅️ رجوع للطلاب</button>}
         {/* صاحب البوت فاتح صفحة طالب تجربة: يعرف وين هو وشنو يدوس */}
-        {fromOwner && info && !info.viewOnly && (
+        {/* 🗓 صاحب اللوحة يرتب جدول الطالب بداله */}
+        {info?.manage && (
+          <div className="card warn locked">🗓 إنت ترتب جدول <b>{info.name}</b> بداله. أزرار ترتيب الجدول بس تشتغل هنا.{" "}
+            {info.needsChoice ? "اختار جوه شلون يمتحن (ويا الطلاب لو جدول خاص) ورتبه."
+              : info.needsBuild ? "رتبه من «🗓 رتب جدول امتحاناتك» جوه. كل امتحان تگدر تحذفه، وتگدر تخلي أكثر من امتحان بيوم واحد. من تثبته يوصل الطالب خبر."
+              : !info.items.length ? "ما عنده امتحانات يرتبها."
+              : "جدوله مثبت. جوه كل امتحان: 🗑 احذفه و🕐 غير الوقت. حتى ترتبه من جديد ارجع ودوس «🗓 أرتب جدوله أنا من جديد»."}
+          </div>
+        )}
+        {fromOwner && info && !info.viewOnly && !info.manage && (
           <div className="card warn locked">🧪 هذي صفحة «📝 امتحاناتي» مال <b>{info.name}</b>، مثل ما يشوفها هو.{" "}
             {info.needsChoice ? "انزل لـ «🗓 شلون تمتحن؟» ودوس «👤 بدون الطلاب (جدول خاص)»."
               : info.needsBuild ? "رتب جدوله من «🗓 رتب جدول امتحاناتك» اللي تحت."

@@ -14,7 +14,7 @@ type TestVersion = { id: number; exam: number; slug: string; title: string; chap
 type Paper = { id: number; title: string; chapter: string; model: string; optional: boolean; submitted: string; graded: string; total: number | null; grader: string; ai: boolean; place?: string; marks: { n: number; max: number; mark: number | null; skip?: boolean }[]; objections: { open: number; ok: number; no: number }; pages: string[]; gradedPages: boolean };
 type StudentFile = { id: number; canEdit: boolean; fileToken: string; papers: Paper[]; orders: { id: number; created: string; state: string; cancelled: boolean; total: number; items: string[] }[]; spent: number; absences: { id: number; title: string; chapter: string; at: string }[]; attended: { id: number; title: string; at: string }[]; stops: { id: number; chapter: string; score: number; max: number; absent: number; reason: string; created: string; lifted: string }[]; questions: { id: number; status: string; created: string }[]; lectures?: { title: string; subject: string; times: number; percent: number; last: string }[]; crashes?: { at: string; model: string; os: string; ver: string; screen: string; error: string }[]; log: { what: string; created: string }[]; average: number | null; oldMarks?: { chapter: string; title: string; total: number | null; at: string }[]; retDisc?: { on: boolean; pct: number; year: string; lastYear: string; last: string[]; now: string[] } };
 type Refunds = { id: number; list: { id: string; ch: string; kind: string; amount: number; staff: string; at: string; note: string; undone: string; appError: string }[]; has: { n: number; label: string; lec: boolean; exam: boolean; lecPaid: number; examPaid: number; app: boolean; lines: { name: string; amount: number; at: string; order: number }[] }[] };
-type Data = { refunds?: Refunds | null; gdev?: { id: number; link: string; qr: string; pin?: string; wa?: string }; doorLink?: string; doorFor?: number; canMsg?: boolean; file?: StudentFile; papers?: { id: number; list: Paper[]; fileToken: string }; tests?: TestStudent[] | null; testVersions?: TestVersion[] | null; stats: Record<string, number>; results: S[]; found: number; limit: number; govs: string[]; areas: Area[]; notice: string; tryCode?: { k: number; img: string }; tryCodes?: { k: number; kind: string; img: string }[]; log?: { id: number; rows: { what: string; created: string }[] }; sched?: { id: number; view?: string; way: string; inPerson?: boolean; items: { id: number; exam?: number; title: string; at: string; state: string; status?: string; retake?: boolean; optional?: boolean; away?: boolean; ipad?: boolean; graded?: boolean; total?: number | null }[]; perDay: number; general: number; times?: { picks: Record<string, string>; days: { d: number; name: string; times: { t: string; label: string; full?: boolean }[] }[] } | null; hol?: { from: string; to: string } | null; holReq?: { from: string; to: string } | null; retake?: RetakeOpts }; testAccts?: S[]; testCh?: Record<string, number[]>; viewLink?: { id: number; link: string; qr: string }; appDev?: { id: number; locked?: boolean; platform?: string; lockedAt?: string; multi?: boolean; protect?: boolean; error?: string; resets: number; lastReset: string } | null };
+type Data = { refunds?: Refunds | null; gdev?: { id: number; link: string; qr: string; pin?: string; wa?: string }; doorLink?: string; doorFor?: number; canMsg?: boolean; file?: StudentFile; papers?: { id: number; list: Paper[]; fileToken: string }; tests?: TestStudent[] | null; testVersions?: TestVersion[] | null; stats: Record<string, number>; results: S[]; found: number; limit: number; govs: string[]; areas: Area[]; notice: string; tryCode?: { k: number; img: string }; tryCodes?: { k: number; kind: string; img: string }[]; log?: { id: number; rows: { what: string; created: string }[] }; go?: string; sched?: { id: number; view?: string; way: string; inPerson?: boolean; dropped?: { id: number; title: string }[]; items: { id: number; exam?: number; title: string; at: string; state: string; status?: string; retake?: boolean; optional?: boolean; away?: boolean; ipad?: boolean; graded?: boolean; total?: number | null }[]; perDay: number; general: number; times?: { picks: Record<string, string>; days: { d: number; name: string; times: { t: string; label: string; full?: boolean }[] }[] } | null; hol?: { from: string; to: string } | null; holReq?: { from: string; to: string } | null; retake?: RetakeOpts }; testAccts?: S[]; testCh?: Record<string, number[]>; viewLink?: { id: number; link: string; qr: string }; appDev?: { id: number; locked?: boolean; platform?: string; lockedAt?: string; multi?: boolean; protect?: boolean; error?: string; resets: number; lastReset: string } | null };
 type Call = (b: Record<string, unknown>) => Promise<Data | null>;
 
 const GRADE_OPTS = [{ v: "السادس العلمي", label: "السادس" }, { v: "الخامس العلمي", label: "الخامس" }];
@@ -529,6 +529,19 @@ function Form({ s, data, close, busy, call, inFile }: { s: S; data: Data; close:
 }
 
 /** يختار اليوم والساعة: للإعادة ولتقديم الموعد. الحضوري بالإعادة يختار وين: إلكتروني من بيته لو بمركزه بالآيباد */
+/** 🗑 الإدارة تحذف أي امتحان من جدوله: يصعد الجدول، لو الباقي يبقى بمكانه */
+function DropPicker({ busy, general, onDrop }: { busy: boolean; general: boolean; onDrop: (shift: boolean) => void }) {
+  const [open, setOpen] = useState(false);
+  if (general) return <Confirm label="🗑 احذفه" disabled={busy} onYes={() => onDrop(false)} />;
+  if (!open) return <button type="button" className="exbtn adsmall" disabled={busy} onClick={() => setOpen(true)}>🗑 احذفه</button>;
+  return (
+    <div className="exadd">
+      <button type="button" className="exbtn adsmall" disabled={busy} onClick={() => { setOpen(false); onDrop(true); }}>احذفه وصعّد الجدول</button>
+      <button type="button" className="exbtn adsmall" disabled={busy} onClick={() => { setOpen(false); onDrop(false); }}>احذفه والباقي يبقى بمكانه</button>
+      <button type="button" className="exbtn adsmall" onClick={() => setOpen(false)}>إلغاء</button>
+    </div>
+  );
+}
 function AtPicker({ label, busy, onSave, places }: { label: string; busy: boolean; onSave: (at: string, where: string) => void; places?: boolean }) {
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState("");
@@ -690,10 +703,23 @@ function SchedPanel({ sched, id, busy, call }: { sched: NonNullable<Data["sched"
   const [n, setN] = useState(String(sched.perDay));
   const [hf, setHf] = useState(sched.hol?.from ?? "");
   const [ht, setHt] = useState(sched.hol?.to ?? "");
+  async function manage(fresh: boolean) { const r = await call({ action: "schedManage", id, fresh }); if (r?.go) location.href = r.go; }
+  // «ويا الطلاب»: مواعيده من تواريخ مكانه، فالحذف ما يصعّد شي والترجيع يرجع بتاريخه وحده
+  const general = !!sched.times;
   return (
     <div className="adlog">
       {/* نفس صفحة «📝 امتحاناتي» اللي يشوفها الطالب، عرض بس */}
       {sched.view && <button type="button" className="exbtn" onClick={() => { location.href = sched.view!; }}>👁 شوف جدوله مثل ما يطلعله</button>}
+      {/* 🗓 إنت ترتب جدوله بداله: نفس صفحة الترتيب اللي يشوفها، وكل امتحان تگدر تحذفه */}
+      <div className="atrow">
+        {sched.way
+          ? <>
+            <button type="button" className="exbtn" disabled={busy} onClick={() => void manage(false)}>🗓 افتح جدوله وعدل بيه</button>
+            <Confirm label="🗓 أرتب جدوله أنا من جديد" disabled={busy} onYes={() => void manage(true)} />
+          </>
+          : <button type="button" className="exbtn" disabled={busy} onClick={() => void manage(false)}>🗓 أرتب جدوله أنا</button>}
+      </div>
+      <div className="exhint">«أرتب جدوله أنا» يفتح لك صفحة ترتيب الجدول مثل ما يشوفها الطالب، وترتبه بداله: كل امتحان تگدر تحذفه، وتگدر تخلي أكثر من امتحان بيوم واحد. «من جديد» يشيل ترتيبه الحالي أول. الطالب هم يگدر يرتب جدوله بنفسه مثل قبل.</div>
       {sched.way && <div className="exlabel">{sched.way}</div>}
       {sched.times && <PickTimes times={sched.times} id={id} busy={busy} call={call} />}
       {sched.hol && (
@@ -716,10 +742,24 @@ function SchedPanel({ sched, id, busy, call }: { sched: NonNullable<Data["sched"
           {(i.state === "locked" || i.state === "center") && <button type="button" className="exbtn adsmall" disabled={busy} onClick={() => void call({ action: "examNow", id, item: i.id })}>▶️ جربه هسه</button>}
           {!i.optional && (i.status === "done" || i.status === "missed") && <RetakePicker busy={busy} places={sched.inPerson} opts={sched.retake} exam={i.exam ?? 0} onSave={(at, where, version, grader, keep) => void call({ action: "examRetake", id, item: i.id, at, where, version, grader, keep })} />}
           {i.status === "waiting" && i.state === "locked" && <AtPicker label="⏩ قدّم الموعد" busy={busy} onSave={(at) => void call({ action: "examMove", id, item: i.id, at })} />}
+          {i.status === "waiting" && i.state === "locked" && !i.optional && <DropPicker busy={busy} general={general} onDrop={(shift) => void call({ action: "examDrop", id, item: i.id, shift })} />}
           {i.graded && i.total !== null && i.total !== undefined && <small>📝 درجته {i.total} من 100</small>}
           {!i.graded && !i.optional && <PaperByHand id={id} item={i.id} busy={busy} call={call} />}
         </div>
       )) : <div className="exhint">ما رتب جدوله بعد.</div>}
+      {!!sched.dropped?.length && (
+        <div className="cpexam">
+          <b>🗑 محذوفة من جدوله</b>
+          <div className="exhint">ما تنحسب غياب ولا تنحطلها درجة.{general ? " الترجيع يرجعها بتاريخ مكانه." : " الترجيع يسألك عن موعدها، وتگدر تخليه بيوم بيه امتحان ثاني."}</div>
+          {sched.dropped.map((x) => (
+            <div key={x.id} className="adsale">{x.title}
+              {general
+                ? <Confirm label="↩️ رجّعه" disabled={busy} onYes={() => void call({ action: "examUndrop", id, item: x.id })} />
+                : <AtPicker label="↩️ رجّعه" busy={busy} onSave={(at) => void call({ action: "examUndrop", id, item: x.id, at })} />}
+            </div>
+          ))}
+        </div>
+      )}
       <div className="exadd">
         <input className="exnum" inputMode="numeric" aria-label="حد الامتحانات باليوم لهذا الطالب" value={n} onChange={(e) => setN(e.target.value)} />
         <button type="button" className="exbtn" disabled={busy} onClick={() => void call({ action: "perDay", id, value: n })}>حفظ حده باليوم (0 = العام: {sched.general})</button>

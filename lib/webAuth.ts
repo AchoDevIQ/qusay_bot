@@ -53,6 +53,22 @@ export function verifyViewToken(t: unknown, now = Date.now() / 1000): number | n
   const want = Buffer.from(viewSig(uid, exp), "hex"), got = Buffer.from(sig, "hex");
   return got.length === want.length && timingSafeEqual(got, want) ? uid : null;
 }
+// «🗓 أرتب جدوله أنا» (طلبه 2026-12-05): رابط يفتح صفحة امتحانات الطالب لصاحب اللوحة (لو المساعد اللي عنده صلاحية الجدول)
+// حتى يرتب جدوله بداله. ساعتين، بلا قفل جهاز، وما يفتح إلا أزرار ترتيب الجدول
+const MANAGE_TTL_S = 2 * 3600;
+const manageSig = (uid: number, by: number, exp: number) => hmac(hmac("QMathManage", TOKEN), `${uid}.${by}.${exp}`).toString("hex");
+export function manageToken(uid: number, by: number, now = Date.now() / 1000) {
+  const exp = Math.floor(now) + MANAGE_TTL_S;
+  return `m${uid}.${by}.${exp}.${manageSig(uid, by, exp)}`;
+}
+export function verifyManageToken(t: unknown, now = Date.now() / 1000): { uid: number; by: number } | null {
+  if (typeof t !== "string" || !TOKEN || !t.startsWith("m")) return null;
+  const [u, b, e, sig] = t.slice(1).split(".");
+  const uid = Number(u), by = Number(b), exp = Number(e);
+  if (!Number.isSafeInteger(uid) || !Number.isSafeInteger(by) || !Number.isFinite(exp) || exp < now || !sig) return null;
+  const want = Buffer.from(manageSig(uid, by, exp), "hex"), got = Buffer.from(sig, "hex");
+  return got.length === want.length && timingSafeEqual(got, want) ? { uid, by } : null;
+}
 // «🌐 افتحها بمتصفح التلفون» من التصحيح: بعد الرابط اللي يشتغل مرة وحدة، المتصفح ياخذ هذي الجلسة القصيرة
 export const BROWSER_TTL_S = 12 * 3600;
 const browserSig = (uid: number, exp: number) => hmac(hmac("QMathBrowser", TOKEN), `${uid}.${exp}`).toString("hex");
