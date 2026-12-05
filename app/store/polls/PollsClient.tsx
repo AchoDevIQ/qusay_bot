@@ -23,7 +23,7 @@ export default function PollsClient() {
       <AdminHeader title="🗳 التصويت" />
       <div className="wrap">
         {!data && error && <div className="card warn exerr">⚠️ {error}</div>}
-        {!data && !error && <div className="empty">جاري التحميل...</div>}
+        {!data && !error && <div className="empty qload">جاري التحميل...</div>}
         {data && <NewPoll data={data} busy={busy} call={call} />}
         {data && !data.polls.length && <div className="empty">ماكو تصويتات بعد.</div>}
         {data?.polls.map((p) => <PollCard key={p.id} p={p} data={data} busy={busy} call={call} />)}

@@ -36,7 +36,7 @@ export default function InboxClient() {
       <header><img src="/logo.png" alt="" /><h1>🔔 الإشعارات</h1>{!!unread && <p>{unread} ما قريتها</p>}</header>
       <div className="wrap">
         {error && <div className="card warn exerr">⚠️ {error}</div>}
-        {!list && !error && <div className="empty">جاري التحميل...</div>}
+        {!list && !error && <div className="empty qload">جاري التحميل...</div>}
         {votes.map((v) => (
           <a key={`v${v.id}`} className="card" href={`/store/vote?t=${encodeURIComponent(token())}&p=${v.id}`} style={{ display: "block", textDecoration: "none", color: "inherit" }}>
             <div className="form">

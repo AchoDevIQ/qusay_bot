@@ -14,7 +14,7 @@ export default function GuardLinkClient() {
       <AdminHeader title="👨‍👧 ربط ولي الأمر" />
       <div className="wrap">
         {!data && error && <div className="card warn exerr">⚠️ {error}</div>}
-        {!data && !error && <div className="empty">جاري التحميل...</div>}
+        {!data && !error && <div className="empty qload">جاري التحميل...</div>}
         {data && <Body key={data.text + data.phone + data.way + data.tg} data={data} busy={busy} call={call} />}
       </div>
       <StatusBar busy={busy} error={data ? error : ""} notice={data?.notice} />

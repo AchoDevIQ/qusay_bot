@@ -27,7 +27,7 @@ export default function ContentClient() {
       <AdminHeader title="📰 المقالات والأسئلة الشائعة" />
       <div className="wrap">
         {!data && error && <div className="card warn exerr">⚠️ {error}</div>}
-        {!data && !error && <div className="empty">جاري التحميل...</div>}
+        {!data && !error && <div className="empty qload">جاري التحميل...</div>}
         {data && (
           <>
             <div className="exhint tmhint">تطلع بالتطبيق للطالب الجديد قبل ما يشتري، بتبويبي «الأسئلة الشائعة» و«المدونة». لطلابنا (مسار التجريب لو اللي يجرب التطبيق الجديد)، بعد نشر نسخة التطبيق الجديدة.</div>

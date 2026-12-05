@@ -25,7 +25,7 @@ export default function AttendClient() {
       <AdminHeader title="🎫 الحضوري" />
       <div className="wrap">
         {!data && error && <div className="card warn exerr">⚠️ {error}</div>}
-        {!data && !error && <div className="empty">جاري التحميل...</div>}
+        {!data && !error && <div className="empty qload">جاري التحميل...</div>}
         {data && (
           <>
             <RescanList list={data.rescan} />

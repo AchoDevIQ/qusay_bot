@@ -52,7 +52,7 @@ export default function SignupsClient() {
       <AdminHeader title="📊 تسجيلات الفصول" />
       <div className="wrap">
         {!data && error && <div className="card warn exerr">⚠️ {error}</div>}
-        {!data && !error && <div className="empty">جاري التحميل...</div>}
+        {!data && !error && <div className="empty qload">جاري التحميل...</div>}
         {data && (
           <>
             <div className="exhint tmhint">كل طالب ينفتحله فصل من المكتب أو بكود التوصيل ينحسب بيومه. آخر كل يوم يوصلك تقرير بالبوت.</div>

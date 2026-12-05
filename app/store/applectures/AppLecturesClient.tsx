@@ -25,7 +25,7 @@ export default function AppLecturesClient() {
       <AdminHeader title="🎬 محاضرات التطبيق" />
       <div className="wrap">
         {!data && error && <div className="card warn exerr">⚠️ {error}</div>}
-        {!data && !error && <div className="empty">جاري التحميل...</div>}
+        {!data && !error && <div className="empty qload">جاري التحميل...</div>}
         {data && data.topic && sid ? (
           <Lectures t={data.topic} busy={busy} go={go} back={() => { setSid(""); void go({ action: "curriculum", subjectId: "" }); }} />
         ) : data && (

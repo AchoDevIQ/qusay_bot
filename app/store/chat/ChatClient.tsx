@@ -125,7 +125,7 @@ export default function ChatClient() {
     <div className="chatpage">
       <style>{CHAT_CSS}</style>
       <div className="chatlist">
-        {!msgs.length && !error && <div className="empty">جاري التحميل...</div>}
+        {!msgs.length && !error && <div className="empty qload">جاري التحميل...</div>}
         {msgs.map((m) => (
           <div key={m.id} className={"chatrow " + m.dir}>
             <div className="bubble">

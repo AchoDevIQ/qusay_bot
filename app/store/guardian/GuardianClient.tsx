@@ -108,7 +108,7 @@ export default function GuardianClient() {
     <div className="chatpage gpage">
       <style>{CHAT_CSS + GCSS}</style>
       <header style={{ padding: "16px 14px" }}><h1 style={{ fontSize: 24 }}>👨‍👧 ولي الأمر</h1>{state?.name && <p>درجات {state.name.split(" ").slice(0, 2).join(" ")}</p>}</header>
-      {!state && !error && <div className="empty">جاري التحميل...</div>}
+      {!state && !error && <div className="empty qload">جاري التحميل...</div>}
       {error && <div className="chaterr">⚠️ {error}</div>}
       {/* 📋 احتياط (طلبه 2026-11-29): الأيقونة انفتحت بلا رابطه، يلصقه مرة وحدة وينحفظ */}
       {error && !state && <PasteLink />}

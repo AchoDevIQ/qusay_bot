@@ -21,7 +21,7 @@ export default function BookletsClient() {
       <AdminHeader title="📚 الملازم والجواب الآلي" />
       <div className="wrap">
         {!data && error && <div className="card warn exerr">⚠️ {error}</div>}
-        {!data && !error && <div className="empty">جاري التحميل...</div>}
+        {!data && !error && <div className="empty qload">جاري التحميل...</div>}
         {data && (
           <>
             <div className="exhint tmhint">الطالب يسأل عادي (صورة أو كتابة). إذا الجواب الآلي شغال وسؤاله إنت حاله بالملازم، يوصله الحل نفسه من الملزمة بصورة بإطار. وإذا بعده ما فهم، أو نفس الحل وصله قبل، أو ما لگيناه، سؤاله يوصلك. وإذا الجواب الآلي طافي، الأسئلة توصلك مثل قبل.</div>

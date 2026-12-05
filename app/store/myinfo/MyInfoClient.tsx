@@ -21,7 +21,7 @@ export default function MyInfoClient() {
       <header><img src="/logo.png" alt="" /><h1>👤 معلوماتي</h1>{d?.name && <p>{d.name}</p>}</header>
       <div className="wrap">
         {error && <div className="card warn exerr">⚠️ {error}</div>}
-        {!d && !error && <div className="empty">جاري التحميل...</div>}
+        {!d && !error && <div className="empty qload">جاري التحميل...</div>}
         {d && <div className="card"><div className="form"><div style={{ whiteSpace: "pre-line", lineHeight: 2 }} dangerouslySetInnerHTML={{ __html: safeHtml(d.html) }} /><div className="exhint">{d.note}</div></div></div>}
       </div>
     </>

@@ -230,7 +230,7 @@ export default function PathClient() {
       {p?.accelOut && <div className="qp-stop">⛔ طلعت من نظام التسريع. جدولك تحدث وحده: امتحاناتك صارت ويا الطلاب بمواعيد مكانك، والامتحانات اللي سبقتهم بيها تعيدها وياهم. درجاتك القديمة باقية. شوف مواعيدك الجديدة بجدول امتحاناتك.</div>}
       {p?.stopped && <div className="qp-stop">⛔ المنصة موقوفة عليك بسبب السيطرة. حتى ترجع، لازم يحضر ولي أمرك إلى المعهد بأيامه وأوقاته، ومكتوبة برسالة السيطرة برسائلك.</div>}
       {err && <div className="qp-msg">{err}</div>}
-      {!err && !p && <div className="qp-msg">جاري التحميل...</div>}
+      {!err && !p && <div className="qp-msg qload">جاري التحميل...</div>}
       {p && !p.sections.length && <div className="qp-msg">بعده ما أكو محاضرات بهذا الفصل</div>}
       {/* سطر «بهذا الفصل كم سيطرة» فوك انشال (طلبه 2026-12-05: «لا تحدد عدد السيطرات فوق… الطالب يمشي بالسكة راح يشوف السيطرة») */}
       {p && splitAtCp(p.sections).map((part, i) => part.aband ? (
@@ -438,7 +438,7 @@ function LecEdit({ at, env, onClose, teach }: { at: { id: string; topicId: strin
           <b style={{ color: "#f5c04a" }}>✏️ المحاضرة</b>
         </div>
         {err && <div className="qp-msg">{err}</div>}
-        {!group && !err && <div className="qp-msg">جاري التحميل...</div>}
+        {!group && !err && <div className="qp-msg qload">جاري التحميل...</div>}
         {group && <>
           {/* تبويبات فوك النافذة (طلبه 2026-12-02: «دلني بالضبط وين القاهن»): الفيديو، المرفقات، السبورة */}
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>

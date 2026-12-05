@@ -20,7 +20,7 @@ export default function CommentsClient() {
       <AdminHeader title="💬 تعليقات الدرجات" />
       <div className="wrap">
         {!data && error && <div className="card warn exerr">⚠️ {error}</div>}
-        {!data && !error && <div className="empty">جاري التحميل...</div>}
+        {!data && !error && <div className="empty qload">جاري التحميل...</div>}
         {data && (
           <>
             <div className="exhint tmhint">لمن تتصحح الورقة، الطالب توصله درجته ويا مقولة عشوائية من مدى درجته، وما تتكرر عليه لحد ما يشوف كل مقولات المدى. إذا المقولة إلها ملصق يوصل وياها، وإذا لا ينختار ملصق عشوائي من نفس المدى.</div>

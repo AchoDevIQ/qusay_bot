@@ -34,7 +34,7 @@ export default function MyOrdersClient() {
       <div className="wrap">
         {error && <div className="card warn exerr">⚠️ {error}</div>}
         {notice && <div className="card"><div className="form"><div className="exhint">{notice}</div></div></div>}
-        {!list && !error && <div className="empty">جاري التحميل...</div>}
+        {!list && !error && <div className="empty qload">جاري التحميل...</div>}
         {owned.length > 0 && (
           <div className="card mo-card"><div className="form">
             <b>📚 اللي عندك هسه</b>

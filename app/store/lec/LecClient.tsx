@@ -42,7 +42,7 @@ function Parts() {
     <div className="lx" dir="rtl">
       <style>{CSS}</style>
       {err && <div className="lx-msg">{err}</div>}
-      {!secs && !err && <div className="lx-msg">جاري التحميل...</div>}
+      {!secs && !err && <div className="lx-msg qload">جاري التحميل...</div>}
       {secs && <section>
         <h2>أسئلة هاي المحاضرة</h2>
         <p>دوس على وحدة: تنفتح الملزمة على أسئلة المحاضرة. فوكها «📝 حلي» تكتب عليها حلك، و«📘 الحل النموذجي» بيه فيديو الحل.</p>
@@ -73,7 +73,7 @@ function Extras({ view }: { view: string }) {
     <div className="lx" dir="rtl">
       <style>{CSS}</style>
       {err && <div className="lx-msg">{err}</div>}
-      {!d && !err && <div className="lx-msg">جاري التحميل...</div>}
+      {!d && !err && <div className="lx-msg qload">جاري التحميل...</div>}
       {d && view === "solve" && <section>
         {/* «سبورة الحل» انشالت (طلبه 2026-11-30): الحل بالراصد. النسخة القديمة من التطبيق بعدها تطلّع هذا التبويب، فيگلها وين تروح */}
         <h2>✍️ الحل صار بالوزاريات والإثرائيات</h2>

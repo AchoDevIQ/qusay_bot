@@ -21,7 +21,7 @@ export default function QuestionsClient() {
       <AdminHeader title={o ? `❓ السؤال #${o.id}` : "❓ الأسئلة العلمية"} />
       <div className="wrap">
         {!data && error && <div className="card warn exerr">⚠️ {error}</div>}
-        {!data && !error && <div className="empty">جاري التحميل...</div>}
+        {!data && !error && <div className="empty qload">جاري التحميل...</div>}
         {data && !o && (
           <>
             <div className="exhint tmhint">

@@ -15,7 +15,7 @@ export default function PapersClient() {
       <AdminHeader title="📷 أوراق تنتظر الرفع" />
       <div className="wrap">
         {!data && error && <div className="card warn exerr">⚠️ {error}</div>}
-        {!data && !error && <div className="empty">جاري التحميل...</div>}
+        {!data && !error && <div className="empty qload">جاري التحميل...</div>}
         {data && <>
           <div className="exhint tmhint">هنا يطلع الطالب اللي نسى آيباده أو تلفونه وحل على ورقة، بعد ما يخلص وقت امتحانه. دوس «📷 ارفع أوراقه»، وصوّر كل صفحة بالترتيب، ودوس «📤 ارفعهن». تروح للتصحيح كأنه هو دزها. إذا الورقة راحت للسكانر، يختفي من هنا وحده.</div>
           <button type="button" className="exbtn adtop" disabled={busy} onClick={() => void call({ action: "list" })}>🔄 حدّث</button>

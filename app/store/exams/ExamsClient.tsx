@@ -39,7 +39,7 @@ export default function ExamsClient() {
       <AdminHeader title="📝 إدارة الامتحانات" />
       <div className="wrap">
         {error && <div className="card warn exerr">⚠️ {error}</div>}
-        {!data && !error && <div className="empty">جاري التحميل...</div>}
+        {!data && !error && <div className="empty qload">جاري التحميل...</div>}
         {data?.bookMissing && (
           <div className="card expad adform">
             <div className="exlabel">📥 جدول الكتاب</div>

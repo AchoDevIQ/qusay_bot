@@ -17,7 +17,7 @@ export default function OnlineClient() {
       <AdminHeader title="💻 مراحل الفصول: التعويض والإلكتروني فقط" />
       <div className="wrap">
         {!data && error && <div className="card warn exerr">⚠️ {error}</div>}
-        {!data && !error && <div className="empty">جاري التحميل...</div>}
+        {!data && !error && <div className="empty qload">جاري التحميل...</div>}
         {data && (
           <div className="card">
             <h2>شلون تشتغل</h2>

@@ -69,7 +69,7 @@ export default function AiReviewClient() {
             <SendAll compact g={g} busy={busy} work={busyWork} send={() => void call({ action: "approve", key: g.key }).then(() => openGroup(g.key))} />
           </div>}
           {!!data?.phrases?.length && <Phrases list={data.phrases} papers={data.papers ?? []} file={file} busy={busy} call={call} reload={() => void call({ action: "group", key: open }, true)} />}
-          {!data?.papers && <div className="empty">جاري التحميل...</div>}
+          {!data?.papers && <div className="empty qload">جاري التحميل...</div>}
           {data?.papers?.map((p, i) => <PaperCard key={p.id} pen={pen} setPen={setPen} report={report} p={p} n={i + 1} of={data.papers!.length} file={file} busy={busy} gkey={open} call={call} save={(marks) => call({ action: "save", item: p.id, marks }, true)} />)}
           {/* بالأخير بعد ما يخلص كل الأوراق: نفس الزر */}
           {g && data?.papers && <div className="card expad"><SendAll g={g} busy={busy} work={busyWork} send={() => void call({ action: "approve", key: g.key }).then(() => openGroup(g.key))} /></div>}

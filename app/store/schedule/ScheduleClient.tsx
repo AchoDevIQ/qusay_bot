@@ -25,7 +25,7 @@ export default function ScheduleClient() {
       <AdminHeader title="🗓 إعدادات جدول الامتحانات" />
       <div className="wrap">
         {!data && error && <div className="card warn exerr">⚠️ {error}</div>}
-        {!data && !error && <div className="empty">جاري التحميل...</div>}
+        {!data && !error && <div className="empty qload">جاري التحميل...</div>}
         {data && <Overview d={data} busy={busy} act={act} />}
         {data && <Place d={data} busy={busy} act={act} />}
         {data && <Form key={JSON.stringify([data.optionalOpen, data.gallery, data.window, data.extra, data.excWindow, data.perDay, data.perWeek, data.gap, data.holidayStart, data.holidayDays, data.fromHour, data.toHour, data.offDays, data.excluded, data.earlyOpen])} d={data} busy={busy} save={(b) => void act({ action: "save", ...b })} />}
@@ -48,7 +48,7 @@ function Overview({ d, busy, act }: { d: Data; busy: boolean; act: (b: Record<st
   return (
     <div className="card">
       <h2 style={{ cursor: "pointer" }} onClick={() => { const n = !open; setOpen(n); if (n) void act({ action: "overview", center: d.center }); }}>🗓 كل المراكز بالأسابيع {open ? "▴" : "▾"}</h2>
-      {open && !ov && <div className="expad">جاري التحميل...</div>}
+      {open && !ov && <div className="expad qload">جاري التحميل...</div>}
       {open && ov && (ov.weeks.length ? (
         <div style={{ overflowX: "auto" }}>
           <table className="extable"><tbody>

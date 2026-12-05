@@ -14,7 +14,7 @@ export default function TermsClient() {
       <AdminHeader title="📜 شروط التسجيل" />
       <div className="wrap">
         {!data && error && <div className="card warn exerr">⚠️ {error}</div>}
-        {!data && !error && <div className="empty">جاري التحميل...</div>}
+        {!data && !error && <div className="empty qload">جاري التحميل...</div>}
         {data && (
           <>
             <div className="exhint tmhint">الطالب الجديد يقرأ هاي بالترتيب. كل وحدة تختار نوعها: «✍️ شرط» يعيد كتابته كله كلمة كلمة (ما يگدر يلصق، والهمزات والفواصل ما تفرق)، لو «📖 تعليمة» يقراها ويدوس «فهمت». التعديل يطبق على اللي يسجلون بعده.</div>

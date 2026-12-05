@@ -168,7 +168,7 @@ export default function MyExamsClient() {
             <button type="button" className="btn agbtn" disabled={busy} onClick={() => void call({ action: "cpSeen", key: info.cp!.key })}>👍 تمام</button>
           </div>
         )}
-        {!info && !error && <div className="empty">جاري التحميل...</div>}
+        {!info && !error && <div className="empty qload">جاري التحميل...</div>}
         {info?.basics && !info.viewOnly && <BasicsCard need={info.basics} busy={busy} save={(b) => void call({ action: "setBasics", ...b })} />}
         {info?.repick && !info.basics && <Picker info={info} busy={busy} call={call} />}
         {info && info.late.length > 0 && <LateAsk info={info} busy={busy} call={call} />}

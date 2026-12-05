@@ -117,7 +117,7 @@ export default function HomeClient() {
       {showCode && data?.code && <MyCode code={data.code} name={data.name} onClose={() => setShowCode(false)} />}
       <div className="wrap">
         {error && <div className="card warn exerr">⚠️ {error}</div>}
-        {!data && !error && <div className="empty">جاري التحميل...</div>}
+        {!data && !error && <div className="empty qload">جاري التحميل...</div>}
         {/* 🔗 صاحب البوت فاتح حساب طالب برابط «افتح حسابه بتلفوني» */}
         {data && ownerView() && <div className="card warn exerr">👁 هذا حساب الطالب مفتوح عندك للفحص. ⚠️ أي شي تسويه هنا ينحسب على الطالب.</div>}
         {/* 👁 صاحب البوت يجرب كطالب: شريط يرجعه مدرس بدوسة */}

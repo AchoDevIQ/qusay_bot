@@ -31,7 +31,7 @@ export default function StaffClient({ mode = "staff", embedded = false }: { mode
       {!embedded && <AdminHeader title={gr ? "✍️ المصححين" : "👥 المساعدين والصلاحيات"} />}
       <div className="wrap">
         {!data && error && <div className="card warn exerr">⚠️ {error}</div>}
-        {!data && !error && <div className="empty">جاري التحميل...</div>}
+        {!data && !error && <div className="empty qload">جاري التحميل...</div>}
         {data && (
           <>
             {gr && <Report report={data.report} busy={busy} call={call} />}

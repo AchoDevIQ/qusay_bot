@@ -84,7 +84,7 @@ export default function NotesClient() {
       <header><img src="/logo.png" alt="" /><h1>قصي العميري</h1><p>📝 الراصد</p></header>
       <div className="wrap">
         {error && <div className="card warn exerr">⚠️ {error}</div>}
-        {!books && !error && <div className="empty">جاري التحميل...</div>}
+        {!books && !error && <div className="empty qload">جاري التحميل...</div>}
         {books && !shown.length && <div className="empty">ماكو راصد لفصولك بعد.</div>}
         {pickLang && (
           <div className="card ntlang">

@@ -155,7 +155,7 @@ export default function MultiClient() {
           <div style={{ position: "absolute", inset: 0, overflow: "auto" }}>
             <div className="wrap">
               {error && <div className="card warn exerr">⚠️ {error}</div>}
-              {!data && !error && <div className="empty">جاري التحميل...</div>}
+              {!data && !error && <div className="empty qload">جاري التحميل...</div>}
               <div className="exhint">اختار الصفحة اللي تريد تفتحها. الصفحات المفتوحة تبقى بالشريط فوك. حتى تطلع صفحتين جنب بعض: اسحب التبويب من الشريط لتحت وحطه جنب الصفحة، أو دوس ◫ جنب اسمه.</div>
               {data?.groups.map((g) => (
                 <div className="card expad" key={g.title}>

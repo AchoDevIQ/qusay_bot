@@ -116,7 +116,7 @@ export default function AlarmClient() {
         </section>}
         {d.admin && <MyTones tones={d.tones.filter((t) => t.custom)} centers={d.centers ?? []} api={api} play={play} playing={playing} />}
       </>}
-      {!d && !err && <div className="qa-msg">جاري التحميل...</div>}
+      {!d && !err && <div className="qa-msg qload">جاري التحميل...</div>}
       {msg && <div className="qa-toast">{msg}</div>}
     </div>
   );

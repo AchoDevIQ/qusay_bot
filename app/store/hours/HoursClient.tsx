@@ -13,7 +13,7 @@ export default function HoursClient() {
       <AdminHeader title="⏰ أوقات الأسئلة ومجموعتها" />
       <div className="wrap">
         {!data && error && <div className="card warn exerr">⚠️ {error}</div>}
-        {!data && !error && <div className="empty">جاري التحميل...</div>}
+        {!data && !error && <div className="empty qload">جاري التحميل...</div>}
         {data && <Form key={JSON.stringify(data)} data={data} busy={busy} onSave={async (b) => setSaved(!!await call({ action: "save", ...b }))} onEdit={() => setSaved(false)} />}
         {data && (
           <div className="card">

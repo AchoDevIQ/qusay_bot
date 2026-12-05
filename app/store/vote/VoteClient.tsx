@@ -32,7 +32,7 @@ export default function VoteClient() {
       <header><img src="/logo.png" alt="" /><h1>🗳 التصويت</h1></header>
       <div className="wrap">
         {error && <div className="card warn exerr">⚠️ {error}</div>}
-        {!data && !error && <div className="empty">جاري التحميل...</div>}
+        {!data && !error && <div className="empty qload">جاري التحميل...</div>}
         {data?.why && <div className="card warn exerr">⚠️ {data.why}</div>}
         {data?.notice && <div className="card expad">{data.notice}</div>}
         {data && !list.length && <div className="empty">ماكو تصويت إلك هسه.</div>}

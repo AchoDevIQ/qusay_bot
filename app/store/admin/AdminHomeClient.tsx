@@ -35,7 +35,7 @@ export default function AdminHomeClient() {
           بالحاسبة كل عمود يتمرر لحاله والصفحة نفسها ما تتمرر حتى ما يبقى فراغ. بالموبايل تحت بعض مثل قبل */}
       <div className="wrap dshwide">
         {!data && error && <div className="card warn exerr">⚠️ {error}</div>}
-        {!data && !error && <div className="empty">جاري التحميل...</div>}
+        {!data && !error && <div className="empty qload">جاري التحميل...</div>}
         {/* باللابتوب ماكو بوت يتسد (طلبه 2026-12-01: «شلون أسكرها؟»): يگوله وين يشوف، وزر يرجعه */}
         {data?.closed && <div className="card expad">
           <div className="exlabel">👁 صرت تشوف البوت مثل الطالب</div>

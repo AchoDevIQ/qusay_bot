@@ -20,7 +20,7 @@ export default function RentClient({ embedded = false }: { embedded?: boolean } 
       {!embedded && <AdminHeader title="🏢 المراكز: الحضور والإيجار" />}
       <div className="wrap">
         {!data && error && <div className="card warn exerr">⚠️ {error}</div>}
-        {!data && !error && <div className="empty">جاري التحميل...</div>}
+        {!data && !error && <div className="empty qload">جاري التحميل...</div>}
         {data && (
           <>
             <div className="exhint tmhint">

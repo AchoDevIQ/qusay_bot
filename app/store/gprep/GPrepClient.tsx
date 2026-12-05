@@ -21,7 +21,7 @@ export default function GPrepClient() {
       <AdminHeader title="🗺 خريطة الامتحان" />
       <div className="wrap">
         {!data && error && <div className="card warn exerr">⚠️ {error}</div>}
-        {!data && !error && <div className="empty">جاري التحميل...</div>}
+        {!data && !error && <div className="empty qload">جاري التحميل...</div>}
         {data && <div className="card expad"><div className="exhint">لكل مركز وفترة شنو النسخة اللي يمتحنون بيها. دوس النسخة حتى تشوف أسئلتها وجوابها النموذجي. {data.level >= 2 ? "تشوف الامتحان الحالي والجاي بعده." : "تشوف الامتحان الحالي بس."} هاي الصفحة سرية: لا تطلع منها شي للطلاب.</div></div>}
         {data && !data.maps.length && <div className="empty">ماكو امتحان شغال هسه.</div>}
         {data?.maps.map((m) => (

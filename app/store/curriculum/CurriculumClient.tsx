@@ -15,7 +15,7 @@ export default function CurriculumClient() {
       <AdminHeader title="📚 الفصول والمواضيع" />
       <div className="wrap">
         {!data && error && <div className="card warn exerr">⚠️ {error}</div>}
-        {!data && !error && <div className="empty">جاري التحميل...</div>}
+        {!data && !error && <div className="empty qload">جاري التحميل...</div>}
         {data && <Editor key={JSON.stringify(data)} start={data.chapters} busy={busy} save={async (chapters) => setSaved(!!await call({ action: "save", chapters }))} edited={() => setSaved(false)} />}
       </div>
       <StatusBar busy={busy} error={data ? error : ""} notice={saved ? "✅ انحفظت الفصول والمواضيع" : ""} />

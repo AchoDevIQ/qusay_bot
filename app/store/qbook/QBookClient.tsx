@@ -101,7 +101,7 @@ export default function QBookClient({ mode, embedded }: { mode?: "q" | "sol"; em
       {embedded && lec && <div className="qq-top">{mode === "sol" ? "✅ الحل النموذجي" : "📘 أسئلة المحاضرة"} · {lec.topic} · {lec.title}{mode === "q" ? <small>حلها على «✍️ سبورة الحل»{lec.sol !== false ? "، وشوف حلي بـ«✅ الحل النموذجي»" : ""}</small> : null}</div>}
       {part && lec && <div className="qq-top"><small>حل كل سؤال بالفراغ اللي تحته{lec.sol !== false ? "، وبعدين شوف «📘 الحل النموذجي»" : ""}. فيديو الحل تحت كل سؤال.</small></div>}
       {err && <div className="qq-msg">{err}</div>}
-      {!err && !lec && <div className="qq-msg">جاري التحميل...</div>}
+      {!err && !lec && <div className="qq-msg qload">جاري التحميل...</div>}
       {/* 📘 الحل النموذجي مسدود هسه: تبويبه يگول هيج بس، بلا أسئلة */}
       {lec && mode === "sol" && lec.sol === false && <div className="qq-msg">🔒 الحل النموذجي مسدود هسه. حل الأسئلة على «✍️ سبورة الحل».</div>}
       {ready && !(mode === "sol" && lec?.sol === false) && lec?.items.map((q, i) => (

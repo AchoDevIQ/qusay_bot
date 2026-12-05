@@ -15,7 +15,7 @@ export default function SpendCard() {
   return (
     <div className="card expad">
       <div className="exlabel">💰 صرفية الذكاء: كل شي لحاله</div>
-      {!data && !error && <div className="empty">جاري التحميل...</div>}
+      {!data && !error && <div className="empty qload">جاري التحميل...</div>}
       {error && !data && <div className="exbad">⚠️ {error}</div>}
       {data && (
         <>

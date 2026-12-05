@@ -72,7 +72,7 @@ export default function StudentsClient() {
             const d = data.appDev?.id === fileOf.id ? data.appDev : null;
             return <div className="card expad">
               <b>📱 جهاز التطبيق</b>
-              {!d ? <div className="exhint">جاري التحميل...</div> : d.error ? <div className="exhint">⚠️ {d.error}</div> : <>
+              {!d ? <div className="exhint qload">جاري التحميل...</div> : d.error ? <div className="exhint">⚠️ {d.error}</div> : <>
                 <div className="exhint">{d.locked ? `🔒 مقفول على جهاز ${d.platform === "ios" ? "آيفون" : d.platform === "android" ? "أندرويد" : d.platform || ""}${d.lockedAt ? ` من ${d.lockedAt}` : ""}` : "🔓 مو مقفول على جهاز: أول جهاز يدخل منه ينقفل عليه"}</div>
                 <div className="exline adtop">
                   <Confirm label={`🔄 إعادة تعيين الجهاز${d.resets ? ` (انعاد ${d.resets} مرة)` : ""}`} disabled={busy} onYes={() => void act({ action: "appDeviceReset", id: fileOf.id })} />
@@ -116,7 +116,7 @@ export default function StudentsClient() {
       <AdminHeader title="🎓 الطلاب" />
       <div className="wrap">
         {!data && error && <div className="card warn exerr">⚠️ {error}</div>}
-        {!data && !error && <div className="empty">جاري التحميل...</div>}
+        {!data && !error && <div className="empty qload">جاري التحميل...</div>}
         {data && s && (
           <>
             <div className="card">

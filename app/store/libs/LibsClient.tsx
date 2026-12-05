@@ -27,7 +27,7 @@ export default function LibsClient() {
       <AdminHeader title="🏬 المكتبات" />
       <div className="wrap">
         {!data && error && <div className="card warn exerr">⚠️ {error}</div>}
-        {!data && !error && <div className="empty">جاري التحميل...</div>}
+        {!data && !error && <div className="empty qload">جاري التحميل...</div>}
         {data && (
           <>
             {/* مكتبة مفتوحة: تطلع وحدها، والباقي يختفي (طلبه 2026-11-26) */}

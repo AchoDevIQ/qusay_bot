@@ -13,7 +13,7 @@ export default function BirthdaysClient() {
       <AdminHeader title="🎂 أعياد ميلاد الطلاب" />
       <div className="wrap">
         {!data && error && <div className="card warn exerr">⚠️ {error}</div>}
-        {!data && !error && <div className="empty">جاري التحميل...</div>}
+        {!data && !error && <div className="empty qload">جاري التحميل...</div>}
         {data && <Body data={data} busy={busy} call={call} />}
       </div>
       <StatusBar busy={busy} error={data ? error : ""} notice={data?.notice} />

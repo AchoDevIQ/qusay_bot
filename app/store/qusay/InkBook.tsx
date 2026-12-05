@@ -39,7 +39,7 @@ export default function InkBook({ exam, call, busy }: { exam: number; call: Call
     if (!confirm("تمسح هاي من خطك؟")) return;
     got(await call({ action: "inkDel", exam, id }));
   }
-  if (!items) return <div className="exhint">جاري التحميل...</div>;
+  if (!items) return <div className="exhint qload">جاري التحميل...</div>;
   const count = (k: Kind) => items.filter((x) => x.kind === k).length;
 
   // الكتابة: ورقة بيضة، وبعدها «👁 شوف شلون تطلع»، وبعدها «📤 ارفع»

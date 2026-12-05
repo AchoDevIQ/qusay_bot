@@ -70,7 +70,7 @@ export default function AiGradeClient() {
       <AdminHeader title="🤖 نظام التصحيح AI" />
       <div className="wrap">
         {!data && error && <div className="card warn exerr">⚠️ {error}</div>}
-        {!data && !error && <div className="empty">جاري التحميل...</div>}
+        {!data && !error && <div className="empty qload">جاري التحميل...</div>}
         {data && (
           <>
             <div className="exhint tmhint">نظام التصحيح AI مصحح مثل الباقين: يصحح الورقة ويدزها للطالب. يصحح بس المواضيع اللي تأشرها هنا، وبس إذا كل أسئلة الموضوع إلها خطوات محفوظة. الورقة اللي هو مو متأكد منها ما توصل للطالب، تروح للمصحح اللي تختاره لفصلها. والاعتراضات على أوراقه توصلك إنت.</div>
