@@ -145,7 +145,7 @@ export async function homeAction(body: Row) {
       return { url: await regLink(id) };
     }
     await put("pass_requests", { user_id: id, created: stamp() });
-    await send(id, "✅ وصل طلبك. راح توصلك كلمة المرور الجديدة هنا بالمحادثة لمن توافق الإدارة.");
+    await send(id, "✅ وصل طلبك. راح توصلك كلمة المرور الجديدة هنا برسائلك لمن توافق الإدارة.");
     return { close: true };
   }
   // غير المسجل: كل المربعات تفتح التسجيل، بدون رسائل

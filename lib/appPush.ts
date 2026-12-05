@@ -86,7 +86,7 @@ export async function chatPush(uid: number, text: string) {
   if (now - Number((await kvGet(lastInKey(uid))) ?? 0) < 120_000) return false;
   if (now - (recent.get(uid) ?? 0) < 20_000) return false;
   recent.set(uid, now);
-  return pushApp(uid, { title: "💬 رسالة جديدة", body: plain(text) || "وصلتك رسالة جديدة بالمحادثة", type: "bot_chat" });
+  return pushApp(uid, { title: "📬 رسالة جديدة", body: plain(text) || "وصلتك رسالة جديدة برسائلك", type: "bot_chat" });
 }
 
 /** 🟢 بدأ الامتحان (طلبه 2026-11-25): يوصل دائماً، حتى لو هسه فاتح المحادثة أو التطبيق، بأولوية عالية،

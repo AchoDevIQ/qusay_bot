@@ -97,7 +97,7 @@ function Extras({ view }: { view: string }) {
           </button>
         ) : (
           <div key={m.id} className="lx-row">
-            <b>سؤالك رقم #{m.id}</b><small>{m.at} · {m.status === "open" ? "🟡 ينتظر جواب الأستاذ" : "🟢 جاوبك الأستاذ، الجواب وصلك بالمحادثة"}</small>
+            <b>سؤالك رقم #{m.id}</b><small>{m.at} · {m.status === "open" ? "🟡 ينتظر جواب الأستاذ" : "🟢 جاوبك الأستاذ، الجواب وصلك بـ «📬 رسائلي»"}</small>
           </div>
         ))}
       </section>}

@@ -185,7 +185,7 @@ export default function PathClient() {
       {p?.teacher && testEnv && <div className="qp-test">🧪 إنت على داتا التجربة: كل تعديل هنا ما يوصل لطلاب صديقك، لحد ما نطلق نظامنا</div>}
       {p && p.chapters.length > 1 && <nav className="qp-ch">{p.chapters.map((c) => <button key={c.ch} type="button" className={c.ch === p.ch ? "on" : ""} onClick={() => load(c.ch)}>{c.name}</button>)}</nav>}
       {p?.pickTimes && <a className="qp-go" href={examsLink()}>🗓 أول شي: اختار أوقات امتحاناتك<small>دوس هنا، وبعدها ينفتحلك مسارك كله</small></a>}
-      {p?.stopped && <div className="qp-stop">⛔ المنصة موقوفة عليك بسبب السيطرة. حتى ترجع، لازم يحضر ولي أمرك إلى المعهد بأيامه وأوقاته، ومكتوبة برسالة السيطرة بالمحادثة.</div>}
+      {p?.stopped && <div className="qp-stop">⛔ المنصة موقوفة عليك بسبب السيطرة. حتى ترجع، لازم يحضر ولي أمرك إلى المعهد بأيامه وأوقاته، ومكتوبة برسالة السيطرة برسائلك.</div>}
       {err && <div className="qp-msg">{err}</div>}
       {!err && !p && <div className="qp-msg">جاري التحميل...</div>}
       {p && !p.sections.length && <div className="qp-msg">بعده ما أكو محاضرات بهذا الفصل</div>}

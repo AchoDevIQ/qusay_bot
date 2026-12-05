@@ -2,7 +2,7 @@
 // بس من التطبيق (مفتاح التطبيق ويا رابط الطالب)
 import { ADMIN_IDS } from "./config.ts";
 import { one } from "./db.ts";
-import { FAKE_MID, chatList, markChatSeen, mediaRow, saveIn, takeAnswer, voiceAllowed, type Media } from "./appChat.ts";
+import { FAKE_MID, WRITE_CLOSED, chatList, markChatSeen, mayWrite, mediaRow, saveIn, takeAnswer, voiceAllowed, type Media } from "./appChat.ts";
 import { handleUpdate } from "./bot.ts";
 import { groupId, student } from "./data.ts";
 import { files } from "./files.ts";
@@ -52,6 +52,7 @@ export async function chatAction(body: any) {
   if (a === "text") {
     const text = String(body.text ?? "").trim();
     need(text && text.length <= 4000, "اكتب رسالتك");
+    need(await mayWrite(uid, text), WRITE_CLOSED, 403);
     const inId = body.hidden ? 0 : await saveIn(uid, text);
     await handleUpdate({ update_id: ++seq, message: { message_id: inId ? FAKE_MID + inId : ++seq, from: await from(uid), chat: chat(uid), date: now, text } });
   } else if (a === "cb") {
@@ -70,6 +71,7 @@ export async function chatUpload(f: FormData) {
   await import("./appPush.ts").then((m) => m.noteChatIn(uid)).catch(() => 0);
   const file = f.get("file");
   need(file instanceof File && file.size > 0, "اختار صورة");
+  need(await mayWrite(uid, null), WRITE_CLOSED, 403);
   need((file as File).size <= 15_000_000, "الملف كبير، أكثر شي 15 ميگا");
   const type = (file as File).type || "image/jpeg";
   // الفويس: تليگرام ياخذ ogg فويس، وغيره (تسجيل الآيفون mp4) ملف صوت

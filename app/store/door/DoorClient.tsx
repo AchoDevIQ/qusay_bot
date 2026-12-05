@@ -154,7 +154,7 @@ export default function DoorClient() {
             {open.office && <button type="button" className="btn" onClick={() => go("sales")}>🏪 مكتبتي</button>}
             {open.student && <button type="button" className="btn" onClick={() => go("home")}>🏠 قائمتي</button>}
             {open.student && <button type="button" className="btn ghost" onClick={() => go("inbox")}>🔔 الإشعارات</button>}
-            <button type="button" className="btn ghost" onClick={() => go("chat")}>💬 {open.student ? "المحادثة" : "رسائلي"}</button>
+            <button type="button" className="btn ghost" onClick={() => go("chat")}>📬 رسائلي</button>
             <button type="button" className="btn ghost" disabled={busy} onClick={() => void enablePush()}>🔔 فعّل الإشعارات على هذا الجهاز</button>
             <div className="exhint">هذا الجهاز يبقى داخل: الرابط ثابت، وما يطلب رمزك مرة ثانية إلا إذا ما فتحته أسبوع كامل (أو انمسحت بيانات المتصفح). بالآيفون والآيباد: «مشاركة» ← «إضافة للشاشة الرئيسية»، وافتحها من هناك.</div>
           </div></div>

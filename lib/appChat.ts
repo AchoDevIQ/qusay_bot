@@ -134,13 +134,38 @@ export async function uploadForApp(method: string, fields: Row, buffers: { b: Bu
 const answers = new Map<string, string>();
 export const takeAnswer = (id: string) => { const a = answers.get(id) ?? ""; answers.delete(id); return a; };
 
+// ---------- خانة الكتابة (طلبه 2026-12-05: «سد المحادثة من عنده… بس من نقول ليش طلعت تنفتح له»):
+// «📬 رسائلي» للاستلام بس. الطالب يكتب بس لما البوت ينتظر منه شي: سبب طلعته من الامتحان، سؤاله العلمي، أو رمز الوصل.
+// الكادر وولي الأمر واللي بعده ما مسجل: مثل قبل
+export const WRITE_CLOSED = "📬 هنا توصلك الرسائل بس، ماكو كتابة.";
+export async function writeState(uid: number, all?: Row[]): Promise<{ ok: boolean; hint: string }> {
+  const { leavePending } = await import("./examLeaves.ts");
+  if (leavePending(all ?? await find("app_msgs", { uid }))) return { ok: true, hint: "اكتب سبب طلعتك من الامتحان..." };
+  const { state } = await (await import("./db.ts")).getSession(uid);
+  if (state === "q:write" || state === "q:follow" || state === "q:sent" || state === "x:code") return { ok: true, hint: "" };
+  const { isStaff, myOffice, student } = await import("./data.ts");
+  if (!await student(uid) || await isStaff(uid) || await myOffice(uid)) return { ok: true, hint: "" };
+  return { ok: false, hint: "" };
+}
+/** الطالب يگدر يدز هذا النص؟ أزرار القائمة اللي جوه و«ابدأ» دائماً، والكتابة حسب writeState */
+export async function mayWrite(uid: number, text: string | null) {
+  if (text !== null) {
+    if (text === "/start") return true;
+    const kb = (parse(await kvGet(`app_kb_${uid}`)) ?? []) as { text?: string }[][];
+    if (kb.flat().some((b) => b?.text === text)) return true;
+  }
+  return (await writeState(uid)).ok;
+}
+
 // ---------- الصفحة
 export async function chatList(uid: number, after = 0) {
-  const rows = (await find("app_msgs", { uid })).filter((r) => !r.del && (Number(r.id) > after || (after && r.edited))).sort((a, b) => Number(a.id) - Number(b.id)).slice(-150);
+  const every = await find("app_msgs", { uid });
+  const write = await writeState(uid, every);
+  const rows = every.filter((r) => !r.del && (Number(r.id) > after || (after && r.edited))).sort((a, b) => Number(a.id) - Number(b.id)).slice(-150);
   const kb = parse(await kvGet(`app_kb_${uid}`)) ?? [];
   return {
     msgs: rows.map((r) => ({ id: Number(r.id), mid: Number(r.tg), dir: r.dir, text: r.text ?? "", html: !!r.html, kb: parse(r.kb) ?? null, media: parse(r.media) ?? [], at: r.created, edited: r.edited ?? "" })),
-    kb, last: rows.reduce((m, r) => Math.max(m, Number(r.id)), after), voice: await voiceAllowed(uid),
+    kb, last: rows.reduce((m, r) => Math.max(m, Number(r.id)), after), voice: await voiceAllowed(uid), write: write.ok, hint: write.hint,
   };
 }
 /** الطالب فتح المحادثة: كل رسائل البوت لحد هنا انقرت (علامة العدد فوك تنشال) */

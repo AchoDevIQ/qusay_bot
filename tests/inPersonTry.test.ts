@@ -489,3 +489,32 @@ test("💬 الطالب يرد على «ليش طلعت من الامتحان؟�
   await insert("app_msgs", { uid, dir: "out", text: "📩 <b>رسالة من قصي العميري</b>\nبخصوص امتحان: س\n\nليش طلعت من الامتحان؟", html: 1, created: stamp(), del: 0 });
   assert.equal(await say("استاذ بالغلط"), LEAVE_ACK);
 });
+
+test("📬 رسائلي للاستلام بس: خانة الكتابة مسدودة عن الطالب، تنفتح لسؤال «ليش طلعت» وتنسد أول ما يرد", async () => {
+  const { chatAction } = await import("../lib/appChatApi.ts");
+  const { writeState, mayWrite, WRITE_CLOSED } = await import("../lib/appChat.ts");
+  const { put, setSession } = await import("../lib/db.ts");
+  const { stamp } = await import("../lib/util.ts");
+  const uid = 10_000_000_000_088;
+  // اللي بعده ما مسجل: مثل قبل (حتى يكمل تسجيله)
+  assert.equal((await writeState(uid)).ok, true);
+  await put("students", { user_id: uid, username: "", name: "طالب رسائل تجربة اسم", curr: "عربي", grade: "السادس العلمي", gov: "بغداد", side: "", area: "م", phone1: "07701234588", phone2: "07701234589", exam: "إلكتروني", center_id: null, gender: "بنين", created: stamp(), updated: stamp() });
+  assert.deepEqual(await writeState(uid), { ok: false, hint: "" }, "طالب مسجل: مسدودة");
+  assert.equal(await mayWrite(uid, "مرحبا"), false);
+  assert.equal(await mayWrite(uid, "/start"), true, "أول فتحة للصفحة تبقى تشتغل");
+  // ينتظر منه سؤال علمي: مفتوحة
+  await setSession(uid, "q:write", {});
+  assert.equal((await writeState(uid)).ok, true);
+  await setSession(uid, "", {});
+  // وصله «ليش طلعت»: تنفتح ويا تلميح، وأول ما يرد تنسد
+  await insert("app_msgs", { uid, dir: "out", text: "📩 <b>رسالة من قصي العميري</b>\nبخصوص امتحان: س\n\nليش طلعت من الامتحان؟", html: 1, created: stamp(), del: 0 });
+  const w = await writeState(uid);
+  assert.ok(w.ok && /سبب طلعتك/.test(w.hint));
+  await insert("app_msgs", { uid, dir: "in", text: "بالغلط", html: 0, created: stamp(), del: 0 });
+  assert.equal((await writeState(uid)).ok, false, "رد: انسدت");
+  // وطلع مرة ثانية ووصله السؤال من جديد: تنفتح من جديد
+  await insert("app_msgs", { uid, dir: "out", text: "📩 <b>رسالة من قصي العميري</b>\nبخصوص امتحان: س\n\nليش طلعت من الامتحان؟", html: 1, created: stamp(), del: 0 });
+  assert.equal((await writeState(uid)).ok, true);
+  assert.equal(WRITE_CLOSED.includes("ماكو كتابة"), true);
+  void chatAction;
+});

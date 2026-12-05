@@ -674,7 +674,7 @@ export function VideoBox({ title, yt, src, onClose, onFail, onChat, back = "✖ 
         )}
         {/* غطا شفاف: ما يگدر يدوس على الفيديو نفسه (لا رابط ولا حفظ). دوسة وحدة توقف أو تشغل */}
         <div className="ntytcover" onClick={toggle} />
-        {err && <div className="ntytmsg">⚠️ {err}{onChat && <><br /><button type="button" className="btn ntytchat" onClick={onChat}>📩 دزه إلي بالمحادثة</button></>}</div>}
+        {err && <div className="ntytmsg">⚠️ {err}{onChat && <><br /><button type="button" className="btn ntytchat" onClick={onChat}>📩 دزه إلي برسائلي</button></>}</div>}
         {!ready && !err && <div className="ntytmsg">جاري فتح الفيديو...</div>}
       </div>
       <div className="ntytctl">

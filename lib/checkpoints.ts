@@ -308,7 +308,7 @@ export async function checkStopped(uid: number, item?: unknown) {
   await runCheckpoints(uid);
   const s = await activeStop(uid);
   if (s && await openedForStopped(uid, item)) return;
-  if (s) throw new ApiError(423, `⛔ توقفت عليك ${whatOf(s)} بسبب ${s.reason}. حتى ترجع، لازم يحضر ولي أمرك إلى ${(await instituteOf(await student(uid))).name} بأيامه وأوقاته (مكتوبة برسالة السيطرة بالمحادثة).`, { stop: await (async () => { const c = await loadCfg(); return { image: cpImageUrl(c.stopImage), bubble: plain(c.stopBubble, { "الاسم": (await student(uid))?.name ?? "" }) }; })() });
+  if (s) throw new ApiError(423, `⛔ توقفت عليك ${whatOf(s)} بسبب ${s.reason}. حتى ترجع، لازم يحضر ولي أمرك إلى ${(await instituteOf(await student(uid))).name} بأيامه وأوقاته (مكتوبة برسالة السيطرة برسائلك).`, { stop: await (async () => { const c = await loadCfg(); return { image: cpImageUrl(c.stopImage), bubble: plain(c.stopBubble, { "الاسم": (await student(uid))?.name ?? "" }) }; })() });
 }
 
 export async function liftStop(uid: number, by: number) {

@@ -27,7 +27,7 @@ a.b{display:block;margin:12px 0;padding:14px;border-radius:12px;text-decoration:
 <p>اضغط حتى تصوت من التطبيق.</p>
 <a class="b app" id="app" href="${ios}">📱 افتح بالتطبيق</a>
 <a class="b tg" href="${tg}">✈️ افتح بالبوت</a>
-<p><small>إذا ما انفتح التصويت: افتح التطبيق، التصويت يطلعلك بيه (بالرئيسية «🗳 تصويت ينتظر صوتك»، وبالمحادثة).</small></p></div>
+<p><small>إذا ما انفتح التصويت: افتح التطبيق، التصويت يطلعلك بيه (بالرئيسية «🗳 تصويت ينتظر صوتك»، وبرسائلك).</small></p></div>
 <script>(function(){var a=/android/i.test(navigator.userAgent),u=a?${JSON.stringify(android)}:${JSON.stringify(ios)};document.getElementById("app").href=u;try{location.href=u}catch(e){}})();</script>
 </body></html>`;
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });

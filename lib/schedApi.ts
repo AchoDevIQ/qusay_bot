@@ -1167,7 +1167,7 @@ export async function myExamAction(body: Row) {
   // الموقوف: يدخل بس على الامتحان اللي فتحته الإدارة إله
   await checkStopped(id, ["openExam", "oath", "delAnswer", "submitExam", "examLeft"].includes(a) ? body.item ?? -1 : undefined);
   // سلّم أول امتحان: الحساب ينقفل لحد ما يربط ولي أمره
-  need(!await needsGuardian(id), "🔒 حسابك مقفول لحد ما تربط ولي أمرك. افتح 🏠 القائمة الرئيسية وسوي الخطوات، أو شوف الرسالة بالمحادثة.");
+  need(!await needsGuardian(id), "🔒 حسابك مقفول لحد ما تربط ولي أمرك. افتح 🏠 القائمة الرئيسية وسوي الخطوات، أو شوف الرسالة برسائلك.");
   if (a === "slowSave" || a === "slowMove") {
     await (await import("./basics.ts")).needBasics(id);
     const notice = a === "slowSave" ? await slowSave(id, body.items) : await slowMove(id, body.item, body.at);

@@ -46,9 +46,18 @@ export async function askWhy(it: Row, exam: string) {
 /** ✅ الطالب رد على رسالة الخروج (الآلية أو اللي كتبتها إنت): يوصله «وصل ردك» بدل رسالة الترحيب.
  *  بس إذا رسالتك وصلته بمحادثة التطبيق بآخر يومين، لأن رده ينحفظ هناك ويطلع إلك بصفحة «🚪» */
 export const LEAVE_ACK = "✅ وصل ردك لقصي العميري.";
+const isLeaveMsg = (m: Row) => m.dir === "out" && !m.del && String(m.text ?? "").includes("رسالة من قصي العميري") && String(m.text ?? "").includes("بخصوص امتحان");
+const twoDaysAgo = () => stamp(new Date(nowIQ().getTime() - 48 * 3600 * 1000));
+/** ✍️ أكو سؤال «ليش طلعت» بعده بلا جواب؟ (من رسائل محادثته). بيه تنفتح خانة الكتابة للطالب، وأول ما يرد تنسد (طلبه 2026-12-05:
+ *  «بس من نقول ليش طلعت تنفتح له، اكتب لنا السبب، وسد المحادثة عنه») */
+export function leavePending(msgs: Row[]) {
+  const since = twoDaysAgo();
+  const asked = msgs.filter((m) => isLeaveMsg(m) && String(m.created ?? "") >= since).reduce((mx, m) => Math.max(mx, Number(m.id)), 0);
+  return !!asked && !msgs.some((m) => m.dir === "in" && !m.del && Number(m.id) > asked);
+}
 export async function leaveAck(uid: number): Promise<string | null> {
-  const since = stamp(new Date(nowIQ().getTime() - 48 * 3600 * 1000));
-  const asked = (await find("app_msgs", { uid })).some((m) => m.dir === "out" && !m.del && String(m.created ?? "") >= since && String(m.text ?? "").includes("رسالة من قصي العميري") && String(m.text ?? "").includes("بخصوص امتحان"));
+  const since = twoDaysAgo();
+  const asked = (await find("app_msgs", { uid })).some((m) => isLeaveMsg(m) && String(m.created ?? "") >= since);
   return asked ? LEAVE_ACK : null;
 }
 

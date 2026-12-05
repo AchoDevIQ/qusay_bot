@@ -286,7 +286,7 @@ async function sendExplainer(uid: number, m: Row) {
   // أول مرة يرتفع لتلگرام، وبعدها نستعمل رقمه
   if (v!.tg) {
     const r = await api("sendVideo", { chat_id: uid, video: v!.tg, caption, protect_content: true });
-    if (r) return "▶️ وصلك فيديو توضيح السؤال بالمحادثة";
+    if (r) return "▶️ وصلك فيديو توضيح السؤال بـ «📬 رسائلي»";
   }
   const buf = await files().read(`explainers/${v!.file}.mp4`);
   need(buf, "ملف الفيديو مو موجود");
@@ -294,7 +294,7 @@ async function sendExplainer(uid: number, m: Row) {
   need(r, "ما وصل الفيديو، جرب مرة ثانية", 502);
   const id = r?.video?.file_id;
   if (id) await update("note_videos", { id: v!.id }, { tg: id });
-  return "▶️ وصلك فيديو توضيح السؤال بالمحادثة";
+  return "▶️ وصلك فيديو توضيح السؤال بـ «📬 رسائلي»";
 }
 // آخر الفيديوهات اللي انقرت تبقى بالذاكرة، لأن المتصفح يطلب الفيديو قطع قطع
 const clipCache = new Map<string, Buffer>();
@@ -318,7 +318,7 @@ async function sendSolution(uid: number, link: string) {
   need(l, "فيديو الحل بعده ما انضاف لهذا السؤال");
   const r = await api("copyMessage", { chat_id: uid, from_chat_id: l!.chat, message_id: l!.msg, protect_content: true });
   need(r, "ما گدرت أوصل فيديو الحل. بلغ الأستاذ", 502);
-  return "🎬 وصلك فيديو حل السؤال بالمحادثة";
+  return "🎬 وصلك فيديو حل السؤال بـ «📬 رسائلي»";
 }
 // ---------- صاحب البوت
 export async function videoList() {

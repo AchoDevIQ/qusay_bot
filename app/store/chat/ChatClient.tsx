@@ -1,12 +1,13 @@
 "use client";
-// محادثة البوت داخل التطبيق: نفس رسائل تليگرام بأزرارها، والطالب يرد بالكتابة أو بصورة أو بالأزرار
+// «📬 رسائلي»: رسائل البوت داخل التطبيق بأزرارها. للاستلام بس (طلبه 2026-12-05): خانة الكتابة مسدودة عن الطالب،
+// وتنفتح بس لما ننتظر منه شي (سبب طلعته من الامتحان، سؤاله العلمي، رمز الوصل)، والسيرفر هو اللي يقرر (write)
 import { useEffect, useRef, useState } from "react";
 import { appKey } from "../shared";
 
 type Btn = { text: string; callback_data?: string; url?: string; web_app?: { url: string }; copy_text?: { text: string } };
 type Media = { t: string; n?: string };
 type Msg = { id: number; mid: number; dir: "in" | "out"; text: string; html: boolean; kb: Btn[][] | null; media: Media[]; at: string; edited: string };
-type List = { msgs: Msg[]; kb: Btn[][]; last: number; answer?: string; error?: string; voice?: boolean };
+type List = { msgs: Msg[]; kb: Btn[][]; last: number; answer?: string; error?: string; voice?: boolean; write?: boolean; hint?: string };
 
 const ALLOWED = new Set(["B", "STRONG", "I", "EM", "U", "INS", "S", "STRIKE", "DEL", "CODE", "PRE", "A", "BLOCKQUOTE", "TG-SPOILER", "SPAN", "BR"]);
 /** HTML تليگرام بس (عريض، مائل، كود، رابط...)، وأي شي ثاني يصير نص */
@@ -32,6 +33,8 @@ export default function ChatClient() {
   const [toast, setToast] = useState("");
   const [error, setError] = useState("");
   const [voice, setVoice] = useState(false);
+  const [write, setWrite] = useState<boolean | null>(null);
+  const [hint, setHint] = useState("");
   const [rec, setRec] = useState(0);
   const recorder = useRef<MediaRecorder | null>(null);
   const last = useRef(0), loaded = useRef(false), bottom = useRef<HTMLDivElement>(null);
@@ -45,6 +48,8 @@ export default function ChatClient() {
     });
     setKb(r.kb ?? []);
     setVoice(!!r.voice);
+    setWrite(r.write !== false);
+    setHint(r.hint ?? "");
     if (r.last > last.current) { last.current = r.last; setTimeout(() => bottom.current?.scrollIntoView({ behavior: loaded.current ? "smooth" : "auto" }), 50); }
     if (r.answer) { setToast(r.answer); setTimeout(() => setToast(""), 3500); }
   }
@@ -149,12 +154,13 @@ export default function ChatClient() {
             {kb.map((row, i) => <div key={i} className="inrow">{row.map((b, j) => <button type="button" key={j} disabled={busy} onClick={() => (b.web_app ? (location.href = b.web_app.url) : void sendText(b.text))}>{b.text}</button>)}</div>)}
           </div>
         )}
-        <div className="chatinput">
+        {write === false && <div className="chatclosed">📬 هنا توصلك الرسائل بس، ماكو كتابة.</div>}
+        {write && <div className="chatinput">
           <label className="cam">📷<input type="file" accept="image/*" hidden disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void sendFile(f); }} /></label>
           {voice && <button type="button" className={"cam" + (rec ? " recon" : "")} disabled={busy} onClick={() => void toggleRec()}>{rec ? `⏹ ${Math.floor(rec / 60)}:${String(rec % 60).padStart(2, "0")}` : "🎤"}</button>}
-          <textarea rows={1} value={text} placeholder="اكتب رسالة..." onChange={(e) => setText(e.target.value)} />
+          <textarea rows={1} value={text} placeholder={hint || "اكتب رسالة..."} onChange={(e) => setText(e.target.value)} />
           <button type="button" className="send" disabled={busy || !text.trim()} onClick={() => void sendText(text)}>{busy ? "⏳" : "➤"}</button>
-        </div>
+        </div>}
       </div>
     </div>
   );
@@ -187,6 +193,7 @@ export const CHAT_CSS = `
 .chatinput textarea{flex:1;resize:none;max-height:120px;border-radius:12px;border:1px solid var(--line);background:var(--ink);color:var(--txt);padding:10px;font-family:inherit;font-size:15px}
 .chatinput .cam,.chatinput .send{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;background:var(--goldbg,var(--gold));color:var(--ongold,#111);border:none;cursor:pointer;flex:none}
 .chatinput .send:disabled{opacity:.5}
+.chatclosed{text-align:center;color:var(--mut,#8a93a6);font-size:13px;padding:8px 4px 2px}
 .chatinput .cam.recon{width:auto;padding:0 12px;border-radius:22px;background:#d9534f;color:#fff;font-size:15px}
 .chattoast{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:#000c;color:#fff;padding:10px 16px;border-radius:12px;z-index:9;max-width:90%;text-align:center}
 .chaterr{color:var(--red);text-align:center;padding:4px}
