@@ -66,7 +66,7 @@ function AnswerOnlyNote({ k, n, done }: { k: number; n: number; done: number }) 
     </div>
   );
 }
-type Room = { penIntro?: boolean; id: number; sid: number; title: string; oath: string; sworn: boolean; gallery: boolean; model: string; closeAt: string; now: string; minutes: number; extra: number; pages: string[]; questions: { n: number; max: number; img: string | null; text: string | null; answers: { id: number; file: string }[] }[]; head: PenHead; answerOnly?: number };
+type Room = { penIntro?: boolean; optional?: boolean; id: number; sid: number; title: string; oath: string; sworn: boolean; gallery: boolean; model: string; closeAt: string; now: string; minutes: number; extra: number; pages: string[]; questions: { n: number; max: number; img: string | null; text: string | null; answers: { id: number; file: string }[] }[]; head: PenHead; answerOnly?: number };
 const STATE: Record<Item["state"], string> = { locked: "🔒 مقفول لحد وقته", open: "🟢 بدا هسه", missed: "⛔ فات وقته", done: "✅ مخلص", center: "🏫 بالمركز", past: "انتهى موعده", notbought: "🔒 ما مشتري" };
 
 export default function MyExamsClient() {
@@ -1356,7 +1356,7 @@ function ExamRoom({ room, setRoom, call, leave }: { room: Room; setRoom: (r: Roo
   }, [wide, room.sworn]); // eslint-disable-line react-hooks/exhaustive-deps
   // ⚠️ رجع بعد ما طلع: تنبيه بالشاشة (طلبه 2026-11-28)
   const [leftMsg, setLeftMsg] = useState(false);
-  useLeaveWatch(room.id, room.sworn && !closed, () => setLeftMsg(true));
+  useLeaveWatch(room.id, room.sworn && !closed && !room.optional, () => setLeftMsg(true)); // الاختياري بلا مراقبة طلعة (طلبه 2026-12-05)
   const leftBox = leftMsg && (
     <div className="pen-done" role="alertdialog">
       <div className="card agcard">

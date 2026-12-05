@@ -120,6 +120,7 @@ async function roomView(it: Row, s: SchedSettings) {
   return {
     // 📖 شرح الإرسال: بس بأول امتحان للطالب (طلبه 2026-11-28)، مو كل امتحان لأن وقته محسوب
     penIntro: !await kvGet(`pen_intro_${it.user_id}`),
+    optional: it.kind === "optional",
     id: it.id, sid: it.user_id, title: titleFor(e, st?.curr), model: v.model, oath: oathSentence(st?.name ?? ""), sworn: !!await kvGet(oathKey(it.id)), gallery: s.gallery, closeAt: closeOf(it, e.minutes ?? 75, s), now: stamp(), minutes: e.minutes ?? 75, extra: s.extra, answerOnly: answerOnlyOf(e),
     // صور الأسئلة ما توصل للصفحة أصلاً قبل القسم. وبالآيباد ما توصل نهائياً (طلبه 2026-11-28: «حتى لا تتسرب»):
     // كل سؤال مكتوب فوگ ورقته، فصورة الأسئلة كاملة ما يحتاجها
@@ -197,6 +198,9 @@ async function liveRoom(uid: number, id: unknown, s: SchedSettings) {
  */
 export async function examLeft(uid: number, id: unknown, s: SchedSettings, phase: unknown, secs: unknown) {
   const it = await liveRoom(uid, id, s);
+  // 🧪 الامتحان الاختياري ما بيه طلعة (طلبه 2026-12-05: «ما نقول الطالب طلع من الامتحان الاختياري، ما توصل رسائل»):
+  // لا سطر بصفحة «🚪»، ولا تنبيه إله ولا لولي أمره ولا لأحد، ولا سؤال «ليش طلعت»
+  if (it.kind === "optional") return { ok: true };
   const e = await one("bank_exams", { id: it.exam_id });
   const title = String(e?.title ?? "الامتحان");
   const leaveInfo = async () => {

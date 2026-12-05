@@ -397,6 +397,12 @@ test("🚪 صفحة «طلعوا من الامتحان»: الطلعة تصير 
   for (const m of await find("app_msgs", { uid: -k })) await upd("app_msgs", { id: m.id }, { created: stamp(new Date(nowIQ().getTime() - 72 * 3600 * 1000)) });
   assert.equal(await leaveAck(-k), null, "رسالة قديمة: ما يرد «وصل ردك»");
   await assert.rejects(leavesAction({ initData: sign(41), action: "list" }), /صلاحية/);
+  // 🧪 الامتحان الاختياري: الطلعة ما تنحسب ولا تنسجل ولا يوصل بيها شي
+  const { remove: rm } = await import("../lib/db.ts");
+  await rm("exam_leaves", { item_id: card.item });
+  await upd("sched_items", { id: card.item }, { kind: "optional" });
+  assert.deepEqual(await examLeft(-k, card.item, s, "left", 0), { ok: true });
+  assert.equal(await get("exam_leaves", { item_id: card.item }), null, "الاختياري: ماكو سطر طلعة");
 });
 
 test("🚪 المراقب بجهاز البيع: الطالب اللي سجل حضوره وطلع يطلعله بصفحة المحطة، و«👀 شفته» يشيله", async () => {
