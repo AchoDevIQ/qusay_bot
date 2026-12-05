@@ -6,7 +6,7 @@ import { AdminHeader, Confirm, StatusBar, useAdminApi } from "../adminPage";
 
 type Found = { fu: string; name: string; phone: string; province: string; serial: number | null; moved: boolean };
 type Ch = { n: number; label: string; lec: boolean; exam: boolean; exams: { id: number; title: string }[]; taken: { title: string; total: number | null; at: string; matched: boolean }[]; suggest: number };
-type Detail = { fu: string; name: string; phone: string; province: string; lang: string; chapters: Ch[]; moved: boolean; movedAt: string };
+type Detail = { fu: string; name: string; phone: string; province: string; lang: string; chapters: Ch[]; moved: boolean; movedAt: string; opens: Record<string, number> | null };
 type Data = { notice: string; moved: { fu: string; name: string; at: string; back: string }[]; found?: Found[]; detail?: Detail };
 
 export default function MoveClient() {
@@ -48,7 +48,7 @@ export default function MoveClient() {
                 </tbody></table>
               )}
             </div>
-            {detail && <DetailCard key={detail.fu + detail.moved} d={detail} busy={busy} call={call} />}
+            {detail && <DetailCard key={detail.fu + detail.moved + JSON.stringify(detail.opens)} d={detail} busy={busy} call={call} onDetail={setDetail} />}
             <div className="card">
               <h2>📋 المنقولين ({data.moved.filter((m) => !m.back).length})</h2>
               {!data.moved.length && <div className="expad exhint">بعد ما نقلت أحد.</div>}
@@ -70,8 +70,11 @@ export default function MoveClient() {
   );
 }
 
-function DetailCard({ d, busy, call }: { d: Detail; busy: boolean; call: (b: Record<string, unknown>) => Promise<Data | null> }) {
-  const [opens, setOpens] = useState<Record<string, number>>(Object.fromEntries(d.chapters.map((c) => [c.label, c.suggest])));
+function DetailCard({ d, busy, call, onDetail }: { d: Detail; busy: boolean; call: (b: Record<string, unknown>) => Promise<Data | null>; onDetail: (d: Detail) => void }) {
+  // المنقول: القائمة تبين امتحان بدايته المحفوظ، وتگدر تغيره وتحفظ
+  const saved = d.opens;
+  const [opens, setOpens] = useState<Record<string, number>>(Object.fromEntries(d.chapters.map((c) => [c.label, saved ? saved[c.label] ?? 0 : c.suggest])));
+  const changed = !!saved && d.chapters.some((c) => c.lec && (opens[c.label] ?? 0) !== (saved[c.label] ?? 0));
   return (
     <div className="card">
       <h2>👤 {d.name}</h2>
@@ -97,7 +100,13 @@ function DetailCard({ d, busy, call }: { d: Detail; busy: boolean; call: (b: Rec
       ))}
       {!d.moved && (
         <div className="adtop">
-          <Confirm label={`🔁 انقل ${d.name} للوحتنا`} disabled={busy || !d.chapters.length} onYes={() => void call({ action: "move", fu: d.fu, opens })} />
+          <Confirm label={`🔁 انقل ${d.name} للوحتنا`} disabled={busy || !d.chapters.length} onYes={() => void call({ action: "move", fu: d.fu, opens }).then((r) => { if (r?.detail) onDetail(r.detail); })} />
+        </div>
+      )}
+      {d.moved && d.chapters.some((c) => c.lec) && (
+        <div className="adtop">
+          <div className="exhint">تغير امتحان بدايته؟ اختار من القائمة فوگ واحفظ. مواعيد الامتحانات اللي تصير قبل بدايته الجديدة تنشال من جدوله، واللي امتحنه يبقى.</div>
+          <Confirm label="💾 احفظ امتحان البداية" disabled={busy || !changed} onYes={() => void call({ action: "opens", fu: d.fu, opens }).then((r) => { if (r?.detail) onDetail(r.detail); })} />
         </div>
       )}
     </div>

@@ -76,7 +76,7 @@ export async function oldDetail(fu: string) {
     out.push({ ...c, exams: ours, taken: taken.map((x) => ({ title: x.title, total: x.total, at: x.at, matched: x.i >= 0 })), suggest: next ? next.id : last >= 0 ? -1 : 0 });
   }
   const mv = (await moves())[fu];
-  return { fu, name: String(st!.fullName ?? ""), phone: String(st!.phone ?? ""), province: String(st!.province ?? ""), lang: st!.curriculumLanguage === "en" ? "إنجليزي" : "عربي", chapters: out, moved: !!mv && !mv.back, movedAt: mv?.at ?? "" };
+  return { fu, name: String(st!.fullName ?? ""), phone: String(st!.phone ?? ""), province: String(st!.province ?? ""), lang: st!.curriculumLanguage === "en" ? "إنجليزي" : "عربي", chapters: out, moved: !!mv && !mv.back, movedAt: mv?.at ?? "", opens: mv && !mv.back ? mv.opens ?? {} : null };
 }
 
 // ---------- النقل
@@ -146,6 +146,32 @@ async function copyToStaging(st: Row, acc: { lessons: string[]; exams: string[] 
   need(w.ok, "ما گدرنا نكتب فصوله ببيانات التجربة، حاول مرة ثانية");
 }
 
+const cleanOpens = (opens: Record<string, number>) => {
+  const clean: Record<string, number> = {};
+  for (const [k, v] of Object.entries(opens ?? {})) if (ORD.includes(k) && Number.isInteger(Number(v))) clean[k] = Number(v);
+  return clean;
+};
+
+/** ✏️ تغيير امتحان البداية بعد النقل (طلبه 2026-12-05: چان لازم «↩️ رجّعه» وينقله من جديد).
+ *  الامتحانات اللي صارت قبل بدايته الجديدة: مواعيدها اللي بعدها ما إجت تنشال من جدوله (اللي امتحنه لو فاته يبقى مثل ما هو).
+ *  واللي رجعت تدخل (قدّمت بدايته): تطلع له بالباقي ويرتبها مثل أي امتحان جديد */
+export async function changeOpens(by: number, fu: string, opens: Record<string, number>) {
+  const m = await moves();
+  need(m[fu] && !m[fu].back, "هذا الطالب مو منقول");
+  const uid = Number(m[fu].uid);
+  const S = await import("./schedApi.ts");
+  const before = (await S.boughtExams(uid)).map((e) => Number(e.id));
+  m[fu].opens = { ...m[fu].opens, ...cleanOpens(opens) };
+  await saveMoves(m);
+  const after = new Set((await S.boughtExams(uid)).map((e) => Number(e.id)));
+  const dropped = new Set(before.filter((x) => !after.has(x)));
+  const now = stamp();
+  const n = dropped.size ? await remove("sched_items", { user_id: uid, status: "waiting" }, { where: (r) => dropped.has(Number(r.exam_id)) && r.kind !== "optional" && String(r.at) > now }) : 0;
+  const { logActivity } = await import("./access.ts");
+  await logActivity(uid, `✏️ تغير امتحان بدايته بعد النقل${n ? `، وانشال ${n} موعد من جدوله` : ""}`);
+  return `✅ انحفظ امتحان بداية ${m[fu].name}${n ? `، وانشال ${n} موعد من جدوله (امتحانات صارت قبل بدايته)` : ""}`;
+}
+
 export async function moveStudent(by: number, fu: string, opens: Record<string, number>) {
   const st = ((await dcQ("prod", `query ($fu: String!) { students(where: { firebaseUid: { eq: $fu } }, limit: 1) { ${STUDENT_FIELDS} } }`, { fu })).students as Row[] | undefined)?.[0];
   need(st, "الطالب مو موجود بلوحة 1");
@@ -162,10 +188,8 @@ export async function moveStudent(by: number, fu: string, opens: Record<string, 
   });
   await L.setPilot(uid, true);
   await saveOldMarks(uid, st!);
-  const clean: Record<string, number> = {};
-  for (const [k, v] of Object.entries(opens ?? {})) if (ORD.includes(k) && Number.isInteger(Number(v))) clean[k] = Number(v);
   const m = await moves();
-  m[fu] = { uid, at: stamp(), by, opens: clean, name: String(st!.fullName ?? "") };
+  m[fu] = { uid, at: stamp(), by, opens: cleanOpens(opens), name: String(st!.fullName ?? "") };
   await saveMoves(m);
   const { logActivity } = await import("./access.ts");
   await logActivity(uid, "🔁 انتقل من لوحة 1 (التطبيق القديم) للوحتنا، وفصوله ببلاش، ودرجاته القديمة وياه");
@@ -212,6 +236,7 @@ export async function moveAction(body: Row) {
   if (a === "search") extra = { found: await searchOld(String(body.q ?? "")) };
   else if (a === "detail") extra = { detail: await oldDetail(String(body.fu ?? "")) };
   else if (a === "move") { notice = await moveStudent(uid, String(body.fu ?? ""), (body.opens ?? {}) as Record<string, number>); extra = { detail: await oldDetail(String(body.fu ?? "")) }; }
+  else if (a === "opens") { notice = await changeOpens(uid, String(body.fu ?? ""), (body.opens ?? {}) as Record<string, number>); extra = { detail: await oldDetail(String(body.fu ?? "")) }; }
   else if (a === "back") notice = await moveBack(String(body.fu ?? ""));
   else need(a === "list", "أمر غير معروف");
   const list = Object.entries(await moves()).map(([fu, x]) => ({ fu, name: x.name, at: x.at, back: x.back ?? "" })).sort((p, q) => q.at.localeCompare(p.at));

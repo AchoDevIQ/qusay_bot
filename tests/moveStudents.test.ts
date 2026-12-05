@@ -79,6 +79,24 @@ test("🔁 النقل: البحث، وين واصل، النسخ للتجربة 
   assert.deepEqual((await M.oldMarks(uid)).map((m) => [m.chapter, m.title, m.total, m.exam]), [["الفصل الأول", "امتحان 1", 80, e1]]);
   assert.equal(((await (await import("../lib/studentFile.ts")).studentFile(uid)).oldMarks ?? []).length, 1);
   assert.ok(e1 > 0);
+  // ✏️ تغيير امتحان البداية بعد النقل: القائمة تبين المحفوظ، واللي يصير قبل البداية الجديدة ينشال موعده، والمخلص يبقى
+  const S = await import("../lib/schedApi.ts");
+  const d2 = await M.moveAction({ initData: sign(1), action: "detail", fu: "FU1" }) as { detail: { opens: Record<string, number> | null } };
+  assert.deepEqual(d2.detail.opens, { "الفصل الأول": e2 }, "المنقول: يرجع امتحان بدايته المحفوظ");
+  assert.deepEqual((await S.boughtExams(uid)).map((e) => e.id), [e2]);
+  await insert("sched_items", { user_id: uid, exam_id: e2, at: "2099-01-01 16:00", status: "waiting" });
+  const early = await M.moveAction({ initData: sign(1), action: "opens", fu: "FU1", opens: { "الفصل الأول": 0 } }) as { notice: string; detail: { opens: Record<string, number> } };
+  assert.match(early.notice, /انحفظ امتحان بداية/);
+  assert.doesNotMatch(early.notice, /انشال/, "قدّم بدايته: ماكو موعد ينشال");
+  assert.equal(early.detail.opens["الفصل الأول"], 0);
+  assert.deepEqual((await S.boughtExams(uid)).map((e) => e.id), [e1, e2], "رجع يبدي من أول الفصل");
+  await insert("sched_items", { user_id: uid, exam_id: e1, at: "2026-01-01 16:00", status: "done" });
+  const late = await M.moveAction({ initData: sign(1), action: "opens", fu: "FU1", opens: { "الفصل الأول": -1 } }) as { notice: string };
+  assert.match(late.notice, /انشال 1 موعد/);
+  assert.deepEqual((await find("sched_items", { user_id: uid })).map((i) => [i.exam_id, i.status]), [[e1, "done"]], "الموعد الجاي انشال، والمخلص باقي");
+  await M.moveAction({ initData: sign(1), action: "opens", fu: "FU1", opens: { "الفصل الأول": e2 } });
+  assert.equal(await M.openUntil(uid, "الفصل الأول"), e2);
+  await assert.rejects(() => M.moveAction({ initData: sign(1), action: "opens", fu: "NOPE", opens: {} }), /مو منقول/);
   // ↩️ رجّعه
   await M.moveAction({ initData: sign(1), action: "back", fu: "FU1" });
   assert.equal(await M.trackFor("FU1", "staging"), "stable");
