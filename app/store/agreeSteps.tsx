@@ -63,11 +63,10 @@ export function WordOrder({ step, sentence, onDone, title = "✍️ رتب ال�
       <h2>{title}</h2>
       <div className="agbody">
         {step && <StepDots step={step} />}
-        <p className="agtext agsmall">{intro}</p>
         <p className="agtext">{sentence}</p>
         {/* الكلمات اللي اختارها: كل وحدة يدوسها تنمسح وترجع للكلمات جوة */}
         <div className={"agbuilt" + (done ? " ok" : "")} aria-live="polite">
-          {!picked.length ? "" : done ? built : picked.map((i, k) => (
+          {!picked.length ? <span className="agsmall">{intro}</span> : done ? built : picked.map((i, k) => (
             <button type="button" key={k} className="agchip" aria-label={`امسح ${pool[i]}`} onClick={() => { haptic(); setPicked(picked.filter((_, j) => j !== k)); }}>{pool[i]} <span>✕</span></button>
           ))}
         </div>

@@ -630,7 +630,7 @@ tr.mxnow .mxkind.mxexam{color:#F9C445!important;border-color:#F9C445!important;b
 .rg .rgtile{border-radius:12px;background:linear-gradient(180deg,#26375c,#1d2c47);color:#fff;border:1px solid #33476e;box-shadow:0 4px 0 var(--gold2),0 6px 10px rgba(0,0,0,.35);margin-bottom:4px;font-weight:600;padding:7px 14px;transition:transform .08s,box-shadow .08s}
 .rg .rgtile:active{transform:translateY(3px);box-shadow:0 1px 0 var(--gold2),0 2px 4px rgba(0,0,0,.35)}
 .rg .rgtile.bad{background:rgba(229,72,77,.25);border-color:#e5484d;box-shadow:0 4px 0 #e5484d}
-.rgorder{margin-bottom:14px}.rgorder .rgask{margin:4px 2px 8px}
+.rgorder{margin-bottom:14px;margin-top:4px}.rg .rgbuilt .rgph{display:block;opacity:1;color:var(--mut);font-size:14px;font-weight:700;line-height:1.8}
 .rg .rgbuilt{display:block;min-height:64px;margin:0 0 12px;padding:12px 14px;background:var(--ink2);border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:14px;box-shadow:0 10px 24px rgba(0,0,0,.25);font-size:17px;line-height:1.9}
 .rglink{background:none;border:0;color:inherit;text-decoration:underline;font:inherit;cursor:pointer;padding:0}
 /* 🔄 خطوات الموافقة: كل خطوة تطلع من جديد بحركة، ونقاط الخطوات كبيرة (طلبه 2026-12-01: الطالب عباله الشاشة تشلب) */

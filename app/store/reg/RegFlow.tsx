@@ -325,8 +325,8 @@ function TermStep({ term, n, total, last, answered, typedBefore, onBack, onOk }:
         {cond && (
           // ✍️ بلا بطاقة حوالين: الجملة، وبعدها مربع الكلمات بنفس بطاقة التعليمة فوگ (فاضي لحد ما يدوس)، وتحته الكلمات (طلبه 2026-12-06)
           <div className="rgorder">
-            <div className="rgask">✍️ حتى بعدين لا تگول آني ما انتبهت على التعليمات، عيد ترتيبها بنفسك.</div>
-            <div className="rgcard rghi rgbuilt">{typed}</div>
+            {/* الجملة جوه المربع نفسه، ومن يدوس أول كلمة تختفي وتصير الكلمات بمكانها (طلبه 2026-12-06) */}
+            <div className="rgcard rghi rgbuilt">{picked.length ? typed : <span className="rgph">✍️ حتى بعدين لا تگول آني ما انتبهت على التعليمات، عيد ترتيبها بنفسك.</span>}</div>
             <div className="rgtiles">
               {order.filter((i) => !picked.includes(i)).map((i) => (
                 <button type="button" key={i} className={"rgtile" + (miss === i ? " bad" : "")} onClick={() => tap(i)}>{words[i]}</button>
