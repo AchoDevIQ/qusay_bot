@@ -24,7 +24,7 @@ import { isAppKey, verifyHomeToken } from "./webAuth.ts";
 /** يسجل الطالب من الصفحة، ويرجع كلمة مروره ووين يروح بعد زر المتابعة */
 async function registerFromPage(id: number, body: Row) {
   need(!await student(id), "معلوماتك محفوظة ومقفولة. لتغيير أي معلومة تواصل ويا قصي العميري.");
-  need(body.rev === termsRev(await loadTerms()), "الشروط تغيرت. سكر الصفحة وافتح التسجيل من جديد.", 409);
+  need(body.rev === termsRev(await loadTerms()), "تعليمات التسجيل تغيرت. سكر الصفحة وافتح التسجيل من جديد.", 409);
   checkAnswers(await loadTerms(), body.answers);
   const { errs, r } = await studentFromForm(body.form ?? {}, false);
   need(!errs.length, errs.join("، "));

@@ -131,7 +131,7 @@ export async function appRegAction(body: Row) {
     return { terms, rev: termsRev(terms), registered: false, ...await regFormData(), districts: [...new Set([...dz.rusafa, ...dz.karkh])], bySide: { "الرصافة": dz.rusafa, "الكرخ": dz.karkh } };
   }
   need(a === "register", "أمر غير معروف");
-  need(body.rev === termsRev(await loadTerms()), "الشروط تغيرت. ارجع وافتح التسجيل من جديد.", 409);
+  need(body.rev === termsRev(await loadTerms()), "تعليمات التسجيل تغيرت. ارجع وافتح التسجيل من جديد.", 409);
   const { checkAnswers } = await import("./terms.ts");
   checkAnswers(await loadTerms(), body.answers);
   const { studentFromForm } = await import("./student.ts");

@@ -1,5 +1,5 @@
 "use client";
-// تسجيل الطالب الجديد خطوة خطوة: الشروط وسؤال «إي لو لا» عن كل شرط، معلوماته، وبعدها كلمة المرور
+// تسجيل الطالب الجديد خطوة خطوة: «تعليمات التسجيل» (مو «الشروط»، طلبه 2026-12-05) وسؤال «إي لو لا» عن كل شرط، معلوماته، وبعدها كلمة المرور
 import { useEffect, useState, type ReactNode } from "react";
 import { normWord, typedCheck } from "../../../lib/termText.ts";
 import { CURR_OPTS, Err, type Errs, PhoneInput, SIDE_OPTS, Seg, cleanPhone, closeApp, haptic, nameOk, phoneErr, scrollToFirst } from "../shared";
@@ -33,7 +33,9 @@ async function homeCall<T>(token: string, body: Record<string, unknown>): Promis
   return j;
 }
 
-function Top({ title, step, total }: { title: string; step: number; total: number }) {
+// 🪜 الشكل ٣ (اختاره 2026-12-05): شريط خطوات فوگ، الحالية ذهبي واللي خلصت ذهبي غامق
+const STEPS = ["تنبيه", "التعليمات", "معلوماتك", "دراستك"];
+function Top({ at, sub }: { at: number; sub?: string }) {
   return (
     <>
       <header>
@@ -41,9 +43,10 @@ function Top({ title, step, total }: { title: string; step: number; total: numbe
         <h1>قصي العميري</h1>
         <p>التسجيل</p>
       </header>
-      <div className="rgtop">
-        <div className="rgtopline"><b>{title}</b><span dir="ltr">{step} / {total}</span></div>
-        <div className="rgtrack"><div className="rgfill" style={{ width: `${(step / total) * 100}%` }} /></div>
+      <div className="rgsteps">
+        {STEPS.map((s, i) => (
+          <div key={s} className={"rgst" + (i === at ? " on" : i < at ? " done" : "")}><i />{s}{i === at && sub ? <> <span dir="ltr">{sub}</span></> : null}</div>
+        ))}
       </div>
     </>
   );
@@ -86,16 +89,16 @@ export default function RegFlow({ D, app }: { D: RegData; app?: AppMode }) {
   const areas = inGov.length ? inGov : allAreas;
   const centers = (D.a.find((x) => x[0] === carea)?.[3] ?? []).filter(fits);
 
-  if (loadErr) return <div className="rg"><Top title="التسجيل" step={1} total={1} /><div className="rgbody"><div className="rgcard rgbad">⚠️ {loadErr}</div></div></div>;
-  if (!info) return <div className="rg"><Top title="التسجيل" step={1} total={1} /><div className="rgbody rgcenter"><div className="rgspin" /></div></div>;
-  if (info.registered && !done) return <div className="rg"><Top title="التسجيل" step={1} total={1} /><div className="rgbody"><div className="rgcard">🔒 معلوماتك محفوظة. لتغيير أي معلومة تواصل ويا قصي العميري.</div></div></div>;
+  if (loadErr) return <div className="rg"><Top at={0} /><div className="rgbody"><div className="rgcard rgbad">⚠️ {loadErr}</div></div></div>;
+  if (!info) return <div className="rg"><Top at={0} /><div className="rgbody rgcenter"><div className="rgspin" /></div></div>;
+  if (info.registered && !done) return <div className="rg"><Top at={4} /><div className="rgbody"><div className="rgcard">🔒 معلوماتك محفوظة. لتغيير أي معلومة تواصل ويا قصي العميري.</div></div></div>;
 
   const T = info.terms.length;
   if (done) return <Success done={done} onFinish={app?.onFinish} />;
   if (making) {
     return (
       <div className="rg">
-        <Top title="إنشاء الحساب" step={3} total={3} />
+        <Top at={3} />
         <div className="rgbody rgcenter"><div className="rgspin" /><p>جارٍ تجهيز حسابك...</p></div>
       </div>
     );
@@ -103,9 +106,9 @@ export default function RegFlow({ D, app }: { D: RegData; app?: AppMode }) {
   if (step < 0) {
     return (
       <div className="rg">
-        <Top title="التسجيل" step={1} total={1} />
-        <div className="rgbody">
-          <div className="rgalert">⚠️ بعد الحفظ ما تگدر تغير معلوماتك إلا عن طريق الإدارة، فاكتبها صح.</div>
+        <Top at={0} />
+        <div className="rgbody rgmid">
+          <div className="rgcard rghi"><div className="rgicon">⚠</div><div className="rgintro">بعد الحفظ ما تگدر تغير معلوماتك إلا عن طريق الإدارة، فاكتبها صح.</div></div>
         </div>
         <Foot><button type="button" className="rgbtn" onClick={() => page(0)}>ابدأ التسجيل</button></Foot>
       </div>
@@ -162,7 +165,7 @@ export default function RegFlow({ D, app }: { D: RegData; app?: AppMode }) {
   if (step === T) {
     return (
       <div className="rg">
-        <Top title="البيانات الأساسية" step={1} total={3} />
+        <Top at={2} />
         <div className="rgbody rgform">
           <h2 className="rgh">معلوماتك الشخصية</h2>
           <p className="rgsub">مثال: عبد الله مصطفى علي احمد — ضع كل جزء في خانته دون تكرار</p>
@@ -235,7 +238,7 @@ export default function RegFlow({ D, app }: { D: RegData; app?: AppMode }) {
 
   return (
     <div className="rg">
-      <Top title="الدراسة والامتحانات" step={2} total={3} />
+      <Top at={3} />
       <div className="rgbody rgform">
         <h2 className="rgh">دراستك</h2>
         {sendErr && <div className="rgcard rgbad">⚠️ {sendErr}</div>}
@@ -316,12 +319,12 @@ function TermStep({ term, n, total, last, answered, typedBefore, onBack, onOk }:
   const choose = (v: "yes" | "no") => { haptic(); setPick(v); };
   return (
     <div className="rg">
-      <Top title={cond ? "الشروط" : "التعليمات"} step={n} total={total} />
+      <Top at={1} sub={`${n}/${total}`} />
       <div className="rgbody">
-        <div className={"rgcard rgterm" + (wrong ? " rgreread" : "")}>{term.text}</div>
+        <div className={"rgcard rghi rgterm" + (wrong ? " rgreread" : "")}>{term.text}</div>
         {cond && (
           <div className="rgcard">
-            <div className="rgask">✍️ حتى بعدين لا تقول أنا عبرت الشرط بدون ما أقرأ، رتّب كلماته: دوس الكلمات بالترتيب مثل ما هي بالشرط فوك.</div>
+            <div className="rgask">✍️ حتى بعدين لا تقول أنا عبرت التعليمة بدون ما أقرأ، رتّب كلماتها: دوس الكلمات بالترتيب مثل ما هي بالتعليمة فوك.</div>
             <div className="rgbuilt">{picked.length ? typed : <span className="rgph">الكلمات اللي تدوسها تطلع هنا بالترتيب...</span>}</div>
             <div className="rgtiles">
               {order.filter((i) => !picked.includes(i)).map((i) => (
@@ -330,26 +333,26 @@ function TermStep({ term, n, total, last, answered, typedBefore, onBack, onOk }:
             </div>
             <div className="rgprog"><i style={{ width: `${chk.total ? (100 * chk.ok) / chk.total : 0}%` }} /></div>
             <small className="rgcount">رتّبت {chk.ok} من {chk.total} كلمة{picked.length > 0 && !chk.done && <> · <button type="button" className="rglink" onClick={() => setPicked(picked.slice(0, -1))}>↩️ رجّع كلمة</button></>}</small>
-            {miss !== null && <div className="rgwrong">⚠️ مو هاي الكلمة الجاية. اقرا الشرط فوك وشوف شنو بعدها.</div>}
+            {miss !== null && <div className="rgwrong">⚠️ مو هاي الكلمة الجاية. اقرا التعليمة فوك وشوف شنو بعدها.</div>}
             {chk.done && <div className="rgright">✅ رتّبته صح</div>}
           </div>
         )}
         {asks && (
           <div className="rgcard">
-            <div className="rgask">حتى بعدين لا تقول أنا عبرت الشرط بدون ما أقرأ، جاوب:</div>
+            <div className="rgask">حتى بعدين لا تقول أنا عبرت التعليمة بدون ما أقرأ، جاوب:</div>
             <div className="rgq">{term.q}</div>
             <div className="rgyn">
               {(["yes", "no"] as const).map((v) => (
                 <button type="button" key={v} className={"rgynb" + (pick === v ? (v === term.a ? " ok" : " bad") : "")} onClick={() => choose(v)}>{v === "yes" ? "إي" : "لا"}</button>
               ))}
             </div>
-            {wrong && <div className="rgwrong">⚠️ مو صح. اقرا الشرط فوك زين، وجاوب مرة ثانية.</div>}
+            {wrong && <div className="rgwrong">⚠️ مو صح. اقرا التعليمة فوك زين، وجاوب مرة ثانية.</div>}
             {asks && pick === term.a && <div className="rgright">✅ صح</div>}
           </div>
         )}
       </div>
       <Foot>
-        <button type="button" className="rgbtn" disabled={!right || (asks && !pick)} onClick={() => { haptic(); onOk(pick || "ok", cond ? typed : undefined); }}>{cond && !chk.done ? `باقي ${chk.total - chk.ok} كلمة ترتبها` : asks && !right ? "جاوب السؤال أول" : !cond ? (last ? "فهمت وأنهي" : "فهمت ومتابعة") : last ? "أوافق وأنهي" : "أوافق ومتابعة"}</button>
+        <button type="button" className="rgbtn" disabled={!right || (asks && !pick)} onClick={() => { haptic(); onOk(pick || "ok", cond ? typed : undefined); }}>{cond && !chk.done ? `باقي ${chk.total - chk.ok} كلمة ترتبها` : asks && !right ? "جاوب السؤال أول" : last ? "فهمت وأنهي" : "فهمت ومتابعة"}</button>
         {onBack && <button type="button" className="rgback" onClick={onBack}>رجوع</button>}
       </Foot>
     </div>
@@ -374,7 +377,7 @@ function Success({ done, onFinish }: { done: Done; onFinish?: (d: Done) => void 
   }
   return (
     <div className="rg">
-      <Top title="تم إنشاء الحساب" step={3} total={3} />
+      <Top at={4} />
       <div className="rgbody rgcenter">
         <div className="rgcheck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500" /></svg></div>
         <h2 className="rgdone">تم إنشاء حسابك بنجاح!</h2>

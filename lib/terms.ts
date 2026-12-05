@@ -36,7 +36,7 @@ export function checkAnswers(terms: Term[], raw: unknown) {
   const ans = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   for (const t of terms) {
     if (t.kind === "cond") need(typedCheck(t.text, String(ans[`w${t.id}`] ?? "")).done, "اكتب كل شرط مثل ما هو حتى تكمل");
-    if (t.q && t.a) need(ans[String(t.id)] === t.a, "جاوب أسئلة الشروط صح حتى تكمل");
+    if (t.q && t.a) need(ans[String(t.id)] === t.a, "جاوب أسئلة تعليمات التسجيل صح حتى تكمل");
   }
 }
 const kindOf = (body: Row) => ({ kind: body.kind === "info" ? "info" as const : "cond" as const });

@@ -110,12 +110,21 @@ input.ltr{direction:ltr;text-align:left;letter-spacing:1px}
 /* تسجيل الطالب الجديد: نفس ألوان البوت، كحلي وذهبي */
 html:has(.rg),html:has(.rg) body{background:var(--ink);padding-bottom:0}
 .rg{min-height:100vh;background:var(--ink);color:var(--txt);padding-bottom:170px}
-.rgtop{max-width:640px;margin:0 auto;padding:12px 16px 0}
-.rgtopline{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:15px;margin-bottom:8px}
-.rgtopline b{font-weight:600}
-.rgtopline span{color:var(--mut);font-size:13px}
+/* 🪜 الشكل ٣ (اختاره 2026-12-05): شريط خطوات، بطاقة بخط ذهبي فوگ، زر كحلي بإطار ذهبي */
+.rg{background:linear-gradient(180deg,var(--ink2) 0,var(--ink) 320px)}
 .rgtrack{height:5px;border-radius:9px;background:var(--line);overflow:hidden}
 .rgfill{height:100%;border-radius:9px;background:var(--goldbg,var(--gold));transition:width .25s}
+/* بالتطبيق الصفحات فاتحة، بس التسجيل كله كحلي مثل الشكل ٣ اللي اختاره */
+html[data-qapp]:has(.rg),html[data-qapp]:has(.rg) body{background:#101929}
+html[data-qapp] .rg{--ink:#101929;--ink2:#162238;--ink3:#1d2c47;--line:#2a3b5c;--gold:#F9C445;--gold2:#CEA239;--goldbg:#F9C445;--gold2bg:#CEA239;--ongold:#101929;--txt:#F4F1E8;--mut:#9fb0c9;--red:#ff7a6b;--ok:#6ee7a8;color:var(--txt)}
+.rgsteps{max-width:640px;margin:0 auto;padding:6px 16px 0;display:flex;gap:6px}
+.rgst{flex:1;text-align:center;font-size:11.5px;color:var(--mut);white-space:nowrap}.rgst.on{flex:1.5}
+.rgst i{display:block;height:4px;border-radius:4px;background:var(--line);margin-bottom:5px}
+.rgst.on{color:var(--gold);font-weight:700}.rgst.on i{background:var(--gold)}.rgst.done i{background:var(--gold2)}
+.rgcard.rghi{border-top:3px solid var(--gold)}
+.rgicon{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:rgba(249,196,69,.12);color:var(--gold);font-size:20px;margin-bottom:10px}
+.rgintro{font-size:16px;line-height:1.9}
+.rgmid{min-height:calc(100vh - 290px);display:flex;flex-direction:column;justify-content:center}
 .rgbody{max-width:640px;margin:0 auto;padding:18px 16px}
 .rgcard{background:var(--ink2);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px;box-shadow:0 10px 24px rgba(0,0,0,.25)}
 .rgterm{white-space:pre-line;font-size:16px;line-height:1.9}
@@ -143,7 +152,7 @@ html:has(.rg),html:has(.rg) body{background:var(--ink);padding-bottom:0}
 .rgfoot{position:fixed;left:0;right:0;bottom:0;background:linear-gradient(180deg,transparent,var(--ink) 18%);padding:18px 16px calc(14px + env(safe-area-inset-bottom))}
 .rgfootin{max-width:640px;margin:0 auto;display:grid;gap:9px}
 .rgbtn,.rgback{width:100%;border-radius:14px;padding:14px;font-family:inherit;font-size:17px;font-weight:700;cursor:pointer}
-.rgbtn{border:0;background:linear-gradient(90deg,var(--goldbg,var(--gold)),var(--gold2bg,var(--gold2)));color:var(--ongold,var(--ink))}
+.rgbtn{border:0;background:var(--ink3);color:var(--gold);box-shadow:inset 0 0 0 1.5px var(--gold)}
 .rgbtn:disabled{opacity:.55;cursor:default}
 .rgback{border:1px solid var(--line);background:var(--ink2);color:var(--mut);font-size:15px;font-weight:600;padding:11px}
 .rgh{margin:0 0 4px;font-size:20px;font-weight:800}
@@ -152,7 +161,7 @@ html:has(.rg),html:has(.rg) body{background:var(--ink);padding-bottom:0}
 .rg label:first-child,.rgrow:first-child label{margin-top:0}
 .rg label i{color:var(--red);font-style:normal}
 .rgrow+.rgrow{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
-.rg input::placeholder{color:var(--mut)}
+.rg input::placeholder{color:var(--mut);opacity:.6}
 .rg .err{color:var(--red)}
 .rgnote{padding:12px 14px;border-radius:12px;background:rgba(249,196,69,.1);border:1px solid var(--gold2);color:var(--txt);font-size:14px;line-height:1.7}
 .rgbad{color:var(--red);font-weight:600}
@@ -171,7 +180,6 @@ html:has(.rg),html:has(.rg) body{background:var(--ink);padding-bottom:0}
 .rg header img{height:40px}
 .rg header h1{font-size:20px;margin:0}
 .rg header p{display:none}
-.rgtop{padding-top:8px}.rgtopline{font-size:13px;margin-bottom:6px}
 .rgbody{padding:10px 14px}
 .rgcard{padding:12px 13px;margin-bottom:10px;border-radius:14px}
 .rgterm{font-size:14.5px;line-height:1.75}
@@ -616,6 +624,8 @@ tr.mxnow .mxkind.mxexam{color:#F9C445!important;border-color:#F9C445!important;b
 .rgtile{padding:8px 12px;border-radius:10px;border:1.5px solid rgba(127,127,127,.45);background:rgba(127,127,127,.08);color:inherit;font-size:17px;font-family:inherit;cursor:pointer}
 .rgtile.bad{border-color:#e5484d;background:rgba(229,72,77,.15);animation:rgshake .3s}
 @keyframes rgshake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.rg .rgtile{background:var(--ink3);border:1px solid var(--line);box-shadow:inset 0 -2px 0 rgba(0,0,0,.25)}
+.rg .rgbuilt{background:var(--ink)}
 .rglink{background:none;border:0;color:inherit;text-decoration:underline;font:inherit;cursor:pointer;padding:0}
 /* 🔄 خطوات الموافقة: كل خطوة تطلع من جديد بحركة، ونقاط الخطوات كبيرة (طلبه 2026-12-01: الطالب عباله الشاشة تشلب) */
 .agin{animation:agin .38s ease-out}
