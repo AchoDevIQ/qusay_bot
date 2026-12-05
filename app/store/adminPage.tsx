@@ -73,7 +73,13 @@ const LAST_KEY = "qm_last_admin_page", LAST_MS = 30_000, BEAT_MS = 4_000;
 let freshDoc = true;   // أول صفحة لوحة تنفتح بهذي الفتحة؟ التنقل من جوه ما يعيدها
 export function useStayOnReload(home?: boolean) {
   useEffect(() => {
-    if (window.parent !== window) return;   // جوه «قسّم الشاشة»
+    // جوه «قسّم الشاشة» (إطار من عدنا) ما نحفظ ولا نرجع. بس جوه «لوحة التحكم 2» (إطار من موقع ثاني) نحفظ ونرجع:
+    // هناك التحديث يعيد تحميل اللوحة 2 كلها، فإطارنا يرجع للرئيسية (طلبه 2026-12-05: «قاعد احدث بلوحة 2»)
+    if (window.parent !== window) {
+      let ours = false;
+      try { ours = window.parent.location.origin === location.origin; } catch { /* موقع ثاني */ }
+      if (ours) return;
+    }
     const fresh = freshDoc;
     freshDoc = false;
     if (!home) {
