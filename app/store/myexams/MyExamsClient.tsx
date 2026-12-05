@@ -1145,14 +1145,14 @@ function List({ info, busy, enter, opt, paper, file, off, cmd }: { info: Info; b
   );
 }
 
-/** 🧪 الامتحان الاختياري جوه امتحانه الرسمي بالجدول (طلبه 2026-12-05): ظاهر للكل، ينفتح بأي وقت قبل الرسمي، وإلكتروني حتى للحضوري.
+/** 🧪 الامتحان الاختياري جوه امتحانه الرسمي بالجدول (طلبه 2026-12-05): ظاهر للكل، ينفتح بأي وقت قبل أو بعد الرسمي، وإلكتروني حتى للحضوري.
  *  أول دوسة تطلع التنبيه (مرة وحدة والوقت يبدي)، والثانية تدخله */
 function OptRow({ o, busy, enter }: { o: { exam: number; title: string; minutes: number }; busy: boolean; enter: (exam: number) => void }) {
   const [ask, setAsk] = useState(false);
   return (
     <div className="mxopt">
       <b>🧪 امتحان اختياري</b>
-      <div>تگدر تمتحنه بأي وقت تريده قبل الرسمي، من تلفونك أو آيبادك. أسئلته غير الرسمي، ويتصحح مثله، ودرجته ما تنحسب.</div>
+      <div>تگدر تمتحنه بأي وقت تريده قبل أو بعد الامتحان الرسمي، من تلفونك أو آيبادك. وأجوبتك تتصحح حال الامتحان الرسمي، بس ما تنحسب بالمعدل إلك.</div>
       {!ask ? <button type="button" className="exbtn adtop" disabled={busy} onClick={() => setAsk(true)}>🧪 امتحن الاختياري</button> : <>
         <div className="adtop">⚠️ مرة وحدة بس. أول ما تدخل يبدي وقته (<b>{o.minutes} دقيقة</b>) وما يتوقف إذا طلعت، ومن يخلص الوقت ينسد.</div>
         <div className="exline"><button type="button" className="exbtn" disabled={busy} onClick={() => enter(o.exam)}>✅ ابدي هسه</button><button type="button" className="exbtn" disabled={busy} onClick={() => setAsk(false)}>↩️ مو هسه</button></div>
@@ -1164,13 +1164,13 @@ function OptRow({ o, busy, enter }: { o: { exam: number; title: string; minutes:
 /** 🧪 الاختبار الذاتي اللي جاي من «مساري»: فوك الصفحة، ويا «ادخل» */
 function SelfStart({ info, exam, busy, enter }: { info: Info; exam: number; busy: boolean; enter: (exam: number) => void }) {
   const o = info.optional.find((x) => x.exam === exam);
-  if (!o) return <div className="card"><h2>🧪 اختبر نفسك</h2><div className="expad exhint">هذا الاختبار مو متاح هسه: يا اختبرت نفسك بيه من قبل، يا امتحانه الرسمي بدأ.</div></div>;
+  if (!o) return <div className="card"><h2>🧪 اختبر نفسك</h2><div className="expad exhint">هذا الاختبار مو متاح هسه: يا امتحنته من قبل، يا امتحانه الرسمي مفتوح هسه.</div></div>;
   return (
     <div className="card" style={{ borderColor: "#F6C94A" }}>
-      <h2>🧪 اختبر نفسك قبل الامتحان الرسمي</h2>
+      <h2>🧪 الامتحان الاختياري</h2>
       <div className="expad">
         <b>{o.title}</b>
-        <div className="exhint adtop">أسئلة ثانية غير الامتحان الرسمي، وتنصحح مثله. الدرجة ما تنحسب بالسيطرة.<br />⚠️ مرة وحدة بس. لمن تدخل يبدي وقته ({o.minutes} دقيقة)، وما يتوقف إذا طلعت.</div>
+        <div className="exhint adtop">تگدر تمتحنه قبل أو بعد الامتحان الرسمي. وأجوبتك تتصحح حال الامتحان الرسمي، بس ما تنحسب بالمعدل إلك.<br />⚠️ مرة وحدة بس. لمن تدخل يبدي وقته ({o.minutes} دقيقة)، وما يتوقف إذا طلعت.</div>
         <button type="button" className="btn adtop" disabled={busy} onClick={() => enter(o.exam)}>🧪 ادخل الاختبار</button>
       </div>
     </div>

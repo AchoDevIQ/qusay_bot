@@ -799,15 +799,16 @@ async function itemsView(uid: number, s: SchedSettings) {
   });
 }
 /** امتحانات الفصول المشتراة اللي عندها نسخة اختيارية. كل واحد ينفتح مرة وحدة بوقت يختاره الطالب */
-/** 🧪 الاختبار الذاتي (الامتحان الاختياري): مرة وحدة لكل امتحان، وبس قبل الامتحان الرسمي (طلبه 2026-11-26).
- *  الرسمي اللي انفتح أو فات أو انحل: اختباره الذاتي ما يطلع */
+/** 🧪 الاختبار الذاتي (الامتحان الاختياري): مرة وحدة لكل امتحان، بأي وقت قبل أو بعد الامتحان الرسمي
+ *  (طلبه 2026-12-05: «تگدر تمتحنه بأي وقت تريده قبل أو بعد الامتحان الرسمي»؛ چان قبله بس من 2026-11-26).
+ *  بس والرسمي مفتوح هسه أو الطالب داخله ما يطلع، حتى ما يدخل امتحانين سوه */
 async function optionalList(uid: number, bought: Row[]) {
   const versions = await find("bank_versions", { kind: "optional", ok: 1 });
   const items = await find("sched_items", { user_id: uid });
   const taken = new Set(items.filter((i) => i.kind === "optional").map((i) => i.exam_id));
   const s = await schedSettings(), now = stamp();
-  const past = new Set(items.filter((i) => i.kind !== "optional" && i.status !== "skipped" && (i.status !== "waiting" || itemState("waiting", String(i.at), s.window, now) !== "locked")).map((i) => i.exam_id));
-  return bought.filter((e) => versions.some((v) => v.exam_id === e.id) && !taken.has(e.id) && !past.has(e.id)).map((e) => ({ exam: e.id, title: e.title, chapter: e.chapter, minutes: e.minutes ?? 75 }));
+  const going = new Set(items.filter((i) => i.kind !== "optional" && (i.status === "started" || i.status === "attended" || (i.status === "waiting" && itemState("waiting", String(i.at), s.window, now) === "open"))).map((i) => i.exam_id));
+  return bought.filter((e) => versions.some((v) => v.exam_id === e.id) && !taken.has(e.id) && !going.has(e.id)).map((e) => ({ exam: e.id, title: e.title, chapter: e.chapter, minutes: e.minutes ?? 75 }));
 }
 /** للمسار: الامتحانات اللي اختبارها الذاتي متاح هسه، واللي انحل (ودرجته) */
 export async function selfTests(uid: number) {

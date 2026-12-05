@@ -9,7 +9,7 @@ type Step =
   | { kind: "lec"; id: string; title: string; n: number; state: "done" | "open" | "locked" | "buy"; pct: number }
   | { kind: "exam"; id: number; title: string; state: string; at?: string; total?: number | null; old?: boolean; item?: number; self?: SelfTest; since?: number; from?: string; cp?: Cp | null }
   | { kind: "cp"; exam: number; min: number; absent: number; count: number; title?: string };
-/** 🧪 الاختبار الذاتي تحت الامتحان (مرة وحدة، قبل الرسمي) */
+/** 🧪 الاختبار الذاتي تحت الامتحان (مرة وحدة، قبل أو بعد الرسمي) */
 type SelfTest = { state: "open" | "locked" | "used"; total?: number | null; going?: boolean; item?: number };
 type Section = { name: string; general?: boolean; steps: Step[] };
 type Honor = { min: number; bday?: boolean; addr?: boolean };
@@ -50,8 +50,8 @@ const EXAM: Record<string, string> = { buy: "🔒 اشتري امتحانات ا
 /** 🧪 سطر «تگدر تختبر نفسك» تحت الامتحان: يفتح «امتحاناتي» على الاختبار مباشرة */
 function SelfLine({ exam, self }: { exam: number; self: SelfTest }) {
   const go = () => `${examsLink()}&self=${exam}`;
-  if (self.state === "open") return <a className="qp-self" href={go()}><span className="qp-sic">🧪</span><span className="qp-t"><b>إذا تريد تختبر نفسك قبل الامتحان، اضغط هنا</b><small>بأسئلة ثانية، ويتصحح مثل الامتحان</small></span></a>;
-  if (self.state === "locked") return <div className="qp-self off"><span className="qp-sic">🧪</span><span className="qp-t"><b>اختبر نفسك قبل الامتحان الرسمي</b><small>🔒 ينفتح بعد ما تكمل المحاضرات اللي قبله</small></span></div>;
+  if (self.state === "open") return <a className="qp-self" href={go()}><span className="qp-sic">🧪</span><span className="qp-t"><b>إذا تريد تختبر نفسك، اضغط هنا</b><small>امتحان اختياري قبل أو بعد الرسمي، ويتصحح مثل الامتحان</small></span></a>;
+  if (self.state === "locked") return <div className="qp-self off"><span className="qp-sic">🧪</span><span className="qp-t"><b>اختبر نفسك (امتحان اختياري)</b><small>🔒 ينفتح بعد ما تكمل المحاضرات اللي قبله</small></span></div>;
   if (self.going) return <a className="qp-self" href={examsLink()}><span className="qp-sic">🧪</span><span className="qp-t"><b>بديت اختبارك الذاتي</b><small>دوس هنا وكمّله</small></span></a>;
   // انصحح: دوسة تفتح ورقته المصححة، وبيها «✋ اعتراض على الدرجة» مثل الرسمي
   if (self.total !== null && self.total !== undefined && self.item) return <a className="qp-self used" href={`${examsLink()}&paper=${self.item}`}><span className="qp-sic">🧪</span><span className="qp-t"><b>اختبرت نفسك: درجتك {self.total} من 100</b><small>دوس هنا تشوف ورقتك المصححة، وإذا عندك اعتراض اعترض</small></span></a>;

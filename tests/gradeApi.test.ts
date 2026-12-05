@@ -181,7 +181,7 @@ test("الاختياري: مرة وحدة بوقته، ما يأثر على ال
   await schedAdminAction({ action: "save", initData: sign(1), window: 15, extra: 15, perDay: 2, gap: 30, holidayStart: "", holidayDays: 0, excluded: "", blockedHours: [], optionalOpen: true });
 });
 
-test("🧪 الاختبار الذاتي: بس قبل الامتحان الرسمي، ومساري يعرفه، وما ياخذ مكان الرسمي", async () => {
+test("🧪 الاختبار الذاتي: قبل أو بعد الامتحان الرسمي (بس مو والرسمي مفتوح)، ومساري يعرفه، وما ياخذ مكان الرسمي", async () => {
   const { e } = await exam();
   await update("bank_exams", { id: e }, { chapter: "فصل الذاتي" });
   await insert("bank_versions", { exam_id: e, model: "S", kind: "optional", ok: 1 });
@@ -194,10 +194,13 @@ test("🧪 الاختبار الذاتي: بس قبل الامتحان الرس�
   // الرسمي بعده: متاح
   const off = await insert("sched_items", { user_id: 62, exam_id: e, at: "2099-01-01 10:00", status: "waiting" });
   assert.ok((await selfTests(62)).open.has(e));
-  // الرسمي بدأ أو فات: ما يطلع
-  await update("sched_items", { id: off }, { at: "2020-01-01 10:00" });
+  // الرسمي مفتوح هسه: ما يطلع (حتى ما يدخل امتحانين سوه)
+  await update("sched_items", { id: off }, { at: (await import("../lib/util.ts")).stamp() });
   assert.ok(!(await selfTests(62)).open.has(e));
-  assert.ok(!(await act("info")).optional.some((x: any) => x.exam === e));
+  // الرسمي فات وقته: يطلع هم (طلبه 2026-12-05: «بأي وقت قبل أو بعد الامتحان الرسمي»)
+  await update("sched_items", { id: off }, { at: "2020-01-01 10:00" });
+  assert.ok((await selfTests(62)).open.has(e));
+  assert.ok((await act("info")).optional.some((x: any) => x.exam === e));
   // يرجع قبل الرسمي، ويختبر نفسه مرة وحدة
   await update("sched_items", { id: off }, { at: "2099-01-01 10:00", status: "waiting" });
   await act("openOptional", { exam: e });
