@@ -325,7 +325,7 @@ function TermStep({ term, n, total, last, answered, typedBefore, onBack, onOk }:
         {cond && (
           // ✍️ بلا بطاقة حوالين: الجملة، وبعدها مربع الكلمات بنفس بطاقة التعليمة فوگ (فاضي لحد ما يدوس)، وتحته الكلمات (طلبه 2026-12-06)
           <div className="rgorder">
-            <div className="rgask">✍️ حتى بعدين لا تگول أنا ما انتبهت على التعليمات، عيد ترتيبها بنفسك.</div>
+            <div className="rgask">✍️ حتى بعدين لا تگول آني ما انتبهت على التعليمات، عيد ترتيبها بنفسك.</div>
             <div className="rgcard rghi rgbuilt">{typed}</div>
             <div className="rgtiles">
               {order.filter((i) => !picked.includes(i)).map((i) => (
@@ -340,7 +340,7 @@ function TermStep({ term, n, total, last, answered, typedBefore, onBack, onOk }:
         )}
         {asks && (
           <div className="rgcard">
-            <div className="rgask">حتى بعدين لا تگول أنا ما انتبهت على التعليمات، جاوب:</div>
+            <div className="rgask">حتى بعدين لا تگول آني ما انتبهت على التعليمات، جاوب:</div>
             <div className="rgq">{term.q}</div>
             <div className="rgyn">
               {(["yes", "no"] as const).map((v) => (
