@@ -7,7 +7,7 @@ import { AdminHeader, Confirm, StatusBar, useAdminApi } from "../adminPage";
 type Found = { fu: string; name: string; phone: string; province: string; serial: number | null; moved: boolean };
 type Ch = { n: number; label: string; lec: boolean; exam: boolean; exams: { id: number; title: string }[]; taken: { title: string; total: number | null; at: string; matched: boolean }[]; suggest: number };
 type Detail = { fu: string; name: string; phone: string; province: string; lang: string; chapters: Ch[]; moved: boolean; movedAt: string; opens: Record<string, number> | null };
-type Data = { notice: string; moved: { fu: string; name: string; at: string; back: string }[]; found?: Found[]; detail?: Detail };
+type Data = { notice: string; moved: { fu: string; name: string; at: string; back: string; here?: boolean }[]; found?: Found[]; detail?: Detail };
 
 export default function MoveClient() {
   const { data, error, busy, call } = useAdminApi<Data>("/api/move", "🔁 نقل الطلاب");
@@ -52,12 +52,16 @@ export default function MoveClient() {
             <div className="card">
               <h2>📋 المنقولين ({data.moved.filter((m) => !m.back).length})</h2>
               {!data.moved.length && <div className="expad exhint">بعد ما نقلت أحد.</div>}
+              {!!data.moved.length && <div className="expad exhint">«↩️ رجّعه للوحة 1» يرجع تلفونه للتطبيق القديم، ويشيله من لوحتنا كله: معلوماته وجدوله وامتحاناته عدنا وولي أمره ورسائله. بعدها تگدر تنقله من جديد كأنه أول مرة. حسابه بالتطبيق القديم ما ينلمس.</div>}
               <table className="extable"><tbody>
                 {data.moved.map((m) => (
                   <tr key={m.fu}>
                     <td><b>{m.name}</b>{m.back ? <small className="pdmode">↩️ رجع {m.back.slice(0, 10)}</small> : null}</td>
                     <td className="p"><small>{m.at.slice(0, 16)}</small></td>
-                    <td>{!m.back && <Confirm label="↩️ رجّعه للوحة 1" disabled={busy} onYes={() => void call({ action: "back", fu: m.fu })} />}</td>
+                    <td>
+                      {!m.back && <Confirm label="↩️ رجّعه للوحة 1" disabled={busy} onYes={() => void call({ action: "back", fu: m.fu })} />}
+                      {m.here && <Confirm label="🧹 شيله من لوحتنا" disabled={busy} onYes={() => void call({ action: "clean", fu: m.fu })} />}
+                    </td>
                   </tr>
                 ))}
               </tbody></table>

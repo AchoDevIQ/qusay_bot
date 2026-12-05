@@ -169,6 +169,10 @@ export async function enterFromApp(form: { id?: unknown; env?: unknown; page?: u
   const page = PAGES.has(String(form.page)) ? String(form.page) : "notes";
   const fu = await verifyAppIdToken(form.id);
   if (!fu) return null;
+  // 🔁 تلفونه لازم ينتقل لمسار ثاني (انتقل لو رجع)، لو راجع للوحة 1 وانشال من عدنا: صفحاتنا ما تنفتحله، وما ينربط من جديد
+  const M = await import("./moveStudents.ts");
+  if (await M.trackFor(fu, env).catch(() => null)) return null;
+  if (await M.returned(fu) && !await one("app_links", { fu })) return null;
   const s = await readAppStudent(env, String(form.id), fu);
   if (!s) return null;
   const uid = await linkAppStudent(env, s);
@@ -217,6 +221,8 @@ export async function appState(form: { id?: unknown; env?: unknown; push?: unkno
   // 🔁 نقلته من لوحة 1 للوحتنا (لو رجّعته): التطبيق ينقل تلفونه وحده للمسار الثاني ويعيد تشغيل نفسه
   const track = await (await import("./moveStudents.ts")).trackFor(fu, env).catch(() => null);
   if (track) return { pilot: false, needSchedule: false, track };
+  // ↩️ رجع للوحة 1 وانشال من عدنا: يبقى برا لوحتنا لحد ما تنقله من جديد
+  if (!link && await (await import("./moveStudents.ts")).returned(fu)) return { needSchedule: false, pilot: false };
   if (!link) {
     const s = await readAppStudent(env, String(form.id), fu).catch(() => null);
     if (!s) return { needSchedule: false, pilot: false };

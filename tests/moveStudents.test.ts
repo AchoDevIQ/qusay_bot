@@ -103,6 +103,28 @@ test("🔁 النقل: البحث، وين واصل، النسخ للتجربة 
   assert.equal(await M.openUntil(uid, "الفصل الأول"), null);
   assert.equal((await M.oldMarks(uid)).length, 0, "رجع: درجاته القديمة تنشال من عدنا");
   assert.ok(!await (await import("../lib/appLink.ts")).isPilot(uid));
+  // 🧹 الراجع ينشال من لوحتنا كله، وحسابه بالتطبيق ما ينلمس (ولا طلب مسح راح)
+  assert.equal(await one("students", { user_id: uid }), null, "ما بقى بصفحة الطلاب");
+  assert.equal(await one("app_links", { fu: "FU1" }), null);
+  assert.equal((await find("sched_items", { user_id: uid })).length, 0);
+  assert.equal((await find("exam_access", { user_id: uid })).length, 0);
+  assert.ok(!fsCalls.some((x) => x.method === "DELETE"), "ما مسحنا شي من بيانات التطبيق");
+  assert.ok(await M.returned("FU1") && await M.everMoved("FU1"));
+  const after = await M.moveAction({ initData: sign(1), action: "list" }) as { moved: { fu: string; back: string; here: boolean }[] };
+  assert.equal(after.moved.find((x) => x.fu === "FU1")?.here, false, "انشال: ماكو زر تنظيف");
+  // ينقله من جديد كأنه أول مرة
+  await M.moveAction({ initData: sign(1), action: "move", fu: "FU1", opens: { "الفصل الأول": 0 } });
+  const uid2 = Number((await one("app_links", { fu: "FU1" }))?.uid);
+  assert.ok(await one("students", { user_id: uid2 }));
+  assert.equal((await find("sched_items", { user_id: uid2 })).length, 0, "بلا جدول قديم");
+  assert.equal(await M.returned("FU1"), false);
+  // اللي عنده بيعة بالبوت: يرجع بس حسابه يبقى عدنا، وزر التنظيف يرفض
+  await insert("orders", { user_id: uid2, created: "x" });
+  const kept = await M.moveAction({ initData: sign(1), action: "back", fu: "FU1" }) as { notice: string; moved: { fu: string; here: boolean }[] };
+  assert.match(kept.notice, /حسابه باقي عدنا/);
+  assert.ok(await one("students", { user_id: uid2 }));
+  assert.equal(kept.moved.find((x) => x.fu === "FU1")?.here, true);
+  await assert.rejects(() => M.moveAction({ initData: sign(1), action: "clean", fu: "FU1" }), /مشتريات/);
 });
 
 test("🔗 المنقول انحذف ورجع انربط برقم جديد: درجاته القديمة تلحگه (2026-12-04)", async () => {

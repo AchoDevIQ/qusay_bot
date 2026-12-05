@@ -204,8 +204,32 @@ export async function moveBack(fu: string) {
   const L = await import("./appLink.ts");
   await L.setPilot(m[fu].uid, false);
   await remove("old_marks", { user_id: m[fu].uid });
-  return `↩️ رجع ${m[fu].name} للوحة 1. من يفتح التطبيق يرجع تلفونه للإصدار الرسمي`;
+  const gone = await leaveOurs(fu, Number(m[fu].uid));
+  return `↩️ رجع ${m[fu].name} للوحة 1${gone ? "، وانشال من لوحتنا كله (معلوماته وجدوله وامتحاناته عدنا وولي أمره ورسائله). تگدر تنقله من جديد كأنه أول مرة" : "، بس حسابه باقي عدنا لأن عنده مشتريات بالبوت"}. من يفتح التطبيق يرجع تلفونه للإصدار الرسمي`;
 }
+/** 🧹 الراجع للوحة 1 ينشال من لوحتنا كله (طلبه 2026-12-05: «المفروض يختفي من لوحتنا ويرجع لوحته هو… كأنما أصفر وأتست من جديد»).
+ *  حسابه بالتطبيق ما ينلمس (دخوله نفسه بالتطبيق القديم)، ونسخته ببيانات التجربة تبقى (النقل الجاي يستعملها).
+ *  اللي عنده بيعة بالبوت ما ينشال: فصوله اللي دفع بيها عدنا تبقى */
+async function leaveOurs(fu: string, uid: number) {
+  if ((await find("orders", { user_id: uid })).length) return false;
+  await (await import("./studentWipe.ts")).wipeOurs(uid);
+  await remove("app_links", { fu });
+  const { logActivity } = await import("./access.ts");
+  await logActivity(uid, "↩️ رجع للوحة 1 (التطبيق القديم) وانشال من لوحتنا");
+  return true;
+}
+/** 🧹 اللي رجع قبل هذا التعديل وبعده موجود عدنا: زر «شيله من لوحتنا» */
+export async function cleanBack(fu: string) {
+  const m = await moves();
+  need(m[fu]?.back, "هذا الطالب مو راجع للوحة 1");
+  const uid = Number((await one("app_links", { fu }))?.uid ?? m[fu].uid);
+  need(await leaveOurs(fu, uid), "عنده مشتريات بالبوت، فحسابه يبقى عدنا. إذا تريد تحذفه، احذفه من صفحة الطلاب");
+  return `🧹 انشال ${m[fu].name} من لوحتنا كله. تگدر تنقله من جديد كأنه أول مرة`;
+}
+/** انتقل بيوم من الأيام (حتى لو رجع): دخوله بالتطبيق مشترك ويا التطبيق القديم، فحسابه هناك ما ينمسح من عدنا */
+export async function everMoved(fu: string) { return !!(await moves())[fu]; }
+/** راجع للوحة 1 وما إله حساب عدنا: ما ينربط من جديد لحد ما تنقله مرة ثانية */
+export async function returned(fu: string) { return !!(await moves())[fu]?.back; }
 
 /** للتطبيق: «staging» ينتقل للباب 2، «stable» يرجع للباب 1، لو ماكو شي */
 export async function trackFor(fu: string, env: "prod" | "staging"): Promise<"staging" | "stable" | null> {
@@ -238,7 +262,11 @@ export async function moveAction(body: Row) {
   else if (a === "move") { notice = await moveStudent(uid, String(body.fu ?? ""), (body.opens ?? {}) as Record<string, number>); extra = { detail: await oldDetail(String(body.fu ?? "")) }; }
   else if (a === "opens") { notice = await changeOpens(uid, String(body.fu ?? ""), (body.opens ?? {}) as Record<string, number>); extra = { detail: await oldDetail(String(body.fu ?? "")) }; }
   else if (a === "back") notice = await moveBack(String(body.fu ?? ""));
+  else if (a === "clean") notice = await cleanBack(String(body.fu ?? ""));
   else need(a === "list", "أمر غير معروف");
-  const list = Object.entries(await moves()).map(([fu, x]) => ({ fu, name: x.name, at: x.at, back: x.back ?? "" })).sort((p, q) => q.at.localeCompare(p.at));
+  const linked = new Map((await find("app_links")).map((l) => [String(l.fu), Number(l.uid)]));
+  const here = new Set((await find("students")).map((s) => Number(s.user_id)));
+  // here: راجع وبعده موجود عدنا (رجع قبل ما «رجّعه» يصير يشيله): يطلعله زر «🧹 شيله من لوحتنا»
+  const list = Object.entries(await moves()).map(([fu, x]) => ({ fu, name: x.name, at: x.at, back: x.back ?? "", here: !!x.back && here.has(linked.get(fu) ?? Number(x.uid)) })).sort((p, q) => q.at.localeCompare(p.at));
   return { notice, moved: list, ...extra };
 }

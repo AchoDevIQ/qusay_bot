@@ -294,29 +294,26 @@ export async function studentAction(body: Row) {
     }
   } else if (a === "del") {
     need(await one("students", { user_id: id }), "الطالب غير موجود");
-    await remove("students", { user_id: id });
-    await remove("student_pass", { user_id: id });
-    await remove("pass_requests", { user_id: id });
-    await remove("exam_access", { user_id: id });   // إذا رجع يسجل، يبدي مثل طالب جديد
-    await remove("guardians", { student_id: id });
-    await remove("schedules", { user_id: id });
-    await remove("sched_items", { user_id: id });
+    await (await import("./studentWipe.ts")).wipeOurs(id);
     // 📱 ربطه بحساب التطبيق ينفك هم (طلبه 2026-12-04: «يحذف كامل حتى أسوي تسجيل من جديد»). حسابه بنظام التطبيق نفسه
     //    (الدخول والمعلومات) يتمسح من لوحة التطبيق ← الطالب ← «حذف الطالب»، لأن البوت ما عنده صلاحية عليه
     // 🗑 وحسابه بالتطبيق ينمسح هم بنفس الدوسة (طلبه ووافق صريح 2026-12-05: «من حذفته هنا غير ينحذف يم التطبيق همين»):
     //    صفه بقاعدة التطبيق وحساب دخوله وأوراقه، مثل «حذف الطالب» بلوحة التطبيق، فالتطبيق بتلفونه يطلعه وحده
     const links = await find("app_links", { uid: id });
     const { deleteAppAccount } = await import("./appDelete.ts");
-    let appGone = 0;
+    // 🔁 المنقول من لوحة 1 (لو اللي رجع لها): دخوله مشترك ويا التطبيق القديم، فحسابه بالتطبيق ما ينمسح أبداً من هنا،
+    //    وإلا يروح حسابه الحقيقي يم صديقه. ينحذف من عدنا بس
+    const { everMoved } = await import("./moveStudents.ts");
+    let appGone = 0, kept = 0;
     for (const l of links) {
-      if (await deleteAppAccount(l)) appGone++;
+      if (await everMoved(String(l.fu))) kept++;
+      else if (await deleteAppAccount(l)) appGone++;
       await remove("app_links", { fu: l.fu });
     }
-    await remove("app_msgs", { uid: id });
     await logActivity(id, "🗑 انحذف تسجيله من الإدارة");
-    await setSession(id, "", {});
     const ours = "🗑 انحذف نهائياً من عدنا (معلوماته وجدوله وامتحاناته وولي أمره ومحادثته)";
     notice = !links.length ? `${ours}. ما عنده حساب بالتطبيق`
+      : kept ? `${ours}. حسابه بالتطبيق القديم باقي مثل ما هو، لأنه طالب منقول من لوحة 1 ودخوله نفسه هناك`
       : appGone === links.length ? `${ours}، ومن التطبيق هم: حسابه ورقم دخوله انمسحن، والتطبيق بتلفونه يطلعه وحده (خلال ساعة بالأكثر). يگدر يسجل من جديد`
       : `${ours}. ⚠️ بس حسابه بالتطبيق ما انمسح (التطبيق ما رد). امسحه من لوحة التطبيق ← الطالب ← «حذف الطالب»، وإلا يرجع ينسجل كطالب جديد أول ما يفتح التطبيق`;
   } else if (a === "pass") {
