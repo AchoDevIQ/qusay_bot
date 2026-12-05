@@ -164,7 +164,9 @@ export async function onStudentText(chat: number, uid: number, text: string, st:
   } else if (st === "cart") {
     await send(chat, "اختر المنتجات من الأزرار فوق 👆 ثم اضغط «إكمال الطلب».");
   } else {
-    await send(chat, `أهلا بك 🌷 اضغط «${BTN_SHOP}» حتى تشوف المنتجات.`, { replyKb: await mainKb(uid) });
+    // «اضغط المتجر» انشالت (طلبه 2026-12-05: «ما موجودة هاي، شيلها»): زر المتجر ما موجود بالمحادثة من صار كل شي بالصفحة الرئيسية.
+    // تبقى بس للبوت القديم اللي بعده بي زر «🛒 المتجر»
+    await send(chat, HOME_PAGE ? "أهلا بك 🌷" : `أهلا بك 🌷 اضغط «${BTN_SHOP}» حتى تشوف المنتجات.`, { replyKb: await mainKb(uid) });
   }
 }
 
