@@ -182,7 +182,7 @@ function Reg({ D }: { D: Data }) {
                     )}
                   </div>
                 )}
-                {!ADM && <div className="note" style={{ margin: "14px 0 0" }}>⚠️ بعد الحفظ <b>ما تگدر تغير معلوماتك</b> إلا عن طريق الإدارة، فاكتبها صح.</div>}
+                {!ADM && <div className="note" style={{ margin: "14px 0 0" }}>⚠️ بعد تثبيت معلوماتك <b>لا يمكن تغييرها</b> إلا عن طريق الإدارة، لذلك انتبه جيداً.</div>}
               </>
             )}
           </div>

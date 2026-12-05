@@ -108,7 +108,7 @@ export default function RegFlow({ D, app }: { D: RegData; app?: AppMode }) {
       <div className="rg">
         <Top at={0} />
         <div className="rgbody rgmid">
-          <div className="rgcard rghi"><div className="rgicon">⚠</div><div className="rgintro">بعد الحفظ ما تگدر تغير معلوماتك إلا عن طريق الإدارة، فاكتبها صح.</div></div>
+          <div className="rgcard rghi"><div className="rgicon">⚠</div><div className="rgintro">بعد تثبيت معلوماتك لا يمكن تغييرها إلا عن طريق الإدارة، لذلك انتبه جيداً.</div></div>
         </div>
         <Foot><button type="button" className="rgbtn" onClick={() => page(0)}>ابدأ التسجيل</button></Foot>
       </div>
@@ -276,7 +276,7 @@ export default function RegFlow({ D, app }: { D: RegData; app?: AppMode }) {
             </>
           )}
         </div>
-        <div className="rgnote">⚠️ بعد إنشاء الحساب ما تگدر تغير معلوماتك إلا عن طريق الإدارة، فاكتبها صح.</div>
+        <div className="rgnote">⚠️ بعد تثبيت معلوماتك لا يمكن تغييرها إلا عن طريق الإدارة، لذلك انتبه جيداً.</div>
       </div>
       <Foot>
         {/* ⚠️ الخطأ يطلع هم جنب الزر نفسه، حتى ما يضيع فوگ الصفحة (طلبه 2026-12-04) */}

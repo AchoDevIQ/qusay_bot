@@ -408,7 +408,7 @@ export async function startReg(chat: number, uid: number, nxt: string | null, ed
   await setSession(uid, "r:form", { next: nxt, edit: !!old });
   if (HOME_PAGE) { await send(chat, "📝 اضغط الزر جوة 👇", { replyKb: await regKb(uid) }); return; }
   await send(chat, "📝 <b>التسجيل</b>" +
-    "\n⚠️ بعد الحفظ ما تگدر تغير معلوماتك إلا عن طريق الإدارة، فاكتبها صح." +
+    "\n⚠️ بعد تثبيت معلوماتك لا يمكن تغييرها إلا عن طريق الإدارة، لذلك انتبه جيداً." +
     `\n\n👇 اضغط زر «${BTN_REG}» اللي جوة، واملأ الفورمة، وبعدين اضغط «حفظ معلوماتي».`, { replyKb: await regKb(uid) });
 }
 

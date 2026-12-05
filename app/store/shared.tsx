@@ -45,10 +45,12 @@ export function PageTools() {
   const [canFull, setCanFull] = useState(false);
   const [full, setFull] = useState(false);
   // السبورة (والمتعددة) ما تتكبر: التكبير يخربط مكان الكتابة تحت الإصبع
-  const multi = /^\/store\/(multi|board)/.test(usePathname() ?? "");
+  const path = usePathname() ?? "";
+  const multi = /^\/store\/(multi|board)/.test(path);
   // 📱 جوه تطبيق الطالب (طلبه 2026-12-04: «الطالب شو يسوي بهاي؟»): لا تكبير ولا ملء شاشة، الأزرار تختفي والحجم الأصلي
   const [inApp, setInApp] = useState(false);
-  useEffect(() => { setInApp(!!appKey()); }, []);
+  // وصفحة تسجيل التطبيق (/store/appreg) تنفتح بس من التطبيق، حتى قبل ما يصير عنده حساب (طلبه 2026-12-06: «شيل هذن المربعات»)
+  useEffect(() => { setInApp(!!appKey() || path.startsWith("/store/appreg")); }, [path]);
   useEffect(() => {
     try {
       const saved = Number(localStorage.getItem(inFrame() ? FRAME_ZOOM_KEY : ZOOM_KEY));
