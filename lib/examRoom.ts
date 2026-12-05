@@ -230,6 +230,8 @@ export async function examLeft(uid: number, id: unknown, s: SchedSettings, phase
   const atCenter = st?.exam === "حضوري" && (byPhone || await isIpadItem(it));
   const centerHeads = atCenter ? (await (await import("./centerRent.ts")).rentCfg(Number(st!.center_id))).managers : [];
   await tell(uid, `⚠️ <b>طلعت برا صفحة الامتحان</b>\nوصل تنبيه ${["لأستاذك", g && "لولي أمرك", centerHeads.length && "لمسؤول المركز", watcher && "للمراقب"].filter(Boolean).join(" و")} إنك طلعت برا صفحة الامتحان وإنت تمتحن. ارجع للامتحان هسه وكمّل.`);
+  // ❓ وسؤال آلي باسم قصي العميري «ليش طلعت من الامتحان؟» مرة وحدة لكل امتحان (طلبه 2026-12-05)
+  await (await import("./examLeaves.ts")).askWhy(it, title);
   const leaveStaff = await staffIds("leave");
   if (watcher && !leaveStaff.includes(watcher)) await tell(watcher, `🚪 <b>${name} طلع من صفحة الامتحان</b>\n${esc(title)} · الساعة ${when}${n > 1 ? ` · المرة ${n}` : ""}\nهو يمتحن ${dev} بالمركز، وإنت سجلت حضوره. شوفه.`);
   for (const m of centerHeads) if (m !== watcher && !leaveStaff.includes(m)) await tell(m, `🚪 <b>${name} طلع برا صفحة الامتحان</b>\n${esc(title)} · الساعة ${when}${n > 1 ? ` · المرة ${n}` : ""}\nهو يمتحن ${dev} بمركزكم. شوفوه.`);

@@ -136,6 +136,20 @@ async function onMessage(m: Row) {
     if (!text) { await send(chat, "⚠️ اكتب نص فقط."); return; }
     return await regText(chat, uid, text, st, data);
   }
+  // 💬 الطالب يرد على «ليش طلعت من الامتحان؟»: يوصله «وصل ردك لقصي العميري» بدل رسالة الترحيب (طلبه 2026-12-05).
+  // رده ينحفظ بمحادثة التطبيق ويطلع بصفحة «🚪 طلعوا من الامتحان». الصوت والصورة بس من التطبيق
+  {
+    const { FAKE_MID, chatMode, saveIn } = await import("./appChat.ts");
+    const fromApp = Number(m.message_id) >= FAKE_MID;
+    if (["", "cart", "store"].includes(st) && !text.startsWith("/") && (text || fromApp) && !(await isStaff(uid) || await myOffice(uid))) {
+      const ack = await (await import("./examLeaves.ts")).leaveAck(uid);
+      if (ack) {
+        if (!fromApp && await chatMode(chat) !== "app") await saveIn(uid, text);
+        await send(chat, ack);
+        return;
+      }
+    }
+  }
   if (!text) { await send(chat, "⚠️ اكتب نص فقط."); return; }
   if ((st === "" || st === "cart") && !text.startsWith("/") && (await isStaff(uid) || await myOffice(uid))) return await quickSearch(chat, uid, text);
   return await onStudentText(chat, uid, text, st, data);

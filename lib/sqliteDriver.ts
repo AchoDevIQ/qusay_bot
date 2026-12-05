@@ -208,6 +208,7 @@ async function init() {
   await addColumn("schedules", "center_id", "INTEGER");
   await addColumn("schedules", "picks", "TEXT");
   await addColumn("schedules", "pack", "INTEGER");
+  await addColumn("exam_leaves", "asked", "INTEGER DEFAULT 0");
   await addColumn("bank_versions", "pages_ar", "TEXT");
   await addColumn("bank_versions", "pages_en", "TEXT");
   await addColumn("bank_versions", "answer_pdf", "TEXT");

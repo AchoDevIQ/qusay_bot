@@ -5,7 +5,7 @@
 import { find, one, put, update, type Row } from "./db.ts";
 import { logActivity } from "./access.ts";
 import { authed, need } from "./webApi.ts";
-import { esc, stamp } from "./util.ts";
+import { esc, nowIQ, stamp } from "./util.ts";
 
 export const LEAVE_PERM = "leave";
 
@@ -25,6 +25,30 @@ export async function recordLeave(it: Row, phase: "left" | "back", secs: number,
   });
 }
 
+/** ❓ السؤال الآلي (طلبه 2026-12-05: «ليش ما ندز رسالة ليش طلعت من الامتحان؟ رد آلي كأنما… حتى يدرون إنه أنا تابعتهم»):
+ *  أول ما يطلع الطالب من امتحانه توصله رسالة باسم قصي العميري تسأله، للولد «طلعت» وللبنية «طلعتي». مرة وحدة لكل امتحان */
+export const whyQuestion = (gender: unknown) => (String(gender ?? "") === "بنات" ? "ليش طلعتي من الامتحان؟" : "ليش طلعت من الامتحان؟");
+export async function askWhy(it: Row, exam: string) {
+  const r = await one("exam_leaves", { item_id: it.id });
+  if (!r || Number(r.asked)) return false;
+  const uid = Number(it.user_id);
+  await update("exam_leaves", { item_id: it.id }, { asked: 1 });
+  const q = whyQuestion((await one("students", { user_id: uid }))?.gender);
+  try {
+    await (await import("./directMsg.ts")).deliverMsg(uid, `📩 <b>رسالة من قصي العميري</b>\nبخصوص امتحان: ${esc(exam)}\n\n${q}`, null);
+  } catch (e) { console.error("leave ask", uid, e); }
+  return true;
+}
+
+/** ✅ الطالب رد على رسالة الخروج (الآلية أو اللي كتبتها إنت): يوصله «وصل ردك» بدل رسالة الترحيب.
+ *  بس إذا رسالتك وصلته بمحادثة التطبيق بآخر يومين، لأن رده ينحفظ هناك ويطلع إلك بصفحة «🚪» */
+export const LEAVE_ACK = "✅ وصل ردك لقصي العميري.";
+export async function leaveAck(uid: number): Promise<string | null> {
+  const since = stamp(new Date(nowIQ().getTime() - 48 * 3600 * 1000));
+  const asked = (await find("app_msgs", { uid })).some((m) => m.dir === "out" && !m.del && String(m.created ?? "") >= since && String(m.text ?? "").includes("رسالة من قصي العميري") && String(m.text ?? "").includes("بخصوص امتحان"));
+  return asked ? LEAVE_ACK : null;
+}
+
 /** كم طالب ينتظر (للوحة التحكم) */
 export const openLeaves = async () => (await find("exam_leaves")).filter((r) => !r.done_at).length;
 
@@ -32,7 +56,7 @@ export const openLeaves = async () => (await find("exam_leaves")).filter((r) => 
  *  بعد أول رسالة دزيتها له بخصوص هذا الامتحان. آخر 5، والصوت والصورة ينكتب إنهن وصلن */
 export type LeaveReply = { at: string; text: string; media: string[] };
 async function repliesOf(r: Row): Promise<LeaveReply[]> {
-  if (!Number(r.msgs)) return [];
+  if (!Number(r.msgs) && !Number(r.asked)) return [];
   const all = (await find("app_msgs", { uid: Number(r.user_id) })).filter((m) => !m.del).sort((a, b) => Number(a.id) - Number(b.id));
   const sent = all.find((m) => m.dir === "out" && String(m.created ?? "") >= String(r.first_at ?? "") && String(m.text ?? "").includes("بخصوص امتحان"));
   if (!sent) return [];
@@ -43,8 +67,8 @@ async function repliesOf(r: Row): Promise<LeaveReply[]> {
 async function view(notice = "") {
   const rows = await find("exam_leaves");
   const replies = new Map<number, LeaveReply[]>();
-  for (const r of rows) if (Number(r.msgs)) replies.set(Number(r.item_id), await repliesOf(r));
-  const pick = (r: Row) => ({ replies: replies.get(Number(r.item_id)) ?? [], item: r.item_id as number, name: String(r.name ?? ""), exam: String(r.exam ?? ""), ipad: !!r.ipad, center: String(r.center ?? ""), first: String(r.first_at ?? ""), last: String(r.last_at ?? ""), n: Number(r.n) || 0, away: Number(r.away_secs) || 0, msgs: Number(r.msgs) || 0, done: String(r.done_at ?? "") });
+  for (const r of rows) if (Number(r.msgs) || Number(r.asked)) replies.set(Number(r.item_id), await repliesOf(r));
+  const pick = (r: Row) => ({ replies: replies.get(Number(r.item_id)) ?? [], item: r.item_id as number, name: String(r.name ?? ""), exam: String(r.exam ?? ""), ipad: !!r.ipad, center: String(r.center ?? ""), first: String(r.first_at ?? ""), last: String(r.last_at ?? ""), n: Number(r.n) || 0, away: Number(r.away_secs) || 0, msgs: Number(r.msgs) || 0, asked: !!Number(r.asked), done: String(r.done_at ?? "") });
   const open = rows.filter((r) => !r.done_at).sort((a, b) => String(b.last_at).localeCompare(String(a.last_at))).map(pick);
   const done = rows.filter((r) => r.done_at).sort((a, b) => String(b.done_at).localeCompare(String(a.done_at))).slice(0, 60).map(pick);
   return { open, done, notice };

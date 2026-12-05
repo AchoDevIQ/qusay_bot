@@ -365,6 +365,11 @@ test("🚪 صفحة «طلعوا من الامتحان»: الطلعة تصير 
   await examLeft(-k, card.item, s, "back", 12);
   let r: any = await leavesAction({ initData: sign(1), action: "list" });
   const row = r.open.find((x: any) => x.item === card.item);
+  // ❓ السؤال الآلي «ليش طلعت من الامتحان؟» انحسب عليه أول ما طلع، وللبنية «طلعتي»
+  const { whyQuestion, askWhy, leaveAck, LEAVE_ACK } = await import("../lib/examLeaves.ts");
+  assert.equal(row.asked, true, "انسأل آلياً");
+  assert.equal(await askWhy({ id: card.item, user_id: -k }, "س"), false, "مرة وحدة لكل امتحان");
+  assert.deepEqual([whyQuestion("بنين"), whyQuestion("بنات"), whyQuestion(null)], ["ليش طلعت من الامتحان؟", "ليش طلعتي من الامتحان؟", "ليش طلعت من الامتحان؟"]);
   assert.ok(row && row.ipad && row.away === 12 && /مركز الطلعة/.test(row.center));
   r = await leavesAction({ initData: sign(1), action: "done", item: card.item });
   assert.ok(!r.open.some((x: any) => x.item === card.item) && r.done.some((x: any) => x.item === card.item));
@@ -374,7 +379,8 @@ test("🚪 صفحة «طلعوا من الامتحان»: الطلعة تصير 
   // 💬 رد الطالب على رسالة الخروج يطلع بسطره: بس اللي كتبه بعد رسالتك، مو اللي قبلها ولا رسائل البوت
   const { insert: ins, update: upd, one: get } = await import("../lib/db.ts");
   const lv = await get("exam_leaves", { item_id: card.item });
-  assert.deepEqual(r.open.find((x: any) => x.item === card.item).replies, [], "ما اندزتله رسالة: ماكو ردود");
+  assert.deepEqual(r.open.find((x: any) => x.item === card.item).replies, [], "بعده ما رد: ماكو ردود");
+  assert.equal(await leaveAck(-k), null, "ماكو رسالة منك بمحادثته: يبقى رد البوت العادي");
   await ins("app_msgs", { uid: -k, dir: "in", text: "كلام قديم", html: 0, created: String(lv!.first_at), del: 0 });
   await ins("app_msgs", { uid: -k, dir: "out", text: "📩 <b>رسالة من قصي العميري</b> بخصوص امتحان: س، ليش طلعت", html: 1, created: String(lv!.first_at), del: 0 });
   await ins("app_msgs", { uid: -k, dir: "in", text: "استاذ بالغلط", html: 0, created: String(lv!.first_at), del: 0 });
@@ -385,6 +391,11 @@ test("🚪 صفحة «طلعوا من الامتحان»: الطلعة تصير 
   const rep = r.open.find((x: any) => x.item === card.item).replies;
   assert.deepEqual(rep.map((x: any) => x.text), ["استاذ بالغلط", ""]);
   assert.deepEqual(rep[1].media, ["🎤 صوت"]);
+  // ✅ رسالتك وصلته بآخر يومين: رده يوصله «وصل ردك». والقديمة (قبل يومين) لا
+  const { stamp, nowIQ } = await import("../lib/util.ts");
+  assert.equal(await leaveAck(-k), LEAVE_ACK);
+  for (const m of await find("app_msgs", { uid: -k })) await upd("app_msgs", { id: m.id }, { created: stamp(new Date(nowIQ().getTime() - 72 * 3600 * 1000)) });
+  assert.equal(await leaveAck(-k), null, "رسالة قديمة: ما يرد «وصل ردك»");
   await assert.rejects(leavesAction({ initData: sign(41), action: "list" }), /صلاحية/);
 });
 
@@ -461,4 +472,20 @@ test("🔒 ولي الأمر ما استلم 3 درجات: الدراسة تنق
   await kvSet(`guardian_watch_${sid}`, JSON.stringify({ unseen: [Number(it), 9001, 9002], held: [], lastSeen: null, blockedAt: null, alerted: true }));
   await guardianSeen(gid, Number(it));
   assert.equal(await studyLocked(sid), false, "استلم: انفتحت");
+});
+
+test("💬 الطالب يرد على «ليش طلعت من الامتحان؟» بمحادثة التطبيق: البوت يگله «وصل ردك لقصي العميري» بدل الترحيب", async () => {
+  const { FAKE_MID, saveIn } = await import("../lib/appChat.ts");
+  const { handleUpdate } = await import("../lib/bot.ts");
+  const { LEAVE_ACK } = await import("../lib/examLeaves.ts");
+  const { stamp } = await import("../lib/util.ts");
+  const uid = 10_000_000_000_077; // حساب تطبيق (رسائله تنحفظ بمحادثة التطبيق)
+  const say = async (text: string) => {
+    const id = await saveIn(uid, text);
+    await handleUpdate({ update_id: Math.random(), message: { message_id: FAKE_MID + id, chat: { id: uid, type: "private" }, from: { id: uid, first_name: "ا" }, date: 1, text } });
+    return String((await find("app_msgs", { uid })).filter((m) => m.dir === "out").sort((a, b) => Number(b.id) - Number(a.id))[0]?.text ?? "");
+  };
+  assert.match(await say("مرحبا"), /أهلا بك/, "بلا رسالة منك: الترحيب العادي");
+  await insert("app_msgs", { uid, dir: "out", text: "📩 <b>رسالة من قصي العميري</b>\nبخصوص امتحان: س\n\nليش طلعت من الامتحان؟", html: 1, created: stamp(), del: 0 });
+  assert.equal(await say("استاذ بالغلط"), LEAVE_ACK);
 });
