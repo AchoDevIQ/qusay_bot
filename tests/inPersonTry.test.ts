@@ -449,6 +449,30 @@ test("⏩ طالب التسريع: امتحانين بنفس اليوم، الق
   assert.equal(b.already, false);
 });
 
+test("⏩ المقدَّم بالمركز بالآيباد أو بالتلفون: جهاز البيع يسجل حضوره بس وما يطبع ليبل، والمقدَّم من البيت ما يقراه الجهاز", async () => {
+  const { addTestStudent } = await import("../lib/gradeApi.ts");
+  const { update } = await import("../lib/db.ts");
+  const { stamp } = await import("../lib/util.ts");
+  const area = await insert("areas", { gov: "بغداد", name: "تقديم" });
+  const c = await insert("centers", { area_id: area, name: "مركز التقديم", active: 1 });
+  const vs = (await find("bank_versions", { kind: "mandatory" })).filter((x, i, all) => all.findIndex((y) => y.exam_id === x.exam_id) === i).slice(0, 2);
+  const now = stamp();
+  for (const place of ["phone", "ipad"]) {
+    const k = await addTestStudent();
+    await update("students", { user_id: -k }, { exam: "حضوري", center_id: c });
+    const id = await insert("sched_items", { user_id: -k, exam_id: vs[0].exam_id, at: now, status: "waiting", kind: "early", fixed: 1, catch_place: place, notified: "test" });
+    const card = await markAttendance(-k, 2);
+    assert.deepEqual([card.item, card.print, card.late, card.already], [id, place, false, false], place);
+    const it = (await one("sched_items", { id }))!;
+    assert.equal(it.status, "attended", "انسجل حضوره");
+    assert.ok(it.attended_at && it.version_id, "وانحددت نسخته حتى تنفتح أسئلته");
+  }
+  const k = await addTestStudent();
+  await update("students", { user_id: -k }, { exam: "حضوري", center_id: c });
+  await insert("sched_items", { user_id: -k, exam_id: vs[0].exam_id, at: now, status: "waiting", kind: "early", fixed: 1, catch_place: "online", notified: "test" });
+  await assert.rejects(markAttendance(-k, 2), /ما عنده امتحان|غير مشترك/);
+});
+
 test("🪪 الكيو آر منا لكل الطلاب، وكيو آر بطاقة التطبيق القديم بعده ينقرا بالجهاز", async () => {
   const { put } = await import("../lib/db.ts");
   const { studentFromQr, qrOf, studentCode } = await import("../lib/inPerson.ts");
