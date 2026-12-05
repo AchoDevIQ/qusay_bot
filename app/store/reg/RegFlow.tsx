@@ -323,9 +323,10 @@ function TermStep({ term, n, total, last, answered, typedBefore, onBack, onOk }:
       <div className="rgbody">
         <div className={"rgcard rghi rgterm" + (wrong ? " rgreread" : "")}>{term.text}</div>
         {cond && (
-          <div className="rgcard">
-            <div className="rgask">✍️ حتى بعدين لا تقول أنا عبرت التعليمة بدون ما أقرأ، رتّب كلماتها: دوس الكلمات بالترتيب مثل ما هي بالتعليمة فوك.</div>
-            <div className="rgbuilt">{picked.length ? typed : <span className="rgph">الكلمات اللي تدوسها تطلع هنا بالترتيب...</span>}</div>
+          // ✍️ بلا بطاقة حوالين: الجملة، وبعدها مربع الكلمات بنفس بطاقة التعليمة فوگ (فاضي لحد ما يدوس)، وتحته الكلمات (طلبه 2026-12-06)
+          <div className="rgorder">
+            <div className="rgask">✍️ حتى بعدين لا تقول أنا ما انتبهت على التعليمات، عيد ترتيبها بنفسك.</div>
+            <div className="rgcard rghi rgbuilt">{typed}</div>
             <div className="rgtiles">
               {order.filter((i) => !picked.includes(i)).map((i) => (
                 <button type="button" key={i} className={"rgtile" + (miss === i ? " bad" : "")} onClick={() => tap(i)}>{words[i]}</button>
@@ -334,12 +335,12 @@ function TermStep({ term, n, total, last, answered, typedBefore, onBack, onOk }:
             <div className="rgprog"><i style={{ width: `${chk.total ? (100 * chk.ok) / chk.total : 0}%` }} /></div>
             <small className="rgcount">رتّبت {chk.ok} من {chk.total} كلمة{picked.length > 0 && !chk.done && <> · <button type="button" className="rglink" onClick={() => setPicked(picked.slice(0, -1))}>↩️ رجّع كلمة</button></>}</small>
             {miss !== null && <div className="rgwrong">⚠️ مو هاي الكلمة الجاية. اقرا التعليمة فوك وشوف شنو بعدها.</div>}
-            {chk.done && <div className="rgright">✅ رتّبته صح</div>}
+            {chk.done && <div className="rgright">✅ رتّبتها صح</div>}
           </div>
         )}
         {asks && (
           <div className="rgcard">
-            <div className="rgask">حتى بعدين لا تقول أنا عبرت التعليمة بدون ما أقرأ، جاوب:</div>
+            <div className="rgask">حتى بعدين لا تقول أنا ما انتبهت على التعليمات، جاوب:</div>
             <div className="rgq">{term.q}</div>
             <div className="rgyn">
               {(["yes", "no"] as const).map((v) => (

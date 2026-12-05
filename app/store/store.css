@@ -624,8 +624,9 @@ tr.mxnow .mxkind.mxexam{color:#F9C445!important;border-color:#F9C445!important;b
 .rgtile{padding:8px 12px;border-radius:10px;border:1.5px solid rgba(127,127,127,.45);background:rgba(127,127,127,.08);color:inherit;font-size:17px;font-family:inherit;cursor:pointer}
 .rgtile.bad{border-color:#e5484d;background:rgba(229,72,77,.15);animation:rgshake .3s}
 @keyframes rgshake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
-.rg .rgtile{background:var(--ink3);border:1px solid var(--line);box-shadow:inset 0 -2px 0 rgba(0,0,0,.25)}
-.rg .rgbuilt{background:var(--ink)}
+.rg .rgtile{background:var(--ink3);border:1.5px solid var(--gold);box-shadow:inset 0 -2px 0 rgba(0,0,0,.25)}
+.rgorder{margin-bottom:14px}.rgorder .rgask{margin:4px 2px 8px}
+.rg .rgbuilt{display:block;min-height:64px;margin:0 0 12px;padding:12px 14px;background:var(--ink2);border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:14px;box-shadow:0 10px 24px rgba(0,0,0,.25);font-size:17px;line-height:1.9}
 .rglink{background:none;border:0;color:inherit;text-decoration:underline;font:inherit;cursor:pointer;padding:0}
 /* 🔄 خطوات الموافقة: كل خطوة تطلع من جديد بحركة، ونقاط الخطوات كبيرة (طلبه 2026-12-01: الطالب عباله الشاشة تشلب) */
 .agin{animation:agin .38s ease-out}

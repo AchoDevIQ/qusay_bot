@@ -41,7 +41,7 @@ export function AgreeNotice({ step, title = "⚠️ تنبيه مهم", children
   );
 }
 
-export function WordOrder({ step, sentence, onDone, title = "✍️ رتب الجملة", intro = "حتى بعدين لا تقول أنا عبرت الشرط بدون ما أقرأ: من المربعات اللي تحت، دوس الكلمات بالترتيب حتى تكوّن العبارة.", okLabel = "✅ موافق" }: { step?: string; sentence: string; onDone: () => void; title?: string; intro?: string; okLabel?: string }) {
+export function WordOrder({ step, sentence, onDone, title = "✍️ رتب الجملة", intro = "حتى بعدين لا تقول أنا ما انتبهت على التعليمات، عيد ترتيبها بنفسك.", okLabel = "✅ موافق" }: { step?: string; sentence: string; onDone: () => void; title?: string; intro?: string; okLabel?: string }) {
   const [pool, setPool] = useState(() => shuffled(sentence));
   const [picked, setPicked] = useState<number[]>([]);
   const [wrong, setWrong] = useState(false);
@@ -67,7 +67,7 @@ export function WordOrder({ step, sentence, onDone, title = "✍️ رتب ال�
         <p className="agtext">{sentence}</p>
         {/* الكلمات اللي اختارها: كل وحدة يدوسها تنمسح وترجع للكلمات جوة */}
         <div className={"agbuilt" + (done ? " ok" : "")} aria-live="polite">
-          {!picked.length ? "⬇️ رتّب المربعات اللي تحت حتى تكوّن العبارة هنا" : done ? built : picked.map((i, k) => (
+          {!picked.length ? "" : done ? built : picked.map((i, k) => (
             <button type="button" key={k} className="agchip" aria-label={`امسح ${pool[i]}`} onClick={() => { haptic(); setPicked(picked.filter((_, j) => j !== k)); }}>{pool[i]} <span>✕</span></button>
           ))}
         </div>
