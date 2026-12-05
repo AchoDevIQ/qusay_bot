@@ -419,7 +419,7 @@ export async function notifyEdit(it: Row, old: number) {
   const g = await guardianOf(it.user_id);
   if (g) await send(g.guardian_id, `✏️ <b>تعديل درجة</b>
 درجة الطالب <b>${esc(String(view.name))}</b> في امتحان <b>${esc(view.title)}</b> صارت <b>${total}</b> من 100.`);
-  try { await runCheckpoints(it.user_id); } catch (e) { console.error(e); }
+  try { await runCheckpoints(it.user_id); await (await import("./accel.ts")).runAccel(it.user_id); } catch (e) { console.error(e); }
   return true;
 }
 /** «📤 دز للطلاب»: التعديلات الصامتة لهاي الأوراق توصل هسه. يرجع شگد وصل */
@@ -929,7 +929,7 @@ async function finishEdit(uid: number, it: Row, photos: Buffer[]) {
   else await send(it.user_id, text);
   const g = await guardianOf(it.user_id);
   if (g) await send(g.guardian_id, `✏️ <b>تعديل درجة</b>\nدرجة الطالب <b>${esc(String(view.name))}</b> في امتحان <b>${esc(view.title)}</b> صارت <b>${total}</b> من 100.`);
-  try { await runCheckpoints(it.user_id); } catch (e) { console.error(e); }
+  try { await runCheckpoints(it.user_id); await (await import("./accel.ts")).runAccel(it.user_id); } catch (e) { console.error(e); }
   return `✅ انحفظ التعديل: ${old} ← ${total}، ووصل الخبر للطالب`;
 }
 async function finishPaper(uid: number, raw: unknown, photos: Buffer[], commentId: number) {
@@ -993,7 +993,7 @@ ${SEEN_CAPTION}`);
       await sendPaperVoices(it.user_id, it.id);
     }
     await logActivity(it.user_id, `📝 تم تصحيح امتحان ${title}: ${total} من 100`);
-    try { await runCheckpoints(it.user_id); } catch (e) { console.error(e); }
+    try { await runCheckpoints(it.user_id); await (await import("./accel.ts")).runAccel(it.user_id); } catch (e) { console.error(e); }
   }
 }
 

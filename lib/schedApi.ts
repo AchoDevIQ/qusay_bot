@@ -756,6 +756,12 @@ async function syncGeneral(uid: number, sc: Row, s: SchedSettings) {
   const days = await placeDays(sc.center_id);
   const picks = picksOf(sc);
   const items = await find("sched_items", { user_id: uid });
+  // 🚀 الطالع من التسريع: الامتحان اللي يعيده ويا الطلاب يلحگ تاريخ مكانه إذا تغير
+  for (const i of items) {
+    if (i.status !== "waiting" || i.fixed !== "rejoin" || !days.has(Number(i.exam_id))) continue;
+    const at = pickedAt(days.get(Number(i.exam_id))!, picks);
+    if (at && at !== i.at) { await update("sched_items", { id: i.id }, { at, notified: null }); i.at = at; }
+  }
   const lateList = await lateExams(uid, sc, s);
   const late = new Set(lateList.map((e) => e.id));
   // فصل تعويضي وبعده ما سوى جدول تعويضه (قاعدة الأستاذ 2026-11-20): ولا امتحان من هذا الفصل ينحط بجدوله،
@@ -1202,6 +1208,8 @@ export async function myExamAction(body: Row) {
     // الموقوف: يدخل بس على الامتحان اللي فتحته الإدارة إله
     await checkStopped(id, ["openExam", "oath", "delAnswer", "submitExam", "examLeft"].includes(a) ? body.item ?? -1 : undefined);
   }
+  // 🚀 طلع من التسريع: الجدول الخاص مقفول عليه (الإدارة بس ترتبه)
+  if (!mg && ["preview", "confirm", "table", "tableConfirm", "slowSave", "latePrivate"].includes(a)) { const A = await import("./accel.ts"); need(!await A.accelLocked(id), A.ACCEL_LOCK); }
   // سلّم أول امتحان: الحساب ينقفل لحد ما يربط ولي أمره
   need(!!mg || !await needsGuardian(id), "🔒 حسابك مقفول لحد ما تربط ولي أمرك. افتح 🏠 القائمة الرئيسية وسوي الخطوات، أو شوف الرسالة برسائلك.");
   if (a === "slowSave" || a === "slowMove") {
@@ -2033,6 +2041,40 @@ export async function studentSchedule(uid: number) {
   if (sc?.mode === "general") { const slots = await placeSlots(sc.center_id); times = { picks: picksOf(sc), days: daysView(slots, await fullTimes(sc.center_id, slots, await student(uid), uid)) }; }
   return { way, times, inPerson: (await student(uid))?.exam === "حضوري", items: await itemsView(uid, s), perDay: Number(await kvGet(`sched_perday_${uid}`)) || 0, general: s.perDay, hol, holReq: (await holRequests()).find((r) => r.uid === uid) ?? null };
 }
+/** ⛔ طلع من التسريع (lib/accel.ts): يصير «ويا الطلاب» بمكانه إجباري. الوقت بكل يوم: أول وقت بيه مقعد (يگدر يغيره من صفحته).
+ *  الامتحانات اللي سبق بيها الطلاب وتاريخها بمكانه بعده ما إجا: يعيدها وياهم بتاريخها (محاولة ثانية، الدرجتين يبقن).
+ *  يرجع null إذا تحول، لو سبب ما تحول */
+export async function forceGeneral(uid: number): Promise<string | null> {
+  const place = await placeFor(uid);
+  const slots = await placeSlots(place.centerId);
+  if (!slots.length) return "مكانه ما بيه أوقات ويا الطلاب";
+  const me = await student(uid);
+  const picks: Record<string, string> = {};
+  for (const d of [...new Set(slots.map((x) => x.d))]) {
+    const ts = slots.filter((x) => x.d === d).map((x) => x.t);
+    let pick = ts[0];
+    for (const t of ts) if (!await seatProblem(place.centerId, d, t, me, { except: uid })) { pick = t; break; }
+    picks[String(d)] = pick;
+  }
+  const days = await placeDays(place.centerId), today = todayStr();
+  await tx(async () => {
+    const items = await find("sched_items", { user_id: uid }, { order: ["at"] });
+    await remove("sched_items", { user_id: uid, status: "waiting" }, { where: (r) => !r.fixed && !r.kind });
+    await put("schedules", { user_id: uid, mode: "general", center_id: place.centerId, picks: JSON.stringify(picks), created: stamp() });
+    const last = new Map<number, Row>();
+    for (const i of items) if (!i.kind && ["done", "missed"].includes(String(i.status))) last.set(Number(i.exam_id), i);
+    const held = new Set(items.filter((i) => i.status === "waiting" && i.fixed).map((i) => Number(i.exam_id)));
+    for (const [e, old] of last) {
+      const day = days.get(e);
+      const at = day && day > today && !held.has(e) ? pickedAt(day, picks) : null;
+      if (at) await insert("sched_items", { user_id: uid, exam_id: e, at, status: "waiting", fixed: "rejoin", retake_of: old.id });
+    }
+  });
+  await syncGeneral(uid, (await one("schedules", { user_id: uid }))!, await schedSettings());
+  return null;
+}
+/** ↩️ رجع للتسريع: الامتحانات اللي چان راح يعيدها ويا الطلاب تنشال */
+export async function leaveRejoin(uid: number) { await remove("sched_items", { user_id: uid, status: "waiting" }, { where: (r) => r.fixed === "rejoin" }); }
 /** 🗓 صاحب اللوحة يرتب الجدول بداله: الترتيب الحالي ينشال بلا ما توصل الطالب رسالة «رتب جدولك» */
 export async function clearForManage(uid: number, by: string) {
   await remove("sched_items", { user_id: uid, status: "waiting" }, { where: (r) => !r.fixed });

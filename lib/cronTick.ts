@@ -37,6 +37,7 @@ export async function cronTick(key: unknown) {
     await step("soon", async () => (await import("./examRoom.ts")).notifySoon(key));
     await step("started", async () => notifyStarted(key, await schedSettings()));
     await step("checked", () => sweepCheckpoints());
+    await step("accel", async () => (await import("./accel.ts")).sweepAccel());
     await step("absences", async () => (await import("./absences.ts")).sweepAbsences());
     await step("appStuck", async () => (await import("./appCrash.ts")).stuckTick());
     await step("gradeUnsent", async () => (await import("./gradeApi.ts")).unsentTick());

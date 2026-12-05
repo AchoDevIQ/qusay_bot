@@ -568,13 +568,17 @@ export async function checkpointsAction(raw: Row | FormData) {
     notice = "✅ رجع الطالب بدون مسح، ووصله خبر";
   } else if (a === "liftQr") {
     notice = await P.liftByQr(body.qr, uid);
+  } else if (a === "accelSave") {
+    notice = await (await import("./accel.ts")).accelSave(body);
+  } else if (a === "accelBack") {
+    notice = await (await import("./accel.ts")).accelBack(Number(body.id), uid);
   } else if (a === "papers") {
     const only = Array.isArray(body.ids) ? (body.ids as unknown[]).map(Number) : undefined;
     extra = { papers: await P.stopPapers(only) };
   } else if (a === "certs") {
     extra = { certs: await P.cpCerts(Number(body.exam), body.top === true) };
   } else need(a === "list", "أمر غير معروف");
-  return { ...await pageData(), cps: await P.cpList(), limited: !owner, notice, ...extra };
+  return { ...await pageData(), cps: await P.cpList(), limited: !owner, accel: owner ? await (await import("./accel.ts")).accelView() : null, notice, ...extra };
 }
 
 export const stoppedCount = async () => (await find("student_stops", {})).filter((s) => !s.lifted).length;

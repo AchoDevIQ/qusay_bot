@@ -1571,3 +1571,62 @@ test("⏳ عداد «بعد له»: يحسب من وقت بغداد بالساع
   assert.deepEqual(leftText({ h: 0, m: 12, s: 7 }), { big: "12 دقيقة", small: "و 07 ثانية" });
   assert.equal(leftText({ h: 0, m: 5, s: 0 }).big, "5 دقايق");
 });
+
+test("🚀 سيطرة التسريع: «انتبه» للطالب بس، وإذا ما وصل يطلع ويصير ويا الطلاب ويعيد وياهم، والاستثناء يرجعه (2026-12-05)", async () => {
+  const admin = sign(1);
+  const A = await import("../lib/accel.ts");
+  const { checkpointsAction } = await import("../lib/checkpoints.ts");
+  const { remove } = await import("../lib/db.ts");
+  const CH = "الفصل العاشر";
+  await bank(CH, 4, "ch10");
+  const ex = (await find("bank_exams", { chapter: CH })).sort((a, b) => a.ord - b.ord).map((e) => e.id as number);
+  await student(240);
+  await put("exam_access", { user_id: 240, chapter: CH, order_id: 1, created: "1" });
+  // مكانه (الإلكتروني): كل يوم الساعة 16:00، وامتحانات الفصل بعد شهر
+  const old = await one("place_slots", { center_id: 0 });
+  await put("place_slots", { center_id: 0, slots: JSON.stringify([0, 1, 2, 3, 4, 5, 6].map((d) => ({ d, t: "16:00" }))) });
+  for (const [k, e] of ex.entries()) await put("place_dates", { center_id: 0, exam_id: e, day: addDays(todayStr(), 30 + k), versions: "{}" });
+  // جدوله الخاص سابق مكانه: امتحانين مصححات (90 و80) وامتحانين جايات
+  await put("schedules", { user_id: 240, mode: "private", center_id: null, start_day: addDays(todayStr(), -3), end_day: addDays(todayStr(), 3), weekdays: "[0,1,2,3,4,5,6]", hour: 16, created: "1" });
+  const mk = (e: number, day: number, total: number | null) => insert("sched_items", { user_id: 240, exam_id: e, at: `${addDays(todayStr(), day)} 16:00`, status: total === null ? "waiting" : "done", ...(total === null ? {} : { total, graded_at: "x", submitted_at: "x" }) });
+  await mk(ex[0], -3, 90); await mk(ex[1], -2, 80);
+  const third = await mk(ex[2], 2, null); await mk(ex[3], 3, null);
+  // الشرط يحطه هو: كل 3 امتحانات لازم 250 من 300
+  const saved: any = await checkpointsAction({ action: "accelSave", on: true, every: 3, min: 250, initData: admin });
+  assert.match(saved.notice, /كل 3 امتحانات لازم 250 من 300/);
+  assert.equal(await A.runAccel(240), null, "الحساب يبدي من يوم التشغيل: اللي قبله ما ينحسب");
+  await kvSet("accel_cfg", JSON.stringify({ on: true, every: 3, min: 250, since: "" }));
+  const view: any = await A.accelView();
+  assert.deepEqual(view.fast.filter((f: any) => f.uid === 240).map((f: any) => [f.sum, f.done, f.of]), [[170, 2, 3]]);
+  // باقي له امتحان واحد ومجموعه 170: «انتبه، لازم تجيب 80»، مرة وحدة
+  assert.equal(await A.runAccel(240), "warned");
+  assert.equal(await A.runAccel(240), null);
+  assert.equal(await A.accelLocked(240), false);
+  // جاب 70: المجموع 240، ما وصل 250 ← يطلع
+  await update("sched_items", { id: third }, { status: "done", total: 70, graded_at: "x", submitted_at: "x", at: `${addDays(todayStr(), -1)} 16:00` });
+  assert.equal(await A.runAccel(240), "out");
+  assert.equal(await A.accelLocked(240), true);
+  assert.equal((await one("schedules", { user_id: 240 }))!.mode, "general");
+  const items = await find("sched_items", { user_id: 240 });
+  // درجاته القديمة باقية، والثلاثة اللي سبق بيهن يعيدهن ويا الطلاب بتاريخ مكانه، والرابع صار بتاريخ مكانه
+  assert.deepEqual(items.filter((i) => i.status === "done").map((i) => i.total).sort(), [70, 80, 90]);
+  const rejoin = items.filter((i) => i.fixed === "rejoin").sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  assert.deepEqual(rejoin.map((i) => [i.exam_id, i.at, i.status]), [0, 1, 2].map((k) => [ex[k], `${addDays(todayStr(), 30 + k)} 16:00`, "waiting"]));
+  assert.ok(rejoin.every((i) => i.retake_of));
+  assert.deepEqual(items.filter((i) => i.exam_id === ex[3]).map((i) => [i.at, i.status]), [[`${addDays(todayStr(), 33)} 16:00`, "waiting"]]);
+  // الجدول الخاص مقفول عليه
+  await assert.rejects(act(240, "confirm", form()), /نظام التسريع/);
+  const v2: any = await A.accelView();
+  assert.ok(v2.outs.some((o: any) => o.uid === 240) && !v2.fast.some((f: any) => f.uid === 240));
+  // ↩️ الاستثناء من ملفه: يرجع، الإعادات تنشال، وجدوله ينفتح
+  const back: any = await studentAction({ action: "accelBack", id: 240, initData: admin });
+  assert.match(back.notice, /رجع/);
+  assert.equal(await A.accelLocked(240), false);
+  assert.equal((await find("sched_items", { user_id: 240 })).filter((i) => i.fixed === "rejoin").length, 0);
+  assert.equal(await one("schedules", { user_id: 240 }), null);
+  assert.equal(await A.runAccel(240), null, "الحساب يبدي من جديد بعد الاستثناء");
+  // تنظيف
+  await kvSet("accel_cfg", JSON.stringify({ on: false, every: 3, min: 250, since: "" }));
+  await remove("place_dates", { center_id: 0 }, { where: (r) => ex.includes(r.exam_id as number) });
+  if (old) await put("place_slots", old); else await remove("place_slots", { center_id: 0 });
+});

@@ -157,7 +157,7 @@ async function schedOut(id: number) {
   // ✍️📷 الدرجة بالإيد ورفع الأوراق: لازم نعرف كل امتحان اتصحح لو لا
   const rows = new Map((await find("sched_items", { user_id: id })).map((r) => [Number(r.id), r]));
   const items = sc.items.map((i) => ({ ...i, graded: !!rows.get(Number(i.id))?.graded_at }));
-  return { id, ...sc, items, dropped: await droppedOf(id), view: `/store/myexams?t=${viewToken(id)}&view=1`, retake: await (await import("./retakeOpts.ts")).retakeOptions(sc.items.map((i: { exam: number }) => Number(i.exam))) };
+  return { id, ...sc, items, accel: await (await import("./accel.ts")).accelOf(id), dropped: await droppedOf(id), view: `/store/myexams?t=${viewToken(id)}&view=1`, retake: await (await import("./retakeOpts.ts")).retakeOptions(sc.items.map((i: { exam: number }) => Number(i.exam))) };
 }
 /** طلاب التجربة: كل واحد ويا رابط يفتح صفحة امتحاناته كأنه هو */
 async function testStudents() {
@@ -361,6 +361,11 @@ export async function studentAction(body: Row) {
     need(await isAdmin(uid) || await can(uid, SCHED_PERM), "ما عندك صلاحية الجدول", 403);
     const { validAt } = await import("./examMoves.ts");
     notice = a === "examDrop" ? await dropExam(id, body.item, body.shift === true, await staffName(uid)) : await undropExam(id, body.item, body.at ? validAt(body.at) : null, await staffName(uid));
+    return { ...await pageData(String(body.q ?? ""), filtersOf(body.filters), uid), notice, sched: await schedOut(id) };
+  } else if (a === "accelBack") {
+    // ↩️ استثناء: يرجع للتسريع. لصاحب البوت بس
+    need(await isAdmin(uid), "هذا لصاحب البوت بس", 403);
+    notice = await (await import("./accel.ts")).accelBack(id, uid);
     return { ...await pageData(String(body.q ?? ""), filtersOf(body.filters), uid), notice, sched: await schedOut(id) };
   } else if (a === "examPlace") {
     need(await isAdmin(uid) || await can(uid, SCHED_PERM), "ما عندك صلاحية الجدول", 403);

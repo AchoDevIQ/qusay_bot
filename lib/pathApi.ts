@@ -51,7 +51,7 @@ export type PathTopic = { name: string; lectures: PathLec[] };
 export type PathExam = { id: number; title: string };
 export type Step =
   | { kind: "lec"; id: string; title: string; n: number; state: "done" | "open" | "locked" | "buy"; pct: number }
-  | { kind: "exam"; id: number; title: string; state: string; at?: string; total?: number | null; quote?: string; old?: boolean; item?: number; self?: SelfTest; since?: number; from?: string; cp?: { min: number; absent: number; honor: { min: number; bday?: boolean; addr?: boolean } | null; stopImg?: string; topImg?: string } | null }
+  | { kind: "exam"; id: number; title: string; state: string; at?: string; total?: number | null; quote?: string; old?: boolean; item?: number; again?: string; tries?: { label: string; total: number }[]; self?: SelfTest; since?: number; from?: string; cp?: { min: number; absent: number; honor: { min: number; bday?: boolean; addr?: boolean } | null; stopImg?: string; topImg?: string } | null }
   | { kind: "cp"; exam: number; min: number; absent: number; count: number; title?: string };
 export type Section = { name: string; general?: boolean; steps: Step[] };
 /** 🧪 الاختبار الذاتي تحت الامتحان: open يگدر يدخله، locked يكمل محاضراته أول، used اختبر نفسه (total درجته، null ينتظر التصحيح) */
@@ -193,8 +193,11 @@ export async function pathFor(uid: number, chArg?: unknown, envArg?: unknown) {
   // حالة الطالب
   const views = new Map((await find("lecture_views", { user_id: uid })).map((v) => [String(v.lecture), Number(v.percent ?? 0)]));
   const items = new Map<number, Row>();
-  for (const it of await find("sched_items", { user_id: uid })) {
-    if (it.kind === "optional") continue; // الاختبار الذاتي لحاله، ما ياخذ مكان الرسمي
+  // 🏆 كل محاولاته بكل امتحان (طلبه 2026-12-05: «الأعلى يطلع له دائماً… ومن يدوس تطلع له جميع الدرجات»)
+  const attempts = new Map<number, Row[]>();
+  for (const it of (await find("sched_items", { user_id: uid })).sort((a, b) => String(a.at).localeCompare(String(b.at)))) {
+    if (it.kind === "optional" || it.status === "skipped") continue; // الاختبار الذاتي لحاله، ما ياخذ مكان الرسمي
+    attempts.set(Number(it.exam_id), [...attempts.get(Number(it.exam_id)) ?? [], it]);
     const old = items.get(Number(it.exam_id));
     if (!old || String(it.at) > String(old.at)) items.set(Number(it.exam_id), it);
   }
@@ -231,7 +234,7 @@ export async function pathFor(uid: number, chArg?: unknown, envArg?: unknown) {
       since++;
       if (since === 1) from = x.exam.title;
       const it = items.get(x.exam.id);
-      let state = examsBought ? "nodate" : "buy", at: string | undefined, total: number | null | undefined, old = false, quote = "";
+      let state = examsBought ? "nodate" : "buy", at: string | undefined, total: number | null | undefined, old = false, quote = "", again = "", faceItem: Row | undefined = it;
       if (it && /^\d{4}-\d\d-\d\d \d\d:\d\d/.test(String(it.at ?? ""))) {
         at = String(it.at).slice(0, 16);
         const k = itemState(String(it.status), at, s.window, now);
@@ -246,6 +249,20 @@ export async function pathFor(uid: number, chArg?: unknown, envArg?: unknown) {
         total = t ?? null;
         old = true;
       }
+      // 🏆 أكثر من درجة بنفس الامتحان (إعادة، لو يعيده ويا الطلاب بعد ما طلع من التسريع): الأعلى هي اللي على الوجه،
+      //    والامتحان الجاي يطلع تاريخه جواها. الدرجة اللي ولي أمره بعده ما استلمها ما تدخل
+      const shown = (attempts.get(x.exam.id) ?? []).filter((i) => i.status === "done" && i.total !== null && i.total !== undefined && (admin || !gwait.has(Number(i.id))));
+      if (shown.length && it && (shown.length > 1 || shown[0].id !== it.id)) {
+        const best = shown.reduce((a, b) => (Number(b.total) > Number(a.total) ? b : a));
+        if (state !== "graded" && /^\d{4}-\d\d-\d\d \d\d:\d\d/.test(String(it.at ?? "")) && it.status === "waiting") again = String(it.at).slice(0, 16);
+        if (state !== "gwait" || best.id !== it.id) { state = "graded"; total = Number(best.total); quote = String(best.quote ?? ""); at = String(best.at).slice(0, 16); faceItem = best; }
+      }
+      const self0 = self.done.get(x.exam.id);
+      const tries = [
+        ...(oldMark.has(x.exam.id) && oldMark.get(x.exam.id) !== null && oldMark.get(x.exam.id) !== undefined ? [{ label: "بالتطبيق القديم", total: Number(oldMark.get(x.exam.id)) }] : []),
+        ...shown.map((i, n) => ({ label: n === 0 ? "الامتحان" : i.fixed === "rejoin" ? "ويا الطلاب" : `إعادة ${n}`, total: Number(i.total) })),
+        ...(self0 && self0.total !== null && self0.total !== undefined && self0.status !== "started" ? [{ label: "الاختبار الذاتي", total: Number(self0.total) }] : []),
+      ];
       const own = cfg.rules[String(x.exam.id)];
       // الأستاذ: كل امتحان بيه «＋ إنشاء سيطرة»، ويعرف كم امتحان تشمل (من بعد السيطرة اللي قبلها)
       const teach = admin ? { since, from, cp: own ? { min: own.min, absent: own.absent, honor: own.honor ?? null, stopImg: cpImageUrl(own.stopImg ?? null), topImg: cpImageUrl(own.topImg ?? null) } : null } : {};
@@ -255,7 +272,7 @@ export async function pathFor(uid: number, chArg?: unknown, envArg?: unknown) {
         ? { state: "used", item: Number(tried.id), total: tried.total === null || tried.total === undefined ? null : Number(tried.total), ...(tried.status === "started" ? { going: true } : {}) }
         : self.open.has(x.exam.id) ? { state: lecturesBought && blocked ? "locked" : "open" } : undefined;
       // 📝 المخلص: دوسته بمساري تفتح ورقته نفسها (الدرجة، الحل النموذجي، فيديو الحل)
-      const steps: Step[] = [{ kind: "exam", id: x.exam.id, title: x.exam.title, state, at, total, ...(quote ? { quote } : {}), ...(old ? { old: true } : {}), ...(it && it.status === "done" ? { item: Number(it.id) } : {}), ...(selfTest ? { self: selfTest } : {}), ...teach }];
+      const steps: Step[] = [{ kind: "exam", id: x.exam.id, title: x.exam.title, state, at, total, ...(quote ? { quote } : {}), ...(old ? { old: true } : {}), ...(again ? { again } : {}), ...(state === "graded" && tries.length > 1 ? { tries } : {}), ...(faceItem && faceItem.status === "done" ? { item: Number(faceItem.id) } : {}), ...(selfTest ? { self: selfTest } : {}), ...teach }];
       const rule = cfg.mode === "percent" ? (own ? { min: Math.ceil(cfg.pct.min * since), absent: cfg.pct.absent } : null) : own;
       if (rule) { steps.push({ kind: "cp", exam: x.exam.id, min: rule.min, absent: rule.absent, count: since, title: x.exam.title }); since = 0; }
       return steps;

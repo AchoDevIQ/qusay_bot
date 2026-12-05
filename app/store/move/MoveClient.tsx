@@ -48,7 +48,8 @@ export default function MoveClient() {
                 </tbody></table>
               )}
             </div>
-            {detail && <DetailCard key={detail.fu + detail.moved + JSON.stringify(detail.opens)} d={detail} busy={busy} call={call} onDetail={setDetail} />}
+            {detail && <DetailCard key={detail.fu + detail.moved + JSON.stringify(detail.opens)} d={detail} busy={busy} call={call} onDetail={setDetail}
+              onMoved={(fu) => { setDetail(null); setFound((f) => (f ? f.filter((x) => x.fu !== fu) : f)); }} />}
             <div className="card">
               <h2>📋 المنقولين ({data.moved.filter((m) => !m.back).length})</h2>
               {!data.moved.length && <div className="expad exhint">بعد ما نقلت أحد.</div>}
@@ -59,7 +60,8 @@ export default function MoveClient() {
                     <td><b>{m.name}</b>{m.back ? <small className="pdmode">↩️ رجع {m.back.slice(0, 10)}</small> : null}</td>
                     <td className="p"><small>{m.at.slice(0, 16)}</small></td>
                     <td>
-                      {!m.back && <Confirm label="↩️ رجّعه للوحة 1" disabled={busy} onYes={() => void call({ action: "back", fu: m.fu })} />}
+                      {!m.back && <button type="button" className="exbtn adsmall" disabled={busy} onClick={() => void open(m.fu)}>✏️ امتحان بدايته</button>}
+                      {!m.back && <Confirm label="↩️ رجّعه للوحة 1" disabled={busy} onYes={() => void call({ action: "back", fu: m.fu }).then(() => { if (detail?.fu === m.fu) setDetail(null); })} />}
                       {m.here && <Confirm label="🧹 شيله من لوحتنا" disabled={busy} onYes={() => void call({ action: "clean", fu: m.fu })} />}
                     </td>
                   </tr>
@@ -74,7 +76,7 @@ export default function MoveClient() {
   );
 }
 
-function DetailCard({ d, busy, call, onDetail }: { d: Detail; busy: boolean; call: (b: Record<string, unknown>) => Promise<Data | null>; onDetail: (d: Detail) => void }) {
+function DetailCard({ d, busy, call, onDetail, onMoved }: { d: Detail; busy: boolean; call: (b: Record<string, unknown>) => Promise<Data | null>; onDetail: (d: Detail) => void; onMoved: (fu: string) => void }) {
   // المنقول: القائمة تبين امتحان بدايته المحفوظ، وتگدر تغيره وتحفظ
   const saved = d.opens;
   const [opens, setOpens] = useState<Record<string, number>>(Object.fromEntries(d.chapters.map((c) => [c.label, saved ? saved[c.label] ?? 0 : c.suggest])));
@@ -104,12 +106,12 @@ function DetailCard({ d, busy, call, onDetail }: { d: Detail; busy: boolean; cal
       ))}
       {!d.moved && (
         <div className="adtop">
-          <Confirm label={`🔁 انقل ${d.name} للوحتنا`} disabled={busy || !d.chapters.length} onYes={() => void call({ action: "move", fu: d.fu, opens }).then((r) => { if (r?.detail) onDetail(r.detail); })} />
+          <Confirm label={`🔁 انقل ${d.name} للوحتنا`} disabled={busy || !d.chapters.length} onYes={() => void call({ action: "move", fu: d.fu, opens }).then((r) => { if (r?.detail) onMoved(d.fu); })} />
         </div>
       )}
       {d.moved && d.chapters.some((c) => c.lec) && (
         <div className="adtop">
-          <div className="exhint">تغير امتحان بدايته؟ اختار من القائمة فوگ واحفظ. مواعيد الامتحانات اللي تصير قبل بدايته الجديدة تنشال من جدوله، واللي امتحنه يبقى.</div>
+          <div className="exhint">هذا الطالب منقول. تغير امتحان بدايته؟ اختار من القائمة فوگ واحفظ. مواعيد الامتحانات اللي تصير قبل بدايته الجديدة تنشال من جدوله، واللي امتحنه يبقى.</div>
           <Confirm label="💾 احفظ امتحان البداية" disabled={busy || !changed} onYes={() => void call({ action: "opens", fu: d.fu, opens }).then((r) => { if (r?.detail) onDetail(r.detail); })} />
         </div>
       )}

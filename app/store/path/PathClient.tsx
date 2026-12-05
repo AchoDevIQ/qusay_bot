@@ -7,7 +7,7 @@ import VoiceRec from "../VoiceRec";
 
 type Step =
   | { kind: "lec"; id: string; title: string; n: number; state: "done" | "open" | "locked" | "buy"; pct: number }
-  | { kind: "exam"; id: number; title: string; state: string; at?: string; total?: number | null; quote?: string; old?: boolean; item?: number; self?: SelfTest; since?: number; from?: string; cp?: Cp | null }
+  | { kind: "exam"; id: number; title: string; state: string; at?: string; total?: number | null; quote?: string; again?: string; tries?: { label: string; total: number }[]; old?: boolean; item?: number; self?: SelfTest; since?: number; from?: string; cp?: Cp | null }
   | { kind: "cp"; exam: number; min: number; absent: number; count: number; title?: string };
 /** 🧪 الاختبار الذاتي تحت الامتحان (مرة وحدة، قبل أو بعد الرسمي) */
 type SelfTest = { state: "open" | "locked" | "used"; total?: number | null; going?: boolean; item?: number };
@@ -172,6 +172,7 @@ export default function PathClient() {
       const cpBtn = p?.teacher && <button type="button" className="qp-addcp" onClick={(e) => { e.preventDefault(); setCpFor(s); }}>{s.cp ? "✏️ السيطرة" : "＋ إنشاء سيطرة"}</button>;
       // 🎟 الامتحان المصحح: بطاقة الدرجة بمكانها (طلبه 2026-12-05: «الدرجة بالسيطرة ويا الامتحانات، مكان واحد»)
       if (graded) return (
+        <>
         <a className="qp-step exam graded qp-gr" href={href}>
           <span className="qp-grtop">
             <span className="qp-t"><b>{s.title}</b><small>{EXAM.graded}{s.old ? " (بالتطبيق القديم)" : ""}</small>{s.at && <small className="qp-when">🗓 {when(s.at)}</small>}</span>
@@ -179,8 +180,17 @@ export default function PathClient() {
             <span className="qp-grn"><b>{Math.round(Number(s.total))}%</b><small>{Number(s.total)} من 100</small></span>
             {cpBtn}
           </span>
+          {s.again && <span className="qp-again">🔁 تمتحنه مرة ثانية ويا الطلاب: {when(s.again)}</span>}
           {s.quote && <span className="qp-quote"><em>كلمة قصي العميري</em><span>{s.quote}</span></span>}
         </a>
+        {/* 🏆 الأعلى على الوجه، وكل درجاته بهذا الامتحان بالدوسة */}
+        {s.tries && (
+          <details className="qp-tries">
+            <summary>🏆 هاي أعلى درجاتك · شوف كل درجاتك بهذا الامتحان ({s.tries.length})</summary>
+            {s.tries.map((t, n) => <div key={n} className="qp-try"><span>{t.label}</span><b>{t.total} من 100</b></div>)}
+          </details>
+        )}
+        </>
       );
       return (
         <a className={`qp-step exam ${s.state}`} href={s.state === "gwait" ? examsLink() : href}>
@@ -796,6 +806,12 @@ a.qp-step{text-decoration:none}
 .qp-grn{flex:none;text-align:center;line-height:1.2;min-width:64px}
 .qp-grn b{display:block;font-size:28px;font-weight:800;color:#FFC947}
 .qp-grn small{display:block;font-size:12px;color:#b9c4d8}
+.qp-again{display:block;padding:8px 12px;border-top:1px solid rgba(255,201,71,.25);font-size:13px;font-weight:700;color:#FFC947}
+.qp-tries{margin:-6px 0 10px;background:#141F33;border:1px solid rgba(255,201,71,.35);border-radius:0 0 14px 14px;color:#fff;overflow:hidden}
+.qp-tries summary{cursor:pointer;padding:9px 12px;font-size:13px;font-weight:700;color:#FFC947;list-style:none}
+.qp-tries summary::-webkit-details-marker{display:none}
+.qp-try{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;border-top:1px solid rgba(255,255,255,.08);font-size:14px}
+.qp-try b{color:#FFC947}
 .qp-quote{display:block;background:#101828;border-top:1px solid #FFC947;padding:10px 12px}
 .qp-quote em{display:block;font-style:normal;font-size:12px;font-weight:700;color:#FFC947;margin-bottom:2px}
 .qp-quote span{display:block;font-size:16px;font-weight:700;line-height:1.8;color:#fff}
