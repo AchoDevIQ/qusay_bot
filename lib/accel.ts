@@ -27,6 +27,9 @@ const key = (uid: number) => `accel_${uid}`;
 async function stateOf(uid: number): Promise<State> { try { const j = JSON.parse(await kvGet(key(uid)) ?? "{}"); return j && typeof j === "object" ? j : {}; } catch { return {}; } }
 const saveState = (uid: number, s: State) => kvSet(key(uid), JSON.stringify(s));
 async function outs(): Promise<number[]> { try { const j = JSON.parse(await kvGet(OUTS) ?? "[]"); return Array.isArray(j) ? j.map(Number) : []; } catch { return []; } }
+const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+/** «الأحد 2026-12-13 الساعة 16:00» */
+const dayLine = (at: string) => `${DAYS[new Date(`${at.slice(0, 10)}T12:00:00Z`).getUTCDay()]} ${at.slice(0, 10)} الساعة ${at.slice(11, 16)}`;
 /** طلع من التسريع: الجدول الخاص مقفول عليه */
 export const accelLocked = async (uid: number) => !!(await stateOf(uid)).out;
 export const ACCEL_LOCK = "🔒 طلعت من نظام التسريع، فامتحاناتك ويا الطلاب بمواعيد مكانك. الجدول الخاص مقفول عليك. إذا عندك سبب، تواصل ويا قصي العميري.";
@@ -122,10 +125,13 @@ async function accelOut(uid: number, g: Seg, sum: number, open: number) {
   try { problem = await forceGeneral(uid); } catch (e) { console.error("accel out", uid, e); problem = "صار خطأ بتحويل جدوله"; }
   await logActivity(uid, `⛔ طلع من نظام التسريع: ${why}${problem ? ` (⚠️ جدوله ما تحول: ${problem})` : "، وصار ويا الطلاب بمواعيد مكانه"}`);
   const safe = async (chat: number, text: string) => { try { await send(chat, text); } catch (e) { console.error(e); } };
-  const rest = "من هسه امتحاناتك ويا الطلاب بمواعيد مكانك: وين ما وصلوا تمتحن وياهم، حتى الامتحانات اللي سبقتهم بيها، والغياب ينحسب. درجاتك القديمة باقية، والدرجات الجديدة تنضاف لها.";
-  await safe(uid, `⛔ <b>طلعت من نظام التسريع</b>\nمجموعك بـ${g.ids.length} امتحانات ${sum} من ${max}، والمطلوب ${g.min}.\n${rest}`);
+  // 📣 لازم يعرف إن جدوله تغير وحده (طلبه 2026-12-05: «يجوز يجي الامتحان وبعد مو تسريع… جدولك يتحدث تلقائيا ويصير ويا البقية»)
+  const next = problem ? null : (await find("sched_items", { user_id: uid, status: "waiting" }, { order: ["at"] })).find((i) => String(i.at) > now && i.kind !== "optional") ?? null;
+  const nextLine = next ? `\n\n🗓 <b>أول امتحان إلك ويا الطلاب:</b> ${esc(String((await one("bank_exams", { id: next.exam_id }))?.title ?? ""))}\n${dayLine(String(next.at))}` : "";
+  const rest = "🔄 <b>جدولك تحدث وحده:</b> مواعيدك الخاصة انلغت، وصارت امتحاناتك ويا الطلاب بمواعيد مكانك. وين ما وصلوا تمتحن وياهم، حتى الامتحانات اللي سبقتهم بيها تعيدها وياهم، والغياب ينحسب. درجاتك القديمة باقية، والدرجات الجديدة تنضاف لها.";
+  await safe(uid, `⛔ <b>طلعت من نظام التسريع</b>\nمجموعك بـ${g.ids.length} امتحانات ${sum} من ${max}، والمطلوب ${g.min}.\n\n${rest}${nextLine}\n\nافتح «جدول امتحاناتك» وشوف المواعيد الجديدة.`);
   const gd = await guardianOf(uid);
-  if (gd) await safe(gd.guardian_id, `⛔ <b>${esc(st?.name ?? "الطالب")} طلع من نظام التسريع</b>\nمجموعه بـ${g.ids.length} امتحانات ${sum} من ${max}، والمطلوب ${g.min}.\nمن هسه امتحاناته ويا الطلاب بمواعيد مكانه، والغياب ينحسب. درجاته القديمة باقية.`);
+  if (gd) await safe(gd.guardian_id, `⛔ <b>${esc(st?.name ?? "الطالب")} طلع من نظام التسريع</b>\nمجموعه بـ${g.ids.length} امتحانات ${sum} من ${max}، والمطلوب ${g.min}.\nجدوله تحدث وحده: من هسه امتحاناته ويا الطلاب بمواعيد مكانه، والغياب ينحسب. درجاته القديمة باقية.${nextLine}`);
   for (const a of ADMIN_IDS) await safe(a, `⛔ <b>طالب طلع من نظام التسريع</b>\nالطالب: ${esc(st?.name ?? "")}\n${esc(why)}\n${problem ? `⚠️ جدوله ما تحول ويا الطلاب: ${esc(problem)}. رتبه من ملفه.` : "صار ويا الطلاب بمواعيد مكانه."}\nترجعه من صفحة السيطرة ← «🚀 التسريع» لو من ملفه.`);
 }
 

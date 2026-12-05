@@ -17,7 +17,7 @@ type PlacePreview = { items: { title: string; at: string; locked: boolean }[]; w
 type Preview = { items: { title: string; at: string; skip?: boolean }[]; days: number; maxPerDay: number; perWeek: number };
 type Info = {
   centerInfo?: { name: string; address: string; phone: string; whatsapp: string; telegram: string } | null;
-  slowOk?: boolean; basics?: Basics | null; viewOnly?: boolean; manage?: boolean; appLink: string; attendCode: string; myCode?: string; ipad?: boolean | null; phoneExam?: boolean; inPerson: boolean; place: string; mode: string | null; needsChoice: boolean; repick: boolean; optional: { exam: number; title: string; chapter: string; minutes: number }[]; picks: Record<string, string> | null; late: { title: string; at: string }[]; catchup?: boolean; catchHours?: number[];
+  slowOk?: boolean; basics?: Basics | null; viewOnly?: boolean; manage?: boolean; accelOut?: boolean; appLink: string; attendCode: string; myCode?: string; ipad?: boolean | null; phoneExam?: boolean; inPerson: boolean; place: string; mode: string | null; needsChoice: boolean; repick: boolean; optional: { exam: number; title: string; chapter: string; minutes: number }[]; picks: Record<string, string> | null; late: { title: string; at: string }[]; catchup?: boolean; catchHours?: number[];
   catchPlan?: CatchPlan | null; early?: EarlyInfo | null; guardWait?: { pending: number[]; old: boolean; travel: string; canTravel?: boolean } | null; days: { d: number; name: string; times: { t: string; label: string; full?: boolean }[] }[]; placePreview?: PlacePreview;
   name: string; remaining: number; canDrop?: { exam: number; title: string }[]; toPlan?: { exam: number; title: string; chapter: string; skip: boolean }[]; perWeekMax?: number; pace?: Pace; needsBuild: boolean; schedule: { start: string; end: string; weekdays: number[]; hour: number; times: Record<string, string[]> | null; hol?: { from: string; to: string } | null } | null; items: Item[]; holidays: Hol[]; midHol?: { from: string; to: string; reason: string } | null; gap: number;
   today: string; nowMs?: number; minStart: string; startDays?: string[]; placeHol?: { from: string; to: string } | null; placeClosed?: { from: string; to: string } | null; table?: unknown; window: number; perDay: number; week: { i: number; name: string }[]; hours: number[]; offDays?: number[]; holiday: { start: string; days: number } | null; holReq?: { from: string; to: string; at: string } | null;
@@ -154,6 +154,7 @@ export default function MyExamsClient() {
               : "جدوله مرتب. تحت كل امتحان: ✅ خليه و🗑 احذفه (إذا يمكن حذفه)، و🕐 غير الوقت. حتى ترتبه من جديد ارجع ودوس «📚 اعطيه الفصل وافتح جدوله» مرة ثانية."}
           </div>
         )}
+        {info?.accelOut && <div className="card warn locked">⛔ <b>طلعت من نظام التسريع.</b> جدولك تحدث وحده: امتحاناتك صارت ويا الطلاب بمواعيد مكانك، وهاي مواعيدك الجديدة جوه. الامتحانات اللي سبقتهم بيها تعيدها وياهم، والغياب ينحسب، ودرجاتك القديمة باقية. الجدول الخاص مقفول عليك.</div>}
         {info?.viewOnly && <div className="card warn exerr">👁 هذا جدول <b>{info.name}</b> مثل ما يطلعله بالضبط. عرض بس، أي زر تدوسه ما يغير شي.</div>}
         {error && stopPic ? (
           <div className="card cpflash stop">

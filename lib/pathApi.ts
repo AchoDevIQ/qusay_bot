@@ -51,7 +51,7 @@ export type PathTopic = { name: string; lectures: PathLec[] };
 export type PathExam = { id: number; title: string };
 export type Step =
   | { kind: "lec"; id: string; title: string; n: number; state: "done" | "open" | "locked" | "buy"; pct: number }
-  | { kind: "exam"; id: number; title: string; state: string; at?: string; total?: number | null; quote?: string; old?: boolean; item?: number; again?: string; tries?: { label: string; total: number }[]; self?: SelfTest; since?: number; from?: string; cp?: { min: number; absent: number; honor: { min: number; bday?: boolean; addr?: boolean } | null; stopImg?: string; topImg?: string } | null }
+  | { kind: "exam"; id: number; title: string; state: string; at?: string; total?: number | null; quote?: string; old?: boolean; item?: number; again?: string; tries?: { label: string; total: number }[]; self?: SelfTest; accel?: { count: number; from: string; min: number | null } | null; since?: number; from?: string; cp?: { min: number; absent: number; honor: { min: number; bday?: boolean; addr?: boolean } | null; stopImg?: string; topImg?: string } | null }
   | { kind: "cp"; exam: number; min: number; absent: number; count: number; title?: string };
 export type Section = { name: string; general?: boolean; steps: Step[] };
 /** 🧪 الاختبار الذاتي تحت الامتحان: open يگدر يدخله، locked يكمل محاضراته أول، used اختبر نفسه (total درجته، null ينتظر التصحيح) */
@@ -210,6 +210,8 @@ export async function pathFor(uid: number, chArg?: unknown, envArg?: unknown) {
   const { stamp } = await import("./util.ts");
   const s = await schedSettings(), now = stamp();
   const cfg = await loadCfg();
+  const accelMod = await import("./accel.ts");
+  const accelEx = admin ? await accelMod.accelExams() : {};
   const { selfTests } = await import("./schedApi.ts");
   const self = admin ? { open: new Set<number>(), done: new Map<number, Row>() } : await selfTests(uid);
   const { scheduleChapters } = await import("./schedApi.ts");
@@ -265,7 +267,7 @@ export async function pathFor(uid: number, chArg?: unknown, envArg?: unknown) {
       ];
       const own = cfg.rules[String(x.exam.id)];
       // الأستاذ: كل امتحان بيه «＋ إنشاء سيطرة»، ويعرف كم امتحان تشمل (من بعد السيطرة اللي قبلها)
-      const teach = admin ? { since, from, cp: own ? { min: own.min, absent: own.absent, honor: own.honor ?? null, stopImg: cpImageUrl(own.stopImg ?? null), topImg: cpImageUrl(own.topImg ?? null) } : null } : {};
+      const teach = admin ? { accel: accelEx[String(x.exam.id)] ?? null, since, from, cp: own ? { min: own.min, absent: own.absent, honor: own.honor ?? null, stopImg: cpImageUrl(own.stopImg ?? null), topImg: cpImageUrl(own.topImg ?? null) } : null } : {};
       // 🧪 اختبر نفسك قبل الرسمي: مرة وحدة، وينفتح بعد ما يكمل المحاضرات اللي قبله
       const tried = self.done.get(x.exam.id);
       const selfTest: SelfTest | undefined = tried
@@ -291,7 +293,7 @@ export async function pathFor(uid: number, chArg?: unknown, envArg?: unknown) {
     drafts: (appCh2?.topics ?? []).flatMap((t) => t.lectures.filter((l) => l.draft).map((l) => l.id)),
     exams, places,
   } : undefined;
-  return { ch, chapters: chs.map((c) => ({ ch: c, name: `الفصل ${ORD[c]}` })), env, lang, lecturesBought, sections: mine, stopped: !!stop, pickTimes, teacher: admin, edit };
+  return { ch, chapters: chs.map((c) => ({ ch: c, name: `الفصل ${ORD[c]}` })), env, lang, lecturesBought, sections: mine, stopped: !!stop, accelOut: admin ? false : await accelMod.accelLocked(uid), pickTimes, teacher: admin, edit };
 }
 
 /** قبل ما تنفتح محاضرة من المسار: لازم تكون مفتوحة إله (كمّل اللي قبلها) */

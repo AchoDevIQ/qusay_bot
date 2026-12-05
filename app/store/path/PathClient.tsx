@@ -7,7 +7,7 @@ import VoiceRec from "../VoiceRec";
 
 type Step =
   | { kind: "lec"; id: string; title: string; n: number; state: "done" | "open" | "locked" | "buy"; pct: number }
-  | { kind: "exam"; id: number; title: string; state: string; at?: string; total?: number | null; quote?: string; again?: string; tries?: { label: string; total: number }[]; old?: boolean; item?: number; self?: SelfTest; since?: number; from?: string; cp?: Cp | null }
+  | { kind: "exam"; id: number; title: string; state: string; at?: string; total?: number | null; quote?: string; again?: string; tries?: { label: string; total: number }[]; old?: boolean; item?: number; self?: SelfTest; accel?: { count: number; from: string; min: number | null } | null; since?: number; from?: string; cp?: Cp | null }
   | { kind: "cp"; exam: number; min: number; absent: number; count: number; title?: string };
 /** 🧪 الاختبار الذاتي تحت الامتحان (مرة وحدة، قبل أو بعد الرسمي) */
 type SelfTest = { state: "open" | "locked" | "used"; total?: number | null; going?: boolean; item?: number };
@@ -16,7 +16,7 @@ type Honor = { min: number; bday?: boolean; addr?: boolean };
 type Cp = { min: number; absent: number; honor: Honor | null; stopImg?: string; topImg?: string };
 /** 🛤 السكة للأستاذ: مواضيع التطبيق بأرقامها، المسودات، وامتحانات الفصل وأماكنها */
 type Edit = { topics: { id: string; name: string; lectures: number }[]; drafts: string[]; exams: { id: number; title: string }[]; places: Record<string, { topic: string; after: number }> };
-type Path = { env?: string; ch: number; chapters: { ch: number; name: string }[]; lecturesBought: boolean; sections: Section[]; stopped: boolean; pickTimes?: boolean; teacher?: boolean; edit?: Edit; notice?: string };
+type Path = { env?: string; ch: number; chapters: { ch: number; name: string }[]; lecturesBought: boolean; sections: Section[]; stopped: boolean; accelOut?: boolean; pickTimes?: boolean; teacher?: boolean; edit?: Edit; notice?: string };
 
 // الرمز من الرابط، أو المحفوظ بالصفحة (لوحة التحكم تفتح صفحاتها بدون الرمز بالرابط)
 const token = () => pageToken();
@@ -69,6 +69,7 @@ export default function PathClient() {
   const [open, setOpen] = useState<Record<number, boolean>>({});
   const [msg, setMsg] = useState("");
   const [cpFor, setCpFor] = useState<Extract<Step, { kind: "exam" }> | null>(null);
+  const [acFor, setAcFor] = useState<Extract<Step, { kind: "exam" }> | null>(null);
   // 🧪 داتا التجربة (الأستاذ): من آخر الصفحة، مو فوك (طلبه 2026-11-26: «التجريبي وحده»)
   const [tryOpen, setTryOpen] = useState(false);
   // 🧪 الأستاذ على داتا التجربة (السيرفر يقرر). الطالب على الحقيقية
@@ -169,7 +170,12 @@ export default function PathClient() {
     {(() => {
       const graded = s.state === "graded" && s.total !== null && s.total !== undefined;
       const href = s.state === "buy" || s.old ? undefined : s.item ? `${examsLink()}&paper=${s.item}` : examsLink();
-      const cpBtn = p?.teacher && <button type="button" className="qp-addcp" onClick={(e) => { e.preventDefault(); setCpFor(s); }}>{s.cp ? "✏️ السيطرة" : "＋ إنشاء سيطرة"}</button>;
+      const cpBtn = p?.teacher && (
+        <span className="qp-cpbtns">
+          <button type="button" className="qp-addcp" onClick={(e) => { e.preventDefault(); setCpFor(s); }}>{s.cp ? "✏️ السيطرة" : "＋ إنشاء سيطرة"}</button>
+          {s.accel && <button type="button" className="qp-addcp" onClick={(e) => { e.preventDefault(); setAcFor(s); }}>{s.accel.min !== null ? "✏️ سيطرة التسريع" : "🚀 سيطرة تسريع"}</button>}
+        </span>
+      );
       // 🎟 الامتحان المصحح: بطاقة الدرجة بمكانها (طلبه 2026-12-05: «الدرجة بالسيطرة ويا الامتحانات، مكان واحد»)
       if (graded) return (
         <>
@@ -219,6 +225,7 @@ export default function PathClient() {
       {p?.teacher && testEnv && <div className="qp-test">🧪 إنت على داتا التجربة: كل تعديل هنا ما يوصل لطلاب صديقك، لحد ما نطلق نظامنا</div>}
       {p && p.chapters.length > 1 && <nav className="qp-ch">{p.chapters.map((c) => <button key={c.ch} type="button" className={c.ch === p.ch ? "on" : ""} onClick={() => load(c.ch)}>{c.name}</button>)}</nav>}
       {p?.pickTimes && <a className="qp-go" href={examsLink()}>🗓 أول شي: اختار أوقات امتحاناتك<small>دوس هنا، وبعدها ينفتحلك مسارك كله</small></a>}
+      {p?.accelOut && <div className="qp-stop">⛔ طلعت من نظام التسريع. جدولك تحدث وحده: امتحاناتك صارت ويا الطلاب بمواعيد مكانك، والامتحانات اللي سبقتهم بيها تعيدها وياهم. درجاتك القديمة باقية. شوف مواعيدك الجديدة بجدول امتحاناتك.</div>}
       {p?.stopped && <div className="qp-stop">⛔ المنصة موقوفة عليك بسبب السيطرة. حتى ترجع، لازم يحضر ولي أمرك إلى المعهد بأيامه وأوقاته، ومكتوبة برسالة السيطرة برسائلك.</div>}
       {err && <div className="qp-msg">{err}</div>}
       {!err && !p && <div className="qp-msg">جاري التحميل...</div>}
@@ -242,6 +249,7 @@ export default function PathClient() {
       {p?.teacher && <a className="qp-link" href={`/store/checkpoints?t=${encodeURIComponent(token())}`}>⛔ الموقوفين، ورسالة الإيقاف وصورته</a>}
 
       {editLec && <LecEdit key={editLec.id} at={editLec} env={envNow()} onClose={closeEdit} teach={async (b) => { const ok = await teach(b); if (ok) closeEdit(); }} />}
+      {acFor && <AccelDialog key={`a${acFor.id}`} step={acFor} onClose={() => setAcFor(null)} onSaved={(t) => { setAcFor(null); say(t); load(p?.ch); }} />}
       {cpFor && <CpDialog key={cpFor.id} step={cpFor} onClose={() => setCpFor(null)} onSaved={(t) => { setCpFor(null); say(t); load(p?.ch); }} onPic={(t) => { say(t); load(p?.ch, cpFor.id); }} />}
       {msg && <div className="qp-toast">{msg}</div>}
     </div>
@@ -517,6 +525,45 @@ function LecEdit({ at, env, onClose, teach }: { at: { id: string; topicId: strin
 }
 
 /** 🚦 السيطرة ورا هذا الامتحان: تشمل الامتحانات من بعد السيطرة اللي قبلها. المجموع، الغياب، وقائمة المتفوقين */
+/** 🚀 سيطرة التسريع بعد امتحان: مثل السيطرة العادية، بس لطالب الجدول الخاص اللي يمتحن قبل الطلاب */
+function AccelDialog({ step, onClose, onSaved }: { step: Extract<Step, { kind: "exam" }>; onClose: () => void; onSaved: (notice: string) => void }) {
+  const a = step.accel!, max = a.count * 100;
+  const [min, setMin] = useState(a.min !== null ? String(a.min) : "");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const call = async (body: Record<string, unknown>) => {
+    setBusy(true); setErr("");
+    try {
+      const r = await fetch("/api/checkpoints", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ initData: pageAuth(), ...body }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || j.error) throw new Error(j.error || "صار خطأ");
+      onSaved(j.notice || "✅ انحفظت");
+    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  const ok = Number(min) >= 1 && Number(min) <= max;
+  return (
+    <div className="qp-dlg" onClick={onClose}>
+      <div className="qp-box" onClick={(e) => e.stopPropagation()}>
+        <b className="qp-dt">🚀 سيطرة تسريع بعد «{step.title}»</b>
+        <div className="qp-dh">للطالب المسرّع بس: طالب الجدول الخاص اللي يمتحن قبل الطلاب. تشمل <b>{a.count}</b> امتحان{a.count > 1 ? `ات، من «${a.from}» لحد هذا` : ""}. المجموع الكلي <b>{max}</b>. وسيطرة التسريع اللي بعدها تبدي تحسب من جديد.</div>
+        <label className="qp-l">شگد لازم يجيب حتى يعبر (من {max})
+          <input inputMode="numeric" value={min} onChange={(e) => setMin(e.target.value.replace(/\D/g, ""))} />
+        </label>
+        <div className="qp-dh">
+          {ok ? `لازم يجيب ${min} من ${max}. ` : `اكتب رقم من 1 إلى ${max}. `}
+          باقي له امتحان واحد ومجموعه ما وصل: توصله هو بس «انتبه» بالدرجة اللي لازم يجيبها. خلصن وما وصل: يطلع من التسريع، وجدوله يتحدث وحده ويصير ويا الطلاب. الغياب ينحسب صفر.
+        </div>
+        {err && <div className="qp-err">{err}</div>}
+        <div className="qp-btns">
+          <button type="button" className="ok" disabled={busy || !ok} onClick={() => void call({ action: "accelSave", exam: step.id, min })}>💾 حفظ سيطرة التسريع</button>
+          {a.min !== null && <button type="button" className="bad" disabled={busy} onClick={() => { if (confirm("تحذف سيطرة التسريع هاي؟")) void call({ action: "accelDel", exam: step.id }); }}>🗑 حذفها</button>}
+          <button type="button" disabled={busy} onClick={onClose}>رجوع</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function CpDialog({ step, onClose, onSaved, onPic }: { step: Extract<Step, { kind: "exam" }>; onClose: () => void; onSaved: (notice: string) => void; onPic: (notice: string) => void }) {
   const n = step.since ?? 1, max = n * 100;
   const [min, setMin] = useState(String(step.cp?.min ?? max / 2));
@@ -713,6 +760,7 @@ const CSS = `
 .qp-t{display:flex;flex-direction:column;min-width:0}.qp-t b{font-size:15px}.qp-t small{color:#5C667A;font-size:13px;line-height:1.5}
 .qp-go{display:flex;flex-direction:column;gap:4px;margin:14px 16px 0;padding:16px;border-radius:14px;background:#141F33;color:#F6C94A;font-weight:800;font-size:18px;text-decoration:none;box-shadow:0 4px 14px rgba(20,31,51,.25)}.qp-go small{color:#C9D1E0;font-weight:600;font-size:13px}
 a.qp-step{text-decoration:none}
+.qp-cpbtns{flex:none;margin-inline-start:auto;display:flex;flex-direction:column;gap:6px;align-items:stretch}
 .qp-addcp{flex:none;margin-inline-start:auto;min-height:40px;border:1px dashed #141F33;background:#fff;color:#141F33;border-radius:10px;padding:0 10px;font:inherit;font-weight:700;font-size:13px}
 .qp-link{display:block;margin:18px 16px 0;text-align:center;color:#141F33;font-weight:700}
 .qp-dlg{position:fixed;inset:0;z-index:20;background:rgba(10,15,25,.55);display:flex;align-items:flex-end;justify-content:center}

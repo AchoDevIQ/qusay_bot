@@ -896,6 +896,8 @@ async function studentInfo(uid: number) {
     basics: (await import("./basics.ts")).missingBasics(st),
     inPerson: place.inPerson, place: place.label, name: st?.name ?? "", remaining: left.length, mode: sched?.mode ?? (sched ? "private" : null),
     needsChoice: !sched && left.length > 0,
+    // ⛔ طلع من نظام التسريع: يشوفها فوگ جدوله طول ما هو طالع
+    accelOut: await (await import("./accel.ts")).accelLocked(uid),
     // وهو يرتب جدوله الخاص: الامتحانات اللي يگدر يشيلها من هسه
     canDrop: left.filter((e) => skip.has(e.id)).map((e) => ({ exam: e.id as number, title: enTitle(e.id, String(e.title)) })),
     // جدوله كامل وهو يرتب: كل الامتحانات بالترتيب، واللي «يمكن حذفه» معلم
