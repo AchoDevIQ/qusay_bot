@@ -626,7 +626,10 @@ tr.mxnow .mxkind.mxexam{color:#F9C445!important;border-color:#F9C445!important;b
 .rgtile{padding:8px 12px;border-radius:10px;border:1.5px solid rgba(127,127,127,.45);background:rgba(127,127,127,.08);color:inherit;font-size:17px;font-family:inherit;cursor:pointer}
 .rgtile.bad{border-color:#e5484d;background:rgba(229,72,77,.15);animation:rgshake .3s}
 @keyframes rgshake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
-.rg .rgtile{background:var(--ink3);border:1.5px solid var(--gold);box-shadow:inset 0 -2px 0 rgba(0,0,0,.25)}
+/* ⌨️ مربعات الكلمات مثل أزرار الكيبورد: مرفوعة وتحتها خط ذهبي، وتنضغط لجوه من يدوسها (اختار الشكل ٢، 2026-12-06) */
+.rg .rgtile{border-radius:12px;background:linear-gradient(180deg,#26375c,#1d2c47);color:#fff;border:1px solid #33476e;box-shadow:0 4px 0 var(--gold2),0 6px 10px rgba(0,0,0,.35);margin-bottom:4px;font-weight:600;padding:7px 14px;transition:transform .08s,box-shadow .08s}
+.rg .rgtile:active{transform:translateY(3px);box-shadow:0 1px 0 var(--gold2),0 2px 4px rgba(0,0,0,.35)}
+.rg .rgtile.bad{background:rgba(229,72,77,.25);border-color:#e5484d;box-shadow:0 4px 0 #e5484d}
 .rgorder{margin-bottom:14px}.rgorder .rgask{margin:4px 2px 8px}
 .rg .rgbuilt{display:block;min-height:64px;margin:0 0 12px;padding:12px 14px;background:var(--ink2);border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:14px;box-shadow:0 10px 24px rgba(0,0,0,.25);font-size:17px;line-height:1.9}
 .rglink{background:none;border:0;color:inherit;text-decoration:underline;font:inherit;cursor:pointer;padding:0}
