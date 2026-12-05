@@ -108,7 +108,7 @@ test("🔁 فصل تعويضي: اللي يشتري امتحاناته من ال
   calls.length = 0;
   await unlockFromSale(70, JSON.parse(items("امتحانات الفصل الثالث")), lib);
   const alert = calls.find((c) => c.p.chat_id === 1 && /فصل تعويضي/.test(c.p.text ?? ""));
-  assert.ok(alert && /مريم المكتبة/.test(alert.p.text) && /07701111111/.test(alert.p.text) && /t\.me\/maryam70/.test(alert.p.text));
+  assert.ok(alert && /مريم المكتبة/.test(alert.p.text) && /07701111111/.test(alert.p.text) && /tg:\/\/user\?id=70/.test(alert.p.text) && /@maryam70/.test(alert.p.text) && /wa\.me\/9647701111111/.test(alert.p.text));
   assert.ok(calls.some((c) => c.p.chat_id === 30 && /فصل تعويضي/.test(c.p.text ?? "")));
   assert.ok(!calls.some((c) => c.p.chat_id === 31 && /فصل تعويضي/.test(c.p.text ?? "")));
   // توصيل تجهز البارحة: واحد فعّل وواحد لا. ومحاضرات بس ما ينحسب. واللي تجهز اليوم ينتظر لباجر
@@ -131,6 +131,34 @@ test("🔁 فصل تعويضي: اللي يشتري امتحاناته من ال
   const names = r.makeup.buyers.map((b: any) => b.name).sort();
   assert.deepEqual(names, ["تجهز اليوم", "سارة التوصيل", "علي التوصيل", "مريم المكتبة"].sort());
   assert.ok(!names.includes("قديم") && before > 0);
+  // 📱 شراء من التطبيق: طالب جديد يشتري الفصل التعويضي ينبه، وطالب مربوط يضيف فصل ينبه، وأول ربط لطالب قديم ما ينبه
+  const { linkAppStudent } = await import("../lib/appLink.ts");
+  const app = { telegramId: "", name: "طالب التطبيق", phone: "07709999999", parentPhone: "07808888888", province: "بغداد", grade: "السادس", lang: "ar" as const, gender: "ذكر", birth: "2008-01-01", chapters: [], lessonChapters: [], appId: "", serial: 0 };
+  calls.length = 0;
+  const a1 = await linkAppStudent("prod", { ...app, fu: "mkA", examChapters: ["الفصل الثالث"] } as any);
+  const ap = calls.find((c) => c.p.chat_id === 1 && /فصل تعويضي/.test(c.p.text ?? ""));
+  assert.ok(ap && /طالب التطبيق/.test(ap.p.text) && /wa\.me\/9647709999999/.test(ap.p.text) && !/tg:\/\/user/.test(ap.p.text), "طالب التطبيق بلا تليگرام");
+  calls.length = 0;
+  await linkAppStudent("prod", { ...app, fu: "mkA", examChapters: ["الفصل الثالث"] } as any);
+  assert.ok(!calls.some((c) => /فصل تعويضي/.test(c.p.text ?? "")), "مرة وحدة");
+  await put("students", { user_id: 777000555, name: "قديم بالبوت", exam: "إلكتروني", created: "x" });
+  await insert("exam_access", { user_id: 777000555, chapter: "الفصل الأول", created: "2026-01-01 10:00" });
+  calls.length = 0;
+  await linkAppStudent("prod", { ...app, fu: "mkB", telegramId: "777000555", examChapters: ["الفصل الثالث"] } as any);
+  assert.ok(!calls.some((c) => /فصل تعويضي/.test(c.p.text ?? "")), "أول ربط لطالب قديم: فصوله قديمة");
+  const r2 = await su(30, "list");
+  const mine = r2.makeup.buyers.find((b: any) => b.uid === a1);
+  assert.ok(mine && mine.source.includes("التطبيق") && mine.wa === "9647709999999" && mine.tg === 0 && !mine.done);
+  // بتسجيلات اليوم: علامة «🔁 تعويضي» ومن التطبيق
+  const ch3 = r2.chapters.find((c: any) => c.chapter === "الفصل الثالث");
+  const row = ch3.students.find((x: any) => x.id === a1);
+  assert.ok(row.makeup && row.source.includes("التطبيق"));
+  // ✅ تم: يطلع من اللي ينتظرون، و↩️ يرجعه
+  const d = await su(30, "makeupDone", { key: mine.key, on: true });
+  assert.ok(d.makeup.buyers.find((b: any) => b.key === mine.key).done);
+  const u = await su(30, "makeupDone", { key: mine.key, on: false });
+  assert.equal(u.makeup.buyers.find((b: any) => b.key === mine.key).done, "");
+  await assert.rejects(su(31, "makeupDone", { key: mine.key, on: true }), (e: any) => e.status === 403);
   // شيله: ماكو قائمة
   const off = await su(30, "makeup", { chapter: "الفصل الثالث", on: false });
   assert.equal(off.makeup.buyers.length, 0);

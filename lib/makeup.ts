@@ -35,7 +35,29 @@ async function readers() {
 }
 const itemsOf = (o: Row): Row[] => { try { const j = JSON.parse(String(o.items ?? "[]")); return Array.isArray(j) ? j : []; } catch { return []; } };
 
-export type LateBuyer = { oid: number; uid: number; name: string; phone: string; phone2: string; username: string; source: string; library: boolean; at: string; activated: boolean; chapters: string[] };
+// key: «o»+الطلب، لو «a»+الطالب+وقت الشراء من التطبيق. tg: رقم حسابه الثابت بالتليگرام (ما يتغير لو بدّل معرّفه)، 0 = ماكو.
+// wa/wa2: رقمه للواتساب. done: وقت ما أشّروه «✅ تم» (سوولَه جدول)
+export type LateBuyer = { key: string; oid: number; uid: number; name: string; phone: string; phone2: string; username: string; tg: number; wa: string; wa2: string; source: string; library: boolean; at: string; activated: boolean; chapters: string[]; done: string };
+/** رقم عراقي للواتساب: 07xxxxxxxxx ← 9647xxxxxxxxx */
+export function waNumber(phone: unknown) {
+  const d = String(phone ?? "").replace(/[٠-٩]/g, (c) => String("٠١٢٣٤٥٦٧٨٩".indexOf(c))).replace(/\D/g, "");
+  if (/^07\d{9}$/.test(d)) return "964" + d.slice(1);
+  if (/^7\d{9}$/.test(d)) return "964" + d;
+  if (/^9647\d{9}$/.test(d)) return d;
+  if (/^009647\d{9}$/.test(d)) return d.slice(2);
+  return "";
+}
+const APP_UID_BASE = 10_000_000_000_000;
+/** رقم تليگرامه الثابت: طالب البوت رقمه هو رقم تليگرامه. طالب التطبيق بلا تليگرام ماكو */
+const tgOf = (uid: number) => (uid > 0 && uid < APP_UID_BASE ? uid : 0);
+const DONE_KEY = "makeup_done";
+async function doneMap(): Promise<Record<string, string>> { try { const j = JSON.parse(await kvGet(DONE_KEY) ?? "{}"); return j && typeof j === "object" ? j : {}; } catch { return {}; } }
+/** «✅ تم»: سوولَه جدول تعويضه، فيطلع من قائمة اللي ينتظرون. on=false يرجعه */
+export async function setMakeupDone(key: string, on: boolean) {
+  const m = await doneMap();
+  if (on) m[key] = stamp(); else delete m[key];
+  await kvSet(DONE_KEY, JSON.stringify(m));
+}
 
 /** طالب واحد من طلب واحد، إذا الطلب بيه فصل تعويضي اشتراه بعد ما صار تعويضي */
 async function buyerOf(o: Row, m: Record<string, string>): Promise<LateBuyer | null> {
@@ -48,9 +70,11 @@ async function buyerOf(o: Row, m: Record<string, string>): Promise<LateBuyer | n
   const st = o.user_id ? await one("students", { user_id: o.user_id }) : null;
   const office = o.office_id ? await one("offices", { id: o.office_id }) : null;
   const code = library ? null : await one("order_codes", { order_id: o.id });
+  const phone = String(o.phone1 ?? st?.phone1 ?? ""), phone2 = String(o.phone2 ?? st?.phone2 ?? "");
   return {
+    key: `o${o.id}`, done: "", tg: tgOf(Number(o.user_id ?? 0)), wa: waNumber(phone), wa2: waNumber(phone2),
     oid: o.id as number, uid: Number(o.user_id ?? 0), name: String(st?.name ?? o.name ?? `#${o.user_id}`),
-    phone: String(o.phone1 ?? st?.phone1 ?? ""), phone2: String(o.phone2 ?? st?.phone2 ?? ""), username: String(o.username ?? st?.username ?? "").replace(/^@/, ""),
+    phone, phone2, username: String(o.username ?? st?.username ?? "").replace(/^@/, ""),
     source: library ? (office ? `🏬 ${office.name}` : "🏪 المكتب") : "🚚 توصيل", library, at,
     // المكتبة تفتح الفصل وقت البيع. التوصيل ينفتح لمن الطالب يفعّل الكود اللي بالوصل
     activated: library || !!code?.used_at, chapters,
@@ -65,16 +89,44 @@ export async function lateBuyers(): Promise<LateBuyer[]> {
     const b = await buyerOf(o, m);
     if (b) out.push(b);
   }
+  // 📱 اللي اشتروا من التطبيق (طلبه 2026-12-05: «من أي مكان يوصلني تنبيه»)
+  for (const a of await appBuys()) out.push(await appBuyer(a));
+  const done = await doneMap();
+  for (const b of out) b.done = done[b.key] ?? "";
   return out.sort((a, b) => b.at.localeCompare(a.at));
 }
+// ---------- 📱 مشتريات التطبيق: ماكو طلب عدنا، فتنحفظ وقت ما تنفتح الفصول من مزامنة التطبيق
+const APP_KEY = "makeup_app";
+type AppBuy = { uid: number; chapters: string[]; at: string };
+async function appBuys(): Promise<AppBuy[]> { try { const j = JSON.parse(await kvGet(APP_KEY) ?? "[]"); return Array.isArray(j) ? j : []; } catch { return []; } }
+async function appBuyer(a: AppBuy): Promise<LateBuyer> {
+  const st = await one("students", { user_id: a.uid });
+  const phone = String(st?.phone1 ?? ""), phone2 = String(st?.phone2 ?? "");
+  return {
+    key: `a${a.uid}:${a.at}`, oid: 0, uid: a.uid, name: String(st?.name ?? `#${a.uid}`), phone, phone2, username: String(st?.username ?? "").replace(/^@/, ""),
+    tg: tgOf(a.uid), wa: waNumber(phone), wa2: waNumber(phone2), source: "📱 التطبيق", library: true, at: a.at, activated: true, chapters: a.chapters, done: "",
+  };
+}
+/** فصول انفتحت هسه من التطبيق: اللي تعويضي منها (وانشرى بعد ما صار تعويضي) يوصل عنه تنبيه وينحفظ بالقائمة */
+export async function notifyMakeupApp(uid: number, chapters: string[]) {
+  try {
+    const m = await makeupChapters(), now = stamp();
+    const late = chapters.filter((c) => m[c] && now >= m[c]);
+    if (!late.length) return false;
+    const a: AppBuy = { uid, chapters: late, at: now };
+    await kvSet(APP_KEY, JSON.stringify([...await appBuys(), a]));
+    await tell(`🔁 <b>طالب سجل بفصل تعويضي</b>\nاتصل بيه حتى تسويله جدول تعويضي.\n\n${line(await appBuyer(a))}`);
+    return true;
+  } catch (e) { console.error(e); return false; }
+}
 
-const tgLink = (b: LateBuyer) => (b.username ? `https://t.me/${b.username}` : b.uid ? `tg://user?id=${b.uid}` : "");
 function line(b: LateBuyer) {
-  const tg = tgLink(b);
   return [
     `👤 <b>${esc(b.name)}</b>${b.library ? "" : b.activated ? " · ✅ فعّل الكود" : " · ⏳ بعده ما فعّل"}`,
     `📞 ${esc(b.phone || "ماكو رقم")}${b.phone2 ? ` · ${esc(b.phone2)}` : ""}`,
-    tg ? `✈️ <a href="${tg}">${b.username ? "@" + esc(b.username) : "حسابه بالتليگرام"}</a>` : "",
+    b.wa ? `💬 <a href="https://wa.me/${b.wa}">واتساب</a>` : "",
+    // رقم حسابه الثابت: يوصله حتى لو بدّل معرّفه
+    b.tg ? `✈️ <a href="tg://user?id=${b.tg}">حسابه بالتليگرام</a>${b.username ? ` (@${esc(b.username)})` : ""}` : b.username ? `✈️ <a href="https://t.me/${esc(b.username)}">@${esc(b.username)}</a>` : "",
     `📘 ${b.chapters.map(esc).join("، ")} · ${b.source}`,
   ].filter(Boolean).join("\n");
 }

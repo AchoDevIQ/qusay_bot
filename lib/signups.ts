@@ -8,7 +8,7 @@ import { addDays } from "./scheduleRules.ts";
 import { api, send, sendMany, upload } from "./telegram.ts";
 import { esc, stamp, todayStr } from "./util.ts";
 import { authed, need } from "./webApi.ts";
-import { lateBuyers, makeupChapters, setMakeup } from "./makeup.ts";
+import { lateBuyers, makeupChapters, setMakeup, setMakeupDone } from "./makeup.ts";
 
 export const SIGNUP_PERM = "signups";
 const REPORT_AT = "23:50";
@@ -21,6 +21,10 @@ async function readers() {
   return [...new Set([...ADMIN_IDS, ...staff])];
 }
 /** منين اجه: المكتب لو التوصيل (كود الوصل) */
+/** بلا طلب عدنا: طالب التطبيق اشتراه من التطبيق، وغيره انفتحله باليد */
+async function appOrManual(uid: number) {
+  return await one("app_links", { uid }) ? "📱 التطبيق" : "يدوي";
+}
 async function sourceOf(oid: unknown) {
   if (!oid) return "يدوي";
   const o = await one("orders", { id: Number(oid) });
@@ -30,11 +34,13 @@ async function sourceOf(oid: unknown) {
 async function chaptersOn(date: string) {
   const rows = await find("exam_access", {}, { order: ["created"] });
   const names = new Map((await find("students")).map((s) => [s.user_id, s.name as string]));
-  const out = new Map<string, { chapter: string; total: number; students: { id: number; name: string; at: string; source: string }[] }>();
+  // 🔁 سجل بعد ما صار الفصل تعويضي: علامة يم اسمه (طلبه 2026-12-05)
+  const mk = await makeupChapters();
+  const out = new Map<string, { chapter: string; total: number; students: { id: number; name: string; at: string; source: string; makeup: boolean }[] }>();
   for (const r of rows) {
     const c = out.get(r.chapter) ?? { chapter: r.chapter as string, total: 0, students: [] };
     c.total++;
-    if (String(r.created ?? "").startsWith(date)) c.students.push({ id: r.user_id, name: names.get(r.user_id) ?? `#${r.user_id}`, at: String(r.created).slice(11, 16), source: await sourceOf(r.order_id) });
+    if (String(r.created ?? "").startsWith(date)) c.students.push({ id: r.user_id, name: names.get(r.user_id) ?? `#${r.user_id}`, at: String(r.created).slice(11, 16), source: r.order_id ? await sourceOf(r.order_id) : await appOrManual(Number(r.user_id)), makeup: !!mk[r.chapter] && String(r.created ?? "") >= mk[r.chapter] });
     out.set(r.chapter, c);
   }
   return [...out.values()].sort((a, b) => a.chapter.localeCompare(b.chapter, "ar"));
@@ -92,6 +98,14 @@ export async function signupsAction(body: Row | FormData) {
   const a = String(get("action") ?? "");
   const date = DATE.test(String(get("date") ?? "")) ? String(get("date")) : todayStr();
   if (a === "list") return await pageData(date);
+  if (a === "makeupDone") {
+    // ✅ تم: سوولَه جدول تعويضه، فيطلع من اللي ينتظرون
+    const key = String(get("key") ?? "");
+    need(/^(o\d+|a\d+:[\d: -]+)$/.test(key), "طالب غير معروف");
+    const on = String(get("on")) !== "false";
+    await setMakeupDone(key, on);
+    return { ...await pageData(date), notice: on ? "✅ انشال من اللي ينتظرون، وصار بقائمة «✅ تم»" : "↩️ رجع لقائمة اللي ينتظرون" };
+  }
   if (a === "makeup") {
     const chapter = String(get("chapter") ?? "");
     need(chapter, "اختار الفصل");

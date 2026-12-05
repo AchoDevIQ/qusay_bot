@@ -165,12 +165,14 @@ const iso = (at: string) => `${at.replace(" ", "T").slice(0, 16)}:00+03:00`;
 export async function alarmsFor(uid: number, now = stamp()) {
   const cfg = await alarmCfg();
   if (!cfg.on) return [];
-  // 🏫 الحضوري بلا منبه (طلبه 2026-12-05: «المفروض ماكو منبه الطالب الحضوري، هاي الطالب الإلكتروني يختار المنبه»)
-  if (await noAlarm(uid)) return [];
+  // 🏫 الحضوري بلا منبه (طلبه 2026-12-05: «المفروض ماكو منبه الطالب الحضوري، هاي الطالب الإلكتروني يختار المنبه»).
+  // بس امتحانه اللي يمتحنه من بيته (مقدَّم إلكتروني، لو انفتحله من البيت) إلكتروني، فيرن إله مثل الإلكتروني
+  const inPerson = await noAlarm(uid);
   const exams = new Map((await find("bank_exams")).map((e) => [Number(e.id), String(e.title ?? "")]));
   const out: { key: string; at: string; title: string; body: string }[] = [];
   for (const it of await find("sched_items", { user_id: uid })) {
     if (it.status !== "waiting" || !it.at || String(it.at) <= now) continue;
+    if (inPerson && it.catch_place !== "online") continue;
     const at = String(it.at).slice(0, 16), title = exams.get(Number(it.exam_id)) ?? "امتحانك";
     for (const m of cfg.before) {
       const t = addMinutes(at, -m);

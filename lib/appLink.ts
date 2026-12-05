@@ -111,7 +111,11 @@ export async function readAppStudent(env: AppEnv, idToken: string, fu: string): 
 const gradeWord = (g: string) => (/fifth|الخامس/i.test(g) ? "الخامس العلمي" : /sixth|السادس/i.test(g) ? "السادس العلمي" : "");
 export async function linkAppStudent(env: AppEnv, s: AppStudent): Promise<number> {
   const { genderWord } = await import("./basics.ts");
+  // 🔁 فصول انفتحت هسه لأول مرة من شراء بالتطبيق: إذا تعويضية يوصل تنبيه (طلبه 2026-12-05).
+  // أول ربط لطالب كان عدنا من قبل ما ينحسب: فصوله قديمة، مو شراء جديد
+  let fresh: string[] = [];
   const uid = await tx(async () => {
+    fresh = [];
     const old = await one("app_links", { fu: s.fu });
     const tg = /^\d{5,15}$/.test(s.telegramId) ? Number(s.telegramId) : 0;
     let uid = Number(old?.uid ?? 0);
@@ -134,9 +138,14 @@ export async function linkAppStudent(env: AppEnv, s: AppStudent): Promise<number
     }
     // ↩️ الفصل اللي انسترجعت امتحاناته ما يرجع ينفتح من التطبيق
     const rev = (await (await import("./refunds.ts")).revokedOf(uid)).exam;
-    for (const ch of s.examChapters) if (!rev.has(ch)) await insertIgnore("exam_access", { user_id: uid, chapter: ch }, { order_id: null, created: stamp() });
+    for (const ch of s.examChapters) {
+      if (rev.has(ch) || await one("exam_access", { user_id: uid, chapter: ch })) continue;
+      await insertIgnore("exam_access", { user_id: uid, chapter: ch }, { order_id: null, created: stamp() });
+      if (old || !st) fresh.push(ch);
+    }
     return uid;
   });
+  if (fresh.length) await (await import("./makeup.ts")).notifyMakeupApp(uid, fresh);
   // مشتريات التطبيق لهالسنة الدراسية: السنة الجاية ياخذ عليها خصم طالب العام
   await (await import("./returnDisc.ts")).recordAppBuys(uid, s.examChapters, s.lessonChapters ?? []);
   // 🔗 منقول من لوحة 1 وانحذف تسجيله ورجع انربط برقم جديد: درجاته القديمة تلحگه (طلبه 2026-12-04)

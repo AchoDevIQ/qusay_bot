@@ -4,9 +4,9 @@ import { useState } from "react";
 import { AdminHeader, Confirm, StatusBar, useAdminApi } from "../adminPage";
 import VoiceRec from "../VoiceRec";
 
-type Student = { id: number; name: string; at: string; source: string };
+type Student = { id: number; name: string; at: string; source: string; makeup?: boolean };
 type Chapter = { chapter: string; total: number; students: Student[] };
-type Buyer = { oid: number; uid: number; name: string; phone: string; phone2: string; username: string; source: string; library: boolean; at: string; activated: boolean; chapters: string[] };
+type Buyer = { key: string; oid: number; uid: number; name: string; phone: string; phone2: string; username: string; tg: number; wa: string; wa2: string; source: string; library: boolean; at: string; activated: boolean; chapters: string[]; done: string };
 type Waiting = { uid: number; name: string; phone: string; phone2: string; wa: string; tg: string; username: string; chapters: string[]; since: string; why: "none" | "late"; late: number };
 type Data = { date: string; days: string[]; chapters: Chapter[]; makeup: { chapters: { chapter: string; since: string }[]; buyers: Buyer[] }; waiting?: Waiting[]; notice: string };
 
@@ -75,6 +75,7 @@ export default function SignupsClient() {
 /** الفصول التعويضية: مربع لكل فصل، وقائمة اللي اشتروا امتحاناته بعد ما صار تعويضي، حتى نتصل بيهم */
 function Makeup({ d, busy, call }: { d: Data; busy: boolean; call: Call }) {
   const on = d.makeup.chapters.filter((c) => c.since);
+  const waiting = d.makeup.buyers.filter((b) => !b.done), done = d.makeup.buyers.filter((b) => b.done);
   return (
     <div className="card">
       <h2>🔁 الفصول التعويضية</h2>
@@ -88,30 +89,50 @@ function Makeup({ d, busy, call }: { d: Data; busy: boolean; call: Call }) {
         ))}
         {!!on.length && (
           <>
-            <div className="exlabel adtop">📋 اللي سجلوا بالفصول التعويضية ({d.makeup.buyers.length})</div>
-            {!d.makeup.buyers.length && <div className="exhint">بعد محد سجل.</div>}
-            {!!d.makeup.buyers.length && (
-              <table className="extable"><tbody>
-                {d.makeup.buyers.map((b) => (
-                  <tr key={b.oid}>
-                    <td>
-                      <b>{b.name}</b>
-                      {!b.library && <span className="adentag" style={{ background: b.activated ? "#0b5d3b" : "#7a5a00" }}>{b.activated ? "✅ فعّل" : "⏳ بعده ما فعّل"}</span>}
-                      <small className="pdmode">📘 {b.chapters.join("، ")} · {b.source} · {b.at.slice(0, 10)}</small>
-                      <div className="exline">
-                        {b.phone && <a className="exbtn" href={`tel:${b.phone}`}>📞 {b.phone}</a>}
-                        {b.phone2 && <a className="exbtn" href={`tel:${b.phone2}`}>📞 {b.phone2}</a>}
-                        {(b.username || b.uid > 0) && <a className="exbtn" href={b.username ? `https://t.me/${b.username}` : `tg://user?id=${b.uid}`}>✈️ {b.username ? `@${b.username}` : "تليگرام"}</a>}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody></table>
+            <div className="exlabel adtop">📋 ينتظرون جدول تعويض ({waiting.length})</div>
+            {!waiting.length && <div className="exhint">{d.makeup.buyers.length ? "✅ كلهم انسوالهم جدول." : "بعد محد سجل."}</div>}
+            {!!waiting.length && <BuyerTable list={waiting} date={d.date} busy={busy} call={call} />}
+            {!!done.length && (
+              <details className="adtop">
+                <summary className="exlabel">✅ تم: انسوالهم جدول ({done.length})</summary>
+                <BuyerTable list={done} date={d.date} busy={busy} call={call} />
+              </details>
             )}
           </>
         )}
       </div>
     </div>
+  );
+}
+
+/** كل طالب: رقمه، واتساب، تليگرامه برقم حسابه الثابت، و«✅ تم» لمن نسوي جدوله */
+function BuyerTable({ list, date, busy, call }: { list: Buyer[]; date: string; busy: boolean; call: Call }) {
+  return (
+    <table className="extable"><tbody>
+      {list.map((b) => (
+        <tr key={b.key}>
+          <td>
+            <b>{b.name}</b>
+            {!b.library && <span className="adentag" style={{ background: b.activated ? "#0b5d3b" : "#7a5a00" }}>{b.activated ? "✅ فعّل" : "⏳ بعده ما فعّل"}</span>}
+            <small className="pdmode">📘 {b.chapters.join("، ")} · {b.source} · {b.at.slice(0, 10)}{b.done ? ` · ✅ تم ${b.done.slice(0, 10)}` : ""}</small>
+            <div className="exline">
+              {b.phone && <a className="exbtn" href={`tel:${b.phone}`}>📞 {b.phone}</a>}
+              {b.wa && <a className="exbtn" href={`https://wa.me/${b.wa}`} target="_blank" rel="noreferrer">💬 واتساب</a>}
+              {b.phone2 && <a className="exbtn" href={`tel:${b.phone2}`}>📞 {b.phone2}</a>}
+              {b.wa2 && <a className="exbtn" href={`https://wa.me/${b.wa2}`} target="_blank" rel="noreferrer">💬 واتساب ولي الأمر</a>}
+              {/* رقم حسابه الثابت: يوصله حتى لو بدّل معرّفه */}
+              {b.tg > 0 ? <a className="exbtn" href={`tg://user?id=${b.tg}`}>✈️ تليگرام{b.username ? ` @${b.username}` : ""}</a>
+                : b.username ? <a className="exbtn" href={`https://t.me/${b.username}`}>✈️ @{b.username}</a> : null}
+            </div>
+            <div className="exline">
+              {b.done
+                ? <button type="button" className="exbtn" disabled={busy} onClick={() => void call({ action: "makeupDone", key: b.key, on: false, date })}>↩️ رجعه للي ينتظرون</button>
+                : <button type="button" className="btn" disabled={busy} onClick={() => void call({ action: "makeupDone", key: b.key, on: true, date })}>✅ تم: سوينا جدوله</button>}
+            </div>
+          </td>
+        </tr>
+      ))}
+    </tbody></table>
   );
 }
 
@@ -143,7 +164,7 @@ function ChapterCard({ c, date, busy, call }: { c: Chapter; date: string; busy: 
               <tr key={s.id}>
                 <td>
                   {scope === "picked" && <input type="checkbox" aria-label={`حدد ${s.name}`} checked={picked.includes(s.id)} onChange={() => setPicked(picked.includes(s.id) ? picked.filter((x) => x !== s.id) : [...picked, s.id])} />}
-                  <b> {s.name}</b><small className="pdmode">#{s.id} · {s.source}</small>
+                  <b> {s.name}</b>{s.makeup && <span className="adentag">🔁 تعويضي</span>}<small className="pdmode">#{s.id} · {s.source}</small>
                 </td>
                 <td className="adphone">{s.at}</td>
               </tr>

@@ -112,6 +112,11 @@ test("🏫 الحضوري بلا منبه، والإلكتروني منبهه ي
   assert.equal(await A.noAlarm(31), true);
   assert.deepEqual(await A.alarmsFor(31, "2026-12-01 10:00"), [], "الحضوري ما يرن عنده شي");
   assert.equal((await A.alarmsFor(32, "2026-12-01 10:00")).length, 1, "الإلكتروني يرن بوقت امتحانه");
+  // ⏩ الحضوري اللي مقدِّم امتحان يمتحنه من بيته: هذا يرن إله، والباقي (بالمركز، بالآيباد، بالتلفون) لا
+  await insert("sched_items", { user_id: 31, exam_id: e, at: "2026-12-10 18:00", status: "waiting", kind: "early", catch_place: "online" });
+  for (const place of ["ipad", "phone"]) await insert("sched_items", { user_id: 31, exam_id: e, at: "2026-12-11 18:00", status: "waiting", kind: "early", catch_place: place });
+  const home = await A.alarmsFor(31, "2026-12-01 10:00");
+  assert.deepEqual(home.map((x: any) => x.at), ["2026-12-10T18:00:00+03:00"], "بس امتحان البيت");
   assert.equal(await A.tonePicked(32), false);
   await A.setTone(32, "bell");
   assert.equal(await A.tonePicked(32), true);
