@@ -166,3 +166,33 @@ test("📩 رسالة من صفحة الطلاب: للطالب أو لولي أ�
   assert.ok(log.some((w) => /وصله رسالة من مساعد رسائل/.test(w)));
   assert.ok(log.some((w) => /وصل فويس ويا كتابة لولي أمره من صاحب البوت/.test(w)));
 });
+
+test("🗑 الحذف يمسح حسابه بالتطبيق هم، والتطبيق يعرف إنه انحذف. وإذا التطبيق ما رد، حذفنا يبقى ماشي ويا تنبيه", async () => {
+  const D = await import("../lib/appDelete.ts");
+  const asked: any[] = [];
+  D.setAppDeleteForTest(async (l) => { asked.push({ fu: l.fu, env: l.env }); return { row: true, login: true }; });
+  await put("students", { user_id: 301, name: "طالب تطبيق", created: "x" });
+  await put("app_links", { fu: "fu-301", uid: 301, env: "staging", chapters: "[]", created: "x", updated: "x" });
+  let r = await st({ action: "del", id: 301 });
+  assert.deepEqual(asked, [{ fu: "fu-301", env: "staging" }], "حسابه بالتطبيق انمسح بنفس الدوسة");
+  assert.match(r.notice, /ومن التطبيق هم/);
+  assert.equal(await one("app_links", { fu: "fu-301" }), null);
+  assert.equal(await D.appDeleted("fu-301"), true, "التطبيق يطلعه من التلفون");
+  assert.equal(await D.appDeleted("fu-none"), false);
+  // التطبيق ما رد: ينحذف من عدنا، وينگال له يمسحه من لوحة التطبيق
+  D.setAppDeleteForTest(async () => { throw new Error("down"); });
+  await put("students", { user_id: 302, name: "طالب ثاني", created: "x" });
+  await put("app_links", { fu: "fu-302", uid: 302, env: "prod", chapters: "[]", created: "x", updated: "x" });
+  r = await st({ action: "del", id: 302 });
+  assert.equal(await one("students", { user_id: 302 }), null);
+  assert.match(r.notice, /حسابه بالتطبيق ما انمسح/);
+  assert.equal(await D.appDeleted("fu-302"), false);
+  // بلا حساب تطبيق: ما ينسأل التطبيق أبداً
+  asked.length = 0;
+  D.setAppDeleteForTest(async (l) => { asked.push(l.fu); return { row: true, login: true }; });
+  await put("students", { user_id: 303, name: "بلا تطبيق", created: "x" });
+  r = await st({ action: "del", id: 303 });
+  assert.equal(asked.length, 0);
+  assert.match(r.notice, /ما عنده حساب بالتطبيق/);
+  D.setAppDeleteForTest(null);
+});
