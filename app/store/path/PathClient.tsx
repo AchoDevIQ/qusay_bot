@@ -235,13 +235,14 @@ export default function PathClient() {
       {p && splitAtCp(p.sections).map((part, i) => part.aband ? (
         // 🚀 سيطرة التسريع ظاهرة بعد امتحانها (طلبه 2026-12-05: «لازم يطلع لي هنا سيطرة ورا ما أنشأت»)
         <div key={`a${i}`} className="qp-gate qp-agate" id={`qp-acp-${part.aband.exam}`}>
-          <span className="qp-stripes" aria-hidden="true" />
-          <div className="qp-gin">
-            <span className="qp-hand qp-rocket" aria-hidden="true">🚀</span>
+          {/* 🚀 الرسمة من تصميم كانفا اللي اختاره (2026-12-05: «سيطرة التسريع هاي أم الصاروخ»)، والكلام يكتبه التطبيق */}
+          <div className="qp-gin qp-ain">
             <span className="qp-t"><b>سيطرة التسريع{part.aband.title ? ` بعد «${part.aband.title}»` : ""}</b>
               <small>{acpRule(part.aband, !!p.teacher)}</small>
               {!p.teacher && part.aband.sum !== undefined && <small>مجموعك لحد هسه {part.aband.sum}{part.aband.open ? `، وباقي لك ${part.aband.open === 1 ? "امتحان واحد" : `${part.aband.open} امتحانات`}` : ""}.</small>}
             </span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="qp-aimg" src="/accel-rocket.webp" alt="" aria-hidden="true" />
           </div>
         </div>
       ) : part.band ? (
@@ -782,7 +783,10 @@ const CSS = `
 a.qp-step{text-decoration:none}
 .qp-cpbtns{flex:none;margin-inline-start:auto;display:flex;flex-direction:column;gap:6px;align-items:stretch;max-width:46%}
 .qp-cpbtns .qp-addcp{white-space:normal;line-height:1.4;padding:6px 10px}
-.qp-rocket{display:flex;align-items:center;justify-content:center;font-size:26px}
+.qp-gate.qp-agate{border:1.5px solid #FFC947}
+.qp-ain{align-items:stretch;padding:0;padding-inline-start:16px;gap:8px}
+.qp-ain .qp-t{align-self:center;padding:14px 0;flex:1;min-width:0}
+.qp-aimg{flex:none;height:140px;width:auto;mix-blend-mode:lighten;align-self:center;-webkit-mask-image:radial-gradient(ellipse 62% 62% at 45% 52%,#000 52%,transparent 100%);mask-image:radial-gradient(ellipse 62% 62% at 45% 52%,#000 52%,transparent 100%)}
 .qp-addcp{flex:none;margin-inline-start:auto;min-height:40px;border:1px dashed #141F33;background:#fff;color:#141F33;border-radius:10px;padding:0 10px;font:inherit;font-weight:700;font-size:13px}
 .qp-link{display:block;margin:18px 16px 0;text-align:center;color:#141F33;font-weight:700}
 .qp-dlg{position:fixed;inset:0;z-index:20;background:rgba(10,15,25,.55);display:flex;align-items:flex-end;justify-content:center}
