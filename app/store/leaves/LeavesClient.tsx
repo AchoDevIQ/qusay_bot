@@ -5,7 +5,7 @@ import { useState } from "react";
 import { AdminHeader, StatusBar, useAdminApi } from "../adminPage";
 import VoiceRec from "../VoiceRec";
 
-type L = { item: number; name: string; exam: string; ipad: boolean; center: string; first: string; last: string; n: number; away: number; msgs: number; done: string };
+type L = { replies?: { at: string; text: string; media: string[] }[]; item: number; name: string; exam: string; ipad: boolean; center: string; first: string; last: string; n: number; away: number; msgs: number; done: string };
 type Data = { open: L[]; done: L[]; notice: string };
 type Call = (b: Record<string, unknown> | FormData) => Promise<Data | null>;
 
@@ -59,6 +59,11 @@ function Row({ l, busy, call, onMsg }: { l: L; busy: boolean; call: Call; onMsg:
       <div className="exhint">{l.ipad ? "📱 بالآيباد بالمركز" : l.center ? "📱 بتلفونه بالمركز" : "💻 إلكتروني"}{l.center ? ` · 🏫 ${l.center}` : ""}</div>
       <div className="exhint exbad">🚪 طلع {l.n === 1 ? "مرة وحدة" : `${l.n} مرات`} · آخر مرة الساعة {hm(l.last)}{l.away ? ` · غاب ${away(l.away)}` : ""}</div>
       {!!l.msgs && <div className="exhint">📩 دزيتله {l.msgs === 1 ? "رسالة" : `${l.msgs} رسائل`}</div>}
+      {/* 💬 رد الطالب يطلع هنا جوه سطره (طلبه 2026-12-05: «وين ألگى الجواب مال هذا الطالب؟») */}
+      {!!l.msgs && !(l.replies ?? []).length && <div className="exhint">💬 بعده ما رد</div>}
+      {(l.replies ?? []).map((p, k) => (
+        <div key={k} className="lvreply"><b>💬 رد الطالب · {hm(p.at)}</b>{p.text && <div>{p.text}</div>}{p.media.map((m, j) => <div key={j}>{m} (تسمعه أو تشوفه بمحادثته)</div>)}</div>
+      ))}
       <div className="atrow adtop">
         {l.done
           ? <button type="button" className="exbtn" disabled={busy} onClick={() => void call({ action: "undo", item: l.item })}>↩️ رجّعه فوگ</button>

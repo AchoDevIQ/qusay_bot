@@ -513,14 +513,7 @@ html[data-qapp] .hmtile{--ink:#141F33;--ink2:#1C2A44;--ink3:#243352;--line:rgba(
 html[data-qapp] .card{--ink:#141F33;--ink2:#1C2A44;--ink3:#243352;--line:rgba(255,201,71,.22);--gold:#FFC947;--gold2:#CEA239;--goldbg:#FFC947;--gold2bg:#FFD97A;--ongold:#141F33;--txt:#FFFFFF;--mut:#b9c4d8;--red:#FFC947;--ok:#FFC947;background:linear-gradient(135deg,#1C2A44,#141F33);color:#fff;border-color:rgba(255,201,71,.22);box-shadow:0 4px 12px rgba(20,31,51,.22);color-scheme:dark}
 html[data-qapp] .card h2{background:none;color:#FFC947;border-bottom:1px solid rgba(255,201,71,.18)}
 html[data-qapp] .card .warn{background:rgba(255,201,71,.1);border:1px solid rgba(255,201,71,.4);color:#fff}
-html[data-qapp] .card tr.mxnow{--txt:#141F33;--mut:#3d4a66;--gold:#141F33;--gold2:#141F33;--line:rgba(20,31,51,.28);--goldbg:#141F33;--gold2bg:#1C2A44;--ongold:#FFC947;--ink3:#FFE7A3;--ok:#141F33;--red:#141F33}
-html[data-qapp] .card tr.mxnow>td{background:linear-gradient(135deg,#FFD97A,#FFC947)!important;color:#141F33!important;border-color:#141F33!important}
-html[data-qapp] .card tr.mxnow>td small,html[data-qapp] .card tr.mxnow>td .pdmode{color:#3d4a66!important}
-html[data-qapp] .card tr.mxnow .adentag{background:#141F33;color:#FFC947}
-html[data-qapp] .card tr.mxnow .mxkind.mxexam,html[data-qapp] .card tr.mxnow .mxkind{color:#141F33!important;border-color:#141F33!important}
-html[data-qapp] .card tr.mxnow .exbtn{background:#141F33;color:#FFC947;border-color:#141F33}
-html[data-qapp] .card tr.mxnow .mxleft,html[data-qapp] .card tr.mxnow .mxleft b{color:#141F33}
-html[data-qapp] .card tr.mxnow select,html[data-qapp] .card tr.mxnow input{background:#FFF6DA;color:#141F33;border-color:#141F33}
+html[data-qapp] .card tr.mxnow>td{background:transparent!important;color:#fff!important}
 html[data-qapp] .card .ctcard{background:linear-gradient(135deg,#2a3c63,#1f2e4f);border-color:rgba(255,201,71,.3)}html[data-qapp] .card .ctpill{background:#2a3c63}
 
 /* جدول التعويض: أيام الأسبوع والاختيارات مربعات صغيرة جنب بعض */
@@ -639,9 +632,9 @@ tr.mxnow .mxkind.mxexam{color:#F9C445!important;border-color:#F9C445!important;b
 .adcopied{outline:2px solid #2e9e5b !important;background:rgba(46,158,91,.18) !important;transition:background .2s}
 .adfield.adcopied i{color:#2e9e5b;font-style:normal;font-weight:800}
 .pdseason{color:#c9a227;font-weight:700;white-space:nowrap}
-.mxnext{display:block;width:max-content;margin-bottom:6px;padding:4px 12px;border-radius:999px;background:#141F33;color:#FFC947;font-weight:800;font-size:14px;box-shadow:0 2px 8px rgba(20,31,51,.35)}
-tr.mxnow.mxexamrow>td:first-child{border-right:6px solid #FFC947}
-html[data-qapp] .card tr.mxnow.mxexamrow>td:first-child{border-right:6px solid #141F33!important}
+.mxnext{display:block;width:max-content;margin-bottom:6px;padding:3px 12px;border-radius:999px;background:transparent;color:#FFC947;border:1.5px solid #FFC947;font-weight:800;font-size:14px}
+tr.mxnow>td:first-child{border-right:8px solid #FFC947!important}
+.lvreply{margin-top:8px;padding:8px 10px;border-radius:10px;border:1.5px solid #FFC947;background:rgba(255,201,71,.12);line-height:1.7}.lvreply b{display:block;color:var(--gold);font-size:13px}
 .mxtonenow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;line-height:1.7}
 .mxtonerow{display:flex;align-items:center;gap:10px;margin-top:8px;padding:6px;border-radius:12px;border:1px solid var(--line)}
 .mxtonerow.def{border:2.5px solid #FFC947;box-shadow:0 0 0 3px rgba(255,201,71,.18)}

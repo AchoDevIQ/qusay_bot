@@ -371,6 +371,20 @@ test("🚪 صفحة «طلعوا من الامتحان»: الطلعة تصير 
   await examLeft(-k, card.item, s, "left", 0);
   r = await leavesAction({ initData: sign(1), action: "list" });
   assert.equal(r.open.find((x: any) => x.item === card.item)?.n, 2, "طلع مرة ثانية: رجع فوگ");
+  // 💬 رد الطالب على رسالة الخروج يطلع بسطره: بس اللي كتبه بعد رسالتك، مو اللي قبلها ولا رسائل البوت
+  const { insert: ins, update: upd, one: get } = await import("../lib/db.ts");
+  const lv = await get("exam_leaves", { item_id: card.item });
+  assert.deepEqual(r.open.find((x: any) => x.item === card.item).replies, [], "ما اندزتله رسالة: ماكو ردود");
+  await ins("app_msgs", { uid: -k, dir: "in", text: "كلام قديم", html: 0, created: String(lv!.first_at), del: 0 });
+  await ins("app_msgs", { uid: -k, dir: "out", text: "📩 <b>رسالة من قصي العميري</b> بخصوص امتحان: س، ليش طلعت", html: 1, created: String(lv!.first_at), del: 0 });
+  await ins("app_msgs", { uid: -k, dir: "in", text: "استاذ بالغلط", html: 0, created: String(lv!.first_at), del: 0 });
+  await ins("app_msgs", { uid: -k, dir: "out", text: "أهلا بك", html: 0, created: String(lv!.first_at), del: 0 });
+  await ins("app_msgs", { uid: -k, dir: "in", text: "", html: 0, media: JSON.stringify([{ t: "voice", s: "x", f: "y" }]), created: String(lv!.first_at), del: 0 });
+  await upd("exam_leaves", { item_id: card.item }, { msgs: 1 });
+  r = await leavesAction({ initData: sign(1), action: "list" });
+  const rep = r.open.find((x: any) => x.item === card.item).replies;
+  assert.deepEqual(rep.map((x: any) => x.text), ["استاذ بالغلط", ""]);
+  assert.deepEqual(rep[1].media, ["🎤 صوت"]);
   await assert.rejects(leavesAction({ initData: sign(41), action: "list" }), /صلاحية/);
 });
 

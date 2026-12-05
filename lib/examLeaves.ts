@@ -28,9 +28,23 @@ export async function recordLeave(it: Row, phase: "left" | "back", secs: number,
 /** كم طالب ينتظر (للوحة التحكم) */
 export const openLeaves = async () => (await find("exam_leaves")).filter((r) => !r.done_at).length;
 
+/** 💬 رد الطالب على رسالتك (طلبه 2026-12-05: «الطالب رجع جاوبني، وين ألگى الجواب؟»): اللي كتبه بمحادثة التطبيق
+ *  بعد أول رسالة دزيتها له بخصوص هذا الامتحان. آخر 5، والصوت والصورة ينكتب إنهن وصلن */
+export type LeaveReply = { at: string; text: string; media: string[] };
+async function repliesOf(r: Row): Promise<LeaveReply[]> {
+  if (!Number(r.msgs)) return [];
+  const all = (await find("app_msgs", { uid: Number(r.user_id) })).filter((m) => !m.del).sort((a, b) => Number(a.id) - Number(b.id));
+  const sent = all.find((m) => m.dir === "out" && String(m.created ?? "") >= String(r.first_at ?? "") && String(m.text ?? "").includes("بخصوص امتحان"));
+  if (!sent) return [];
+  const kinds = (m: Row) => { try { return (JSON.parse(String(m.media ?? "[]")) as { t?: string }[]).map((x) => (x.t === "photo" ? "🖼 صورة" : x.t === "voice" || x.t === "audio" ? "🎤 صوت" : "📎 ملف")); } catch { return []; } };
+  return all.filter((m) => m.dir === "in" && Number(m.id) > Number(sent.id)).slice(-5).map((m) => ({ at: String(m.created ?? ""), text: String(m.text ?? "").slice(0, 500), media: kinds(m) }));
+}
+
 async function view(notice = "") {
   const rows = await find("exam_leaves");
-  const pick = (r: Row) => ({ item: r.item_id as number, name: String(r.name ?? ""), exam: String(r.exam ?? ""), ipad: !!r.ipad, center: String(r.center ?? ""), first: String(r.first_at ?? ""), last: String(r.last_at ?? ""), n: Number(r.n) || 0, away: Number(r.away_secs) || 0, msgs: Number(r.msgs) || 0, done: String(r.done_at ?? "") });
+  const replies = new Map<number, LeaveReply[]>();
+  for (const r of rows) if (Number(r.msgs)) replies.set(Number(r.item_id), await repliesOf(r));
+  const pick = (r: Row) => ({ replies: replies.get(Number(r.item_id)) ?? [], item: r.item_id as number, name: String(r.name ?? ""), exam: String(r.exam ?? ""), ipad: !!r.ipad, center: String(r.center ?? ""), first: String(r.first_at ?? ""), last: String(r.last_at ?? ""), n: Number(r.n) || 0, away: Number(r.away_secs) || 0, msgs: Number(r.msgs) || 0, done: String(r.done_at ?? "") });
   const open = rows.filter((r) => !r.done_at).sort((a, b) => String(b.last_at).localeCompare(String(a.last_at))).map(pick);
   const done = rows.filter((r) => r.done_at).sort((a, b) => String(b.done_at).localeCompare(String(a.done_at))).slice(0, 60).map(pick);
   return { open, done, notice };
