@@ -522,7 +522,8 @@ function Form({ s, data, close, busy, call, inFile }: { s: S; data: Data; close:
         <b>⚠️ منطقة خطرة</b>
         <div className="exhint">يمسح الطالب من البوت نهائياً: معلوماته وجدوله وامتحاناته وولي أمره ومحادثته، وربطه بالتطبيق. ما يرجع.</div>
         <div className="exhint">⚠️ حسابه بالتطبيق (رقم الدخول) يتمسح من لوحة التطبيق ← الطالب ← «حذف الطالب». إذا تريد يسجل من البداية، امسحه هناك أول، وبعدها هنا.</div>
-        <Confirm label="🗑 حذف تسجيله" disabled={busy} onYes={() => void call({ action: "del", id: s.id })} />
+        {/* بعد الحذف ملفه ينسد وحده ويرجع للقائمة (طلبه 2026-12-05: «من دست حذف المفروض يروح تلقائي»، چان يبقى مفتوح لحد ما يحدث الصفحة) */}
+        <Confirm label="🗑 حذف تسجيله" disabled={busy} onYes={() => void Promise.resolve(call({ action: "del", id: s.id })).then((r) => { if (r) close(); })} />
       </div>
     </div>
   );
