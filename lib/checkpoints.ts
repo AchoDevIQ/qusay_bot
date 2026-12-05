@@ -568,7 +568,7 @@ export async function checkpointsAction(raw: Row | FormData) {
     notice = "✅ رجع الطالب بدون مسح، ووصله خبر";
   } else if (a === "liftQr") {
     notice = await P.liftByQr(body.qr, uid);
-  } else if (a === "accelSave") {
+  } else if (a === "accelSave" || a === "accelDel") {
     notice = await (await import("./accel.ts")).accelSave(body);
   } else if (a === "accelBack") {
     notice = await (await import("./accel.ts")).accelBack(Number(body.id), uid);

@@ -13,7 +13,7 @@ type Exam = { id: number; title: string; since: number; from: string; cp: Cp | n
 type Chapter = { chapter: string; exams: Exam[] };
 type Stop = { id: number; name: string; at: string; reason: string; what: string; chapter: string; score: number; max: number; absent: number };
 type Mode = "marks" | "percent";
-type Accel = { on: boolean; every: number; min: number; max: number; fast: { uid: number; name: string; sum: number; done: number; of: number }[]; outs: { uid: number; name: string; at: string; why: string }[] };
+type Accel = { exams: Record<string, { count: number; from: string; min: number | null }>; fast: { uid: number; name: string; cp: { title: string; min: number; max: number; sum: number; done: number; of: number } | null }[]; outs: { uid: number; name: string; at: string; why: string }[] };
 type Data = { chapters: Chapter[]; student: string; guardian: string; tags: string[]; bandTags: string[]; stopUrl: string; stopBubble: string; mode: Mode; pct: { min: number; absent: number; bands: Band[] }; stopped: Stop[]; notice: string; sdisc?: { on: boolean; pct: number; min: number }; accel?: Accel | null; limited?: boolean; cps?: CpItem[]; papers?: Paper[]; certs?: Cert[] };
 type CpItem = { exam: number; chapter: string; title: string; from: string; n: number; passed: number };
 type Call = (b: Record<string, unknown> | FormData) => Promise<Data | null>;
@@ -39,7 +39,7 @@ export default function CheckpointsClient() {
               إذا مجموعه أقل من المطلوب، أو غيابه وصل للعدد، تنوقف عليه الامتحانات (والمحاضرات إذا مشتريها) وتوصله رسالة هو وولي أمره.
               الامتحان اللي ما بيه أجوبة ينحسب غياب وصفر. ويرجع بس إذا إنت فكيته.
             </div>}
-            {data.accel && <AccelCard key={`${data.accel.on}|${data.accel.every}|${data.accel.min}`} a={data.accel} busy={busy} call={call} />}
+            {data.accel && <AccelCard a={data.accel} busy={busy} call={call} />}
             <div className="card">
               <h2>⛔ الموقوفين ({data.stopped.length})</h2>
               <div className="expad">
@@ -77,7 +77,7 @@ export default function CheckpointsClient() {
                 <details key={c.chapter} className="card cpch">
                   <summary><b>{c.chapter}</b> <span className="cpcount">{c.exams.length} امتحان · {n ? `🚦 ${n} سيطرة` : "بدون سيطرة"}</span></summary>
                   <div className="expad">
-                    {c.exams.map((e, i) => <ExamRow key={`${e.id}|${e.since}|${e.cp?.min}|${e.cp?.absent}|${data.mode}`} e={e} n={i + 1} mode={data.mode} pct={data.pct.min} tags={data.bandTags} busy={busy} call={call} />)}
+                    {c.exams.map((e, i) => <ExamRow key={`${e.id}|${e.since}|${e.cp?.min}|${e.cp?.absent}|${data.mode}|${data.accel?.exams[String(e.id)]?.count}|${data.accel?.exams[String(e.id)]?.min}`} e={e} n={i + 1} mode={data.mode} pct={data.pct.min} tags={data.bandTags} busy={busy} call={call} accel={data.accel?.exams[String(e.id)] ?? null} />)}
                   </div>
                 </details>
               );
@@ -117,7 +117,7 @@ function CertsCard({ cps, busy, call, onCerts }: { cps: CpItem[]; busy: boolean;
   );
 }
 
-function ExamRow({ e, n, mode, pct, tags, busy, call }: { e: Exam; n: number; mode: Mode; pct: number; tags: string[]; busy: boolean; call: Call }) {
+function ExamRow({ e, n, mode, pct, tags, busy, call, accel }: { e: Exam; n: number; mode: Mode; pct: number; tags: string[]; busy: boolean; call: Call; accel: { count: number; from: string; min: number | null } | null }) {
   const [open, setOpen] = useState(false);
   const max = e.since * 100;
   const [min, setMin] = useState(String(e.cp?.min ?? max / 2));
@@ -152,6 +152,7 @@ function ExamRow({ e, n, mode, pct, tags, busy, call }: { e: Exam; n: number; mo
           {e.cp && mode === "marks" && <Bands exam={e.id} max={max} bands={e.cp.bands} tags={tags} busy={busy} call={call} />}
         </div>
       )}
+      {accel && <AccelBox exam={e.id} a={accel} busy={busy} call={call} />}
     </div>
   );
 }
@@ -324,40 +325,54 @@ function ScoreDisc({ s, busy, call }: { s: { on: boolean; pct: number; min: numb
   );
 }
 
-/** 🚀 سيطرة التسريع: شرط واحد بالدرجات لطلاب الجدول الخاص اللي يمتحنون قبل الطلاب. اللي ما يحققه يرجع ويا الطلاب */
-function AccelCard({ a, busy, call }: { a: Accel; busy: boolean; call: (b: Record<string, unknown>) => Promise<unknown> }) {
-  const [on, setOn] = useState(a.on);
-  const [every, setEvery] = useState(String(a.every));
-  const [min, setMin] = useState(a.min ? String(a.min) : "");
-  const n = Number(every) || 0, m = Number(min) || 0;
+/** 🚀 التسريع: المسرّعين هسه واللي طلعوا. الشرط نفسه ينحط جوه الامتحان اللي تختاره، مثل السيطرة العادية */
+function AccelCard({ a, busy, call }: { a: Accel; busy: boolean; call: Call }) {
+  const n = Object.values(a.exams).filter((x) => x.min !== null).length;
   return (
     <div className="card">
-      <h2>🚀 سيطرة التسريع</h2>
+      <h2>🚀 التسريع ({n} سيطرة)</h2>
       <div className="expad">
         <div className="exhint">
-          المسرّع: طالب جدول خاص يمتحن الامتحان قبل تاريخ مكانه (قبل الطلاب). الشرط بالدرجات: كل كم امتحان لازم يجيب أقل مجموع.
-          باقي له امتحان واحد ومجموعه ما وصل: توصله هو بس رسالة «انتبه» بيها الدرجة اللي لازم يجيبها.
-          خلصن وما وصل: يطلع من التسريع ويصير ويا الطلاب إجباري، وين ما وصلوا يمتحن وياهم والغياب ينحسب، ودرجاته القديمة تبقى. الغياب ينحسب صفر.
+          المسرّع: طالب جدول خاص يمتحن قبل تاريخ مكانه (قبل الطلاب). سيطرة التسريع مثل السيطرة العادية: افتح الفصل جوه، وتحت أي امتحان اضغط «🚀 سيطرة تسريع» واكتب أقل مجموع.
+          تحسب الامتحانات من بعد سيطرة التسريع اللي قبلها لحد هذا الامتحان. باقي له امتحان واحد ومجموعه ما وصل: توصله هو بس «انتبه» بالدرجة اللي لازم يجيبها.
+          خلصن وما وصل: يطلع من التسريع ويصير ويا الطلاب إجباري. الغياب ينحسب صفر.
         </div>
-        <label className="adcheck adflat"><input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} /><span>السيطرة شغالة</span></label>
-        <label>كل كم امتحان</label>
-        <input className="exnum" inputMode="numeric" aria-label="كل كم امتحان" value={every} onChange={(e) => setEvery(e.target.value)} />
-        <label>أقل مجموع لازم يجيبه {n > 0 ? `(من ${n * 100})` : ""}</label>
-        <input className="exnum" inputMode="numeric" aria-label="أقل مجموع" value={min} onChange={(e) => setMin(e.target.value)} />
-        {n > 0 && m > 0 && <div className="exhint">يعني: كل {n} امتحانات لازم مجموعه {m} من {n * 100}.{n > 1 && m > 80 ? ` مثال: إذا مجموعه بأول ${n - 1} صار ${m - 80}، توصله «انتبه: لازم تجيب 80 أو أكثر بالامتحان الأخير».` : ""}</div>}
-        <div className="exline"><button type="button" className="btn" disabled={busy || n < 1 || (on && m < 1)} onClick={() => void call({ action: "accelSave", on, every, min: min || 0 })}>💾 حفظ الشرط</button></div>
         <b>🚀 المسرّعين هسه ({a.fast.length})</b>
-        {!a.fast.length && <div className="exhint">ماكو طالب يمتحن قبل مكانه هسه.</div>}
-        {a.fast.map((f) => <div key={f.uid} className="adsale">{f.name}<small>{f.of ? `مجموعته الحالية: ${f.sum} بـ${f.done} من ${f.of} امتحانات` : "عبر كل مجموعاته"}</small></div>)}
+        {!a.fast.length && <div className="exhint">ماكو طالب عليه سيطرة تسريع هسه.</div>}
+        {a.fast.map((f) => <div key={f.uid} className="adsale">{f.name}<small>{f.cp ? `بعد «${f.cp.title}»: مجموعه ${f.cp.sum} بـ${f.cp.done} من ${f.cp.of} امتحانات، والمطلوب ${f.cp.min} من ${f.cp.max}` : "عبر كل سيطراته"}</small></div>)}
         <b>⛔ طلعوا من التسريع ({a.outs.length})</b>
         {!a.outs.length && <div className="exhint">ماكو أحد.</div>}
         {a.outs.map((o) => (
           <div key={o.uid} className="cpstop">
             <b>{o.name}</b>
             <div className="exhint">من {o.at.slice(0, 16)}: {o.why}</div>
+            <div className="exhint">الاستثناء يحسب هاي السيطرة معبورة، ويرجع جدوله الخاص ويكمل من مكانه.</div>
             <div className="exline"><Confirm label="↩️ رجعه للتسريع (استثناء)" disabled={busy} onYes={() => void call({ action: "accelBack", id: o.uid })} /></div>
           </div>
         ))}
+      </div>
+    </div>
+  );
+}
+
+/** 🚀 سيطرة تسريع جوه الامتحان: أقل مجموع من (عدد امتحاناتها × 100) */
+function AccelBox({ exam, a, busy, call }: { exam: number; a: { count: number; from: string; min: number | null }; busy: boolean; call: Call }) {
+  const [open, setOpen] = useState(false);
+  const max = a.count * 100;
+  const [min, setMin] = useState(a.min ? String(a.min) : "");
+  if (a.min === null && !open) return <div className="exline"><button type="button" className="exbtn cpadd" disabled={busy} onClick={() => setOpen(true)}>🚀 سيطرة تسريع</button></div>;
+  return (
+    <div className="cpbox">
+      <b>🚀 {a.min !== null ? "سيطرة تسريع" : "سيطرة تسريع جديدة"} بعد هذا الامتحان</b>
+      <div className="exhint">تشمل {a.count} امتحان{a.count > 1 ? `، من «${a.from}» لحد هذا` : ""}. المجموع الكلي {max}. شگد لازم يجيب المسرّع حتى يعبر؟</div>
+      <div className="cprule">
+        <label>أقل مجموع (من {max})<input className="exnum" inputMode="numeric" value={min} onChange={(x) => setMin(x.target.value.replace(/\D/g, ""))} /></label>
+      </div>
+      {!!Number(min) && <div className="exhint">لازم يجيب {min} من {max}. إذا ما وصل يطلع من التسريع ويصير ويا الطلاب.</div>}
+      <div className="exline pdactions">
+        <button type="button" className="btn" disabled={busy || !Number(min) || Number(min) > max || min === String(a.min ?? "")} onClick={() => void call({ action: "accelSave", exam, min })}>💾 حفظ سيطرة التسريع</button>
+        {a.min !== null ? <Confirm label="🗑 حذف سيطرة التسريع" disabled={busy} onYes={() => void call({ action: "accelDel", exam })} />
+          : <button type="button" className="exbtn" disabled={busy} onClick={() => setOpen(false)}>إلغاء</button>}
       </div>
     </div>
   );

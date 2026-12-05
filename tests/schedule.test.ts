@@ -1591,13 +1591,22 @@ test("🚀 سيطرة التسريع: «انتبه» للطالب بس، وإذ�
   const mk = (e: number, day: number, total: number | null) => insert("sched_items", { user_id: 240, exam_id: e, at: `${addDays(todayStr(), day)} 16:00`, status: total === null ? "waiting" : "done", ...(total === null ? {} : { total, graded_at: "x", submitted_at: "x" }) });
   await mk(ex[0], -3, 90); await mk(ex[1], -2, 80);
   const third = await mk(ex[2], 2, null); await mk(ex[3], 3, null);
-  // الشرط يحطه هو: كل 3 امتحانات لازم 250 من 300
-  const saved: any = await checkpointsAction({ action: "accelSave", on: true, every: 3, min: 250, initData: admin });
-  assert.match(saved.notice, /كل 3 امتحانات لازم 250 من 300/);
-  assert.equal(await A.runAccel(240), null, "الحساب يبدي من يوم التشغيل: اللي قبله ما ينحسب");
-  await kvSet("accel_cfg", JSON.stringify({ on: true, every: 3, min: 250, since: "" }));
+  // مثل السيطرة العادية: قبل ما يحط شي، جوه كل امتحان يگول له كم امتحان تشمل (الرابع: 4 = من 400)
+  const before: any = await A.accelExams();
+  assert.deepEqual(ex.map((e) => [before[String(e)].count, before[String(e)].min]), [[1, null], [2, null], [3, null], [4, null]]);
+  // سيطرة تسريع جوه الامتحان الثاني (امتحنهن قبل ما تنحط): ما تنحسب عليه
+  await checkpointsAction({ action: "accelSave", exam: ex[1], min: 200, initData: admin });
+  assert.equal(await A.runAccel(240), null, "اللي خلصها قبل ما تنحط ما تنحسب عليه");
+  assert.match((await checkpointsAction({ action: "accelDel", exam: ex[1], initData: admin }) as any).notice, /انحذفت/);
+  // يحطها جوه الامتحان الثالث: تشمل 3 امتحانات، لازم 250 من 300
+  await assert.rejects(checkpointsAction({ action: "accelSave", exam: ex[2], min: 301, initData: admin }), /من 1 إلى 300/);
+  const saved: any = await checkpointsAction({ action: "accelSave", exam: ex[2], min: 250, initData: admin });
+  assert.match(saved.notice, /3 امتحانات لازم 250 من 300/);
+  // «كل بداية سطر من جديد»: الرابع صار يشمل امتحان واحد بس
+  assert.deepEqual([saved.accel.exams[String(ex[2])].min, saved.accel.exams[String(ex[2])].count, saved.accel.exams[String(ex[3])].count], [250, 3, 1]);
+  await kvSet("accel_rules", JSON.stringify({ [String(ex[2])]: { min: 250, since: "" } }));
   const view: any = await A.accelView();
-  assert.deepEqual(view.fast.filter((f: any) => f.uid === 240).map((f: any) => [f.sum, f.done, f.of]), [[170, 2, 3]]);
+  assert.deepEqual(view.fast.filter((f: any) => f.uid === 240).map((f: any) => [f.cp.sum, f.cp.done, f.cp.of, f.cp.min, f.cp.max]), [[170, 2, 3, 250, 300]]);
   // باقي له امتحان واحد ومجموعه 170: «انتبه، لازم تجيب 80»، مرة وحدة
   assert.equal(await A.runAccel(240), "warned");
   assert.equal(await A.runAccel(240), null);
@@ -1618,15 +1627,19 @@ test("🚀 سيطرة التسريع: «انتبه» للطالب بس، وإذ�
   await assert.rejects(act(240, "confirm", form()), /نظام التسريع/);
   const v2: any = await A.accelView();
   assert.ok(v2.outs.some((o: any) => o.uid === 240) && !v2.fast.some((f: any) => f.uid === 240));
-  // ↩️ الاستثناء من ملفه: يرجع، الإعادات تنشال، وجدوله ينفتح
+  // ↩️ الاستثناء من ملفه: السيطرة تنحسب معبورة (مو الحساب يبدي من جديد)، الإعادات تنشال، وجدوله الخاص يرجع ويكمل من مكانه
   const back: any = await studentAction({ action: "accelBack", id: 240, initData: admin });
-  assert.match(back.notice, /رجع/);
+  assert.match(back.notice, /يكمل جدوله الخاص من مكانه: رجع 1 موعد/);
   assert.equal(await A.accelLocked(240), false);
-  assert.equal((await find("sched_items", { user_id: 240 })).filter((i) => i.fixed === "rejoin").length, 0);
-  assert.equal(await one("schedules", { user_id: 240 }), null);
-  assert.equal(await A.runAccel(240), null, "الحساب يبدي من جديد بعد الاستثناء");
+  const after = await find("sched_items", { user_id: 240 });
+  assert.equal(after.filter((i) => i.fixed === "rejoin").length, 0);
+  assert.equal((await one("schedules", { user_id: 240 }))!.mode, "private");
+  assert.deepEqual(after.filter((i) => i.status === "waiting").map((i) => [i.exam_id, i.at]), [[ex[3], `${addDays(todayStr(), 3)} 16:00`]]);
+  assert.deepEqual(after.filter((i) => i.status === "done").map((i) => i.total).sort(), [70, 80, 90]);
+  assert.equal(await A.runAccel(240), null, "السيطرة اللي طلع عليها عبرها بالسماحية، فما يطلع عليها مرة ثانية");
+  assert.equal(await A.accelLocked(240), false);
   // تنظيف
-  await kvSet("accel_cfg", JSON.stringify({ on: false, every: 3, min: 250, since: "" }));
+  await kvSet("accel_rules", "{}");
   await remove("place_dates", { center_id: 0 }, { where: (r) => ex.includes(r.exam_id as number) });
   if (old) await put("place_slots", old); else await remove("place_slots", { center_id: 0 });
 });
