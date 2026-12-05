@@ -8,14 +8,14 @@ import Thumbs from "../Thumbs";
 import { AdminHeader, Confirm, StatusBar, pageAuth, useAdminApi } from "../adminPage";
 import { CURR_OPTS, DateInput, SIDE_OPTS, Seg, cleanPhone } from "../shared";
 
-type S = { tgChat?: string; gtgChat?: string; birth?: string; serial?: number | null; stopped?: boolean; pace?: "" | "fast" | "slow"; withdrawn?: boolean; travel?: boolean; tonePick?: boolean; id: number; username: string; name: string; curr: string; grade: string; gov: string; side: string; area: string; phone1: string; phone2: string; exam: string; gender: string; guardian: boolean; pin?: boolean; gcode?: string; pilot?: boolean; moved?: boolean; app?: boolean; sos?: boolean; door?: boolean; gw: { lastSeen: string | null; unseen: number; blockedAt: string | null } | null; wa: string | null; device: { at: string; tried: string } | null; stop: { at: string; reason: string; what: string; chapter: string; score: number; max: number; absent: number } | null; centerId: number; center: string; created: string; updated: string };
+type S = { gpend?: string; tgChat?: string; gtgChat?: string; birth?: string; serial?: number | null; stopped?: boolean; pace?: "" | "fast" | "slow"; withdrawn?: boolean; travel?: boolean; tonePick?: boolean; id: number; username: string; name: string; curr: string; grade: string; gov: string; side: string; area: string; phone1: string; phone2: string; exam: string; gender: string; guardian: boolean; pin?: boolean; gcode?: string; pilot?: boolean; moved?: boolean; app?: boolean; sos?: boolean; door?: boolean; gw: { lastSeen: string | null; unseen: number; blockedAt: string | null } | null; wa: string | null; device: { at: string; tried: string } | null; stop: { at: string; reason: string; what: string; chapter: string; score: number; max: number; absent: number } | null; centerId: number; center: string; created: string; updated: string };
 type Area = { id: number; gov: string; name: string; centers: { id: number; name: string }[] };
 type TestStudent = { id: number; name: string; curr?: string; papers: number; graded: number; chapters?: string[]; link: string; home?: string };
 type TestVersion = { id: number; exam: number; slug: string; title: string; chapter: string; model: string; qs: { n: number; max: number }[] };
 type Paper = { id: number; title: string; chapter: string; model: string; optional: boolean; submitted: string; graded: string; total: number | null; grader: string; ai: boolean; place?: string; marks: { n: number; max: number; mark: number | null; skip?: boolean }[]; objections: { open: number; ok: number; no: number }; pages: string[]; gradedPages: boolean };
 type StudentFile = { id: number; canEdit: boolean; fileToken: string; papers: Paper[]; orders: { id: number; created: string; state: string; cancelled: boolean; total: number; items: string[] }[]; spent: number; absences: { id: number; title: string; chapter: string; at: string }[]; attended: { id: number; title: string; at: string }[]; stops: { id: number; chapter: string; score: number; max: number; absent: number; reason: string; created: string; lifted: string }[]; questions: { id: number; status: string; created: string }[]; lectures?: { title: string; subject: string; times: number; percent: number; last: string }[]; crashes?: { at: string; model: string; os: string; ver: string; screen: string; error: string }[]; log: { what: string; created: string }[]; average: number | null; oldMarks?: { chapter: string; title: string; total: number | null; at: string }[]; retDisc?: { on: boolean; pct: number; year: string; lastYear: string; last: string[]; now: string[] } };
 type Refunds = { id: number; list: { id: string; ch: string; kind: string; amount: number; staff: string; at: string; note: string; undone: string; appError: string }[]; has: { n: number; label: string; lec: boolean; exam: boolean; lecPaid: number; examPaid: number; app: boolean; lines: { name: string; amount: number; at: string; order: number }[] }[] };
-type Data = { refunds?: Refunds | null; gdev?: { id: number; link: string; qr: string; pin?: string; wa?: string }; doorLink?: string; doorFor?: number; canMsg?: boolean; file?: StudentFile; papers?: { id: number; list: Paper[]; fileToken: string }; tests?: TestStudent[] | null; testVersions?: TestVersion[] | null; stats: Record<string, number>; results: S[]; found: number; branches?: { in: number; on: number } | null; limit: number; govs: string[]; areas: Area[]; notice: string; tryCode?: { k: number; img: string }; tryCodes?: { k: number; kind: string; img: string }[]; log?: { id: number; rows: { what: string; created: string }[] }; go?: string; sched?: { id: number; view?: string; way: string; inPerson?: boolean; accel?: { state: "on"; cp: { title: string; min: number; max: number; sum: number; done: number; of: number } | null } | { state: "out"; at: string; why: string } | null; dropped?: { id: number; title: string }[]; items: { id: number; exam?: number; title: string; at: string; state: string; status?: string; retake?: boolean; optional?: boolean; away?: boolean; ipad?: boolean; graded?: boolean; total?: number | null }[]; perDay: number; general: number; times?: { picks: Record<string, string>; days: { d: number; name: string; times: { t: string; label: string; full?: boolean }[] }[] } | null; hol?: { from: string; to: string } | null; holReq?: { from: string; to: string } | null; retake?: RetakeOpts }; testAccts?: S[]; testCh?: Record<string, number[]>; viewLink?: { id: number; link: string; qr: string }; appDev?: { id: number; locked?: boolean; platform?: string; lockedAt?: string; multi?: boolean; protect?: boolean; error?: string; resets: number; lastReset: string } | null };
+type Data = { canGuard?: boolean; gchg?: { id: number; link: string; phone: string; qr: string; copy: string; wa?: string }; refunds?: Refunds | null; gdev?: { id: number; link: string; qr: string; pin?: string; wa?: string }; doorLink?: string; doorFor?: number; canMsg?: boolean; file?: StudentFile; papers?: { id: number; list: Paper[]; fileToken: string }; tests?: TestStudent[] | null; testVersions?: TestVersion[] | null; stats: Record<string, number>; results: S[]; found: number; branches?: { in: number; on: number } | null; limit: number; govs: string[]; areas: Area[]; notice: string; tryCode?: { k: number; img: string }; tryCodes?: { k: number; kind: string; img: string }[]; log?: { id: number; rows: { what: string; created: string }[] }; go?: string; sched?: { id: number; view?: string; way: string; inPerson?: boolean; accel?: { state: "on"; cp: { title: string; min: number; max: number; sum: number; done: number; of: number } | null } | { state: "out"; at: string; why: string } | null; dropped?: { id: number; title: string }[]; items: { id: number; exam?: number; title: string; at: string; state: string; status?: string; retake?: boolean; optional?: boolean; away?: boolean; ipad?: boolean; graded?: boolean; total?: number | null }[]; perDay: number; general: number; times?: { picks: Record<string, string>; days: { d: number; name: string; times: { t: string; label: string; full?: boolean }[] }[] } | null; hol?: { from: string; to: string } | null; holReq?: { from: string; to: string } | null; retake?: RetakeOpts }; testAccts?: S[]; testCh?: Record<string, number[]>; viewLink?: { id: number; link: string; qr: string }; appDev?: { id: number; locked?: boolean; platform?: string; lockedAt?: string; multi?: boolean; protect?: boolean; error?: string; resets: number; lastReset: string } | null };
 type Call = (b: Record<string, unknown>) => Promise<Data | null>;
 
 const GRADE_OPTS = [{ v: "السادس العلمي", label: "السادس" }, { v: "الخامس العلمي", label: "الخامس" }];
@@ -487,7 +487,7 @@ function Form({ s, data, close, busy, call, inFile }: { s: S; data: Data; close:
         {s.gcode !== undefined && <button type="button" className="exbtn" disabled={busy} onClick={() => void call({ action: "travelAllow", id: s.id })}>{s.travel ? "✈️ سد عنه «ولي أمري مسافر»" : "✈️ افتحله «ولي أمري مسافر»"}</button>}
         {/* 🎵 النغمات الخاصة (طلبه 2026-12-01): يشوف النغمات اللي على «طلاب معينين» (ونغمات المراكز). الأدمن بس */}
         {s.gcode !== undefined && <button type="button" className="exbtn" disabled={busy} onClick={() => void call({ action: "tonePick", id: s.id })}>{s.tonePick ? "🔇 سد عنه النغمات الخاصة" : "🎵 النغمات الخاصة"}</button>}
-        {s.guardian ? <Confirm label="👨‍👧 مربوط بولي أمر: فك الربط" disabled={busy} onYes={() => void call({ action: "unlink", id: s.id })} /> : <span className="exhint">ولي الأمر غير مربوط</span>}
+        {data.canGuard ? <GuardChange s={s} data={data} busy={busy} call={call} /> : <span className="exhint">{s.guardian ? "👨‍👧 مربوط بولي أمر" : "ولي الأمر غير مربوط"}</span>}
         {s.gw?.blockedAt && <span className="exhint exbad">⛔ ولي الأمر سوى بلوك للبوت من {s.gw.blockedAt.slice(0, 10)}</span>}
         {s.gw && !s.gw.blockedAt && <span className={s.gw.unseen >= 3 ? "exhint exbad" : "exhint"}>✅ آخر مرة استلم درجة: {s.gw.lastSeen ? s.gw.lastSeen.slice(0, 16) : "بعده ما داس استلمت"}{s.gw.unseen ? ` · ${s.gw.unseen} درجة ما فتحها` : ""}</span>}
         {s.wa && <a className="exbtn" href={s.wa} target="_blank" rel="noreferrer">💬 واتساب ولي الأمر</a>}
@@ -799,6 +799,43 @@ function SchedPanel({ sched, id, busy, call }: { sched: NonNullable<Data["sched"
         <button type="button" className="exbtn" disabled={busy} onClick={() => void call({ action: "perDay", id, value: n })}>حفظ حده باليوم (0 = العام: {sched.general})</button>
       </div>
       {!!sched.way && <Confirm label="🗓 خليه يرتب جدوله من جديد" disabled={busy} onYes={() => void call({ action: "schedReset", id })} />}
+    </div>
+  );
+}
+
+/** 🔁 تغيير ولي الأمر (طلبه 2026-12-05): تكتب رقم تلفون ولي الأمر الجديد، ويطلع رابط. ما ينربط إلا إذا فتحه من تليگرام نفس الرقم،
+ *  والقديم يبقى يستلم لحد ما الجديد ينربط، وبعدها يوصله خبر */
+function GuardChange({ s, data, busy, call }: { s: S; data: Data; busy: boolean; call: Call }) {
+  const [open, setOpen] = useState(false);
+  const [phone, setPhone] = useState("");
+  const g = data.gchg?.id === s.id ? data.gchg : null;
+  return (
+    <div className="cpexam" style={{ width: "100%" }}>
+      <b>{s.guardian ? "👨‍👧 مربوط بولي أمر" : "👨‍👧 ولي الأمر غير مربوط"}</b>
+      {s.gpend && !g && <div className="exhint">⏳ ينتظر ولي الأمر الجديد ({s.gpend}) يفتح الرابط ويشارك رقمه.{s.guardian ? " لحد ذاك الوقت القديم يبقى يستلم." : ""}</div>}
+      <div className="exline adtop">
+        {!open && <button type="button" className="exbtn" disabled={busy} onClick={() => { setOpen(true); setPhone(s.gpend || ""); }}>{s.guardian ? "🔁 غيّر ولي الأمر" : "🔗 اربط ولي الأمر برقمه"}</button>}
+        {s.gpend && !g && <button type="button" className="exbtn" disabled={busy} onClick={() => void call({ action: "guardChangeShow", id: s.id })}>🔗 اعرض الرابط</button>}
+        {s.gpend && <Confirm label="↩️ ألغِ التغيير" disabled={busy} onYes={() => void call({ action: "guardChangeCancel", id: s.id })} />}
+      </div>
+      {open && (
+        <div className="exadd adtop">
+          <input className="exnum" style={{ width: 170 }} inputMode="tel" dir="ltr" aria-label="رقم تلفون ولي الأمر الجديد" placeholder="07701234567" value={phone} onChange={(e) => setPhone(e.target.value)} />
+          <button type="button" className="exbtn" disabled={busy || phone.replace(/\D/g, "").length < 10} onClick={() => void call({ action: "guardChange", id: s.id, phone }).then((r) => { if (r) setOpen(false); })}>🔗 اصنع الرابط</button>
+          <button type="button" className="exbtn" onClick={() => setOpen(false)}>إلغاء</button>
+          <div className="exhint">اكتب رقم تلفون ولي الأمر الجديد (مثلاً أمه)، الرقم اللي تليگرامها عليه. ما تنربط إلا إذا فتحت الرابط من تليگرام نفس الرقم، فلو الطالب دزه لصديقه ما ينربط.</div>
+        </div>
+      )}
+      {g && (
+        <div className="card expad" style={{ textAlign: "center" }}>
+          <img src={g.qr} alt="رابط ولي الأمر الجديد" style={{ width: 220, background: "#fff", borderRadius: 12 }} />
+          <div className="exhint">ينربط بس من تليگرام رقم <b dir="ltr">{g.phone}</b>: يفتح الرابط ← «START» ← «📱 شارك رقمي».{s.guardian ? " ولي الأمر القديم يبقى يستلم لحد ذاك الوقت، وبعدها يوصله خبر إنه انلغى ربطه." : ""}</div>
+          <div className="exline" style={{ justifyContent: "center" }}>
+            {g.wa && <a className="exbtn" href={g.wa} target="_blank" rel="noreferrer">💬 دزه بالواتساب</a>}
+            <button type="button" className="exbtn" onClick={() => void navigator.clipboard?.writeText(g.copy)}>📋 انسخ الرسالة والرابط</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -36,6 +36,17 @@ async function onMessage(m: Row) {
   }
   const text = String(m.text ?? "").trim();
   const { state: st, data } = await getSession(uid);
+  // 🔁 ولي الأمر الجديد شارك رقمه (تغيير ولي الأمر)
+  if (m.contact && st === "g:phone") {
+    const r = await (await import("./guardianChange.ts")).onContact(uid, Number(data.sid), m.contact);
+    await setSession(uid, "", {});
+    if (r.error) { await send(chat, r.error, { replyKb: { remove_keyboard: true } }); return; }
+    await send(chat, `✅ <b>تم الربط بنجاح</b>
+صرتوا مربوطين ويا الطالب: <b>${esc(r.ok)}</b>
+درجاته راح توصلكم هنا أول بأول. ما تحتاجون تسوون شي ثاني 🌷`, { replyKb: await mainKb(uid) });
+    await send(chat, await notForChatText());
+    return;
+  }
   if (text === "/start") {
     await setSession(uid, "", { cart: data.cart ?? {} });
     if (HOME_PAGE) {
@@ -47,6 +58,12 @@ async function onMessage(m: Row) {
     }
     await sendBanner(chat, WELCOME, await mainKb(uid));
     if (!await student(uid)) await startReg(chat, uid, null);
+    return;
+  }
+  if (text.startsWith("/start pac_")) {
+    const r = await (await import("./guardianChange.ts")).openChange(uid, text.slice(text.indexOf("pac_") + 4).trim());
+    if (r.error) { await send(chat, r.error); return; }
+    await setSession(uid, "g:phone", { sid: r.sid });
     return;
   }
   if (text.startsWith("/start par_")) {

@@ -100,6 +100,8 @@ export async function linkGuardian(gid: number, code: string): Promise<{ name?: 
   const s = sid === null ? null : await one("students", { user_id: sid });
   if (!s) return { error: "⚠️ هذا الرابط مو صحيح. اطلب من الطالب يدز الرابط مرة ثانية." };
   if (sid === gid) return { error: "⚠️ هذا الرابط لولي الأمر، مو للطالب. دزه لولي أمرك وخليه هو يضغطه." };
+  // 🔁 انغيّر ولي الأمر من ملفه: الرابط العادي بطل، والربط بس بالرابط الجديد ويا رقم التلفون
+  if (await (await import("./guardianChange.ts")).parOff(sid!) && (await guardianOf(sid!))?.guardian_id !== gid) return { error: "⚠️ هذا الرابط بطل. اطلب رابط جديد من قصي العميري." };
   const old = await guardianOf(sid!);
   if (old && old.guardian_id !== gid) return { error: "⚠️ هذا الطالب مربوط بولي أمر ثاني. إذا تريد تغيره تواصل ويا قصي العميري." };
   await put("guardians", { guardian_id: gid, student_id: sid, created: stamp() });

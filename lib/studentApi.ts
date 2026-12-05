@@ -59,6 +59,8 @@ const view = async (s: Row, admin = false) => ({
   tonePick: admin ? (await kvGet((await import("./examAlarm.ts")).tonePickKey(s.user_id))) === "1" : false,
   id: s.user_id, username: s.username ?? "", name: s.name, curr: s.curr, grade: s.grade, gov: s.gov, side: s.side ?? "", area: s.area,
   phone1: s.phone1, phone2: s.phone2, exam: s.exam ?? "", gender: s.gender ?? "", guardian: !!await guardianOf(s.user_id),
+  // 🔁 تغيير ولي الأمر ينتظر الجديد يفتح الرابط: رقمه
+  gpend: (await import("./guardianChange.ts")).showPhone((await (await import("./guardianChange.ts")).pendingChange(Number(s.user_id)))?.phone ?? ""),
   // ✈️ مراسلة تليگرام من حسابك (طلبه 2026-12-05: «مو كبوت، كحساب اللي أنا فاتحه»): للطالب ولولي أمره
   tgChat: (await import("./makeup.ts")).tgChatUrl(Number(s.user_id), s.username ?? "", s.phone1 ?? ""),
   gtgChat: await (async () => { const g = await guardianOf(s.user_id); return g ? (await import("./makeup.ts")).tgChatUrl(Number(g.guardian_id)) : ""; })(),
@@ -210,6 +212,7 @@ async function pageData(q: string, f: Filters, uid = 0) {
     // 🎁 فصول التجربة ببلاش لكل حساب تجربة
     testCh: Object.fromEntries(await Promise.all((await testAccountIds()).map(async (i) => [String(i), await (await import("./testChapters.ts")).testChapters(i)] as const))),
     canMsg: uid ? await can(uid, MSG_PERM) : false,
+    canGuard: uid ? await can(uid, "guardchange") : false,
     testVersions: uid && await isAdmin(uid) ? await testVersions() : null,
   };
 }
@@ -305,6 +308,7 @@ export async function studentAction(body: Row) {
   let notice = "";
   let tryCode: { k: number; img: string } | undefined;
   let gdev: { id: number; link: string; qr: string; pin?: string; wa?: string } | undefined;
+  let gchg: { id: number; link: string; phone: string; qr: string; copy: string; wa?: string } | undefined;
   let tryCodes: { k: number; kind: string; img: string }[] | undefined;
   if (a === "save") {
     const old = await student(id);
@@ -647,6 +651,28 @@ ${GC.installSteps(k.title)}
     await resetPin(id);
     await logActivity(id, "🔐 الإدارة صفّرت رمز ولي الأمر");
     notice = "✅ انشال رمز ولي الأمر. حتى يرجع يفتح، اصنعله رمز جديد من «🔑 رمز ولي الأمر»";
+  } else if (a === "guardChange" || a === "guardChangeShow") {
+    // 🔁 تغيير ولي الأمر (طلبه 2026-12-05): رابط جديد مربوط برقم تلفون ولي الأمر الجديد
+    const G = await import("./guardianChange.ts");
+    need(await can(uid, G.CHANGE_PERM), "هذا يحتاج صلاحية «🔁 تغيير ولي الأمر»", 403);
+    const st = await student(id);
+    need(st, "الطالب غير موجود");
+    const link = a === "guardChange" ? await G.startChange(uid, id, body.phone) : await G.changeLink(id);
+    need(link, "ماكو تغيير ينتظر");
+    const phone = G.showPhone((await G.pendingChange(id))!.phone);
+    const k = (await import("./guardianContact.ts")).kid(st!.gender);
+    const text = `السلام عليكم. هذا رابط ربط درجات ${k.who} ${st!.name} بالتليگرام:
+${link}
+افتحه من تليگرام رقمك هذا (${phone})، دوس «START»، وبعدها دوس «📱 شارك رقمي». بعدها توصلك ${k.his} أول بأول.
+قصي العميري`;
+    const wa = (await import("./guardianWatch.ts")).whatsappOf(phone);
+    gchg = { id, link, phone, qr: await QRCode.toDataURL(link, { margin: 2, width: 360 }), copy: text, ...(wa ? { wa: `${wa}?text=${encodeURIComponent(text)}` } : {}) };
+    notice = `🔗 رابط ولي الأمر الجديد جاهز. ${wa ? "دوس «💬 دزه بالواتساب»" : "انسخه ودزه"}، وما ينربط إلا إذا فتحه من تليگرام رقم ${phone}`;
+  } else if (a === "guardChangeCancel") {
+    const G = await import("./guardianChange.ts");
+    need(await can(uid, G.CHANGE_PERM), "هذا يحتاج صلاحية «🔁 تغيير ولي الأمر»", 403);
+    await G.cancelChange(uid, id);
+    notice = "↩️ انلغى التغيير. ولي الأمر الحالي يبقى مثل ما هو";
   } else if (a === "unlink") {
     await remove("guardians", { student_id: id });
     await remove("guardian_pins", { user_id: id });
@@ -702,5 +728,5 @@ ${GC.installSteps(k.title)}
     await logActivity(id, body.on ? `🎁 انفتحله ${CH_LABELS[ch - 1]} ببلاش (حساب تجربة)` : `🎁 انسدّ ${CH_LABELS[ch - 1]} التجريبي`);
     notice = body.on ? `🎁 انفتح ${CH_LABELS[ch - 1]} ببلاش لحساب التجربة: يگدر يسأل سؤال علمي بيه من التطبيق` : `✅ انسدّ ${CH_LABELS[ch - 1]} التجريبي`;
   } else need(a === "list", "أمر غير معروف");
-  return { ...await pageData(String(body.q ?? ""), filtersOf(body.filters), uid), notice, tryCode, tryCodes, gdev };
+  return { ...await pageData(String(body.q ?? ""), filtersOf(body.filters), uid), notice, tryCode, tryCodes, gdev, gchg };
 }
