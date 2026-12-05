@@ -50,7 +50,7 @@ const EXAM: Record<string, string> = { buy: "🔒 اشتري امتحانات ا
 /** 🧪 سطر «تگدر تختبر نفسك» تحت الامتحان: يفتح «امتحاناتي» على الاختبار مباشرة */
 function SelfLine({ exam, self }: { exam: number; self: SelfTest }) {
   const go = () => `${examsLink()}&self=${exam}`;
-  if (self.state === "open") return <a className="qp-self" href={go()}><span className="qp-sic">🧪</span><span className="qp-t"><b>إذا تريد تختبر نفسك قبل الامتحان، اضغط هنا</b><small>بأسئلة ثانية، وينصحح مثل الامتحان. مرة وحدة بس</small></span></a>;
+  if (self.state === "open") return <a className="qp-self" href={go()}><span className="qp-sic">🧪</span><span className="qp-t"><b>إذا تريد تختبر نفسك قبل الامتحان، اضغط هنا</b><small>بأسئلة ثانية، ويتصحح مثل الامتحان</small></span></a>;
   if (self.state === "locked") return <div className="qp-self off"><span className="qp-sic">🧪</span><span className="qp-t"><b>اختبر نفسك قبل الامتحان الرسمي</b><small>🔒 ينفتح بعد ما تكمل المحاضرات اللي قبله</small></span></div>;
   if (self.going) return <a className="qp-self" href={examsLink()}><span className="qp-sic">🧪</span><span className="qp-t"><b>بديت اختبارك الذاتي</b><small>دوس هنا وكمّله</small></span></a>;
   // انصحح: دوسة تفتح ورقته المصححة، وبيها «✋ اعتراض على الدرجة» مثل الرسمي
@@ -171,7 +171,6 @@ export default function PathClient() {
     {p?.teacher && p.edit && <ExamPlaceBox exam={s} edit={p.edit} teach={teach} />}
     </Fragment>
   ) : null;
-  const cps = (p?.sections ?? []).flatMap((s) => s.steps.filter((x) => x.kind === "cp")) as Extract<Step, { kind: "cp" }>[];
   const progress = p ? (() => { const l = p.sections.flatMap((s) => s.steps.filter((x) => x.kind === "lec")) as Extract<Step, { kind: "lec" }>[]; return { done: l.filter((x) => x.state === "done").length, all: l.length }; })() : null;
   return (
     <div className="qp" dir="rtl">
@@ -190,8 +189,7 @@ export default function PathClient() {
       {err && <div className="qp-msg">{err}</div>}
       {!err && !p && <div className="qp-msg">جاري التحميل...</div>}
       {p && !p.sections.length && <div className="qp-msg">بعده ما أكو محاضرات بهذا الفصل</div>}
-      {/* 🚦 وين السيطرة؟ (طلبه 2026-12-05: «وين أكو سيطرة؟»): سطر فوك يگول كم سيطرة بهذا الفصل ووين، ودوسته توديه لها */}
-      {p && cps.length > 0 && <div className="qp-cpsum"><b>🚦 بهذا الفصل {cps.length === 1 ? "سيطرة وحدة" : cps.length === 2 ? "سيطرتين" : `${cps.length} سيطرات`}</b>{cps.map((c) => <button key={c.exam} type="button" onClick={() => document.getElementById(`qp-cp-${c.exam}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}>بعد «{c.title}» ⬅️</button>)}</div>}
+      {/* سطر «بهذا الفصل كم سيطرة» فوك انشال (طلبه 2026-12-05: «لا تحدد عدد السيطرات فوق… الطالب يمشي بالسكة راح يشوف السيطرة») */}
       {p && splitAtCp(p.sections).map((part, i) => part.band ? (
         <div key={`b${i}`} className="qp-gate" id={`qp-cp-${part.band.exam}`}>
           <i className="qp-stripes" />
@@ -743,8 +741,6 @@ a.qp-step{text-decoration:none}
 .qp-go{background:linear-gradient(135deg,#1C2A44,#141F33);border:2px solid #FFC947;color:#FFC947}
 .qp-addcp{background:transparent;border:1px dashed #FFC947;color:#FFC947}
 .qp-try{background:linear-gradient(135deg,#1C2A44,#141F33);border:1px dashed rgba(255,201,71,.5)}.qp-tryhead{color:#b9c4d8}.qp-trybtn{background:transparent;border-color:#FFC947;color:#FFC947}
-.qp-cpsum{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 16px 0;padding:10px 12px;border-radius:14px;background:linear-gradient(135deg,#FFD97A,#FFC947);color:#141F33;box-shadow:0 3px 10px rgba(20,31,51,.18)}
-.qp-cpsum b{font-size:15px}.qp-cpsum button{min-height:38px;border:0;border-radius:10px;background:#141F33;color:#FFC947;font:inherit;font-weight:700;font-size:13px;padding:0 10px}
 .qp-gate{background:linear-gradient(135deg,#FFD97A,#FFC947);color:#141F33;border:2px solid #141F33;box-shadow:0 4px 16px rgba(20,31,51,.3);scroll-margin-top:90px}
 .qp-gate .qp-t b{font-size:19px;color:#141F33}.qp-gate .qp-t small{color:#2b3650;font-weight:700;font-size:14px;line-height:1.7}
 .qp-bico{font-size:32px}
