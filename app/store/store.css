@@ -664,3 +664,5 @@ tr.mxnow>td:first-child{border-right:8px solid #FFC947!important}
 .ntrasidbtns .ntsolbtn{background:transparent;color:var(--gold);border:2px solid var(--gold)}
 .ntrasidfoot{display:flex;align-items:center;justify-content:space-between;gap:8px}.ntrasidfoot small{color:var(--mut)}
 .ntsolnav{justify-content:space-between;align-items:center;gap:8px}.ntsolnav span{font-size:14px}
+/* ⬇️ تلميح بمكان زر الإرسال لحد ما يوصل لآخر الطلب */
+.barhint{flex:1;text-align:center;color:var(--gold);font-weight:800;font-size:14px;align-self:center}

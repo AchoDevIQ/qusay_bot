@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AR_NAME_ERR, CURR_OPTS, Err, type Errs, PhoneInput, SIDE_OPTS, Seg, cleanName, cleanPhone, closeApp, fmt, haptic, nameOk, phoneErr, scrollToFirst, sendToBot, useBotData, deviceId,
 } from "./shared";
@@ -40,6 +40,9 @@ function Store({ D }: { D: Data }) {
   const [termOk, setTermOk] = useState(false);
   const [manyFor, setManyFor] = useState("");
   const [sending, setSending] = useState(false);
+  // ⬇️ «تأكيد وإرسال الطلب» ما يطلع إلا يوصل لآخر الصفحة ويشوف معلوماته وملخص طلبه (طلبه 2026-12-06: «خاف يدوس بدون ما يمر على المعلومات»)
+  const endRef = useRef<HTMLDivElement>(null);
+  const [atEnd, setAtEnd] = useState(false);
   const [sendErr, setSendErr] = useState("");
   const [sent, setSent] = useState(false);
   const [name, setName] = useState(P?.n ?? "");
@@ -70,7 +73,14 @@ function Store({ D }: { D: Data }) {
     });
     haptic();
   }
-  function go(p: number) { setPage(p); window.scrollTo(0, 0); }
+  function go(p: number) { setPage(p); setAtEnd(false); window.scrollTo(0, 0); }
+  useEffect(() => {
+    const el = endRef.current;
+    if (!el || page !== 2 || gate) return;
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) setAtEnd(true); });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [page, gate]);
   function show(g: Gate) { setGate(g); window.scrollTo(0, 0); }
   const names = entries.map(([id]) => prod.get(id)!.n);
   const chapters = chaptersInOrder(names);
@@ -215,8 +225,7 @@ function Store({ D }: { D: Data }) {
             <div className="form">
               {locked && (
                 <div className="warn locked">
-                  🔒 هاي معلوماتك المسجلة، ولتغييرها تواصل ويا قصي العميري.<br />
-                  📞 <b>أرقام الهاتف</b> تگدر تغيرها لهذا الطلب بس، إذا تريد الطلب يوصل على رقم ثاني.
+                  📞 <b>أرقام الهاتف</b> تگدر تغيرها لهذا الطلب، بس إذا تريد الطلب يوصل على أرقام أخرى.
                 </div>
               )}
               <label>الاسم الرباعي</label>
@@ -264,6 +273,7 @@ function Store({ D }: { D: Data }) {
             </tbody></table>
             <div className="note">⚠️ <b>للتذكير:</b> جميع المشتريات <b>غير قابلة للإرجاع إطلاقاً ولأي سبب كان</b>.</div>
           </div>
+          <div ref={endRef} style={{ height: 1 }} />
         </section>
       </div>
 
@@ -274,7 +284,9 @@ function Store({ D }: { D: Data }) {
           <strong>{fmt(page === 1 ? sub : sub + fee)}</strong>
         </div>
         {page === 2 && <button type="button" className="btn ghost" onClick={() => go(1)}>رجوع</button>}
-        <button type="button" className="btn" disabled={sending || (page === 1 && sub === 0)} onClick={submit}>{page === 1 ? "التالي" : sending ? "جاري الإرسال..." : "تأكيد وإرسال الطلب"}</button>
+        {page === 2 && !atEnd ? <small className="barhint">⬇️ انزل لجوه وراجع طلبك</small> : (
+          <button type="button" className="btn" disabled={sending || (page === 1 && sub === 0)} onClick={submit}>{page === 1 ? "التالي" : sending ? "جاري الإرسال..." : "تأكيد وإرسال الطلب"}</button>
+        )}
       </div></div>}
     </>
   );

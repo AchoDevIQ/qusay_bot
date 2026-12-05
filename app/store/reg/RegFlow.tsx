@@ -383,7 +383,8 @@ function Success({ done, onFinish }: { done: Done; onFinish?: (d: Done) => void 
         <div className="rgcheck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500" /></svg></div>
         <h2 className="rgdone">تم إنشاء حسابك بنجاح!</h2>
         {/* 📱 بالتطبيق يدخل برقمه بس، فالرمز ما يطلعله (طلبه 2026-12-04: «مو اتفقنا بعد ما نحتاجها؟») */}
-        {onFinish ? <div className="rgalert">📱 دوس «ادخل للتطبيق». وبعدين إذا طلعت من حسابك، ترجع تدخل برقم تلفونك بس، بلا رمز.</div> : <>
+        {/* بالتطبيق: بلا شرح، بس زر «ادخل للتطبيق» (طلبه 2026-12-06: «ما يحتاج، الغيها») */}
+        {onFinish ? null : <>
         <div className="rgcard rgpass">
           <small>كلمة المرور:</small>
           <b dir="ltr">{done.password}</b>
