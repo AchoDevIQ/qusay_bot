@@ -88,7 +88,7 @@ function Form({ d, busy, save }: { d: Data; busy: boolean; save: (b: Record<stri
     <div className="card">
       <h2>🗓 الجداول المثبتة: {d.schedules}</h2>
       <div className="form">
-        <label>وقت الدخول بعد بداية الامتحان (دقيقة)</label>
+        <label>السماحية: وقت الدخول بعد بداية الامتحان (دقيقة). بعدها الأسئلة ما تنفتح، وقبل ما تخلص بـ5 دقايق يرن تنبيه للي ما فتحها</label>
         <input className="ltr" inputMode="numeric" value={window} onChange={(e) => setWindow(e.target.value)} />
         <label>وقت إضافي للطالب الإلكتروني فوق وقت الامتحان (دقيقة)</label>
         <input className="ltr" inputMode="numeric" value={extra} onChange={(e) => setExtra(e.target.value)} />

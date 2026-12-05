@@ -9,7 +9,6 @@ type Center = { id: number; name: string };
 type Alarm = { key: string; at: string; title: string; body: string };
 type Cfg = { on: boolean; before: number[]; night: boolean; tone: string };
 type Data = { def?: string; inPerson?: boolean; tones: Tone[]; tone: string; notifTone?: string; alarms: Alarm[]; admin: boolean; cfg: Cfg | null; centers?: Center[]; notice?: string };
-const OFF: { m: number; t: string }[] = [{ m: 120, t: "قبل ساعتين" }, { m: 60, t: "قبل ساعة" }, { m: 30, t: "قبل نص ساعة" }, { m: 10, t: "قبل 10 دقايق" }, { m: 0, t: "بوقت الامتحان" }];
 const SR = 22050, MAX_S = 29;
 /** أي صوت (MP3، تسجيل، فيديو…) ← WAV مونو، أقل من 30 ثانية، بعلو مضبوط ويخفت بآخره: هيج يرن بالآيفون والأندرويد */
 async function toWav(blob: Blob): Promise<{ b64: string; secs: number; cut: boolean }> {
@@ -75,7 +74,7 @@ export default function AlarmClient() {
           <p>امتحانك بالمركز، فماكو منبه امتحان على تلفونك. المنبه للطالب الإلكتروني بس.</p>
         </section> : <section>
           <h2>⏰ نغمة الامتحان</h2>
-          <p>ترن بوقت امتحانك وقبله. دوس ▶ تسمعها، ودوس الاسم تختارها. اللي عليها المستطيل الذهبي هي نغمة قصي العميري، وتگدر تختار غيرها. هاي النغمة مميزة: ما تنختار لباقي الإشعارات.</p>
+          <p>ترن بوقت امتحانك بس، ومرة ثانية قبل ما تخلص السماحية بـ5 دقايق إذا بعدك ما فتحت الأسئلة. دوس ▶ تسمعها، ودوس الاسم تختارها. اللي عليها المستطيل الذهبي هي نغمة قصي العميري، وتگدر تختار غيرها. هاي النغمة مميزة: ما تنختار لباقي الإشعارات.</p>
           {d.tones.map((t) => (
             <div key={t.id} className={`qa-tone${d.tone === t.id ? " on" : ""}${d.def === t.id ? " def" : ""}`}>
               <button type="button" className="qa-play" aria-label={playing === t.id ? "سكت" : "اسمع"} onClick={() => play(t)}>{playing === t.id ? "⏹" : "▶"}</button>
@@ -110,8 +109,7 @@ export default function AlarmClient() {
         {d.admin && cfg && <section className="qa-admin">
           <h2>⚙️ شوكت يرن (لكل الطلاب)</h2>
           <label className="qa-check"><input type="checkbox" checked={cfg.on} onChange={(e) => setCfg({ ...cfg, on: e.target.checked })} /> المنبه شغّال</label>
-          <div className="qa-chips">{OFF.map((o) => <button key={o.m} type="button" className={cfg.before.includes(o.m) ? "on" : ""} onClick={() => setCfg({ ...cfg, before: cfg.before.includes(o.m) ? cfg.before.filter((x) => x !== o.m) : [...cfg.before, o.m] })}>{o.t}</button>)}
-            <button type="button" className={cfg.night ? "on" : ""} onClick={() => setCfg({ ...cfg, night: !cfg.night })}>🌙 الليلة اللي قبل (9 م)</button></div>
+          <p className="qa-note">⏰ يرن بوقت الامتحان بس. وإذا بعده ما فتح الأسئلة، يرن مرة ثانية قبل ما تخلص السماحية بـ5 دقايق، وبعدها ولا شي. السماحية تتغير من «🗓 الجدول» ← «السماحية».</p>
           <div className="qa-l">النغمة الأساسية (للي ما اختار):</div>
           <div className="qa-chips">{d.tones.map((t) => <button key={t.id} type="button" className={cfg.tone === t.id ? "on" : ""} onClick={() => setCfg({ ...cfg, tone: t.id })}>{t.name}</button>)}</div>
           <button type="button" className="qa-save" onClick={() => void api({ action: "cfg", cfg })}>💾 حفظ</button>

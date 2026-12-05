@@ -221,7 +221,7 @@ test("📱 الحضوري بالجدول الخاص بلا آيباد: ما ين
   assert.notEqual(r2.card.print, "ipad");
 });
 
-test("📱 الحاضر يبقى حاضر: طالب التلفون سجلوا حضوره وما فتح الأسئلة لحد ما خلص الوقت ما ينحسب فايت، وبعدها ما تنفتح. والجدول البطيء هم بتلفونه", async () => {
+test("📱 الحاضر يبقى حاضر: طالب التلفون سجلوا حضوره وما فتح الأسئلة لحد ما خلص الوقت ما ينحسب فايت، وبعدها ما تنفتح. والجدول البطيء هم بتلفونه. انطبعتله ورقة: يبقى ينتظر أوراقه، ما انطبعتله: صفر", async () => {
   const c4 = await insert("centers", { area_id: area, name: "معهد رابع", active: 1 });
   const me = (uid: number, action: string, x: object = {}) => myExamAction({ token: homeToken(uid), pf: "ios", device: "dev-" + String(uid).padStart(14, "0"), action, ...x }) as Promise<any>;
   const { update } = await import("../lib/db.ts");
@@ -233,10 +233,22 @@ test("📱 الحاضر يبقى حاضر: طالب التلفون سجلوا ح
   // موعده قبل 3 ساعات، وانسجل حضوره بوقتها، وما فتح الأسئلة (نسى تلفونه وانطبعله ليبل)
   const old = addMinutes(stamp(), -180);
   const it = await insert("sched_items", { user_id: 93, exam_id: ex, at: old, status: "attended", attended_at: old, attended_by: 40 });
+  await ip.labelHtml(it);
   const info = await me(93, "info");
   assert.equal((await one("sched_items", { id: it }))!.status, "attended");
   assert.equal(info.items.find((i: any) => i.id === it).state, "past");
   await assert.rejects(me(93, "openExam", { item: it }), /خلص وقت هذا الامتحان/);
   assert.equal((await one("sched_items", { id: it }))!.status, "attended");
+  // 0️⃣ نفس الشي بس ما انطبعتله ورقة ولا انفتحت أسئلته بجهاز ثاني: حاضر بس ياخذ صفر (مو غياب)
+  const it2 = await insert("sched_items", { user_id: 93, exam_id: ex, at: old, status: "attended", attended_at: old, attended_by: 40 });
+  await me(93, "info");
+  const z = (await one("sched_items", { id: it2 }))!;
+  assert.equal(z.status, "done");
+  const { find: findRows } = await import("../lib/db.ts");
+  assert.ok((await findRows("question_marks", { item_id: it2 })).every((m) => Number(m.mark) === 0));
+  // فتح الأسئلة وما دز ولا جواب لحد ما خلص الوقت: هم صفر، مو غياب
+  const it3 = await insert("sched_items", { user_id: 93, exam_id: ex, at: old, status: "started", attended_at: old, opened_at: old, started_at: old, attended_by: 40 });
+  await me(93, "info");
+  assert.equal((await one("sched_items", { id: it3 }))!.status, "done");
   void update;
 });

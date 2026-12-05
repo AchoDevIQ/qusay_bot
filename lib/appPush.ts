@@ -108,12 +108,13 @@ export async function purchasePush(uid: number, what: string, total: string) {
 }
 
 /** ⏰ امتحانك بعد 10 دقايق: نفس الإشعار المستعجل (يفتح «امتحاناتي») */
-export async function examSoonPush(uid: number, title: string, minutes: number) {
+/** ⏳ باقي دقايق وتنسد الأسئلة وبعده ما فتحها: بنغمة الامتحان مثل «بدأ امتحانك» */
+export async function examGracePush(uid: number, title: string, minutes: number) {
   if (!(await kvGet(key(uid)).catch(() => null))) return false;
   const { isPilot } = await import("./appLink.ts");
   if (!await isPilot(uid)) return false;
   recent.set(uid, Date.now());
-  return pushApp(uid, { title: `⏰ امتحانك بعد ${minutes} دقيقة`, body: `${title ? `${plain(title, 60)}. ` : ""}جهز نفسك، وأول ما يبدي يوصلك إشعار.`, type: "bot_exam" });
+  return pushApp(uid, { title: `⏳ باقي ${minutes} دقايق وتنسد أسئلة امتحانك`, body: `${title ? `${plain(title, 60)}. ` : ""}بعدك ما فتحتها. دوس هنا وادخل هسه.`, type: "bot_exam" });
 }
 
 /** إشعار جديد: لطلاب التجربة اللي يوصلهم وعدهم رمز تلفون. يرجع عدد اللي وصلهم */

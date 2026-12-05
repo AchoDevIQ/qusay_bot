@@ -101,7 +101,12 @@ async function readQueue(uid: number): Promise<number[]> {
   try { const j = JSON.parse(await kvGet(queueKey(uid)) ?? "[]"); return Array.isArray(j) ? j.map(Number) : []; } catch { return []; }
 }
 const stationActive = async (uid: number) => Date.now() - (Number(await kvGet(seenKey(uid))) || 0) < ACTIVE_MS;
+/** 📄 انطبعتله ورقة أو ليبل، أو انفتحت أسئلته على جهاز ثاني (نسى آيباده أو تلفونه): يحل على الورقة وأوراقه تنرفع بعدين،
+ *  فما ياخذ صفر تلقائي من يخلص الوقت (طلبه 2026-12-05) */
+export const paperMarkKey = (item: number) => `paper_out_${item}`;
+export async function markPaperOut(item: number) { if (item > 0 && !await kvGet(paperMarkKey(item))) await kvSet(paperMarkKey(item), stamp()); }
 async function enqueue(uid: number, item: number) {
+  await markPaperOut(item);
   const q = await readQueue(uid);
   if (!q.includes(item)) await kvSet(queueKey(uid), JSON.stringify([...q, item]));
 }
@@ -390,6 +395,7 @@ export async function labelPage(c: LabelInfo, fit = false) {
 export async function labelHtml(itemId: number, fit = false) {
   const it = await one("sched_items", { id: itemId });
   need(it, "الامتحان غير موجود", 404);
+  await markPaperOut(itemId);
   return await labelPage(await itemCard(it!), fit);
 }
 
@@ -401,6 +407,7 @@ export async function paperHtml(kind: "i" | "v", id: number, view = false) {
     const it = await one("sched_items", { id });
     need(it?.version_id, "الامتحان غير موجود", 404);
     const c = await itemCard(it!);
+    await markPaperOut(id);
     versionId = it!.version_id;
     who = `<div class="who"><b>${esc(c.name)}</b> <span dir="ltr">#${c.uid}</span> · ${esc(c.center)} · ${fmtAt(c.at)}</div>`;
     code = (q) => `QP:${id}:${q}`;

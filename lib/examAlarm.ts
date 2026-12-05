@@ -91,18 +91,16 @@ export async function delTone(id: unknown) {
 /** شوكت يرن: دقايق قبل الامتحان (0 = بوقته)، و«night» = الليلة اللي قبل الساعة 9 */
 export type AlarmCfg = { on: boolean; before: number[]; night: boolean; tone: ToneId };
 const CFG = "alarm_cfg";
-// الأصل (طلبه 2026-11-25): يرن بوقت الامتحان بس، وهو يگدر يضيف قبله من الصفحة
+// يرن بوقت الامتحان بس، لا قبله ولا الليلة اللي قبل (طلبه 2026-12-05: «يرن فقط بوقت الامتحان، لا قبله ولا بعده»).
+// وقبل ما تخلص السماحية بـ5 دقايق، إذا بعده ما فتح الأسئلة، يوصله تنبيه ثاني من السيرفر (notifyGrace)
 const DEF: AlarmCfg = { on: true, before: [0], night: false, tone: "soft" };
-export const OFFSETS = [0, 10, 30, 60, 120] as const;
 
 export async function alarmCfg(): Promise<AlarmCfg> {
-  try { const j = JSON.parse((await kvGet(CFG)) ?? "{}"); return { ...DEF, ...j }; } catch { return DEF; }
+  try { const j = JSON.parse((await kvGet(CFG)) ?? "{}"); return { ...DEF, ...j, before: [0], night: false }; } catch { return DEF; }
 }
 export async function setAlarmCfg(raw: Row) {
-  const before = (Array.isArray(raw.before) ? raw.before : []).map(Number).filter((n: number) => (OFFSETS as readonly number[]).includes(n));
   const tone = (await allTones()).some((t) => t.id === raw.tone) ? String(raw.tone) : DEF.tone;
-  need(before.length || raw.night, "اختار وقت واحد على الأقل يرن بيه");
-  const c: AlarmCfg = { on: raw.on !== false, before: [...new Set(before)].sort((a, b) => b - a), night: !!raw.night, tone };
+  const c: AlarmCfg = { on: raw.on !== false, before: [0], night: false, tone };
   await kvSet(CFG, JSON.stringify(c));
   return c;
 }
@@ -168,6 +166,8 @@ export async function alarmsFor(uid: number, now = stamp()) {
   // 🏫 الحضوري بلا منبه (طلبه 2026-12-05: «المفروض ماكو منبه الطالب الحضوري، هاي الطالب الإلكتروني يختار المنبه»).
   // بس امتحانه اللي يمتحنه من بيته (مقدَّم إلكتروني، لو انفتحله من البيت) إلكتروني، فيرن إله مثل الإلكتروني
   const inPerson = await noAlarm(uid);
+  // ⛔ الموقوف بالسيطرة و🚪 المستقيل: ولا منبه (طلبه 2026-12-05)
+  if (await (await import("./checkpoints.ts")).activeStop(uid) || await (await import("./withdrawn.ts")).isWithdrawn(uid)) return [];
   const exams = new Map((await find("bank_exams")).map((e) => [Number(e.id), String(e.title ?? "")]));
   const out: { key: string; at: string; title: string; body: string }[] = [];
   for (const it of await find("sched_items", { user_id: uid })) {

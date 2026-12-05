@@ -2,7 +2,7 @@
 import { titleFor } from "./examTitlesEn.ts";
 import { answerOnlyOf } from "./answerOnly.ts";
 import { sameOath } from "./oathText.ts";
-import { ipadExam, phoneExam, photosAllowed } from "./inPerson.ts";
+import { ipadExam, paperMarkKey, phoneExam, photosAllowed } from "./inPerson.ts";
 import { notifyGraders } from "./graderPay.ts";
 import { activeStop, allowWhileStopped, checkStopped } from "./checkpoints.ts";
 import { checkDevice, checkPhone } from "./deviceLock.ts";
@@ -38,21 +38,36 @@ export async function closeFinished(uid: number, s: SchedSettings) {
     const e = await one("bank_exams", { id: it.exam_id });
     if (now < closeOf(it, e?.minutes ?? 75, s)) continue;
     const sent = (await find("exam_answers", { item_id: it.id })).length > 0;
+    // 🏫 الحضوري بالآيباد أو بتلفونه بالمركز فتح الأسئلة وما دز شي: حاضر بس ياخذ صفر (طلبه 2026-12-05).
+    // الإلكتروني اللي ما دز: غياب
+    if (!sent && await atCenterDevice(it)) { await zeroAtCenter(it, now); continue; }
     await update("sched_items", { id: it.id }, { status: sent ? "done" : "missed", submitted_at: sent ? now : null });
     if (sent) try { await notifyGraders(); } catch (x) { console.error(x); }
   }
   for (const it of await find("sched_items", { user_id: uid, status: "exception" })) {
     if (now >= addMinutes(it.opened_at, s.excWindow)) await update("sched_items", { id: it.id }, { status: "missed" });
   }
-  // طالب الآيباد سجلوا حضوره وما فتح الأسئلة لحد ما خلص الوقت: فايت
-  // طالب التلفون (جدول خاص) لا: ما دام انسجل حضوره فهو حاضر (طلبه 2026-12-05). إذا ما فتح الأسئلة (نسى تلفونه وانطبعله ليبل)،
-  // أوراقه تنرفع من ملفه «📷 ارفع أوراقه» أو من السكانر
-  const ipadAll = await ipadExam(uid);
+  // 🏫 طالب الآيباد أو التلفون بالمركز: سجلوا حضوره وما فتح الأسئلة لحد ما خلص الوقت: حاضر (للإيجار) بس درجته صفر (طلبه 2026-12-05).
+  // إلا إذا انطبعتله ورقة أو انفتحت أسئلته على جهاز ثاني (نسى جهازه): يبقى «حاضر» وأوراقه تنرفع من ملفه «📷 ارفع أوراقه» أو من السكانر
   for (const it of await find("sched_items", { user_id: uid, status: "attended" })) {
-    if (!(it.catch_place === "ipad" || (it.kind !== "catchup" && it.catch_place !== "online" && it.catch_place !== "phone" && ipadAll))) continue;
+    if (!it.attended_at || !await atCenterDevice(it)) continue;
     const e = await one("bank_exams", { id: it.exam_id });
-    if (it.attended_at && now >= answersClose(it.attended_at, e?.minutes ?? 75, s.extra)) await update("sched_items", { id: it.id }, { status: "missed" });
+    if (now < answersClose(it.attended_at, e?.minutes ?? 75, s.extra)) continue;
+    if (await kvGet(paperMarkKey(it.id))) continue;
+    await zeroAtCenter(it, now);
   }
+}
+/** امتحان بالمركز بالآيباد أو بالتلفون (مو الإلكتروني من البيت، ومو الورقة المطبوعة) */
+async function atCenterDevice(it: Row) {
+  if (it.catch_place === "online") return false;
+  return await isIpadItem(it) || await isPhoneItem(it);
+}
+/** حاضر بلا أجوبة: يتسلم كورقة فارغة وياخذ صفر بلا ذكاء ولا مصحح */
+async function zeroAtCenter(it: Row, now: string) {
+  await update("sched_items", { id: it.id }, { status: "done", submitted_at: now });
+  const e = await one("bank_exams", { id: it.exam_id });
+  await logActivity(Number(it.user_id), `0️⃣ حضر امتحان ${e?.title ?? ""} بالمركز وما دز ولا جواب: صفر`);
+  try { await (await import("./gradeApi.ts")).gradeBlank(it.id); } catch (x) { console.error(x); }
 }
 /** حالة الامتحان بعين الطالب */
 export function roomState(it: Row, s: SchedSettings, now = stamp()) {
@@ -454,29 +469,39 @@ export async function startNowForTest(itemId: unknown) {
 
 /** ⏰ قبل الامتحان بـ10 دقايق (طلبه 2026-11-25): رسالة بالمحادثة وإشعار مستعجل على التلفون، حتى يتجهز.
  * مرة وحدة لكل امتحان (reminded). الحضوري والموقوف ما توصلهم */
-export const SOON_MIN = 10;
-export async function notifySoon(key: unknown, limit = 1200) {
+/** ⏳ قبل ما تخلص السماحية بـ5 دقايق (طلبه 2026-12-05): الإلكتروني اللي بعده ما فتح الأسئلة يرنله تنبيه ثاني بنغمة الامتحان،
+ *  وبعدها ولا شي. ماكو تنبيه قبل الامتحان («يرن فقط بوقت الامتحان، لا قبله ولا بعده») */
+export const GRACE_LEFT = 5;
+export async function notifyGrace(key: unknown, s: SchedSettings, limit = 1200) {
   await ensure();
   if (key !== cronKey()) throw new ApiError(401, "no");
-  const now = stamp(), soon = addMinutes(now, SOON_MIN);
-  // «reminded» بالذاكرة مو بالسؤال: الامتحانات القديمة بالفايرستور ما بيها هالحقل أصلاً
-  const due = (await find("sched_items", { status: "waiting", notified: null }))
-    .filter((it) => !it.reminded && String(it.at) > now && String(it.at) <= soon).slice(0, limit);
+  if (s.window <= GRACE_LEFT) return { sent: 0, due: 0 };
+  const now = stamp();
+  // «reminded» قبل وقت الامتحان = تنبيه «قبل بـ10 دقايق» القديم، فهذا بعده ما وصله
+  const due = (await find("sched_items", { status: "waiting" }))
+    .filter((it) => it.notified && (!it.reminded || String(it.reminded) < String(it.at))
+      && now >= addMinutes(String(it.at), s.window - GRACE_LEFT) && now < addMinutes(String(it.at), s.window)).slice(0, limit);
   const exams = new Map<unknown, Row | null>();
-  const jobs: { uid: number; title: string; mins: number; at: string }[] = [];
+  const jobs: { uid: number; title: string }[] = [];
   for (const it of due) {
     await update("sched_items", { id: it.id }, { reminded: now });
-    const st = await student(it.user_id);
-    if (st?.exam === "حضوري" || await activeStop(it.user_id)) continue;
+    if (!await alarmWanted(it)) continue;
     if (!exams.has(it.exam_id)) exams.set(it.exam_id, await one("bank_exams", { id: it.exam_id }));
-    const mins = Math.max(1, Math.round((Date.parse(String(it.at).replace(" ", "T")) - Date.parse(now.replace(" ", "T"))) / 60000));
-    jobs.push({ uid: it.user_id, title: String(exams.get(it.exam_id)?.title ?? ""), mins, at: String(it.at).slice(11, 16) });
+    jobs.push({ uid: it.user_id, title: String(exams.get(it.exam_id)?.title ?? "") });
   }
-  const { examSoonPush } = await import("./appPush.ts");
-  for (let i = 0; i < jobs.length; i += 20) await Promise.all(jobs.slice(i, i + 20).map((j) => examSoonPush(j.uid, j.title, j.mins).catch(() => false)));
-  const sent = await sendMany(jobs, (j) => send(j.uid, `⏰ <b>امتحانك يبدي بعد ${j.mins} دقيقة: ${esc(j.title)}</b>
-الساعة ${ampm(j.at)}. جهز نفسك وشحن تلفونك، وأول ما يبدي يوصلك إشعار.`));
+  const { examGracePush } = await import("./appPush.ts");
+  for (let i = 0; i < jobs.length; i += 20) await Promise.all(jobs.slice(i, i + 20).map((j) => examGracePush(j.uid, j.title, GRACE_LEFT).catch(() => false)));
+  const sent = await sendMany(jobs, (j) => send(j.uid, `⏳ <b>باقي ${GRACE_LEFT} دقايق وتنسد أسئلة امتحانك: ${esc(j.title)}</b>
+بعدك ما فتحتها. ادخل هسه.`, { kb: roomButton(j.uid) }));
   return { sent, due: jobs.length };
+}
+/** منو يوصله تنبيه الامتحان: الإلكتروني، والحضوري بس بامتحانه اللي يمتحنه من بيته.
+ *  الموقوف بالسيطرة والمستقيل ما يوصلهم شي (طلبه 2026-12-05) */
+export async function alarmWanted(it: Row) {
+  const st = await student(it.user_id);
+  if (!st || (st.exam === "حضوري" && it.catch_place !== "online")) return false;
+  if (await activeStop(it.user_id)) return false;
+  return !await (await import("./withdrawn.ts")).isWithdrawn(Number(it.user_id));
 }
 
 /** رسالة «بدأ الامتحان». يشغلها مؤقت من برا لأن السيرفر ينام: /api/cron?key=... */
@@ -491,8 +516,7 @@ export async function notifyStarted(key: unknown, s: SchedSettings, limit = 1200
   const jobs: { uid: number; title: string }[] = [];
   for (const it of due) {
     await update("sched_items", { id: it.id }, { notified: now });
-    const st = await student(it.user_id);
-    if (st?.exam === "حضوري" || await activeStop(it.user_id)) continue;
+    if (!await alarmWanted(it)) continue;
     if (!exams.has(it.exam_id)) exams.set(it.exam_id, await one("bank_exams", { id: it.exam_id }));
     jobs.push({ uid: it.user_id, title: String(exams.get(it.exam_id)?.title ?? "") });
   }

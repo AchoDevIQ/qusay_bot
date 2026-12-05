@@ -1532,26 +1532,41 @@ test("💻 الحضوري يحول امتحان مؤشر «يمكن تحويله
   await examAction({ action: "onlineOk", id: it.exam, on: false, initData: admin });
 });
 
-test("⏰ قبل الامتحان بـ10 دقايق: رسالة وحدة بس، والحضوري والبعيد ما توصلهم", async () => {
-  const { notifySoon } = await import("../lib/examRoom.ts");
+test("⏳ ماكو تنبيه قبل الامتحان. قبل ما تخلص السماحية بـ5 دقايق: تنبيه وحدة للي ما فتح الأسئلة، والحضوري والمستقيل ما يوصلهم", async () => {
+  const { notifyGrace, notifyStarted } = await import("../lib/examRoom.ts");
   const { cronKey } = await import("../lib/webAuth.ts");
   const { addMinutes } = await import("../lib/scheduleRules.ts");
-  await assert.rejects(notifySoon("bad"), (x: any) => x.status === 401);
+  const { DEFAULT_SETTINGS } = await import("../lib/scheduleRules.ts");
+  const s = { ...DEFAULT_SETTINGS, window: 15 };
+  await assert.rejects(notifyGrace("bad", s), (x: any) => x.status === 401);
   const e = (await find("bank_exams", { slug: "room" }))[0];
-  await student(94); await student(95, "حضوري"); await student(96);
-  const near = await insert("sched_items", { user_id: 94, exam_id: e.id, at: addMinutes(stamp(), 8), status: "waiting" });
-  await insert("sched_items", { user_id: 95, exam_id: e.id, at: addMinutes(stamp(), 8), status: "waiting" });
-  await insert("sched_items", { user_id: 96, exam_id: e.id, at: addMinutes(stamp(), 40), status: "waiting" });
+  await student(94); await student(95, "حضوري"); await student(96); await student(97);
+  await (await import("../lib/withdrawn.ts")).setWithdrawn(97, true);
+  // بعد 8 دقايق: ولا شي
+  await insert("sched_items", { user_id: 96, exam_id: e.id, at: addMinutes(stamp(), 8), status: "waiting" });
+  const near = await insert("sched_items", { user_id: 94, exam_id: e.id, at: addMinutes(stamp(), -11), status: "waiting" });
+  await insert("sched_items", { user_id: 95, exam_id: e.id, at: addMinutes(stamp(), -11), status: "waiting" });
+  await insert("sched_items", { user_id: 97, exam_id: e.id, at: addMinutes(stamp(), -11), status: "waiting" });
   calls.length = 0;
-  const r = await notifySoon(cronKey());
-  const to = calls.filter((c) => c.method === "sendMessage").map((c) => Number(c.p.chat_id));
-  assert.ok(to.includes(94) && !to.includes(95) && !to.includes(96), JSON.stringify(to));
-  assert.match(calls.find((c) => Number(c.p.chat_id) === 94)!.p.text, /امتحانك يبدي بعد [78] دقيقة/);
+  await notifyStarted(cronKey(), s);
+  let to = calls.filter((c) => c.method === "sendMessage").map((c) => Number(c.p.chat_id));
+  assert.ok(to.includes(94) && !to.includes(95) && !to.includes(96) && !to.includes(97), JSON.stringify(to));
+  calls.length = 0;
+  const r = await notifyGrace(cronKey(), s);
+  to = calls.filter((c) => c.method === "sendMessage").map((c) => Number(c.p.chat_id));
+  assert.ok(to.includes(94) && !to.includes(95) && !to.includes(96) && !to.includes(97), JSON.stringify(to));
+  assert.match(calls.find((c) => Number(c.p.chat_id) === 94)!.p.text, /باقي 5 دقايق وتنسد أسئلة امتحانك/);
   assert.ok(r.due >= 1);
   calls.length = 0;
-  await notifySoon(cronKey());
+  await notifyGrace(cronKey(), s);
   assert.ok(!calls.some((c) => Number(c.p.chat_id) === 94), "مرة وحدة");
   assert.ok((await find("sched_items", { id: near }))[0].reminded);
+  // فتح الأسئلة: ما يوصله
+  const opened = await insert("sched_items", { user_id: 96, exam_id: e.id, at: addMinutes(stamp(), -12), status: "started", notified: stamp() });
+  calls.length = 0;
+  await notifyGrace(cronKey(), s);
+  assert.ok(!calls.some((c) => Number(c.p.chat_id) === 96));
+  void opened;
 });
 
 test("⏳ عداد «بعد له»: يحسب من وقت بغداد بالساعات (مو بالأيام)، وأقل من ساعة بالدقايق، ومن يجي الموعد يختفي", () => {

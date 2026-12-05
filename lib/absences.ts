@@ -65,8 +65,9 @@ export async function sweepAbsences(force = false) {
     const uid = Number(i.user_id);
     const st = await student(uid);
     if (!st) continue;
-    // 🚪 المستقيل ما ينحسب عليه غياب
+    // 🚪 المستقيل ما ينحسب عليه غياب، و⛔ الموقوف بالسيطرة ما توصله رسالة غياب (طلبه 2026-12-05: الموقوف والمستقيل بلا تنبيهات)
     if (await (await import("./withdrawn.ts")).isWithdrawn(uid)) continue;
+    if (await (await import("./checkpoints.ts")).activeStop(uid)) continue;
     const e = await one("bank_exams", { id: i.exam_id });
     const title = String(e?.title ?? "الامتحان"), at = String(i.at);
     const safe = async (to: number, text: string) => { try { await send(to, text); } catch (x) { console.error("absence msg", x); } };
