@@ -107,9 +107,13 @@ test("لمن تخلص الورقة: الطالب توصله بطاقة الدر�
   assert.match(await guardianSeen(51, id), /^✅/);
   await releaseStudent(50);
   const toStudent = calls.find((x) => x.method === "sendMessage" && String(x.p.chat_id) === "50")!;
-  assert.match(toStudent.p.text, /60<\/b> من 100[\s\S]*💬 «/);
+  // 🛤 الدرجة مكانها مساري (طلبه 2026-12-05): رسالته بلا رقم ولا مقولة، بزرين: مساري وورقته. والمقولة محفوظة ويا الامتحان
+  assert.match(toStudent.p.text, /ولي أمرك استلم[\s\S]*مساري/);
+  assert.doesNotMatch(toStudent.p.text, /60|💬/);
   assert.equal(toStudent.p.protect_content, true);
-  assert.match(toStudent.p.reply_markup.inline_keyboard[0][0].web_app.url, new RegExp(`&paper=${id}$`));
+  assert.match(toStudent.p.reply_markup.inline_keyboard[0][0].web_app.url, /\/store\/path\?/);
+  assert.match(toStudent.p.reply_markup.inline_keyboard[1][0].web_app.url, new RegExp(`&paper=${id}$`));
+  assert.ok(String((await find("sched_items", { id }))[0]!.quote ?? "").length > 0, "المقولة انحفظت ويا الامتحان");
   assert.match(toParent.p.text, /60<\/b> من 100[\s\S]*علي حسن محمد كاظم/);
   assert.doesNotMatch(toParent.p.text, /💬/);
   assert.equal(toParent.p.reply_markup.inline_keyboard[0][0].callback_data, `gs:${id}`);
@@ -143,7 +147,7 @@ test("الحفظ ويا صور الورقة: الصور ما توصل للبوت
   // طالب التجربة: كل اللي يوصله يوصل لصاحب البوت، وفوكه اسمه
   assert.ok(test.length && test.every((x) => String(x.p.chat_id) === "1"));
   assert.ok(test.some((x) => /الرسالة الجاية توصل لـ «طالب تجربة 9»/.test(x.p.text ?? "")));
-  assert.ok(test.some((x) => /40<\/b> من 100/.test(x.p.text ?? "")));
+  assert.ok(test.some((x) => /اتصححت ورقتك/.test(x.p.text ?? "")));
 });
 
 test("رسالة المصحح: كتابة أو صوت، والزر يحتاج اسم صحيح، وورقة التجربة توصل للمصحح", async () => {

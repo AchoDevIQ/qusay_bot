@@ -962,16 +962,13 @@ export async function deliverGrade(it: Row, total: number, title: string, fallba
   const chosen = commentId ? await one("grade_comments", { id: commentId }) : null;
   const c = chosen ? { text: chosen.text as string, sticker: chosen.sticker_id ? await one("stickers", { id: chosen.sticker_id }) : null }
     : await pickComment(it.user_id, total);
-  const text = c ? `${head}\n┈┈┈┈┈┈┈┈┈┈┈┈\n💬 «${esc(c.text)}»\n┈┈┈┈┈┈┈┈┈┈┈┈` : head;
-  // الطالب وولي أمره توصلهم بطاقة الدرجة بس (صورة)، والأوراق المصححة يشوفوها بـ «📝 امتحاناتي»
+  // 🛤 الدرجة مكانها مساري يم امتحانها (طلبه 2026-12-05: «الدرجة بالسيطرة ويا الامتحانات، مكان واحد… الرسائل إلها قيمة»):
+  // المقولة تنحفظ ويا الامتحان وتطلع هناك «كلمة قصي العميري»، والطالب توصله رسالة قصيرة بلا رقم. ولي الأمر مثل قبل (بطاقة الدرجة)
+  await update("sched_items", { id: it.id }, { quote: c?.text ?? null });
   const st = await student(it.user_id);
   const when = String(it.started_at || it.attended_at || it.at || "");
   const cardInfo = { name: String(st?.name ?? fallbackName), exam: titleFor(await one("bank_exams", { id: it.exam_id }), st?.curr) || title, center: (await examLabel(it.user_id)).replace(/^حضوري — /, ""), total, at: when.length >= 16 ? prettyAt(when) : when };
-  // بطاقة الطالب بيها الملصق حسب درجته، وبطاقة ولي الأمر بدون ملصق
-  const sticker = await stickerData(c?.sticker);
   const card = await gradeCardPng(it.id, cardInfo);
-  // بطاقة الطالب: ملصقه، ومقولته مكتوبة جوة البطاقة نفسها (مو رسالة)
-  const studentCard = sticker || c?.text ? (await gradeCardPng(it.id, { ...cardInfo, sticker, quote: c?.text }, "_s")) ?? card : card;
   const deliver = deliverCard;
   {
     const g = await guardianOf(it.user_id);
@@ -992,7 +989,7 @@ ${SEEN_CAPTION}`);
       await send(it.user_id, waitText(title));
       await holdForStudent(it.user_id, { id: it.id, kind: "card", c: c?.text ?? "", sticker: (c?.sticker?.id as number | undefined) ?? null });
     } else {
-      await deliver(it.user_id, "", paperBtnOf(it), studentCard, `${text}\n\n${PAPER_HINT}`);
+      await send(it.user_id, gradedText(title), { kb: pathBtnOf(it), extra: { protect_content: true } });
       await sendPaperVoices(it.user_id, it.id);
     }
     await logActivity(it.user_id, `📝 تم تصحيح امتحان ${title}: ${total} من 100`);
@@ -1006,7 +1003,9 @@ async function deliverCard(chat: number, caption: string, kb: Kb, pic: Buffer | 
   await send(chat, fallback, { kb, extra: { protect_content: true } });
 }
 const paperBtnOf = (it: Row): Kb => [[{ text: "📂 شوف ورقتك المصححة", web_app: { url: `${adminPageLink("myexams", it.user_id)}&paper=${it.id}` } }]];
-const PAPER_HINT = "👇 دوس الزر تشوف ورقتك المصححة ودرجة كل سؤال. وإذا تشوف درجة سؤال مو صحيحة، تعترض عليه من هناك.";
+/** 🛤 رسالة الطالب بلا رقم: الدرجة وكلمة قصي العميري يشوفهن بمساري يم امتحانه */
+export const gradedText = (title: string) => `📝 <b>اتصححت ورقتك بامتحان ${title}</b>\nدرجتك وكلمة قصي العميري تلگاهن بـ «🛤 مساري» يم الامتحان.`;
+const pathBtnOf = (it: Row): Kb => [[{ text: "🛤 شوف درجتك بمساري", web_app: { url: adminPageLink("path", it.user_id) } }], ...paperBtnOf(it)];
 
 /** ولي الأمر استلم (لو انفك ربطه، لو حظر البوت): درجات الطالب اللي كانت تنتظر توصله هسه */
 export async function releaseStudent(sid: number) {
@@ -1023,13 +1022,8 @@ export async function releaseStudent(sid: number) {
       const exam = titleFor(e, st?.curr) || String(e?.title ?? "امتحان");
       const total = Number(it.total);
       if (w.kind === "edit") { await send(sid, `✏️ <b>تعديل درجة</b>\nامتحان: <b>${esc(exam)}</b>\nدرجتك صارت <b>${total}</b> من 100.`, { extra: { protect_content: true } }); continue; }
-      const when = String(it.started_at || it.attended_at || it.at || "");
-      const info = { name: String(st?.name ?? ""), exam, center: (await examLabel(sid)).replace(/^حضوري — /, ""), total, at: when.length >= 16 ? prettyAt(when) : when };
-      const sticker = await stickerData(w.sticker ? await one("stickers", { id: w.sticker }) : null);
-      const card = await gradeCardPng(it.id, info);
-      const sc = sticker || w.c ? (await gradeCardPng(it.id, { ...info, sticker, quote: w.c || undefined }, "_s")) ?? card : card;
-      const head = `📝 <b>تم تصحيح امتحان ${esc(exam)}</b>\nالدرجة: <b>${total}</b> من 100`;
-      await deliverCard(sid, "", paperBtnOf(it), sc, `${w.c ? `${head}\n┈┈┈┈┈┈┈┈┈┈┈┈\n💬 «${esc(w.c)}»\n┈┈┈┈┈┈┈┈┈┈┈┈` : head}\n\n${PAPER_HINT}`);
+      // 🛤 ولي أمره استلم: الدرجة انفتحت بمساري، ورسالته بلا رقم (طلبه 2026-12-05)
+      await send(sid, `🔓 <b>ولي أمرك استلم درجة امتحان ${esc(exam)}</b>\nدرجتك وكلمة قصي العميري انفتحن بـ «🛤 مساري» يم الامتحان.`, { kb: pathBtnOf(it), extra: { protect_content: true } });
       await sendPaperVoices(sid, it.id);
     } catch (e) { console.error("release grade", w.id, e); keep.push(w); }
   }

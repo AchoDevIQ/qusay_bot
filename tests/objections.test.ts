@@ -50,11 +50,12 @@ test("بعد الدرجة يوصل للطالب زر ورقته المصححة (
   await g(30, "mark", { id: item, q: 2, mark: 40 });
   calls.length = 0;
   await g(30, "finish", { id: item });
-  const btn = calls.find((c) => c.p.reply_markup?.inline_keyboard?.[0]?.[0]?.text === "📂 شوف ورقتك المصححة");
+  const btn = calls.find((c) => c.p.reply_markup?.inline_keyboard?.[1]?.[0]?.text === "📂 شوف ورقتك المصححة");
   assert.ok(btn, "زر الورقة");
-  assert.equal(btn!.p.reply_markup.inline_keyboard.length, 1);
+  assert.equal(btn!.p.reply_markup.inline_keyboard[0][0].text, "🛤 شوف درجتك بمساري");
+  assert.equal(btn!.p.reply_markup.inline_keyboard.length, 2);
   assert.equal(btn!.p.chat_id, 60);
-  assert.match(btn!.p.reply_markup.inline_keyboard[0][0].web_app.url, new RegExp(`/store/myexams\\?.*&paper=${item}$`));
+  assert.match(btn!.p.reply_markup.inline_keyboard[1][0].web_app.url, new RegExp(`/store/myexams\\?.*&paper=${item}$`));
 });
 
 test("الطالب يعترض بالكتابة بس (الصوت ما ينقبل)، كل سؤال مرة وحدة، والخبر يوصل لصاحب البوت", async () => {

@@ -7,7 +7,7 @@ import VoiceRec from "../VoiceRec";
 
 type Step =
   | { kind: "lec"; id: string; title: string; n: number; state: "done" | "open" | "locked" | "buy"; pct: number }
-  | { kind: "exam"; id: number; title: string; state: string; at?: string; total?: number | null; old?: boolean; item?: number; self?: SelfTest; since?: number; from?: string; cp?: Cp | null }
+  | { kind: "exam"; id: number; title: string; state: string; at?: string; total?: number | null; quote?: string; old?: boolean; item?: number; self?: SelfTest; since?: number; from?: string; cp?: Cp | null }
   | { kind: "cp"; exam: number; min: number; absent: number; count: number; title?: string };
 /** 🧪 الاختبار الذاتي تحت الامتحان (مرة وحدة، قبل أو بعد الرسمي) */
 type SelfTest = { state: "open" | "locked" | "used"; total?: number | null; going?: boolean; item?: number };
@@ -45,7 +45,12 @@ const left = (at: string, now: number) => {
   const sec = Math.floor((ms % 60000) / 1000);
   return `باقي ${mm}:${String(sec).padStart(2, "0")} دقيقة`;
 };
-const EXAM: Record<string, string> = { buy: "🔒 اشتري امتحانات الفصل", nodate: "🗓 بعده ما انحط موعده", locked: "🗓 موعده", open: "🟢 مفتوح هسه، دوس هنا وادخله", missed: "❌ فاتك", done: "✅ قدمته، ينتظر التصحيح", graded: "✅ درجتك" };
+const EXAM: Record<string, string> = { buy: "🔒 اشتري امتحانات الفصل", nodate: "🗓 بعده ما انحط موعده", locked: "🗓 موعده", open: "🟢 مفتوح هسه، دوس هنا وادخله", missed: "❌ فاتك", done: "✅ قدمته، ينتظر التصحيح", graded: "✅ اتصحح · دوس تشوف ورقتك", gwait: "🔒 تنفتح بعد ما يستلمها ولي أمرك" };
+/** 🎟 عداد الدرجة المقسم (الشكل «ب» اللي اختاره 2026-12-05): عشر خانات من جوه لفوگ، وكل خانة عشر درجات. نص الخانة يطلع باهت */
+function GradeMeter({ total }: { total: number }) {
+  const t = Math.max(0, Math.min(100, Math.round(total)));
+  return <span className="qp-seg" aria-hidden="true">{Array.from({ length: 10 }, (_, k) => 10 - k).map((n) => <i key={n} className={t >= n * 10 ? "on" : t >= n * 10 - 5 ? "half" : ""} />)}</span>;
+}
 
 /** 🧪 سطر «تگدر تختبر نفسك» تحت الامتحان: يفتح «امتحاناتي» على الاختبار مباشرة */
 function SelfLine({ exam, self }: { exam: number; self: SelfTest }) {
@@ -161,13 +166,32 @@ export default function PathClient() {
     <Fragment key={k}>
     {/* الاختبار الذاتي فوك الرسمي: يجي قبله (طلبه 2026-11-26) */}
     {s.self && <SelfLine exam={s.id} self={s.self} />}
-    <a className={`qp-step exam ${s.state}`} href={s.state === "buy" || s.old ? undefined : s.item ? `${examsLink()}&paper=${s.item}` : examsLink()}>
-      <span className="qp-ic">📝</span>
-      <span className="qp-t"><b>{s.title}</b><small>{s.state === "locked" ? "" : EXAM[s.state] ?? s.state}{s.state === "graded" && s.total !== null && s.total !== undefined ? ` ${s.total}` : ""}{s.old ? " (بالتطبيق القديم)" : ""}</small>
-        {s.at && <small className="qp-when">🗓 {when(s.at)}</small>}
-        {s.at && s.state === "locked" && left(s.at, now) && <span className="qp-left">⏳ {left(s.at, now)}</span>}</span>
-      {p?.teacher && <button type="button" className="qp-addcp" onClick={(e) => { e.preventDefault(); setCpFor(s); }}>{s.cp ? "✏️ السيطرة" : "＋ إنشاء سيطرة"}</button>}
-    </a>
+    {(() => {
+      const graded = s.state === "graded" && s.total !== null && s.total !== undefined;
+      const href = s.state === "buy" || s.old ? undefined : s.item ? `${examsLink()}&paper=${s.item}` : examsLink();
+      const cpBtn = p?.teacher && <button type="button" className="qp-addcp" onClick={(e) => { e.preventDefault(); setCpFor(s); }}>{s.cp ? "✏️ السيطرة" : "＋ إنشاء سيطرة"}</button>;
+      // 🎟 الامتحان المصحح: بطاقة الدرجة بمكانها (طلبه 2026-12-05: «الدرجة بالسيطرة ويا الامتحانات، مكان واحد»)
+      if (graded) return (
+        <a className="qp-step exam graded qp-gr" href={href}>
+          <span className="qp-grtop">
+            <span className="qp-t"><b>{s.title}</b><small>{EXAM.graded}{s.old ? " (بالتطبيق القديم)" : ""}</small>{s.at && <small className="qp-when">🗓 {when(s.at)}</small>}</span>
+            <GradeMeter total={Number(s.total)} />
+            <span className="qp-grn"><b>{Math.round(Number(s.total))}%</b><small>{Number(s.total)} من 100</small></span>
+            {cpBtn}
+          </span>
+          {s.quote && <span className="qp-quote"><em>كلمة قصي العميري</em><span>{s.quote}</span></span>}
+        </a>
+      );
+      return (
+        <a className={`qp-step exam ${s.state}`} href={s.state === "gwait" ? examsLink() : href}>
+          <span className="qp-ic">{s.state === "gwait" ? "🔒" : "📝"}</span>
+          <span className="qp-t"><b>{s.title}</b><small>{s.state === "locked" ? "" : EXAM[s.state] ?? s.state}{s.old ? " (بالتطبيق القديم)" : ""}</small>
+            {s.at && <small className="qp-when">🗓 {when(s.at)}</small>}
+            {s.at && s.state === "locked" && left(s.at, now) && <span className="qp-left">⏳ {left(s.at, now)}</span>}</span>
+          {cpBtn}
+        </a>
+      );
+    })()}
     {p?.teacher && p.edit && <ExamPlaceBox exam={s} edit={p.edit} teach={teach} />}
     </Fragment>
   ) : null;
@@ -753,4 +777,16 @@ a.qp-step{text-decoration:none}
 .qp-pvbtn{background:transparent;border-color:#FFC947;color:#FFC947}.qp-pvcol{background:#243352}.qp-pvcol small{color:#b9c4d8}.qp-media{background:#1C2A44}
 .qp-bub,.qp-msgx{background:#1C2A44;color:#fff;border-color:rgba(255,201,71,.25)}
 .qp-toast{background:#FFC947;color:#141F33}
+.qp-step.qp-gr{display:block;padding:0;overflow:hidden;border-radius:14px}
+.qp-grtop{display:flex;align-items:center;gap:12px;padding:12px 12px}
+.qp-grtop .qp-t{flex:1;min-width:0}
+.qp-seg{display:flex;flex-direction:column;gap:3px;flex:none}
+.qp-seg i{display:block;width:16px;height:5px;border-radius:2px;background:#2E3F63}
+.qp-seg i.on{background:#FFC947}.qp-seg i.half{background:#8A7333}
+.qp-grn{flex:none;text-align:center;line-height:1.2;min-width:64px}
+.qp-grn b{display:block;font-size:28px;font-weight:800;color:#FFC947}
+.qp-grn small{display:block;font-size:12px;color:#b9c4d8}
+.qp-quote{display:block;background:#101828;border-top:1px solid #FFC947;padding:10px 12px}
+.qp-quote em{display:block;font-style:normal;font-size:12px;font-weight:700;color:#FFC947;margin-bottom:2px}
+.qp-quote span{display:block;font-size:16px;font-weight:700;line-height:1.8;color:#fff}
 `;

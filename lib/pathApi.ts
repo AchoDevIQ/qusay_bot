@@ -51,7 +51,7 @@ export type PathTopic = { name: string; lectures: PathLec[] };
 export type PathExam = { id: number; title: string };
 export type Step =
   | { kind: "lec"; id: string; title: string; n: number; state: "done" | "open" | "locked" | "buy"; pct: number }
-  | { kind: "exam"; id: number; title: string; state: string; at?: string; total?: number | null; old?: boolean; item?: number; self?: SelfTest; since?: number; from?: string; cp?: { min: number; absent: number; honor: { min: number; bday?: boolean; addr?: boolean } | null; stopImg?: string; topImg?: string } | null }
+  | { kind: "exam"; id: number; title: string; state: string; at?: string; total?: number | null; quote?: string; old?: boolean; item?: number; self?: SelfTest; since?: number; from?: string; cp?: { min: number; absent: number; honor: { min: number; bday?: boolean; addr?: boolean } | null; stopImg?: string; topImg?: string } | null }
   | { kind: "cp"; exam: number; min: number; absent: number; count: number; title?: string };
 export type Section = { name: string; general?: boolean; steps: Step[] };
 /** 🧪 الاختبار الذاتي تحت الامتحان: open يگدر يدخله، locked يكمل محاضراته أول، used اختبر نفسه (total درجته، null ينتظر التصحيح) */
@@ -202,6 +202,8 @@ export async function pathFor(uid: number, chArg?: unknown, envArg?: unknown) {
   const oldMark = new Map((await (await import("./moveStudents.ts")).oldMarks(uid)).filter((m) => m.exam).map((m) => [m.exam, m.total]));
   const { schedSettings } = await import("./schedApi.ts");
   const { itemState } = await import("./scheduleRules.ts");
+  // 🔒 درجة ولي أمره بعده ما استلمها: ما تطلع بمساري، ينكتب «تنفتح بعد ما يستلمها ولي أمرك» (نفس قاعدة «امتحاناتي»)
+  const gwait = new Set<number>(await (await import("./access.ts")).guardianOf(uid) ? await (await import("./guardianWatch.ts")).pendingSeen(uid) : []);
   const { stamp } = await import("./util.ts");
   const s = await schedSettings(), now = stamp();
   const cfg = await loadCfg();
@@ -229,12 +231,15 @@ export async function pathFor(uid: number, chArg?: unknown, envArg?: unknown) {
       since++;
       if (since === 1) from = x.exam.title;
       const it = items.get(x.exam.id);
-      let state = examsBought ? "nodate" : "buy", at: string | undefined, total: number | null | undefined, old = false;
+      let state = examsBought ? "nodate" : "buy", at: string | undefined, total: number | null | undefined, old = false, quote = "";
       if (it && /^\d{4}-\d\d-\d\d \d\d:\d\d/.test(String(it.at ?? ""))) {
         at = String(it.at).slice(0, 16);
         const k = itemState(String(it.status), at, s.window, now);
         state = it.status === "done" ? (it.total !== null && it.total !== undefined ? "graded" : "done") : k;
         total = it.total === null || it.total === undefined ? null : Number(it.total);
+        // 🎟 الدرجة مكانها هنا (طلبه 2026-12-05): العداد والنسبة و«كلمة قصي العميري». وإذا ولي أمره بعده ما استلم تبقى مقفولة
+        if (state === "graded" && !admin && gwait.has(Number(it.id))) { state = "gwait"; total = null; }
+        else if (state === "graded") quote = String(it.quote ?? "");
       } else if (!it && oldMark.has(x.exam.id)) {
         const t = oldMark.get(x.exam.id);
         state = t === null || t === undefined ? "done" : "graded";
@@ -250,7 +255,7 @@ export async function pathFor(uid: number, chArg?: unknown, envArg?: unknown) {
         ? { state: "used", item: Number(tried.id), total: tried.total === null || tried.total === undefined ? null : Number(tried.total), ...(tried.status === "started" ? { going: true } : {}) }
         : self.open.has(x.exam.id) ? { state: lecturesBought && blocked ? "locked" : "open" } : undefined;
       // 📝 المخلص: دوسته بمساري تفتح ورقته نفسها (الدرجة، الحل النموذجي، فيديو الحل)
-      const steps: Step[] = [{ kind: "exam", id: x.exam.id, title: x.exam.title, state, at, total, ...(old ? { old: true } : {}), ...(it && it.status === "done" ? { item: Number(it.id) } : {}), ...(selfTest ? { self: selfTest } : {}), ...teach }];
+      const steps: Step[] = [{ kind: "exam", id: x.exam.id, title: x.exam.title, state, at, total, ...(quote ? { quote } : {}), ...(old ? { old: true } : {}), ...(it && it.status === "done" ? { item: Number(it.id) } : {}), ...(selfTest ? { self: selfTest } : {}), ...teach }];
       const rule = cfg.mode === "percent" ? (own ? { min: Math.ceil(cfg.pct.min * since), absent: cfg.pct.absent } : null) : own;
       if (rule) { steps.push({ kind: "cp", exam: x.exam.id, min: rule.min, absent: rule.absent, count: since, title: x.exam.title }); since = 0; }
       return steps;

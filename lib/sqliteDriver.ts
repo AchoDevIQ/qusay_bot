@@ -177,6 +177,7 @@ async function init() {
   await addColumn("students", "birth", "TEXT");
   await addColumn("centers", "gender", "TEXT");
   await addColumn("sched_items", "version_id", "INTEGER");
+  await addColumn("sched_items", "quote", "TEXT");
   for (const c of ["grader_id", "total"]) await addColumn("sched_items", c, "INTEGER");
   for (const c of ["graded_at", "kind"]) await addColumn("sched_items", c, "TEXT");
   await addColumn("sched_items", "paid_id", "INTEGER");
