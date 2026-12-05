@@ -13,17 +13,19 @@ import { stamp } from "./util.ts";
 import { intOf, need } from "./webApi.ts";
 
 export const MANUAL_PERM = "editgrade";
+/** 📷 صلاحية «أوراق تنتظر الرفع» لحالها (طلبه 2026-12-05: «تعطيها صلاحية للمساعد») */
+export const WAIT_PERM = "paperwait";
 const MAX_PAGES = 20;
 const MAX_BYTES = 15 * 1024 * 1024;
 
-export const canUploadFor = async (uid: number) => await isAdmin(uid) || await can(uid, MANUAL_PERM);
 async function allowed(uid: number) {
-  need(await canUploadFor(uid), "هذا يحتاج صلاحية «✏️ تعديل التصحيح والدرجات بعد الحفظ»", 403);
+  need(await isAdmin(uid) || await can(uid, MANUAL_PERM), "هذا يحتاج صلاحية «✏️ تعديل التصحيح والدرجات بعد الحفظ»", 403);
 }
 
 /** 📷 «أوراق تنتظر الرفع» (طلبه 2026-12-05: «نرفع له الأوراق مباشر، تسهل الوضعية»):
  *  طالب الآيباد أو التلفون بالمركز نسى جهازه، فانطبعتله ورقة أو انفتحت أسئلته على تلفون ثاني، وخلص وقت امتحانه،
- *  وبعد ما وصلت أوراقه (لا من السكانر ولا من الكاميرا). يطلعون بالرئيسية ويم كل واحد «📷 ارفع أوراقه» */
+ *  وبعد ما وصلت أوراقه (لا من السكانر ولا من الكاميرا). صفحة /store/papers ويم كل واحد «📷 ارفع أوراقه».
+ *  القائمة وحدة للكل: قصي العميري يشوف الكل، ومن أي مساعد يرفع ورقة تختفي من عند الكل */
 export type PaperWait = { sid: number; item: number; name: string; title: string; at: string };
 export async function papersWaiting(): Promise<PaperWait[]> {
   const { atCenterDevice } = await import("./examRoom.ts");
@@ -70,7 +72,15 @@ export async function manualMark(uid: number, sid: number, itemId: number, raw: 
 /** 📷 صور أوراقه: صفحات ورقة كاملة، وبعدها تروح للتصحيح مثل ما هو سلّمها */
 export async function uploadFor(uid: number, sid: number, itemId: number, pics: Buffer[]) {
   await allowed(uid);
-  const it = await itemOf(sid, itemId);
+  return await savePages(uid, sid, await itemOf(sid, itemId), pics);
+}
+/** 📷 من صفحة «أوراق تنتظر الرفع»: بس للطالب اللي طالع بالقائمة */
+export async function uploadWaiting(uid: number, itemId: number, pics: Buffer[]) {
+  const w = (await papersWaiting()).find((x) => x.item === itemId);
+  need(w, "هذا الطالب انرفعت أوراقه قبل، أو مو بالقائمة");
+  return await savePages(uid, w!.sid, await itemOf(w!.sid, itemId), pics);
+}
+async function savePages(uid: number, sid: number, it: Row, pics: Buffer[]) {
   need(pics.length > 0, "صوّر صفحة وحدة على الأقل");
   need(pics.length <= MAX_PAGES, `أكثر شي ${MAX_PAGES} صفحة`);
   const kinds = pics.map((b) => {
@@ -108,4 +118,24 @@ export async function uploadFor(uid: number, sid: number, itemId: number, pics: 
   await logActivity(sid, `📷 ${await staffName(uid)} رفع ${pics.length} صفحة من ورقته لامتحان ${title} (بداله)`);
   try { const { notifyGraders } = await import("./graderPay.ts"); await notifyGraders(); } catch (e) { console.error(e); }
   return `📷 انرفعت ${pics.length} صفحة لامتحان ${title} (كل صفحات الورقة هسه ${pages})، وراحت للتصحيح. الدرجة توصل للطالب وولي أمره وحدها`;
+}
+
+/** صفحة «📷 أوراق تنتظر الرفع» */
+async function waitView(notice = "") {
+  const { prettyAt } = await import("./scheduleRules.ts");
+  return { list: (await papersWaiting()).map((w) => ({ ...w, when: prettyAt(w.at) })), notice };
+}
+export async function papersAction(body: Row) {
+  const { authed } = await import("./webApi.ts");
+  await authed(body?.initData, WAIT_PERM);
+  need(String(body.action ?? "list") === "list", "أمر غير معروف");
+  return await waitView();
+}
+export async function papersUpload(form: FormData) {
+  const { authed } = await import("./webApi.ts");
+  const uid = await authed(form.get("initData"), WAIT_PERM);
+  need(form.get("action") === "upload", "أمر غير معروف");
+  const pics: Buffer[] = [];
+  for (const v of form.getAll("page")) if (v instanceof File && v.size) pics.push(Buffer.from(await v.arrayBuffer()));
+  return await waitView(await uploadWaiting(uid, Number(form.get("item")), pics));
 }

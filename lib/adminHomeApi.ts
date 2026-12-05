@@ -111,10 +111,8 @@ async function homeData(uid: number) {
   if (await can(uid, NOTICE_PERM)) people.push({ page: "announce", icon: "🔔", title: "إشعارات الطلاب", note: "مؤقت يختفي بعد القراءة، أو دائمي لحد ما تمسحه" });
   if (await can(uid, VIS_PERM)) { const n = await openTiles(); people.push({ page: "visibility", icon: "👁", title: "شنو يشوف الطالب بالبوت", note: n ? `${n} مربع مفتوح للطلاب` : "كل المربعات مخفية", hot: n > 0 }); }
   // 📷 نسوا جهازهم وأوراقهم بعدها ما انرفعت (طلبه 2026-12-05)
-  if (await can(uid, "students")) {
-    const M = await import("./manualPaper.ts");
-    if (await M.canUploadFor(uid)) { const n = (await M.papersWaiting()).length; people.push({ page: "students#papers", icon: "📷", title: "أوراق تنتظر الرفع", note: n ? `${n} طالب نسى جهازه، ارفع أوراقه` : "ماكو أحد", hot: n > 0 }); }
-  }
+  // صلاحية لحالها «📷 أوراق تنتظر الرفع»، وقصي العميري يشوفها دايماً
+  if (await can(uid, "paperwait")) { const n = (await (await import("./manualPaper.ts")).papersWaiting()).length; people.push({ page: "papers", icon: "📷", title: "أوراق تنتظر الرفع", note: n ? `${n} طالب نسى جهازه، ارفع أوراقه` : "ماكو أحد", hot: n > 0 }); }
   if (await can(uid, "students")) people.push({ page: "students", icon: "🎓", title: "الطلاب", note: `${await count("students")} مسجل` });
   if (!await can(uid, "attend") && await can(uid, "camup")) people.push({ page: "attend", icon: "📷", title: "تصوير أوراق الحضوري", note: "صور ورقة الطالب سؤال سؤال" });
   if (await can(uid, "attend")) people.push({ page: "attend", icon: "🎫", title: "الحضوري", note: "الحضور والطباعة والسكانر" });

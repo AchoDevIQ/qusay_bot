@@ -255,8 +255,12 @@ test("📱 الحاضر يبقى حاضر: طالب التلفون سجلوا ح
   const w = await papersWaiting();
   assert.ok(w.some((x) => x.item === it && x.sid === 93 && x.name === "حاضر ناسي تلفونه"));
   assert.ok(!w.some((x) => x.item === it2 || x.item === it3));
-  const { insert: ins } = await import("../lib/db.ts");
-  await ins("exam_answers", { item_id: it, q: 0, file: "x.jpg", created: stamp() });
+  // يرفعها مساعد من الصفحة: بس اللي بالقائمة، وبعدها يختفي ويتصحح مثل أي ورقة
+  const { uploadWaiting } = await import("../lib/manualPaper.ts");
+  const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+  await assert.rejects(uploadWaiting(40, it2, [jpg]), /مو بالقائمة/);
+  await uploadWaiting(40, it, [jpg]);
   assert.ok(!(await papersWaiting()).some((x) => x.item === it));
+  assert.equal((await one("sched_items", { id: it }))!.status, "done");
   void update;
 });

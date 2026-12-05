@@ -211,9 +211,6 @@ async function pageData(q: string, f: Filters, uid = 0) {
     testCh: Object.fromEntries(await Promise.all((await testAccountIds()).map(async (i) => [String(i), await (await import("./testChapters.ts")).testChapters(i)] as const))),
     canMsg: uid ? await can(uid, MSG_PERM) : false,
     testVersions: uid && await isAdmin(uid) ? await testVersions() : null,
-    // 📷 نسوا جهازهم وأوراقهم ما وصلت: ترفعها من فوگ القائمة مباشرة
-    waitPapers: uid && await (await import("./manualPaper.ts")).canUploadFor(uid)
-      ? (await (await import("./manualPaper.ts")).papersWaiting()).map((w) => ({ ...w, when: prettyAt(w.at) })) : [],
   };
 }
 /** الامتحانات ونماذجها، حتى صاحب البوت يرفع عليها ورقة تجربة من صور حقيقية */
