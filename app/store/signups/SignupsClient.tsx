@@ -1,6 +1,6 @@
 "use client";
 // تسجيلات الفصول: كم طالب سجل بكل فصل بكل يوم، ومنو هم، ورسالة جماعية أو لأفراد بالكتابة أو بالصوت
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AdminHeader, Confirm, StatusBar, useAdminApi } from "../adminPage";
 import VoiceRec from "../VoiceRec";
 
@@ -43,6 +43,9 @@ type Call = (b: Record<string, unknown> | FormData) => Promise<Data | null>;
 
 export default function SignupsClient() {
   const { data, error, busy, call } = useAdminApi<Data>("/api/signups", "📊 تسجيلات الفصول");
+  // 🔁 جاي من «ينتظرون جدول تعويض» بالرئيسية: ينزل للقائمة مباشرة
+  const loaded = !!data;
+  useEffect(() => { if (loaded && location.hash === "#makeup") document.getElementById("makeup")?.scrollIntoView({ block: "start" }); }, [loaded]);
   const n = data?.chapters.reduce((s, c) => s + c.students.length, 0) ?? 0;
   return (
     <>
@@ -77,7 +80,7 @@ function Makeup({ d, busy, call }: { d: Data; busy: boolean; call: Call }) {
   const on = d.makeup.chapters.filter((c) => c.since);
   const waiting = d.makeup.buyers.filter((b) => !b.done), done = d.makeup.buyers.filter((b) => b.done);
   return (
-    <div className="card">
+    <div id="makeup" className="card">
       <h2>🔁 الفصول التعويضية</h2>
       <div className="expad">
         <div className="exhint">أشّر الفصل اللي بدينا بيه وصار للمتأخرين. من هسه كل طالب يشتري امتحاناته (امتحانات، لو محاضرات وامتحانات) يطلع هنا ويوصلك تنبيه: من المكتبة وقت البيع، ومن التوصيل ثاني يوم من تجهيز طلبه. اللي يشتري محاضرات بس ما يطلع.</div>

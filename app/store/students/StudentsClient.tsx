@@ -2,12 +2,13 @@
 // صفحة الطلاب: الأرقام، البحث، وفورمة كل طالب داخل نفس الصفحة
 import { createContext, useContext, useEffect, useState } from "react";
 import VoiceRec from "../VoiceRec";
+import { GUARD_LINK_ON } from "../../../lib/guardLinkFlag";
 import PhotoPick from "../PhotoPick";
 import Thumbs from "../Thumbs";
 import { AdminHeader, Confirm, StatusBar, pageAuth, useAdminApi } from "../adminPage";
 import { CURR_OPTS, DateInput, SIDE_OPTS, Seg, cleanPhone } from "../shared";
 
-type S = { birth?: string; serial?: number | null; stopped?: boolean; pace?: "" | "fast" | "slow"; withdrawn?: boolean; travel?: boolean; tonePick?: boolean; id: number; username: string; name: string; curr: string; grade: string; gov: string; side: string; area: string; phone1: string; phone2: string; exam: string; gender: string; guardian: boolean; pin?: boolean; gcode?: string; pilot?: boolean; moved?: boolean; app?: boolean; sos?: boolean; door?: boolean; gw: { lastSeen: string | null; unseen: number; blockedAt: string | null } | null; wa: string | null; device: { at: string; tried: string } | null; stop: { at: string; reason: string; what: string; chapter: string; score: number; max: number; absent: number } | null; centerId: number; center: string; created: string; updated: string };
+type S = { tgChat?: string; gtgChat?: string; birth?: string; serial?: number | null; stopped?: boolean; pace?: "" | "fast" | "slow"; withdrawn?: boolean; travel?: boolean; tonePick?: boolean; id: number; username: string; name: string; curr: string; grade: string; gov: string; side: string; area: string; phone1: string; phone2: string; exam: string; gender: string; guardian: boolean; pin?: boolean; gcode?: string; pilot?: boolean; moved?: boolean; app?: boolean; sos?: boolean; door?: boolean; gw: { lastSeen: string | null; unseen: number; blockedAt: string | null } | null; wa: string | null; device: { at: string; tried: string } | null; stop: { at: string; reason: string; what: string; chapter: string; score: number; max: number; absent: number } | null; centerId: number; center: string; created: string; updated: string };
 type Area = { id: number; gov: string; name: string; centers: { id: number; name: string }[] };
 type TestStudent = { id: number; name: string; curr?: string; papers: number; graded: number; chapters?: string[]; link: string; home?: string };
 type TestVersion = { id: number; exam: number; slug: string; title: string; chapter: string; model: string; qs: { n: number; max: number }[] };
@@ -256,6 +257,14 @@ function FileView({ s, file, data, busy, call, close }: { s: S; file: StudentFil
         <h2 style={{ margin: 0 }}>{s.name}</h2>
         <div className="exhint">{s.grade} · {s.curr} · {s.exam || "بدون امتحان"}{s.center ? ` · ${s.center}` : ""}</div>
         <div className="exhint" dir="ltr" style={{ textAlign: "right" }}>{s.phone1}</div>
+        {/* ✈️ مراسلة تليگرام من حسابك اللي فاتحه بهذا الجهاز، مو البوت (طلبه 2026-12-05). مراسلة التطبيق فوك تبقى */}
+        {(s.tgChat || s.gtgChat) && (
+          <div className="exline adtop">
+            {s.tgChat && <a className="exbtn" style={{ textDecoration: "none" }} href={s.tgChat}>✈️ راسله تليگرام</a>}
+            {s.gtgChat && <a className="exbtn" style={{ textDecoration: "none" }} href={s.gtgChat}>✈️ راسل ولي أمره تليگرام</a>}
+            <span className="exhint">تنفتح المحادثة من حساب التليگرام اللي فاتحه بهذا الجهاز، مو من البوت.</span>
+          </div>
+        )}
         {/* 🔢 التسلسل و🎂 المواليد و📅 يوم التسجيل: جوه ملفه (طلبه 2026-12-02) */}
         <div className="exhint">{[s.serial ? `🔢 ${s.serial}` : "", s.birth ? `🎂 المواليد ${s.birth}` : "", s.created ? `📅 سجل ${String(s.created).slice(0, 10)}` : ""].filter(Boolean).join(" · ")}</div>
         {file && (
@@ -459,7 +468,8 @@ function Form({ s, data, close, busy, call, inFile }: { s: S; data: Data; close:
           : <span className="exhint">🔑 بعده ما صنعت رمز لولي أمره</span>)}
         {!!data.tests && <Confirm label={s.gcode ? "🔄 رمز جديد لولي الأمر (القديم يبطل)" : "🔑 اصنع رمز لولي الأمر"} disabled={busy} onYes={() => void call({ action: "issuePin", id: s.id })} />}
         {/* 📲 رابط ولي الأمر لتلفونه (طلبه 2026-11-29): يفتحه ويكتب الرمز، ويشوف الدرجات بس */}
-        {s.gcode !== undefined && <button type="button" className="exbtn" disabled={busy} onClick={() => void call({ action: "guardianDevice", id: s.id })}>📲 رابط ولي الأمر لتلفونه</button>}
+        {/* 🙈 مخفي (طلبه 2026-12-05: «الرابط هسه نخفيه… لا تلغيها الفكرة بس نخفيه»). يرجع من GUARD_LINK_ON */}
+        {GUARD_LINK_ON && s.gcode !== undefined && <button type="button" className="exbtn" disabled={busy} onClick={() => void call({ action: "guardianDevice", id: s.id })}>📲 رابط ولي الأمر لتلفونه</button>}
         {data.gdev?.id === s.id && (
           <div className="card expad" style={{ textAlign: "center" }}>
             <img src={data.gdev.qr} alt="رابط ولي الأمر" style={{ width: 220, background: "#fff", borderRadius: 12 }} />

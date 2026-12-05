@@ -1,8 +1,9 @@
 // 👨‍👧 شريط «اربط ولي أمرك» بتطبيق الطالب (طلبه 2026-12-04): الكلام والرقم والطريقة من لوحة التحكم، فيتغيرن بلا تحديث للتطبيق.
 //   الطالب اللي ولي أمره مو مربوط يشوف الكلام، وزر يفتح الطريقة اللي إنت مفعّلها (واتساب، تليگرام، لو اتصال عادي) على رقمك.
-//   ولي الأمر يتواصل وياك، وإنت تدزله رابط استلام الدرجات من ملف الطالب.
+//   ولي الأمر يتواصل وياك، وإنت تنطيه رمز ولي الأمر من ملف الطالب (الرابط مخفي هسه، lib/guardLinkFlag.ts).
 import { kvGet, kvSet, type Row } from "./db.ts";
 import { authed, need } from "./webApi.ts";
+import { GUARD_LINK_ON } from "./guardLinkFlag.ts";
 
 const KEY = "guardian_contact";
 export type Way = "wa" | "tg" | "call" | "link";
@@ -10,23 +11,27 @@ type Cfg = { text: string; phone: string; way: Way; tg: string };
 const OLD_DEFAULT = "ولي أمرك لازم يتواصل ويانا على الرقم {الرقم}، حتى ننطيه رابط استلام درجاتك.";
 /** الكلام الأصلي حسب الطريقة (طلبه 2026-12-04: «على الرقم» يفهمها اتصال، فبتليگرام لازم «على التليگرام») */
 export const DEFAULTS = {
-  wa: "ولي أمرك لازم يتواصل ويانا على الواتساب {الرقم}، حتى ننطيه رابط استلام درجاتك.",
-  tg: "ولي أمرك لازم يتواصل ويانا على التليگرام {الرقم}، حتى ننطيه رابط استلام درجاتك.",
-  call: "ولي أمرك لازم يتصل بينا على الرقم {الرقم}، حتى ننطيه رابط استلام درجاتك.",
+  wa: "ولي أمرك لازم يتواصل ويانا على الواتساب {الرقم}، حتى ننطيه رمز استلام درجاتك.",
+  tg: "ولي أمرك لازم يتواصل ويانا على التليگرام {الرقم}، حتى ننطيه رمز استلام درجاتك.",
+  call: "ولي أمرك لازم يتصل بينا على الرقم {الرقم}، حتى ننطيه رمز استلام درجاتك.",
   link: "انسخ رابط ولي أمرك ودزه إله بأي برنامج (تليگرام، واتساب، انستا...) حتى يستلم درجاتك على تلفونه. لا تفتحه إنت.",
 } as const;
+// الكلام الأصلي القديم (قبل ما ينخفي الرابط 2026-12-05): إذا محفوظ مثل ما هو يتبدل وحده للجديد
+const OLD_DEFAULTS = ["ولي أمرك لازم يتواصل ويانا على الواتساب {الرقم}، حتى ننطيه رابط استلام درجاتك.", "ولي أمرك لازم يتواصل ويانا على التليگرام {الرقم}، حتى ننطيه رابط استلام درجاتك.", "ولي أمرك لازم يتصل بينا على الرقم {الرقم}، حتى ننطيه رابط استلام درجاتك."];
 /** كلام أصلي (مو مكتوب بإيده): يتبدل وحده ويا الطريقة */
 // ولو كتب رقمه بين الأقواس بدل {الرقم} (مثل «{0770…}») يبقى كلام أصلي
 const isDefault = (t: string) => {
   const n = t.replace(/\{[^{}]*\}/g, "{الرقم}");
-  return !n || n === OLD_DEFAULT || (Object.values(DEFAULTS) as string[]).includes(n);
+  return !n || n === OLD_DEFAULT || OLD_DEFAULTS.includes(n) || (Object.values(DEFAULTS) as string[]).includes(n);
 };
 const WAYS: Record<Way, string> = { wa: "💬 واتساب", tg: "✈️ تليگرام", call: "📞 اتصال", link: "📋 انسخ الرابط لولي أمرك" };
 
 export async function contactCfg(): Promise<Cfg> {
   try {
     const j = JSON.parse(await kvGet(KEY) ?? "{}");
-    const way: Way = (["wa", "tg", "call", "link"] as Way[]).includes(j.way) ? j.way : "wa", text = String(j.text ?? "");
+    // 🙈 الرابط مخفي هسه: إذا چانت الطريقة «انسخ الرابط» ترجع واتساب
+    const ways: Way[] = GUARD_LINK_ON ? ["wa", "tg", "call", "link"] : ["wa", "tg", "call"];
+    const way: Way = ways.includes(j.way) ? j.way : "wa", text = String(j.text ?? "");
     return { text: isDefault(text) ? DEFAULTS[way] : text, phone: String(j.phone ?? ""), way, tg: String(j.tg ?? "") };
   } catch { return { text: DEFAULTS.wa, phone: "", way: "wa", tg: "" }; }
 }
@@ -46,7 +51,7 @@ export function wayUrl(way: Exclude<Way, "link">, phone: string, tg = "", msg = 
 
 /** ✍️ الرسالة الجاهزة بالواتساب والتليگرام (طلبه 2026-12-04): بيها اسم الطالب الكامل، حتى تعرف هذا ولي أمر منو قبل ما يگلك */
 export const guardianMsg = (name: string, gender?: unknown) =>
-  `السلام عليكم، آني ولي أمر ${kid(gender).who} ${name.trim().replace(/\s+/g, " ")}. أريد رابط استلام ${kid(gender).his}.`;
+  `السلام عليكم، آني ولي أمر ${kid(gender).who} ${name.trim().replace(/\s+/g, " ")}. أريد رمز استلام ${kid(gender).his}.`;
 
 /** 👦👧 كلمات ولي الأمر حسب الطالب (طلبه 2026-12-04: «يجوز هي بنته»): الطالب يختار ذكر لو أنثى بالتسجيل. ما معروف: ابن */
 export function kid(gender: unknown) {

@@ -2,6 +2,7 @@
 // صفحة ولي الأمر على تلفون ابنه: أول مرة يحط رمز سري، وبعدين يفتحها برمزه ويشوف الدرجات ويدوس «✅ استلمت»
 import { useEffect, useRef, useState } from "react";
 import { appKey } from "../shared";
+import { GUARD_LINK_ON } from "../../../lib/guardLinkFlag";
 import { CHAT_CSS, safeHtml } from "../chat/ChatClient";
 import FaceCheck from "./FaceCheck";
 
@@ -133,7 +134,7 @@ export default function GuardianClient() {
           <button type="button" className="btn" disabled={busy || pin.length !== 4} onClick={() => void call({ action: "open", pin }).then((r) => { if (r) { setG(r.gtoken); setPin(""); } })}>🔓 افتح</button>
         </div></div></div>
       )}
-      {g && !face && state && !state.own && (
+      {GUARD_LINK_ON && g && !face && state && !state.own && (
         <div className="wrap"><div className="card"><div className="form">
           <div className="exhint">📱 ولي الأمر يگدر يستلم الدرجات على تلفونه هو، ببلاش وبدون تليگرام: صوّر رمز QR بكاميرة تلفونه، أو دزله الرابط.</div>
           {!link ? <button type="button" className="btn ghost" disabled={busy} onClick={() => void call({ action: "deviceLink", gtoken: g }).then((r) => r && setLink(r))}>📱 استلم الدرجات على تلفوني</button> : (

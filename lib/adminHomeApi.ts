@@ -98,6 +98,9 @@ async function homeData(uid: number) {
     const today = todayStr();
     const mk = (await find("sched_items", {}, { where: (i) => i.kind === "catchup" && String(i.at ?? "").startsWith(today) && i.status !== "skipped" })).length;
     people.push({ page: "signups", icon: "📅", title: "تعويض اليوم", note: `اليوم: ${mk} امتحان تعويض` });
+    // 🔁 اللي اشتروا فصل تعويضي وينتظرون جدول تعويض: بـ«يحتاجك هسه» بالرئيسية (طلبه 2026-12-05: «ليش ما تخليهم بالصفحة الرئيسية»)
+    const late = (await (await import("./makeup.ts")).lateBuyers()).filter((b) => !b.done).length;
+    people.push({ page: "signups#makeup", icon: "🔁", title: "ينتظرون جدول تعويض", note: late ? `${late} طالب اشترى فصل تعويضي` : "ماكو أحد", hot: late > 0 });
   }
   if (await can(uid, "schedule")) people.push({ page: "schedule", icon: "🗓", title: "جدول الامتحانات" });
   // 🚦 المساعد بصلاحية «الموقوفين بالسيطرة»: ورقة التعهد ومسحها والشهادات (صاحب البوت عنده مربعه تحت)

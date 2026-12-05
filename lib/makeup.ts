@@ -50,6 +50,15 @@ export function waNumber(phone: unknown) {
 const APP_UID_BASE = 10_000_000_000_000;
 /** رقم تليگرامه الثابت: طالب البوت رقمه هو رقم تليگرامه. طالب التطبيق بلا تليگرام ماكو */
 const tgOf = (uid: number) => (uid > 0 && uid < APP_UID_BASE ? uid : 0);
+/** ✈️ رابط يفتح محادثة تليگرام ويا هذا الشخص من حسابك اللي فاتحه بهذا الجهاز (مو البوت). بالمعرف أول، بعدين برقم تليگرامه، بعدين بتلفونه */
+export function tgChatUrl(uid: number, username = "", phone = ""): string {
+  const u = String(username ?? "").trim().replace(/^@+/, "");
+  if (/^[A-Za-z0-9_]{5,32}$/.test(u)) return `tg://resolve?domain=${u}`;
+  const id = tgOf(Number(uid));
+  if (id) return `tg://user?id=${id}`;
+  const d = String(phone ?? "").replace(/\D/g, "");
+  return /^07\d{9}$/.test(d) ? `tg://resolve?phone=964${d.slice(1)}` : "";
+}
 const DONE_KEY = "makeup_done";
 async function doneMap(): Promise<Record<string, string>> { try { const j = JSON.parse(await kvGet(DONE_KEY) ?? "{}"); return j && typeof j === "object" ? j : {}; } catch { return {}; } }
 /** «✅ تم»: سوولَه جدول تعويضه، فيطلع من قائمة اللي ينتظرون. on=false يرجعه */

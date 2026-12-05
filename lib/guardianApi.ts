@@ -41,6 +41,7 @@ export async function guardianAction(body: any) {
   // 🔁 درجات ابنه بالتطبيق القديم (إذا انتقل من لوحة 1): تطلع تحت رسائله، أول فتحة بس (after = 0)
   if (a === "list") return { ...await chatList(gid, Number(body.after) || 0), ...(Number(body.after) ? {} : { old: await (await import("./moveStudents.ts")).oldMarks(sid) }) };
   if (a === "deviceLink") {
+    need((await import("./guardLinkFlag.ts")).GUARD_LINK_ON, "هذا مسدود هسه. ولي الأمر يستلم الدرجات بالتليگرام، أو برمزه هنا");
     const link = await (await import("./guardianPush.ts")).deviceLink(sid);
     const QR = (await import("qrcode")).default;
     return { link, qr: await QR.toDataURL(link, { margin: 1, width: 360 }) };

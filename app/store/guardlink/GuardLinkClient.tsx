@@ -1,5 +1,6 @@
 "use client";
 // 👨‍👧 ربط ولي الأمر: كلام الشريط اللي يطلع بتطبيق الطالب (إذا ولي أمره مو مربوط)، ورقمك، والطريقة. يتغير بلا تحديث للتطبيق
+import { GUARD_LINK_ON } from "../../../lib/guardLinkFlag";
 import { useState } from "react";
 import { AdminHeader, StatusBar, useAdminApi } from "../adminPage";
 
@@ -43,7 +44,7 @@ function Body({ data, busy, call }: { data: Data; busy: boolean; call: (b: Recor
         <div className="form">
           <label style={LBL}>1️⃣ الطريقة اللي يتواصل بيها ولي الأمر (وحدة بس):</label>
           <div className="seg">
-            {([["wa", "💬 واتساب"], ["tg", "✈️ تليگرام"], ["call", "📞 اتصال عادي"], ["link", "📋 الطالب ينسخ الرابط"]] as [Way, string][]).map(([k, l]) => (
+            {([["wa", "💬 واتساب"], ["tg", "✈️ تليگرام"], ["call", "📞 اتصال عادي"], ...(GUARD_LINK_ON ? [["link", "📋 الطالب ينسخ الرابط"]] : [])] as [Way, string][]).map(([k, l]) => (
               <button type="button" key={k} className={way === k ? "on" : ""} onClick={() => pick(k)}>{l}</button>
             ))}
           </div>

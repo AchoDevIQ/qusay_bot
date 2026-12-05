@@ -59,6 +59,9 @@ const view = async (s: Row, admin = false) => ({
   tonePick: admin ? (await kvGet((await import("./examAlarm.ts")).tonePickKey(s.user_id))) === "1" : false,
   id: s.user_id, username: s.username ?? "", name: s.name, curr: s.curr, grade: s.grade, gov: s.gov, side: s.side ?? "", area: s.area,
   phone1: s.phone1, phone2: s.phone2, exam: s.exam ?? "", gender: s.gender ?? "", guardian: !!await guardianOf(s.user_id),
+  // ✈️ مراسلة تليگرام من حسابك (طلبه 2026-12-05: «مو كبوت، كحساب اللي أنا فاتحه»): للطالب ولولي أمره
+  tgChat: (await import("./makeup.ts")).tgChatUrl(Number(s.user_id), s.username ?? "", s.phone1 ?? ""),
+  gtgChat: await (async () => { const g = await guardianOf(s.user_id); return g ? (await import("./makeup.ts")).tgChatUrl(Number(g.guardian_id)) : ""; })(),
   // 🔢 التسلسل، و⛔ موقوف (السيطرة)، و🚪 مستقيل
   serial: (await (await import("./serials.ts")).serialsMap())[String(s.user_id)] ?? null,
   stopped: !!await (await import("./checkpoints.ts")).activeStop(s.user_id),
@@ -604,6 +607,7 @@ ${msg.replace("✅ ", "")}. افتح امتحاناتي وشوف المواعي�
     // 📲 رابط ولي الأمر لتلفونه هو (طلبه 2026-11-29: «منين أطلع الرابط؟»): صاحب البوت ياخذه من ملف الطالب ويدزه.
     // ولي الأمر يفتحه بتلفونه ويكتب الرمز: يشوف الدرجات بس، ويضيفه للشاشة الرئيسية مثل تطبيق
     need(await isAdmin(uid), "لصاحب البوت بس", 403);
+    need((await import("./guardLinkFlag.ts")).GUARD_LINK_ON, "رابط ولي الأمر مخفي هسه");
     const st = await student(id);
     need(st, "الطالب غير موجود");
     // ما عنده رمز بعد: ينصنع وحده (الرمز بس للفتح من تلفون ابنه؛ تلفون ولي الأمر ينفتح بالرابط بلا رمز)

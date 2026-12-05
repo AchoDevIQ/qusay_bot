@@ -69,6 +69,7 @@ export function useAdminApi<T>(url: string, button: string) {
 // تليجرام والتطبيق من يحدثون يفتحون رابط اللوحة الأول، مو الصفحة اللي هو بيها. ولحظة السد ما يوصلنا خبر بكل الأجهزة
 // (أول تصليح اعتمد عليها وما اشتغل عنده)، فالصفحة المفتوحة تكتب نفسها كل كم ثانية. واللوحة الرئيسية إذا انفتحت
 // فتحة جديدة (مو بزر «⬅️ لوحة التحكم» من جوه) والصفحة انكتبت قبل شوية، ترجعه إلها
+// بذاكرة هاي الصفحة بس (sessionStorage)، مو ذاكرة المتصفح كله: إذا فاتح اللوحة بصفحتين، الثانية ما تنقله لصفحة الأولى
 const LAST_KEY = "qm_last_admin_page", LAST_MS = 30_000, BEAT_MS = 4_000;
 let freshDoc = true;   // أول صفحة لوحة تنفتح بهذي الفتحة؟ التنقل من جوه ما يعيدها
 export function useStayOnReload(home?: boolean) {
@@ -88,7 +89,7 @@ export function useStayOnReload(home?: boolean) {
         try {
           const u = new URL(location.href);
           u.searchParams.delete("t");
-          localStorage.setItem(LAST_KEY, JSON.stringify({ path: u.pathname + u.search, at: Date.now() }));
+          sessionStorage.setItem(LAST_KEY, JSON.stringify({ path: u.pathname + u.search, at: Date.now() }));
         } catch { /* المتصفح مانع الحفظ */ }
       };
       save();
@@ -97,8 +98,8 @@ export function useStayOnReload(home?: boolean) {
       return () => { clearInterval(beat); document.removeEventListener("visibilitychange", save); };
     }
     try {
-      const j = JSON.parse(localStorage.getItem(LAST_KEY) ?? "null") as { path?: unknown; at?: unknown } | null;
-      localStorage.removeItem(LAST_KEY);
+      const j = JSON.parse(sessionStorage.getItem(LAST_KEY) ?? "null") as { path?: unknown; at?: unknown } | null;
+      sessionStorage.removeItem(LAST_KEY);
       if (!fresh || !j || typeof j.path !== "string" || !/^\/store\/[a-z]/.test(j.path) || j.path.startsWith("/store/admin") || !(Date.now() - Number(j.at) < LAST_MS)) return;
       const t = pageToken();   // يحفظ رمز الدخول قبل ما ينتقل
       const to = new URL(j.path, location.origin);
