@@ -41,7 +41,7 @@ export function AgreeNotice({ step, title = "⚠️ تنبيه مهم", children
   );
 }
 
-export function WordOrder({ step, sentence, onDone, title = "✍️ رتب الجملة", intro = "حتى بعدين لا تقول أنا ما انتبهت على التعليمات، عيد ترتيبها بنفسك.", okLabel = "✅ موافق" }: { step?: string; sentence: string; onDone: () => void; title?: string; intro?: string; okLabel?: string }) {
+export function WordOrder({ step, sentence, onDone, title = "✍️ رتب الجملة", intro = "حتى بعدين لا تگول أنا ما انتبهت على التعليمات، عيد ترتيبها بنفسك.", okLabel = "✅ موافق" }: { step?: string; sentence: string; onDone: () => void; title?: string; intro?: string; okLabel?: string }) {
   const [pool, setPool] = useState(() => shuffled(sentence));
   const [picked, setPicked] = useState<number[]>([]);
   const [wrong, setWrong] = useState(false);
