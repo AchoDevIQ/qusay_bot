@@ -11,7 +11,7 @@ import { boughtLectures, logActivity, needsGuardian } from "./access.ts";
 import { PLACE_DAYS, PLACE_SLOTS, SESSIONS, YEAR_START } from "./bookOutline.ts";
 import { DAYS, DAY_ORDER } from "./config.ts";
 import { fullTimes, seatProblem, seatProblems, seatsView, setSeatLimits } from "./seats.ts";
-import { examWith, skippableExams } from "./skipExams.ts";
+import { examWith, onlineOkExams, skippableExams } from "./skipExams.ts";
 import { centerName, isAdmin, student } from "./data.ts";
 import { siteBase } from "./keyboards.ts";
 import { chapterLabel } from "./orderRules.ts";
@@ -29,7 +29,8 @@ import { AsyncLocalStorage } from "node:async_hooks";
 // بهذا الوضع كل امتحان يمكن حذفه (مو بس المؤشر «يمكن حذفه»)، والحضوري ينحطله لحد 3 امتحانات بيوم واحد
 const ownerMode = new AsyncLocalStorage<{ by: number }>();
 const skipIds = async (): Promise<number[]> => (ownerMode.getStore() ? (await find("bank_exams")).map((e) => Number(e.id)) : await skippableExams());
-const MANAGE_ACTIONS = new Set(["info", "setBasics", "pace", "table", "tableConfirm", "preview", "confirm", "placePreview", "joinPlace", "slowSave", "slowMove", "movePick", "moveTime", "skipExam", "keepExam", "holidayKeep", "holidayOff", "lateCatchup", "lateKeep", "latePrivate"]);
+const onlineIds = async (): Promise<number[]> => (ownerMode.getStore() ? (await find("bank_exams")).map((e) => Number(e.id)) : await onlineOkExams());
+const MANAGE_ACTIONS = new Set(["goOnline", "goCenter", "info", "setBasics", "pace", "table", "tableConfirm", "preview", "confirm", "placePreview", "joinPlace", "slowSave", "slowMove", "movePick", "moveTime", "skipExam", "keepExam", "holidayKeep", "holidayOff", "lateCatchup", "lateKeep", "latePrivate"]);
 const MANAGE_FIXES = new Set(["tableConfirm", "confirm", "joinPlace", "slowSave"]);
 
 export const SCHED_PERM = "schedule";
@@ -773,7 +774,8 @@ async function syncGeneral(uid: number, sc: Row, s: SchedSettings) {
   if (keep.join() === have.join()) return;
   await tx(async () => {
     for (const i of items) if (i.status === "waiting" && i.notified !== "test" && !i.fixed) await remove("sched_items", { id: i.id });
-    for (const w of keep) { const [e, at] = w.split("|"); await insert("sched_items", { user_id: uid, exam_id: Number(e), at, status: "waiting" }); }
+    const away = new Set(items.filter((i) => i.status === "waiting" && !i.fixed && i.catch_place === "online").map((i) => Number(i.exam_id)));
+    for (const w of keep) { const [e, at] = w.split("|"); await insert("sched_items", { user_id: uid, exam_id: Number(e), at, status: "waiting", ...(away.has(Number(e)) ? { catch_place: "online" } : {}) }); }
   });
   await closeMissed(uid, s);
 }
@@ -852,6 +854,10 @@ async function studentInfo(uid: number) {
   const enTitle = (exam: number, title: string) => (st?.curr === "إنجليزي" && byId.get(exam)?.title_en) || title;
   const lec = await lectureMap();
   const skip = new Set(await skipIds()), kept = new Set(await keptExams(uid));
+  // 💻 الحضوري يحول امتحانه إلكتروني (لو يرجعه للمركز): بس الامتحانات المؤشرة «يمكن تحويله إلكتروني»، وللإدارة كلها
+  const onl = new Set(place.inPerson ? await onlineIds() : []), owner = !!ownerMode.getStore();
+  const turn = (i: { exam: number; status: string; optional: boolean; catchup: boolean; away: boolean; state: string; retake?: boolean }) =>
+    !onl.has(i.exam) || i.status !== "waiting" || i.optional || i.catchup || i.retake ? null : i.away ? (i.state === "locked" ? "center" : null) : i.state === "center" || i.state === "locked" ? "online" : null;
   if (general) {
     const mine = new Set(bought.map((e) => e.id));
     const allExams = new Map((await find("bank_exams")).map((e) => [e.id, e]));
@@ -916,7 +922,7 @@ async function studentInfo(uid: number) {
     early: await earlyView(uid, sched, s),
     // ولي الأمر ما استلم: الدرجات اللي تنتظره، والقفل بعد 3 أيام، وتأجيل السفر
     guardWait: await guardWaitOf(uid),
-    items: [...(await itemsView(uid, s)).map((i) => ({ ...i, title: enTitle(i.exam, i.title), skippable: !general && !!sched && i.status === "waiting" && !i.optional && i.state === "locked" && skip.has(i.exam) && !kept.has(i.exam) })), ...lockedRows].sort((a, b) => String(a.at).localeCompare(String(b.at))), today: todayStr(), nowMs: Date.now(), minStart: addDays(todayStr(), 1), window: s.window, perDay: await perDayFor(uid, s),
+    items: [...(await itemsView(uid, s)).map((i) => ({ ...i, title: enTitle(i.exam, i.title), turn: turn(i as never), skippable: !general && !!sched && i.status === "waiting" && !i.optional && (i.state === "locked" || (owner && i.state === "center")) && skip.has(i.exam) && !kept.has(i.exam) })), ...lockedRows].sort((a, b) => String(a.at).localeCompare(String(b.at))), today: todayStr(), nowMs: Date.now(), minStart: addDays(todayStr(), 1), window: s.window, perDay: await perDayFor(uid, s),
     week: DAY_ORDER.map((i) => ({ i, name: DAYS[i] })), hours: allowedHours(s), offDays: s.offDays,
     holiday: s.holidayStart && s.holidayDays ? { start: s.holidayStart, days: s.holidayDays } : null,
     holReq: (await holRequests()).find((r) => r.uid === uid) ?? null,
@@ -1149,8 +1155,10 @@ async function saveItems(uid: number, f: Row & { times?: Record<string, string[]
     // بالأسبوع: النهاية هي آخر امتحان
     const end = f.pack && items.length ? items.map((i) => i.at.slice(0, 10)).sort().pop()! : f.end;
     await put("schedules", { user_id: uid, mode: "private", center_id: null, picks: f.times ? JSON.stringify(f.times) : null, start_day: f.start, end_day: end, weekdays: JSON.stringify(f.weekdays), hour: f.hour, created: stamp(), hol: f.hol ? JSON.stringify(f.hol) : null, pack: f.pack ? 1 : null });
+    // 💻 الامتحان اللي تحول إلكتروني يبقى إلكتروني لما الجدول ينعاد
+    const away = new Set((await find("sched_items", { user_id: uid, status: "waiting" })).filter((r) => !r.fixed && r.catch_place === "online").map((r) => Number(r.exam_id)));
     await remove("sched_items", { user_id: uid, status: "waiting" }, { where: (r) => !r.fixed });
-    for (const it of items) await insert("sched_items", { user_id: uid, exam_id: it.examId, at: it.at, status: "waiting" });
+    for (const it of items) await insert("sched_items", { user_id: uid, exam_id: it.examId, at: it.at, status: "waiting", ...(away.has(it.examId) ? { catch_place: "online" } : {}) });
   });
 }
 
@@ -1424,6 +1432,18 @@ export async function myExamAction(body: Row) {
     });
     await logActivity(id, `🗑 شال امتحان ${title} من جدوله، فصعد جدوله`);
     return { ...await studentInfo(id), notice: `🗑 انشال ${title}، وصعد جدولك` };
+  }
+  if (a === "goOnline" || a === "goCenter") {
+    // 💻 الطالب الحضوري يحول امتحان مؤشر «يمكن تحويله إلكتروني» ويمتحنه من بيته بنفس موعده، لو يرجعه لمركزه. قبل 24 ساعة منه
+    need((await placeFor(id)).inPerson, "هذا للطالب الحضوري");
+    const it = await one("sched_items", { id: Number(body.item), user_id: id });
+    need(it?.status === "waiting" && !it.kind && !it.retake_of && it.notified !== "test" && String(it.at) > stamp(), "هذا الامتحان ما يتغير هسه");
+    need((await onlineIds()).includes(it!.exam_id), "هذا الامتحان ما يتحول إلكتروني. راجع الإدارة");
+    need(!!ownerMode.getStore() || hoursUntil(String(it!.at)) >= MOVE_HOURS, "الامتحان يتحول قبل 24 ساعة منه بس. بعدها ما يتغير");
+    const title = String((await one("bank_exams", { id: it!.exam_id }))?.title ?? "");
+    await update("sched_items", { id: it!.id }, { catch_place: a === "goOnline" ? "online" : null, notified: null });
+    await logActivity(id, a === "goOnline" ? `💻 حول امتحان ${title} إلكتروني (يمتحنه من بيته)` : `🏫 رجع امتحان ${title} لمركزه`);
+    return { ...await studentInfo(id), notice: a === "goOnline" ? `💻 صار ${title} إلكتروني: تمتحنه من بيتك بنفس موعده` : `🏫 رجع ${title} لمركزك` };
   }
   if (a === "moveTime") {
     // طالب الجدول الخاص يغير وقت امتحان بنفس يومه، لحد اليوم اللي قبله
@@ -2036,6 +2056,18 @@ export async function dropExam(uid: number, itemId: unknown, shift: boolean, by:
   await logActivity(uid, `🗑 الإدارة (${by}) حذفت امتحان ${title} من جدوله${later.length ? "، وصعد جدوله" : ""}`);
   await send(uid, `🗑 <b>انحذف امتحان ${esc(title)} من جدولك.</b>${later.length ? "\nوتقدمت مواعيد الامتحانات اللي بعده. افتح امتحاناتي وشوف المواعيد." : ""}`);
   return `🗑 انحذف ${title} من جدوله${later.length ? `، وصعد ${later.length} امتحان بعده` : "، والباقي بمكانه"}، ووصله خبر`;
+}
+/** 💻 الإدارة تحول أي امتحان من امتحانات الطالب الحضوري إلكتروني (يمتحنه من بيته بنفس موعده)، لو ترجعه لمركزه */
+export async function placeExam(uid: number, itemId: unknown, online: boolean, by: string) {
+  need((await student(uid))?.exam === "حضوري", "هذا للطالب الحضوري");
+  const it = await one("sched_items", { id: Number(itemId), user_id: uid });
+  need(it?.status === "waiting" && it.kind !== "optional" && it.kind !== "catchup" && String(it.at) > stamp(), "هذا الامتحان بدا أو خلص");
+  need(online ? it!.catch_place !== "online" : it!.catch_place === "online", online ? "هذا الامتحان إلكتروني أصلاً" : "هذا الامتحان بمركزه أصلاً");
+  const title = String((await one("bank_exams", { id: it!.exam_id }))?.title ?? "");
+  await update("sched_items", { id: it!.id }, { catch_place: online ? "online" : null, notified: null });
+  await logActivity(uid, online ? `💻 الإدارة (${by}) حولت امتحان ${title} إلكتروني` : `🏫 الإدارة (${by}) رجعت امتحان ${title} لمركزه`);
+  await send(uid, online ? `💻 <b>امتحان ${esc(title)} صار إلكتروني.</b>\nتمتحنه من بيتك بنفس موعده. افتح امتحاناتي وشوفه.` : `🏫 <b>امتحان ${esc(title)} رجع حضوري.</b>\nتمتحنه بمركزك بنفس موعده.`);
+  return online ? `💻 صار ${title} إلكتروني من بيته، ووصله خبر` : `🏫 رجع ${title} لمركزه، ووصله خبر`;
 }
 /** ↩️ يرجع الامتحان المحذوف: «ويا الطلاب» يرجع بتاريخ مكانه وحده، والجدول الخاص بالموعد اللي تختاره */
 export async function undropExam(uid: number, itemId: unknown, at: string | null, by: string) {

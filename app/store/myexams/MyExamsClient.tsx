@@ -12,7 +12,7 @@ import { prepare, previewUrl, rememberScan, scanDefault } from "../photoPrep";
 import PenPage, { hasPenDraft, type PenHead } from "./PenPage";
 import { donePicking, pickingNow } from "../picking";
 
-type Item = { id: number; status?: string; exam?: number; skippable?: boolean; optional?: boolean; total?: number | null; gwait?: boolean; title: string; chapter: string; minutes: number; lectures?: string[]; at: string; exc?: string | null; retake?: boolean; ipad?: boolean; phone?: boolean; catchup?: boolean; state: "locked" | "open" | "missed" | "done" | "center" | "past" | "notbought" };
+type Item = { id: number; status?: string; exam?: number; skippable?: boolean; turn?: "online" | "center" | null; optional?: boolean; total?: number | null; gwait?: boolean; title: string; chapter: string; minutes: number; lectures?: string[]; at: string; exc?: string | null; retake?: boolean; ipad?: boolean; phone?: boolean; catchup?: boolean; state: "locked" | "open" | "missed" | "done" | "center" | "past" | "notbought" };
 type PlacePreview = { items: { title: string; at: string; locked: boolean }[]; waiting: number };
 type Preview = { items: { title: string; at: string; skip?: boolean }[]; days: number; maxPerDay: number; perWeek: number };
 type Info = {
@@ -1135,6 +1135,16 @@ function List({ info, busy, enter, opt, paper, file, off, cmd }: { info: Info; b
               {i.skippable && (
                 <div className="hint adtop">هذا الامتحان مو إجباري. تگدر تحذفه من جدولك، فيصعد جدولك:
                   <div className="exline"><button type="button" className="exbtn" disabled={busy} onClick={() => void cmd({ action: "keepExam", item: i.id })}>✅ خليه</button><button type="button" className="exbtn" disabled={busy} onClick={() => void cmd({ action: "skipExam", item: i.id })}>🗑 احذفه</button></div>
+                </div>
+              )}
+              {i.turn === "online" && (
+                <div className="hint adtop">هذا الامتحان تگدر تمتحنه إلكتروني من بيتك بدل المركز، بنفس موعده (قبل 24 ساعة منه):
+                  <div className="exline"><button type="button" className="exbtn" disabled={busy} onClick={() => void cmd({ action: "goOnline", item: i.id })}>💻 حوله إلكتروني</button></div>
+                </div>
+              )}
+              {i.turn === "center" && (
+                <div className="hint adtop">💻 هذا الامتحان إلكتروني: تمتحنه من بيتك بنفس موعده.
+                  <div className="exline"><button type="button" className="exbtn" disabled={busy} onClick={() => void cmd({ action: "goCenter", item: i.id })}>🏫 رجعه لمركزي</button></div>
                 </div>
               )}
               {info.mode === "private" && !i.optional && i.status === "waiting" && String(i.at).slice(0, 10) > info.today && <MoveTime info={info} item={i} busy={busy} cmd={cmd} />}

@@ -891,11 +891,11 @@ test("🗑 امتحان يمكن حذفه: الأصل ما ينحذف، وإذا
 test("🗓 أرتب جدوله أنا: صاحب اللوحة يرتب جدول الطالب بداله، يحذف أي امتحان ويرجعه، والطالب يبقى مثل قبل (2026-12-05)", async () => {
   const admin = sign(1);
   const { manageToken } = await import("../lib/webAuth.ts");
-  await student(131);
-  await put("exam_access", { user_id: 131, chapter: "الفصل الأول", order_id: 1, created: "1" });
+  await student(231);
+  await put("exam_access", { user_id: 231, chapter: "الفصل الأول", order_id: 1, created: "1" });
   // الرابط من ملف الطالب، وبلا جهاز ولا قفل
-  const g: any = await studentAction({ action: "schedManage", id: 131, initData: admin });
-  assert.match(g.go, /^\/store\/myexams\?t=m131\./);
+  const g: any = await studentAction({ action: "schedManage", id: 231, initData: admin });
+  assert.match(g.go, /^\/store\/myexams\?t=m231\./);
   const token = new URL("http://x" + g.go).searchParams.get("t")!;
   const mg = (action: string, extra: object = {}) => myExamAction({ token, action, ...extra }) as Promise<any>;
   const info = await mg("info");
@@ -903,42 +903,42 @@ test("🗓 أرتب جدوله أنا: صاحب اللوحة يرتب جدول �
   assert.ok(info.needsChoice || info.needsBuild);
   // أزرار الامتحان نفسه للطالب بس، واللي ما عنده صلاحية الجدول ما يدخل
   await assert.rejects(mg("openExam", { item: 1 }), /للطالب نفسه/);
-  await assert.rejects(myExamAction({ token: manageToken(131, 999), action: "info" }) as Promise<any>, /صلاحية الجدول/);
+  await assert.rejects(myExamAction({ token: manageToken(231, 999), action: "info" }) as Promise<any>, /صلاحية الجدول/);
   // يرتبه ويحذف امتحان مو مؤشر «يمكن حذفه» وهو يرتب
   const every = { weekdays: [0, 1, 2, 3, 4, 5, 6], times: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [String(d), ["15:00"]])) };
   const firstExam = info.toPlan[0].exam;
   assert.ok(info.toPlan.every((e: any) => e.skip), "بوضع الإدارة كل امتحان يمكن حذفه");
-  await assert.rejects(act(131, "confirm", form({ ...every, drop: [firstExam] })), /ما يمكن حذفه/);   // الطالب نفسه ما يگدر
+  await assert.rejects(act(231, "confirm", form({ ...every, drop: [firstExam] })), /ما يمكن حذفه/);   // الطالب نفسه ما يگدر
   const done = await mg("confirm", form({ ...every, drop: [firstExam] }));
   assert.equal(done.manage, true);
   const items = done.items.filter((i: any) => !i.optional);
   assert.ok(items.length >= 2 && !items.some((i: any) => i.exam === firstExam));
   assert.ok(items.every((i: any) => i.skippable));
   // الطالب يشوف جدوله المثبت، وما يگدر يحذف منه
-  const mine = await act(131, "info");
+  const mine = await act(231, "info");
   assert.ok(!mine.manage && !mine.needsBuild);
   assert.ok(mine.items.filter((i: any) => !i.optional).every((i: any) => !i.skippable));
-  await assert.rejects(act(131, "skipExam", { item: items[0].id }), /ما يمكن حذفه/);
+  await assert.rejects(act(231, "skipExam", { item: items[0].id }), /ما يمكن حذفه/);
   // من ملفه: «احذفه والباقي يبقى بمكانه»
   const before = items.map((i: any) => [i.id, i.at]);
-  const v: any = await studentAction({ action: "examDrop", id: 131, item: items[0].id, shift: false, initData: admin });
+  const v: any = await studentAction({ action: "examDrop", id: 231, item: items[0].id, shift: false, initData: admin });
   assert.match(v.notice, /والباقي بمكانه/);
   assert.ok(v.sched.dropped.some((x: any) => x.id === items[0].id));
   assert.deepEqual(v.sched.items.filter((i: any) => !i.optional).map((i: any) => [i.id, i.at]), before.slice(1));
   // ↩️ يرجعه بيوم بيه امتحان ثاني: امتحانين بيوم واحد
   const day = String(items[1].at).slice(0, 10);
-  const u: any = await studentAction({ action: "examUndrop", id: 131, item: items[0].id, at: `${day}T19:00`, initData: admin });
+  const u: any = await studentAction({ action: "examUndrop", id: 231, item: items[0].id, at: `${day}T19:00`, initData: admin });
   assert.match(u.notice, /رجع/);
   assert.equal(u.sched.items.filter((i: any) => String(i.at).startsWith(day)).length, 2, "امتحانين بيوم واحد");
   assert.ok(!u.sched.dropped.some((x: any) => x.id === items[0].id));
   // «احذفه وصعّد الجدول»: اللي بعده ياخذ موعده (اللي موعده انحط باليد يبقى)
   if (items.length >= 3) {
-    const s2: any = await studentAction({ action: "examDrop", id: 131, item: items[1].id, shift: true, initData: admin });
+    const s2: any = await studentAction({ action: "examDrop", id: 231, item: items[1].id, shift: true, initData: admin });
     assert.match(s2.notice, /صعد/);
     assert.equal(s2.sched.items.find((i: any) => i.id === items[2].id).at, items[1].at);
   }
   // «من جديد»: ترتيبه ينشال ويرجع يترتب
-  const again: any = await studentAction({ action: "schedManage", id: 131, fresh: true, initData: admin });
+  const again: any = await studentAction({ action: "schedManage", id: 231, fresh: true, initData: admin });
   const t2 = new URL("http://x" + again.go).searchParams.get("t")!;
   const i2: any = await myExamAction({ token: t2, action: "info" });
   assert.ok(i2.needsChoice || i2.needsBuild);
@@ -1499,6 +1499,37 @@ test("🏫 الجدول الخاص للحضوري على تواريخ مركزه
   assert.deepEqual(ats, [`${start} 08:00`, `${start} 17:00`, `${addDays(start, 3)} 12:00`, `${addDays(start, 7)} 08:00`, `${addDays(start, 10)} 12:00`]);
   assert.equal((await one("schedules", { user_id: 130 }))!.mode, "private");
   await sqlRun("DELETE FROM place_dates WHERE center_id = ?", c);
+});
+
+test("💻 الحضوري يحول امتحان مؤشر «يمكن تحويله إلكتروني» ويمتحنه من بيته، والإدارة تحول أي امتحان (2026-12-05)", async () => {
+  const admin = sign(1);
+  const wait = (info: any) => info.items.filter((i: any) => !i.optional && i.status === "waiting" && i.state !== "notbought").sort((p: any, q: any) => String(p.at).localeCompare(String(q.at)));
+  const items = wait(await act(130, "info"));
+  assert.ok(items.length >= 2 && items.every((i: any) => !i.turn), "الأصل: ولا امتحان يتحول من الطالب");
+  const it = items[items.length - 1], other = items[items.length - 2];
+  await assert.rejects(act(130, "goOnline", { item: it.id }), /ما يتحول إلكتروني/);
+  await examAction({ action: "onlineOk", id: it.exam, on: true, initData: admin });
+  assert.deepEqual(wait(await act(130, "info")).filter((i: any) => i.turn).map((i: any) => [i.id, i.turn]), [[it.id, "online"]]);
+  // يحوله: يصير إلكتروني من بيته بنفس موعده، وما ينحسب عليه حضور بالمركز
+  const r = await act(130, "goOnline", { item: it.id });
+  assert.match(r.notice, /إلكتروني/);
+  const mine = r.items.find((i: any) => i.id === it.id);
+  assert.ok(mine.away && mine.turn === "center" && mine.at === it.at && mine.state === "locked");
+  assert.equal((await one("sched_items", { id: it.id }))!.catch_place, "online");
+  // يرجعه لمركزه
+  const back = await act(130, "goCenter", { item: it.id });
+  assert.ok(!back.items.find((i: any) => i.id === it.id).away);
+  // الإدارة تحول أي امتحان، حتى اللي مو مؤشر، والطالب ما يگدر يرجعه
+  const v: any = await studentAction({ action: "examPlace", id: 130, item: other.id, online: true, initData: admin });
+  assert.match(v.notice, /إلكتروني من بيته/);
+  assert.ok(v.sched.items.find((i: any) => i.id === other.id).away);
+  await assert.rejects(act(130, "goCenter", { item: other.id }), /ما يتحول إلكتروني/);
+  await assert.rejects(studentAction({ action: "examPlace", id: 130, item: other.id, online: true, initData: admin }) as Promise<any>, /إلكتروني أصلاً/);
+  const v2: any = await studentAction({ action: "examPlace", id: 130, item: other.id, online: false, initData: admin });
+  assert.ok(!v2.sched.items.find((i: any) => i.id === other.id).away);
+  // الإلكتروني ما إله هذا الزر
+  await assert.rejects(act(102, "goOnline", { item: 1 }), /للطالب الحضوري/);
+  await examAction({ action: "onlineOk", id: it.exam, on: false, initData: admin });
 });
 
 test("⏰ قبل الامتحان بـ10 دقايق: رسالة وحدة بس، والحضوري والبعيد ما توصلهم", async () => {

@@ -742,7 +742,10 @@ function SchedPanel({ sched, id, busy, call }: { sched: NonNullable<Data["sched"
           {(i.state === "locked" || i.state === "center") && <button type="button" className="exbtn adsmall" disabled={busy} onClick={() => void call({ action: "examNow", id, item: i.id })}>▶️ جربه هسه</button>}
           {!i.optional && (i.status === "done" || i.status === "missed") && <RetakePicker busy={busy} places={sched.inPerson} opts={sched.retake} exam={i.exam ?? 0} onSave={(at, where, version, grader, keep) => void call({ action: "examRetake", id, item: i.id, at, where, version, grader, keep })} />}
           {i.status === "waiting" && i.state === "locked" && <AtPicker label="⏩ قدّم الموعد" busy={busy} onSave={(at) => void call({ action: "examMove", id, item: i.id, at })} />}
-          {i.status === "waiting" && i.state === "locked" && !i.optional && <DropPicker busy={busy} general={general} onDrop={(shift) => void call({ action: "examDrop", id, item: i.id, shift })} />}
+          {sched.inPerson && i.status === "waiting" && !i.optional && (i.state === "locked" || i.state === "center") && (i.away
+            ? <Confirm label="🏫 رجعه حضوري بمركزه" disabled={busy} onYes={() => void call({ action: "examPlace", id, item: i.id, online: false })} />
+            : <Confirm label="💻 حوله إلكتروني من بيته" disabled={busy} onYes={() => void call({ action: "examPlace", id, item: i.id, online: true })} />)}
+          {i.status === "waiting" && (i.state === "locked" || i.state === "center") && !i.optional && <DropPicker busy={busy} general={general} onDrop={(shift) => void call({ action: "examDrop", id, item: i.id, shift })} />}
           {i.graded && i.total !== null && i.total !== undefined && <small>📝 درجته {i.total} من 100</small>}
           {!i.graded && !i.optional && <PaperByHand id={id} item={i.id} busy={busy} call={call} />}
         </div>

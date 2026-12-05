@@ -7,7 +7,7 @@ import { AdminHeader, Confirm, useAdminApi } from "../adminPage";
 
 type Question = { id: number; n: number; max: number; q: string | null; edited: boolean };
 type Version = { id: number; model: string; kind: string; ok: boolean; issues: string[]; manual: boolean; pdfAr: string | null; pdfEn: string | null; pagesAr: string[]; pagesEn: string[]; answerPdf: string | null; video?: string; questions: Question[] };
-type Exam = { id: number; ord: number; title: string; info: string; titleEn: string; minutes: number; privateVersion: number; skippable: boolean; withChapter: string; answerOnly: number; versions: Version[] };
+type Exam = { id: number; ord: number; title: string; info: string; titleEn: string; minutes: number; privateVersion: number; skippable: boolean; onlineOk?: boolean; withChapter: string; answerOnly: number; versions: Version[] };
 type Chapter = { slug: string; chapter: string; exams: Exam[] };
 type WordSide = { ok: boolean; got: number[] | null; first: string } | null;
 type WordRow = { exam: number; title: string; model: string; kind: string; n: number; ar: WordSide; en: WordSide };
@@ -307,6 +307,7 @@ function ExamPanel({ exam, chapters = [], busy, call, fileUrl, openVersion, setO
       <PrivateVersion exam={exam} busy={busy} call={call} />
       <AnswerOnly exam={exam} busy={busy} call={call} />
       <label className="adcheck adflat exfoot"><input type="checkbox" checked={exam.skippable} disabled={busy} onChange={(e) => call({ action: "skippable", id: exam.id, on: e.target.checked })} /><span>🗑 يمكن حذفه: طالب الجدول الخاص يگدر يشيله من جدوله (مثلاً امتحان مكرر). بدون هذا ما ينحذف.</span></label>
+      <label className="adcheck adflat exfoot"><input type="checkbox" checked={!!exam.onlineOk} disabled={busy} onChange={(e) => call({ action: "onlineOk", id: exam.id, on: e.target.checked })} /><span>💻 يمكن تحويله إلكتروني: الطالب الحضوري يگدر يمتحنه من بيته بدل المركز. بدون هذا إنت بس تحوله (من ملف الطالب).</span></label>
       <WithChapter exam={exam} chapters={chapters} busy={busy} call={call} />
       <ExamVideo exam={exam} busy={busy} call={call} />
       <div className="excols">

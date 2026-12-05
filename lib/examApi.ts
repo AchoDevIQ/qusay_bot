@@ -14,7 +14,7 @@ import { files } from "./files.ts";
 import { api } from "./telegram.ts";
 import { ApiError, authed, ensure, intOf, need } from "./webApi.ts";
 import { fileToken, verifyFileToken } from "./webAuth.ts";
-import { SKIP_KEY, WITH_KEY, examWith, skippableExams } from "./skipExams.ts";
+import { ONLINE_KEY, SKIP_KEY, WITH_KEY, examWith, onlineOkExams, skippableExams } from "./skipExams.ts";
 import { autoInsertExam } from "./schedApi.ts";
 import { syncAnswer, syncPages, syncPdf, syncQuestion } from "./versionSync.ts";
 
@@ -36,7 +36,7 @@ export async function examList(uid: number) {
   const qBy = new Map<number, Row[]>(), vBy = new Map<number, Row[]>();
   for (const q of questions) qBy.set(q.version_id, [...(qBy.get(q.version_id) ?? []), q]);
   for (const v of versions) vBy.set(v.exam_id, [...(vBy.get(v.exam_id) ?? []), v]);
-  const skip = await skippableExams();
+  const skip = await skippableExams(), onl = await onlineOkExams();
   const withCh = await examWith();
   const chapters: Row[] = [];
   for (const e of exams) {
@@ -44,7 +44,7 @@ export async function examList(uid: number) {
     if (!c) { c = { slug: e.slug, chapter: e.chapter, exams: [] }; chapters.push(c); }
     const dir = `${e.slug}/e${e.ord}`;
     c.exams.push({
-      id: e.id, ord: e.ord, title: e.title, info: e.info, titleEn: String(e.title_en ?? "") || defaultEnTitle(e), minutes: e.minutes, privateVersion: JSON.parse(e.group_versions || "{}").private ?? 0, skippable: skip.includes(e.id), withChapter: withCh[String(e.id)] ?? "", answerOnly: answerOnlyOf(e),
+      id: e.id, ord: e.ord, title: e.title, info: e.info, titleEn: String(e.title_en ?? "") || defaultEnTitle(e), minutes: e.minutes, privateVersion: JSON.parse(e.group_versions || "{}").private ?? 0, skippable: skip.includes(e.id), onlineOk: onl.includes(e.id), withChapter: withCh[String(e.id)] ?? "", answerOnly: answerOnlyOf(e),
       versions: (vBy.get(e.id) ?? []).map((v) => {
         const pdf = (lang: "ar" | "en") => v["pdf_" + lang] || (lang === "ar" || v.has_en ? `${dir}/${v.model}/student_${lang}.pdf` : null);
         // صور الصفحات تنعرض داخل الصفحة. إذا انرفع PDF بديل، ينفتح الملف نفسه
@@ -275,6 +275,12 @@ export async function examAction(body: Row) {
     const list = await skippableExams();
     await kvSet(SKIP_KEY, JSON.stringify(body.on ? [...new Set([...list, id])] : list.filter((x) => x !== id)));
     await logEdit(uid, `امتحان ${id}: ${body.on ? "يمكن حذفه" : "لا يمكن حذفه"}`);
+  } else if (a === "onlineOk") {
+    // 💻 الأصل: الطالب الحضوري ما يحول امتحانه إلكتروني. صاحب الصلاحية يأشر على امتحان فيگدر يمتحنه من بيته
+    need(await one("bank_exams", { id }), "الامتحان غير موجود");
+    const list = await onlineOkExams();
+    await kvSet(ONLINE_KEY, JSON.stringify(body.on ? [...new Set([...list, id])] : list.filter((x) => x !== id)));
+    await logEdit(uid, `امتحان ${id}: ${body.on ? "الحضوري يگدر يحوله إلكتروني" : "الحضوري ما يگدر يحوله إلكتروني"}`);
   } else if (a === "examWith") {
     // الامتحان يطلع ويا فصل ثاني (مثلاً إعادة الفصل الأول يطلع لمشتري الفصل الثالث). فارغ = ويا فصله
     const e = await one("bank_exams", { id });
