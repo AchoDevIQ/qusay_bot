@@ -62,13 +62,33 @@ const view = async (s: Row, admin = false) => ({
   // 🔢 التسلسل، و⛔ موقوف (السيطرة)، و🚪 مستقيل
   serial: (await (await import("./serials.ts")).serialsMap())[String(s.user_id)] ?? null,
   stopped: !!await (await import("./checkpoints.ts")).activeStop(s.user_id),
+  pace: (await paceMap()).get(Number(s.user_id)) ?? "",
   withdrawn: await (await import("./withdrawn.ts")).isWithdrawn(s.user_id), pilot: await (await import("./appLink.ts")).isPilot(s.user_id), moved: (await (await import("./moveStudents.ts")).movedUids()).has(Number(s.user_id)), sos: (await (await import("./studentVis.ts")).sosIds()).includes(s.user_id), door: !!await one("door_links", { user_id: s.user_id }), app: !!await one("app_links", { uid: s.user_id }), pin: !!await one("guardian_pins", { user_id: s.user_id }) && !!await (await import("./guardianPin.ts")).issuedCode(s.user_id), gw: await guardianOf(s.user_id) ? await guardianState(s.user_id) : null, wa: whatsappOf(s.phone2), device: await deviceOf(s.user_id), stop: stopView(await activeStop(s.user_id)), centerId: s.center_id ?? 0, center: await centerName(s.center_id), created: s.created, birth: s.birth ?? "", updated: s.updated ?? "",
 });
 
+/** 🚀 المسرّعين و🐢 المبطئين (طلبه 2026-12-05: «لازم قائمة للمسرعين وقائمة للمبطئين، وأريدهم مبينين»):
+ *  مسرّع = جدوله خاص، أو مقدِّم امتحانات قبل جماعته. مبطئ = جدول بطيء (الخامس) */
+let paceMemo: { at: number; map: Promise<Map<number, "fast" | "slow">> } | null = null;
+// القائمة تسأل عن كل طالب، فنحسبها مرة وحدة كل كم ثانية
+function paceMap() {
+  if (!paceMemo || Date.now() - paceMemo.at > 3000) paceMemo = { at: Date.now(), map: paceCalc() };
+  return paceMemo.map;
+}
+async function paceCalc(): Promise<Map<number, "fast" | "slow">> {
+  const out = new Map<number, "fast" | "slow">();
+  for (const sc of await find("schedules")) {
+    if (sc.mode === "private") out.set(Number(sc.user_id), "fast");
+    else if (sc.mode === "slow") out.set(Number(sc.user_id), "slow");
+  }
+  for (const i of await find("sched_items", {}, { where: (x) => x.kind === "early" && x.status === "waiting" })) if (!out.has(Number(i.user_id))) out.set(Number(i.user_id), "fast");
+  return out;
+}
 // sex: بنين / بنات. st (أزرار الحالة، طلبه 2026-12-02): active نشط، incomplete غير مكتمل (ما مسوي حساب لولي أمره)، stopped موقوف، withdrawn مستقيل
-type Filters = { curr?: string; grade?: string; exam?: string; gov?: string; sex?: string; st?: string };
+// pace: fast مسرّعين، slow مبطئين
+type Filters = { curr?: string; grade?: string; exam?: string; gov?: string; sex?: string; st?: string; pace?: string };
 /** البحث والفلاتر سوية. يرجع كل المطابقين، والصفحة تعرض أولهم */
 async function matching(q: string, f: Filters) {
+  paceMemo = null;   // كل بحث يحسب المسرّعين والمبطئين من جديد، والطلاب اللي تطلع بنفس الطلب تاخذ نفس الحساب
   const s = toLatinDigits(q.trim()).toLowerCase();
   const has = (v: unknown) => v !== null && String(v).toLowerCase().includes(s);
   const test = new Set(await testAccountIds());
@@ -88,13 +108,14 @@ async function matching(q: string, f: Filters) {
     if (f.st === "active") return g && !stp && !w;
     return true;
   };
+  const paces = f.pace ? await paceMap() : null;
   const rows = await find("students", {}, {
     where: (r) => r.user_id > 0 && !test.has(Number(r.user_id)) && (!s || has(r.name) || has(r.phone1) || has(r.phone2) || String(serials[String(r.user_id)] ?? "") === s) && (!f.curr || r.curr === f.curr) && (!f.grade || r.grade === f.grade) && (!f.exam || r.exam === f.exam) && (!f.gov || r.gov === f.gov) && (!sx || genderWord(r.gender) === sx),
-    order: s || f.curr || f.grade || f.exam || f.gov || sx || f.st ? ["name"] : ["-created"],
+    order: s || f.curr || f.grade || f.exam || f.gov || sx || f.st || f.pace ? ["name"] : ["-created"],
   });
-  return rows.filter((r) => stOk(Number(r.user_id)));
+  return rows.filter((r) => stOk(Number(r.user_id)) && (!paces || paces.get(Number(r.user_id)) === f.pace));
 }
-const filtersOf = (raw: unknown): Filters => { const f = (raw ?? {}) as Row; return { curr: f.curr || "", grade: f.grade || "", exam: f.exam || "", gov: f.gov || "", sex: f.sex || "", st: f.st || "" }; };
+const filtersOf = (raw: unknown): Filters => { const f = (raw ?? {}) as Row; return { curr: f.curr || "", grade: f.grade || "", exam: f.exam || "", gov: f.gov || "", sex: f.sex || "", st: f.st || "", pace: f.pace === "fast" || f.pace === "slow" ? f.pace : "" }; };
 async function sendPicked(chat: number, title: string, rows: Row[]) {
   return await listPdf(chat, title, ["الاسم", "الصف", "المنهج", "المحافظة", "الهاتف 1", "الهاتف 2", "الامتحان"],
     await Promise.all(rows.map(async (r) => [r.name, r.grade, r.curr, placeOf(r), r.phone1, r.phone2, (r.exam ?? "") + (r.center_id ? " - " + await centerName(r.center_id) : "")])), "students");
@@ -174,9 +195,11 @@ async function testStudents() {
 async function pageData(q: string, f: Filters, uid = 0) {
   const found = await matching(q, f);
   const rows = found.slice(0, RECENT);
+  // فرعين: حضوري وإلكتروني، كل واحد بعدده
+  const branches = f.pace ? await (async () => { const all = await matching(q, { ...f, exam: "" }); return { in: all.filter((r) => r.exam === "حضوري").length, on: all.filter((r) => r.exam !== "حضوري").length }; })() : null;
   const centers = await find("centers", { active: 1 }, { order: ["id"] });
   return {
-    stats: await studentsStats(), results: await Promise.all(rows.map(async (r) => view(r, !!uid && await isAdmin(uid)))), found: found.length, limit: RECENT, govs: GOVS,
+    stats: await studentsStats(), results: await Promise.all(rows.map(async (r) => view(r, !!uid && await isAdmin(uid)))), found: found.length, branches, limit: RECENT, govs: GOVS,
     areas: (await areasWithCenters()).map((a) => ({ id: a.id, gov: a.gov, name: a.name, centers: centers.filter((c) => c.area_id === a.id).map((c) => ({ id: c.id, name: c.name })) })),
     tests: uid && await isAdmin(uid) ? await testStudents() : null,
     // حسابات حقيقية أشّرها «🧪 حساب تجربة»: تطلع بس جوه «🧪 التجريب»

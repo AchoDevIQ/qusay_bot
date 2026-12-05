@@ -275,6 +275,30 @@ test("صفحة الطلاب: الفلاتر، القائمة بطلب بس، و�
   assert.ok(log.log.rows.some((r: any) => r.what.startsWith("🏪 اشترى")));
 });
 
+test("🚀 المسرّعين و🐢 المبطئين: قائمة لكل واحد، وكل قائمة فرعين حضوري وإلكتروني، والعلامة يم اسمه", async () => {
+  const { insert } = await import("../lib/db.ts");
+  for (const [uid, exam, mode] of [[7101, "حضوري", "private"], [7102, "إلكتروني", "private"], [7103, "إلكتروني", "general"], [7104, "حضوري", "slow"], [7105, "إلكتروني", "slow"], [7106, "إلكتروني", "general"]] as const) {
+    await student(uid);
+    await put("students", { ...(await (await import("../lib/db.ts")).one("students", { user_id: uid }))!, exam });
+    await put("schedules", { user_id: uid, mode, center_id: 0, picks: "{}", created: "1" });
+  }
+  // 7103 ويا الطلاب بس مقدِّم امتحان: مسرّع
+  await insert("sched_items", { user_id: 7103, exam_id: 1, at: "2099-01-01 10:00", status: "waiting", kind: "early" });
+  const ids = (r: any) => r.results.map((x: any) => x.id).filter((id: number) => id > 7100 && id < 7110).sort();
+  const fast: any = await studentAction({ action: "list", filters: { pace: "fast" }, initData: sign(1) });
+  assert.deepEqual(ids(fast), [7101, 7102, 7103]);
+  assert.ok(fast.branches.in >= 1 && fast.branches.on >= 2);
+  assert.ok(fast.results.every((x: any) => x.pace === "fast"));
+  const fastIn: any = await studentAction({ action: "list", filters: { pace: "fast", exam: "حضوري" }, initData: sign(1) });
+  assert.deepEqual(ids(fastIn), [7101]);
+  const slow: any = await studentAction({ action: "list", filters: { pace: "slow" }, initData: sign(1) });
+  assert.deepEqual(ids(slow), [7104, 7105]);
+  const slowOn: any = await studentAction({ action: "list", filters: { pace: "slow", exam: "إلكتروني" }, initData: sign(1) });
+  assert.deepEqual(ids(slowOn), [7105]);
+  const all: any = await studentAction({ action: "list", q: "7106", filters: {}, initData: sign(1) });
+  assert.equal(all.branches, null);
+});
+
 test("👁 شوف كمساعد: صاحب البوت يشوف اللوحة بصلاحيات المساعد بالضبط، وتتحدث وياه، و↩️ يرجعه", async () => {
   const owner = sign(1);
   await staffAction({ action: "add", id: 61000, name: "مساعد المعاينة", initData: owner });

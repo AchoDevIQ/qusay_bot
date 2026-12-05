@@ -7,14 +7,14 @@ import Thumbs from "../Thumbs";
 import { AdminHeader, Confirm, StatusBar, pageAuth, useAdminApi } from "../adminPage";
 import { CURR_OPTS, DateInput, SIDE_OPTS, Seg, cleanPhone } from "../shared";
 
-type S = { birth?: string; serial?: number | null; stopped?: boolean; withdrawn?: boolean; travel?: boolean; tonePick?: boolean; id: number; username: string; name: string; curr: string; grade: string; gov: string; side: string; area: string; phone1: string; phone2: string; exam: string; gender: string; guardian: boolean; pin?: boolean; gcode?: string; pilot?: boolean; moved?: boolean; app?: boolean; sos?: boolean; door?: boolean; gw: { lastSeen: string | null; unseen: number; blockedAt: string | null } | null; wa: string | null; device: { at: string; tried: string } | null; stop: { at: string; reason: string; what: string; chapter: string; score: number; max: number; absent: number } | null; centerId: number; center: string; created: string; updated: string };
+type S = { birth?: string; serial?: number | null; stopped?: boolean; pace?: "" | "fast" | "slow"; withdrawn?: boolean; travel?: boolean; tonePick?: boolean; id: number; username: string; name: string; curr: string; grade: string; gov: string; side: string; area: string; phone1: string; phone2: string; exam: string; gender: string; guardian: boolean; pin?: boolean; gcode?: string; pilot?: boolean; moved?: boolean; app?: boolean; sos?: boolean; door?: boolean; gw: { lastSeen: string | null; unseen: number; blockedAt: string | null } | null; wa: string | null; device: { at: string; tried: string } | null; stop: { at: string; reason: string; what: string; chapter: string; score: number; max: number; absent: number } | null; centerId: number; center: string; created: string; updated: string };
 type Area = { id: number; gov: string; name: string; centers: { id: number; name: string }[] };
 type TestStudent = { id: number; name: string; curr?: string; papers: number; graded: number; chapters?: string[]; link: string; home?: string };
 type TestVersion = { id: number; exam: number; slug: string; title: string; chapter: string; model: string; qs: { n: number; max: number }[] };
 type Paper = { id: number; title: string; chapter: string; model: string; optional: boolean; submitted: string; graded: string; total: number | null; grader: string; ai: boolean; place?: string; marks: { n: number; max: number; mark: number | null; skip?: boolean }[]; objections: { open: number; ok: number; no: number }; pages: string[]; gradedPages: boolean };
 type StudentFile = { id: number; canEdit: boolean; fileToken: string; papers: Paper[]; orders: { id: number; created: string; state: string; cancelled: boolean; total: number; items: string[] }[]; spent: number; absences: { id: number; title: string; chapter: string; at: string }[]; attended: { id: number; title: string; at: string }[]; stops: { id: number; chapter: string; score: number; max: number; absent: number; reason: string; created: string; lifted: string }[]; questions: { id: number; status: string; created: string }[]; lectures?: { title: string; subject: string; times: number; percent: number; last: string }[]; crashes?: { at: string; model: string; os: string; ver: string; screen: string; error: string }[]; log: { what: string; created: string }[]; average: number | null; oldMarks?: { chapter: string; title: string; total: number | null; at: string }[]; retDisc?: { on: boolean; pct: number; year: string; lastYear: string; last: string[]; now: string[] } };
 type Refunds = { id: number; list: { id: string; ch: string; kind: string; amount: number; staff: string; at: string; note: string; undone: string; appError: string }[]; has: { n: number; label: string; lec: boolean; exam: boolean; lecPaid: number; examPaid: number; app: boolean; lines: { name: string; amount: number; at: string; order: number }[] }[] };
-type Data = { refunds?: Refunds | null; gdev?: { id: number; link: string; qr: string; pin?: string; wa?: string }; doorLink?: string; doorFor?: number; canMsg?: boolean; file?: StudentFile; papers?: { id: number; list: Paper[]; fileToken: string }; tests?: TestStudent[] | null; testVersions?: TestVersion[] | null; stats: Record<string, number>; results: S[]; found: number; limit: number; govs: string[]; areas: Area[]; notice: string; tryCode?: { k: number; img: string }; tryCodes?: { k: number; kind: string; img: string }[]; log?: { id: number; rows: { what: string; created: string }[] }; go?: string; sched?: { id: number; view?: string; way: string; inPerson?: boolean; accel?: { state: "on"; cp: { title: string; min: number; max: number; sum: number; done: number; of: number } | null } | { state: "out"; at: string; why: string } | null; dropped?: { id: number; title: string }[]; items: { id: number; exam?: number; title: string; at: string; state: string; status?: string; retake?: boolean; optional?: boolean; away?: boolean; ipad?: boolean; graded?: boolean; total?: number | null }[]; perDay: number; general: number; times?: { picks: Record<string, string>; days: { d: number; name: string; times: { t: string; label: string; full?: boolean }[] }[] } | null; hol?: { from: string; to: string } | null; holReq?: { from: string; to: string } | null; retake?: RetakeOpts }; testAccts?: S[]; testCh?: Record<string, number[]>; viewLink?: { id: number; link: string; qr: string }; appDev?: { id: number; locked?: boolean; platform?: string; lockedAt?: string; multi?: boolean; protect?: boolean; error?: string; resets: number; lastReset: string } | null };
+type Data = { refunds?: Refunds | null; gdev?: { id: number; link: string; qr: string; pin?: string; wa?: string }; doorLink?: string; doorFor?: number; canMsg?: boolean; file?: StudentFile; papers?: { id: number; list: Paper[]; fileToken: string }; tests?: TestStudent[] | null; testVersions?: TestVersion[] | null; stats: Record<string, number>; results: S[]; found: number; branches?: { in: number; on: number } | null; limit: number; govs: string[]; areas: Area[]; notice: string; tryCode?: { k: number; img: string }; tryCodes?: { k: number; kind: string; img: string }[]; log?: { id: number; rows: { what: string; created: string }[] }; go?: string; sched?: { id: number; view?: string; way: string; inPerson?: boolean; accel?: { state: "on"; cp: { title: string; min: number; max: number; sum: number; done: number; of: number } | null } | { state: "out"; at: string; why: string } | null; dropped?: { id: number; title: string }[]; items: { id: number; exam?: number; title: string; at: string; state: string; status?: string; retake?: boolean; optional?: boolean; away?: boolean; ipad?: boolean; graded?: boolean; total?: number | null }[]; perDay: number; general: number; times?: { picks: Record<string, string>; days: { d: number; name: string; times: { t: string; label: string; full?: boolean }[] }[] } | null; hol?: { from: string; to: string } | null; holReq?: { from: string; to: string } | null; retake?: RetakeOpts }; testAccts?: S[]; testCh?: Record<string, number[]>; viewLink?: { id: number; link: string; qr: string }; appDev?: { id: number; locked?: boolean; platform?: string; lockedAt?: string; multi?: boolean; protect?: boolean; error?: string; resets: number; lastReset: string } | null };
 type Call = (b: Record<string, unknown>) => Promise<Data | null>;
 
 const GRADE_OPTS = [{ v: "السادس العلمي", label: "السادس" }, { v: "الخامس العلمي", label: "الخامس" }];
@@ -30,7 +30,7 @@ export default function StudentsClient() {
   const [open, setOpen] = useState<number | null>(null);
   const [fileOf, setFileOf] = useState<S | null>(null);
   const [fileData, setFileData] = useState<StudentFile | null>(null);
-  const [filters, setFilters] = useState({ curr: "", grade: "", exam: "", gov: "", sex: "", st: "" });
+  const [filters, setFilters] = useState({ curr: "", grade: "", exam: "", gov: "", sex: "", st: "", pace: "" });
   const [picked, setPicked] = useState<number[]>([]);
   const [printing, setPrinting] = useState(false);
   const act = (b: Record<string, unknown>) => call({ q: shown, filters, ...b });
@@ -158,6 +158,17 @@ export default function StudentsClient() {
               ))}
             </div>
             {filters.st === "incomplete" && <div className="exhint">غير مكتمل: ما مسوي حساب لولي أمره بعد.</div>}
+            {/* 🚀 المسرّعين و🐢 المبطئين (طلبه 2026-12-05)، وكل قائمة فرعين: حضوري وإلكتروني */}
+            <div className="seg wrap2">
+              {([["", "كل السرعات"], ["fast", "🚀 المسرّعين"], ["slow", "🐢 المبطئين"]] as const).map(([v, l]) => (
+                <button type="button" key={v} className={filters.pace === v ? "on" : ""} disabled={busy} onClick={() => filter("pace", v)}>{l}</button>
+              ))}
+            </div>
+            {!!filters.pace && data.branches && <div className="seg wrap2">
+              <button type="button" className={filters.exam === "حضوري" ? "on" : ""} disabled={busy} onClick={() => filter("exam", filters.exam === "حضوري" ? "" : "حضوري")}>🏫 حضوري ({data.branches.in})</button>
+              <button type="button" className={filters.exam === "إلكتروني" ? "on" : ""} disabled={busy} onClick={() => filter("exam", filters.exam === "إلكتروني" ? "" : "إلكتروني")}>💻 إلكتروني ({data.branches.on})</button>
+            </div>}
+            {!!filters.pace && <div className="exhint">{filters.pace === "fast" ? "🚀 المسرّع: جدوله خاص، أو مقدِّم امتحانات قبل جماعته." : "🐢 المبطئ: طالب الخامس اللي اختار «جدول بطيء»."} دوس حضوري لو إلكتروني حتى تشوف كل فرع لحاله.</div>}
             <div className="card">
               <h2>{shown.trim() || Object.values(filters).some(Boolean) ? `النتائج: ${data.found}` : "آخر المسجلين"}</h2>
               {data.results.length ? (
@@ -205,6 +216,8 @@ function Rows({ s, data, picked, pick, open, toggle, close, busy, call }: { s: S
         </td>
         <td className="p">
           <span className="adentag">{s.withdrawn ? "🚪 مستقيل" : s.stopped ? "⛔ موقوف" : s.guardian ? "✅ نشط" : "👨‍👧 غير مكتمل"}</span>
+          {s.pace === "fast" && <span className="adentag">🚀 مسرّع</span>}
+          {s.pace === "slow" && <span className="adentag">🐢 مبطئ</span>}
         </td>
       </tr>
       {open && <tr><td colSpan={3} className="expanel"><Form key={s.updated + s.id} s={s} data={data} close={close} busy={busy} call={call} /></td></tr>}
