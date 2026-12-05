@@ -78,6 +78,11 @@ test("الطباعة: الرابط موقع، والليبل والورقة بي
   assert.match(paper, /سؤال 2 من 2/);
   const copy = await ip.paperHtml("v", ver);
   assert.match(copy, /الصق الليبل هنا/);
+  // 📄 نسى تلفونه: الأسئلة تنفتح للشوف بالتلفون، بلا طباعة تلقائية
+  assert.match(paper, /window\.print/);
+  const view = await ip.paperHtml("i", item, true);
+  assert.doesNotMatch(view, /window\.print/);
+  assert.equal((view.match(/class="p"/g) ?? []).length, 2);
 });
 
 test("إعدادات المركز لصاحب البوت بس، والورقة الكاملة تصير الطباعة الأساسية", async () => {

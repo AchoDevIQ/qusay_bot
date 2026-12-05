@@ -4,6 +4,7 @@ import { useState } from "react";
 import { AdminHeader, StatusBar, pageAuth, useAdminApi } from "../adminPage";
 import { prepare, previewUrl, rememberScan, scanDefault } from "../photoPrep";
 import { openOutside, scanQr } from "../shared";
+import { PaperSend } from "../PaperSend";
 import RescanList, { type Rescan } from "./RescanList";
 import { deviceApp } from "../../../lib/deviceApp.ts";
 
@@ -139,6 +140,7 @@ function Attend({ data, busy, call }: { data: Data; busy: boolean; call: Call })
           {c.print === "phone" && <div className="atrow">
             <button type="button" className="exbtn" disabled={busy} onClick={() => { if (data.station?.active) void call({ action: "queue", item: c.item, force: true }); else openOutside(printUrl("label", c.label)); }}>🔓 استثناء: تلفونه مو وياه، اطبعله ليبل</button>
           </div>}
+          {(c.print === "ipad" || c.print === "phone") && <PaperSend token={c.paper} name={c.name} exam={c.exam} />}
           {c.print !== "ipad" && c.print !== "phone" && <div className="atrow">
             <button type="button" className={c.print === "label" ? "btn" : "exbtn"} disabled={busy} onClick={() => { if (data.station?.active) void call({ action: "queue", item: c.item }); else openOutside(printUrl("label", c.label)); }}>{c.printed ? "🏷 اطبع ليبل مرة ثانية" : "🏷 اطبع الليبل"}</button>
             <button type="button" className={c.print === "paper" ? "btn" : "exbtn"} onClick={() => openOutside(printUrl("paper", c.paper))}>📄 اطبع ورقته كاملة</button>

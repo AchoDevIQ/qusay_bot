@@ -5,12 +5,13 @@ import jsQR from "jsqr";
 import { useEffect, useRef, useState } from "react";
 import { deviceApp } from "../../../lib/deviceApp.ts";
 import { isStudentQr } from "../../../lib/studentQr.ts";
+import { PaperSend } from "../PaperSend";
 
 const SERVICES = ["000018f0-0000-1000-8000-00805f9b34fb", "e7810a71-73ae-499d-8c15-faa9aef0c3f2"];
 const MM = 8;   // 8 نقاط بالملم
 type Job = { id: number; name: string; b64: string };
 // late: يحتاج قرار (جاي بغير وقته wrongTime، لو من مركز ثاني away). exc: هذا الحساب عنده صلاحية الاستثناء
-type Card = { item: number; name: string; exam: string; print: string; at: string; already: boolean; late?: boolean; printed?: boolean; wrongTime?: boolean; away?: string; exc?: boolean; special?: string };
+type Card = { item: number; name: string; exam: string; print: string; paper?: string; at: string; already: boolean; late?: boolean; printed?: boolean; wrongTime?: boolean; away?: string; exc?: boolean; special?: string };
 const SPECIAL: Record<string, string> = { fast: "⭐ طالب استثنائي لأنه يسرّع (جدوله خاص)", early: "⭐ طالب استثنائي لأنه يسرّع (مقدِّم هذا الامتحان قبل جماعته)", slow: "⭐ طالب استثنائي لأنه يبطئ (جدول بطيء)" };
 type Leave = { item: number; name: string; exam: string; n: number; at: string };
 type Reply = { job?: Job | null; card?: Card; ok?: boolean; pos?: { dx: number; dy: number }; exc?: boolean; leaves?: Leave[] };
@@ -375,6 +376,7 @@ export default function StationClient() {
                 <div className="exhint">📱 يمتحن بالآيباد: انسجل حضوره بس، ما ينطبعله ليبل</div>
                 <button type="button" className="exbtn adtop" onClick={() => void reprint(last.item, true)}>🔓 استثناء: نسى الآيباد، اطبعله ليبل</button>
               </> : <button type="button" className="exbtn adtop" onClick={() => void reprint(last.item)}>🏷 اطبع ليبل مرة ثانية</button>}
+              {(last.print === "phone" || last.print === "ipad") && !!last.paper && <PaperSend token={last.paper} name={last.name} exam={last.exam} />}
             </div>
           )}
         </div>

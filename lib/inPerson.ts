@@ -393,8 +393,9 @@ export async function labelHtml(itemId: number, fit = false) {
   return await labelPage(await itemCard(it!), fit);
 }
 
-/** ورقة الامتحان: كل سؤال بصفحة، وبزاوية كل صفحة كود. ورقة الطالب عليها اسمه، وورقة الاستنساخ فراغ للليبل */
-export async function paperHtml(kind: "i" | "v", id: number) {
+/** ورقة الامتحان: كل سؤال بصفحة، وبزاوية كل صفحة كود. ورقة الطالب عليها اسمه، وورقة الاستنساخ فراغ للليبل.
+ *  view: للشوف بالتلفون بلا طباعة تلقائية (الطالب نسى تلفونه، والمساعد فتح أسئلته أو أرسلها لتلفون ثاني) */
+export async function paperHtml(kind: "i" | "v", id: number, view = false) {
   let versionId = id, who = "", code = (q: number) => `QV:${id}:${q}`;
   if (kind === "i") {
     const it = await one("sched_items", { id });
@@ -424,7 +425,7 @@ header{display:flex;gap:4mm;align-items:center;border-bottom:.4mm solid #000;pad
 .qi{display:block;max-width:100%;max-height:110mm;margin:4mm auto 0;object-fit:contain}.miss{padding:20mm;text-align:center;color:#a00}
 .ans{flex:1;margin-top:4mm;border-top:.3mm dashed #999;padding-top:2mm;color:#888;font-size:9pt}
 @media screen{body{background:#ddd}.p{background:#fff;width:190mm;margin:10px auto;padding:10mm;height:auto;min-height:277mm}}</style></head>
-<body>${pages.join("")}${PRINT_JS}</body></html>`;
+<body>${view ? `<style>@media screen{body{background:#fff}.p{width:auto;max-width:190mm;min-height:0;margin:0 auto;padding:10px;border-bottom:3px solid #ddd}.ans{display:none}.qi{max-height:none}}</style>` : ""}${pages.join("")}${view ? "" : PRINT_JS}</body></html>`;
 }
 
 // ---------- رفع أوراق السكانر: الصفحة تقرا الأكواد وتدز كل صفحة لطالبها وسؤالها
