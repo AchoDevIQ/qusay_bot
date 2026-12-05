@@ -129,3 +129,83 @@ test("بعد ما بدا أول امتحان ما يگدر يرجع، والإد
   assert.equal(saved.earlyOpen, false);
   assert.equal(JSON.parse(await kvGet("sched_settings") ?? "{}").earlyOpen, false);
 });
+
+// ---------- ⏩ قدّم امتحانات الفصل الجاي (2026-12-05)
+const { weekdayOf } = await import("../lib/scheduleRules.ts");
+const { update, one } = await import("../lib/db.ts");
+const wd = (n: number) => String(weekdayOf(T(n)));
+
+test("⏩ التقديم: طالب ويا الطلاب يقدم امتحانات الفصل اللي جماعته ما بدوه، حتى امتحان واحد بالأسبوع، وفصله الحالي ما ينلمس", async () => {
+  await join(510, ["الفصل الثالث", "الفصل الرابع"]);
+  const info = await act(510, "info");
+  assert.equal(info.early, null, "خيار نصف السنة مسدود");
+  assert.equal(info.ahead.chapter, "الفصل الرابع", "الثالث يبدي باچر فما ينقدم، والرابع جماعته ما بدوه");
+  assert.equal(info.ahead.exams.length, 3);
+  await assert.rejects(act(510, "aheadPreview", { mode: "online", picks: {} }), /اختار يوم واحد/);
+  await assert.rejects(act(510, "aheadPreview", { mode: "phone", picks: { [wd(4)]: "18:00" } }), /لطالب المركز بس/);
+  // يوم المراجعة (T3 الساعة 4) بنفس الوقت ما يصير، وبوقت بعيد يصير: امتحانين بيوم واحد
+  const same = await act(510, "aheadPreview", { mode: "online", picks: { [wd(3)]: "16:00" } });
+  assert.equal(same.aheadPlan.items[0].at, `${T(10)} 16:00`);
+  const far = await act(510, "aheadPreview", { mode: "online", picks: { [wd(3)]: "20:00" } });
+  assert.equal(far.aheadPlan.items[0].at, `${T(3)} 20:00`);
+  // امتحان واحد بالأسبوع
+  const r = await act(510, "aheadStart", { mode: "online", picks: { [wd(4)]: "18:00" } });
+  assert.match(r.notice, /3 امتحان من الفصل الرابع مقدَّم/);
+  assert.deepEqual([await atOf(510, c4[0]), await atOf(510, c4[1]), await atOf(510, c4[2])], [[`${T(4)} 18:00`], [`${T(11)} 18:00`], [`${T(18)} 18:00`]]);
+  const early = await find("sched_items", { user_id: 510, kind: "early" });
+  assert.ok(early.length === 3 && early.every((i) => i.fixed && i.catch_place === "online"));
+  assert.deepEqual([await atOf(510, c3[0]), await atOf(510, c3[1]), await atOf(510, review)], [[`${T(1)} 16:00`], [`${T(2)} 16:00`], [`${T(3)} 16:00`]], "فصله الحالي بمكانه");
+  assert.equal(r.ahead, null, "فصل واحد بالمرة");
+  assert.equal(r.early.chosen.ahead, true);
+  // يرجعهن قبل أول موعد
+  const u = await act(510, "earlyUndo");
+  assert.match(u.notice, /رجعت لمواعيدها ويا الطلاب/);
+  assert.deepEqual(await atOf(510, c4[0]), [`${T(50)} 16:00`]);
+  assert.ok(u.ahead, "يرجع يطلعله الخيار");
+});
+
+test("⏩ التقديم: اللي ما يلحگ قبل موعد مكانه يبقى ويا الطلاب، وسيطرة التسريع تنحسب عليه وترجعه ويا الطلاب، والاستثناء يرجع مواعيده المقدَّمة", async () => {
+  const A = await import("../lib/accel.ts");
+  const { checkpointsAction } = await import("../lib/checkpoints.ts");
+  const c5 = [await exam("c5", "الفصل الخامس", 1, T(62)), await exam("c5", "الفصل الخامس", 2, T(63)), await exam("c5", "الفصل الخامس", 3, T(64))];
+  await join(511, ["الفصل الخامس"]);
+  // T60 أول يوم ينفع بهذا اليوم من الأسبوع قبل T62؟ نحسبها: يوم واحد بالأسبوع يقدم كم واحد قبل مواعيد مكانهن
+  const one1 = await act(511, "aheadPreview", { mode: "online", picks: { [wd(4)]: "18:00" } });
+  assert.equal(one1.aheadPlan.items.length + one1.aheadPlan.stay.length, 3);
+  assert.equal(one1.aheadPlan.stay.length, 0);
+  // مواعيد المكان قريبة: يوم واحد بالأسبوع يلحگ اثنين، والثالث يبقى ويا الطلاب
+  for (const [k, e] of c5.entries()) await put("place_dates", { center_id: 0, exam_id: e, day: T(12 + k), versions: "{}" });
+  await act(511, "info");
+  const one2 = await act(511, "aheadPreview", { mode: "online", picks: { [wd(4)]: "18:00" } });
+  assert.deepEqual([one2.aheadPlan.items.map((x: any) => x.at), one2.aheadPlan.stay.map((x: any) => x.day)], [[`${T(4)} 18:00`, `${T(11)} 18:00`], [T(14)]]);
+  // يومين بالأسبوع: الثلاثة ينقدمن
+  const r = await act(511, "aheadStart", { mode: "online", picks: { [wd(4)]: "18:00", [wd(6)]: "18:00" } });
+  assert.match(r.notice, /3 امتحان من الفصل الخامس مقدَّم/);
+  assert.deepEqual([await atOf(511, c5[0]), await atOf(511, c5[1]), await atOf(511, c5[2])], [[`${T(4)} 18:00`], [`${T(6)} 18:00`], [`${T(11)} 18:00`]]);
+  // 🚀 سيطرة تسريع بعد الأول: لازم 80 من 100. جاب 50 ← يطلع
+  await checkpointsAction({ action: "accelSave", exam: c5[0], min: 80, initData: sign(1) });
+  const view: any = await A.accelView();
+  assert.ok(view.fast.some((f: any) => f.uid === 511), "المقدِّم مسرّع حتى لو هو ويا الطلاب");
+  const first = (await find("sched_items", { user_id: 511, exam_id: c5[0] }))[0];
+  await update("sched_items", { id: first.id }, { status: "done", total: 50, graded_at: "x", submitted_at: "x" });
+  assert.equal(await A.runAccel(511), "out");
+  assert.equal((await one("schedules", { user_id: 511 }))!.mode, "general");
+  assert.equal((await find("sched_items", { user_id: 511, kind: "early", status: "waiting" })).length, 0, "المقدَّم الباقي رجع لمواعيد مكانه");
+  assert.deepEqual([await atOf(511, c5[0]), await atOf(511, c5[1]), await atOf(511, c5[2])], [[`${T(12)} 16:00`], [`${T(13)} 16:00`], [`${T(14)} 16:00`]], "ويعيد الأول ويا الطلاب");
+  assert.equal(await A.accelLocked(511), true, "الطالع من التسريع ما يقدم");
+  // ↩️ الاستثناء: السيطرة معبورة، ومواعيده المقدَّمة ترجع
+  const back = await A.accelBack(511, 1);
+  assert.match(back, /امتحاناته المقدَّمة من مكانه: رجع 2 موعد/);
+  assert.deepEqual([await atOf(511, c5[0]), await atOf(511, c5[1]), await atOf(511, c5[2])], [[], [`${T(6)} 18:00`], [`${T(11)} 18:00`]]);
+  assert.equal((await find("sched_items", { user_id: 511, kind: "early", status: "waiting" })).length, 2);
+  assert.equal(await A.runAccel(511), null);
+  await kvSet("accel_rules", "{}");
+});
+
+test("👪 يوم بيه امتحانين: ولي الأمر يعرف إنه حضر واحد وغاب عن الثاني", async () => {
+  const { guardianAbsentText } = await import("../lib/absences.ts");
+  const plain = guardianAbsentText("علي", "الرابع 1", `${T(-1)} 16:00`);
+  assert.doesNotMatch(plain, /امتحانين/);
+  const two = guardianAbsentText("علي", "الرابع 1", `${T(-1)} 16:00`, { attended: ["الثالث 2"], later: [] });
+  assert.match(two, /چان عنده امتحانين بهذا اليوم: حضر <b>الثالث 2<\/b>، وغاب عن <b>الرابع 1<\/b>/);
+});

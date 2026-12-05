@@ -21,7 +21,7 @@ const PER_EXAM = 100;
 type Rule = { min: number; since: string };
 const RULES = "accel_rules", OUTS = "accel_outs";
 async function rulesOf(): Promise<Record<string, Rule>> { try { const j = JSON.parse(await kvGet(RULES) ?? "{}"); return j && typeof j === "object" && !Array.isArray(j) ? j : {}; } catch { return {}; } }
-type Snap = { sched: Row; items: { exam_id: number; at: string; catch_place?: string | null }[] };
+type Snap = { sched: Row; items: { exam_id: number; at: string; catch_place?: string | null; early?: boolean }[]; early?: Row | null };
 type State = { out?: string; why?: string; block?: number; waived?: number[]; warned?: number[]; snap?: Snap | null };
 const key = (uid: number) => `accel_${uid}`;
 async function stateOf(uid: number): Promise<State> { try { const j = JSON.parse(await kvGet(key(uid)) ?? "{}"); return j && typeof j === "object" ? j : {}; } catch { return {}; } }
@@ -56,7 +56,10 @@ async function segments(): Promise<Seg[]> {
 /** لكل سيطرة تسريع تخصه: مجموعه، كم باقي، وهل خلصت. تخصه إذا آخر امتحان بيها عنده قبل تاريخ مكانه، وموعده بعد ما انحطت السيطرة */
 async function progress(uid: number) {
   const sc = await one("schedules", { user_id: uid });
-  if (!sc || sc.mode === "general") return [];
+  if (!sc) return [];
+  const all = await find("sched_items", { user_id: uid }, { order: ["at"] });
+  // «ويا الطلاب» مسرّع بس إذا مقدّم امتحانات (⏩ قدّم امتحانات الفصل الجاي)
+  if (sc.mode === "general" && !all.some((i) => i.kind === "early")) return [];
   const st = await student(uid);
   if (!st) return [];
   const segs = await segments();
@@ -67,7 +70,7 @@ async function progress(uid: number) {
   const s = await schedSettings(), now = stamp();
   // أول محاولة رسمية لكل امتحان (الإعادة ما تنحسب بالسيطرة، مثل السيطرة العادية)
   const first = new Map<number, Row>();
-  for (const i of await find("sched_items", { user_id: uid }, { order: ["at"] })) if (!i.kind && !i.retake_of && i.status !== "skipped" && !first.has(Number(i.exam_id))) first.set(Number(i.exam_id), i);
+  for (const i of all) if ((!i.kind || i.kind === "early") && !i.retake_of && i.status !== "skipped" && !first.has(Number(i.exam_id))) first.set(Number(i.exam_id), i);
   const mark = (i: Row) => (i.graded_at ? Number(i.total) || 0 : i.status === "missed" || (i.status === "waiting" && itemState("waiting", i.at, s.window, now) === "missed") ? 0 : null);
   const out = [];
   for (const g of segs) {
@@ -117,7 +120,10 @@ async function accelOut(uid: number, g: Seg, sum: number, open: number) {
   // 📌 جدوله الخاص ينحفظ، حتى إذا رجع باستثناء يكمل من نفس مكانه
   const sched = await one("schedules", { user_id: uid });
   const now = stamp();
-  const snap: Snap | null = sched ? { sched, items: (await find("sched_items", { user_id: uid, status: "waiting" })).filter((i) => !i.fixed && !i.kind && String(i.at) > now).map((i) => ({ exam_id: Number(i.exam_id), at: String(i.at), catch_place: i.catch_place ?? null })) } : null;
+  const S0 = await import("./schedApi.ts");
+  const snap: Snap | null = sched ? { sched, early: await S0.earlyRecord(uid) as Row | null,
+    items: (await find("sched_items", { user_id: uid, status: "waiting" })).filter((i) => ((!i.fixed && !i.kind) || i.kind === "early") && String(i.at) > now && (sched.mode !== "general" || i.kind === "early"))
+      .map((i) => ({ exam_id: Number(i.exam_id), at: String(i.at), catch_place: i.catch_place ?? null, ...(i.kind === "early" ? { early: true } : {}) })) } : null;
   await saveState(uid, { ...await stateOf(uid), out: now, why, block: g.exam, snap });
   await kvSet(OUTS, JSON.stringify([...new Set([...await outs(), uid])]));
   const { forceGeneral } = await import("./schedApi.ts");
@@ -128,7 +134,7 @@ async function accelOut(uid: number, g: Seg, sum: number, open: number) {
   // 📣 لازم يعرف إن جدوله تغير وحده (طلبه 2026-12-05: «يجوز يجي الامتحان وبعد مو تسريع… جدولك يتحدث تلقائيا ويصير ويا البقية»)
   const next = problem ? null : (await find("sched_items", { user_id: uid, status: "waiting" }, { order: ["at"] })).find((i) => String(i.at) > now && i.kind !== "optional") ?? null;
   const nextLine = next ? `\n\n🗓 <b>أول امتحان إلك ويا الطلاب:</b> ${esc(String((await one("bank_exams", { id: next.exam_id }))?.title ?? ""))}\n${dayLine(String(next.at))}` : "";
-  const rest = "🔄 <b>جدولك تحدث وحده:</b> مواعيدك الخاصة انلغت، وصارت امتحاناتك ويا الطلاب بمواعيد مكانك. وين ما وصلوا تمتحن وياهم، حتى الامتحانات اللي سبقتهم بيها تعيدها وياهم، والغياب ينحسب. درجاتك القديمة باقية، والدرجات الجديدة تنضاف لها.";
+  const rest = "🔄 <b>جدولك تحدث وحده:</b> مواعيدك المقدَّمة انلغت، وصارت امتحاناتك ويا الطلاب بمواعيد مكانك. وين ما وصلوا تمتحن وياهم، حتى الامتحانات اللي سبقتهم بيها تعيدها وياهم، والغياب ينحسب. درجاتك القديمة باقية، والدرجات الجديدة تنضاف لها.";
   await safe(uid, `⛔ <b>طلعت من نظام التسريع</b>\nمجموعك بـ${g.ids.length} امتحانات ${sum} من ${max}، والمطلوب ${g.min}.\n\n${rest}${nextLine}\n\nافتح «جدول امتحاناتك» وشوف المواعيد الجديدة.`);
   // 👪 ولي أمره ما توصله رسالة عن التسريع (قراره 2026-12-05: «ما يحتاج… ولي الأمر يهتم للدرجات»)
   for (const a of ADMIN_IDS) await safe(a, `⛔ <b>طالب طلع من نظام التسريع</b>\nالطالب: ${esc(st?.name ?? "")}\n${esc(why)}\n${problem ? `⚠️ جدوله ما تحول ويا الطلاب: ${esc(problem)}. رتبه من ملفه.` : "صار ويا الطلاب بمواعيد مكانه."}\nترجعه من صفحة السيطرة ← «🚀 التسريع» لو من ملفه.`);
@@ -153,17 +159,20 @@ export async function accelBack(uid: number, by: number) {
   // جدوله الخاص يرجع مثل ما چان: المواعيد اللي بعدها ما إجت ترجع، واللي امتحنه ويا الطلاب بهالفترة يبقى
   const now = stamp();
   const taken = new Set((await find("sched_items", { user_id: uid })).filter((i) => !i.kind && i.status !== "waiting" && i.status !== "skipped" && String(i.at) >= outAt).map((i) => Number(i.exam_id)));
-  await remove("sched_items", { user_id: uid, status: "waiting" }, { where: (r) => !r.fixed && !r.kind });
-  await put("schedules", snap.sched);
+  // الجدول الخاص يرجع كله. «ويا الطلاب» المقدِّم: بس امتحاناته المقدَّمة ترجع لمواعيدها المقدَّمة
+  const priv = snap.sched.mode !== "general";
+  if (priv) { await remove("sched_items", { user_id: uid, status: "waiting" }, { where: (r) => !r.fixed && !r.kind }); await put("schedules", snap.sched); }
   let back = 0, lost = 0;
   for (const it of snap.items) {
     if (taken.has(it.exam_id)) continue;
     if (it.at <= now) { lost++; continue; }
-    await insert("sched_items", { user_id: uid, exam_id: it.exam_id, at: it.at, status: "waiting", ...(it.catch_place ? { catch_place: it.catch_place } : {}) });
+    if (it.early) await remove("sched_items", { user_id: uid, status: "waiting", exam_id: it.exam_id }, { where: (r) => !r.fixed && !r.kind });
+    await insert("sched_items", { user_id: uid, exam_id: it.exam_id, at: it.at, status: "waiting", ...(it.early ? { kind: "early", fixed: 1 } : {}), ...(it.catch_place ? { catch_place: it.catch_place } : {}) });
     back++;
   }
-  try { await send(uid, `✅ <b>رجعت لنظام التسريع</b> باستثناء من قصي العميري.\nجدولك الخاص رجع مثل ما چان${lost ? "، بس بعض المواعيد فاتت: افتح امتحاناتي ورتبها" : ". افتح امتحاناتي وشوف المواعيد"}.`); } catch (e) { console.error(e); }
-  return `↩️ رجع ${name} لنظام التسريع ويكمل جدوله الخاص من مكانه: رجع ${back} موعد${lost ? `، و${lost} فات وقته فلازم ينترتب من جديد` : ""}`;
+  if (snap.early && snap.items.some((x) => x.early)) await S.earlyPut(uid, snap.early as never);
+  try { await send(uid, `✅ <b>رجعت لنظام التسريع</b> باستثناء من قصي العميري.\nمواعيدك المقدَّمة رجعت مثل ما چانت${lost ? "، بس بعض المواعيد فاتت: افتح امتحاناتي ورتبها" : ". افتح امتحاناتي وشوف المواعيد"}.`); } catch (e) { console.error(e); }
+  return `↩️ رجع ${name} لنظام التسريع ويكمل ${priv ? "جدوله الخاص" : "امتحاناته المقدَّمة"} من مكانه: رجع ${back} موعد${lost ? `، و${lost} فات وقته فلازم ينترتب من جديد` : ""}`;
 }
 
 /** لمساري: سيطرات التسريع اللي تنحسب عليه هسه (مسرّع بيها وما عبرها بسماحية)، ومجموعه بيها */
@@ -221,15 +230,21 @@ export async function accelExams(): Promise<Record<string, { count: number; from
   return out;
 }
 
+/** منو ينفحص: طلاب الجدول الخاص والبطيء، وطلاب «ويا الطلاب» اللي مقدّمين امتحانات */
+async function fastIds() {
+  const ids = new Set<number>();
+  for (const sc of await find("schedules")) if (sc.mode !== "general" && Number(sc.user_id) > 0) ids.add(Number(sc.user_id));
+  for (const i of await find("sched_items", { kind: "early" })) if (Number(i.user_id) > 0) ids.add(Number(i.user_id));
+  return [...ids];
+}
 /** لصفحة السيطرة: سيطرات التسريع جوه الامتحانات، المسرّعين هسه، والطالعين */
 export async function accelView() {
   const names = new Map((await find("students")).map((s) => [Number(s.user_id), String(s.name ?? "")]));
   const outList = [];
   for (const uid of await outs()) { const s = await stateOf(uid); if (s.out && names.has(uid)) outList.push({ uid, name: names.get(uid)!, at: s.out, why: s.why ?? "" }); }
   const fast = [];
-  if ((await segments()).length) for (const sc of await find("schedules")) {
-    const uid = Number(sc.user_id);
-    if (sc.mode === "general" || uid <= 0 || !names.has(uid)) continue;
+  if ((await segments()).length) for (const uid of await fastIds()) {
+    if (!names.has(uid)) continue;
     const a = await accelOf(uid);
     if (a?.state === "on") fast.push({ uid, name: names.get(uid)!, cp: a.cp });
   }
@@ -243,9 +258,8 @@ export async function sweepAccel() {
   if (Date.now() - last < 30 * 60 * 1000) return 0;
   await kvSet("accel_sweep", String(Date.now()));
   let n = 0;
-  for (const sc of await find("schedules")) {
-    if (sc.mode === "general" || Number(sc.user_id) <= 0) continue;
-    try { if (await runAccel(Number(sc.user_id))) n++; } catch (e) { console.error("accel", sc.user_id, e); }
+  for (const uid of await fastIds()) {
+    try { if (await runAccel(uid)) n++; } catch (e) { console.error("accel", uid, e); }
   }
   return n;
 }

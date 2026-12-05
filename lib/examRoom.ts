@@ -49,7 +49,7 @@ export async function closeFinished(uid: number, s: SchedSettings) {
   // أوراقه تنرفع من ملفه «📷 ارفع أوراقه» أو من السكانر
   const ipadAll = await ipadExam(uid);
   for (const it of await find("sched_items", { user_id: uid, status: "attended" })) {
-    if (!(it.catch_place === "ipad" || (it.kind !== "catchup" && it.catch_place !== "online" && ipadAll))) continue;
+    if (!(it.catch_place === "ipad" || (it.kind !== "catchup" && it.catch_place !== "online" && it.catch_place !== "phone" && ipadAll))) continue;
     const e = await one("bank_exams", { id: it.exam_id });
     if (it.attended_at && now >= answersClose(it.attended_at, e?.minutes ?? 75, s.extra)) await update("sched_items", { id: it.id }, { status: "missed" });
   }
@@ -104,10 +104,12 @@ export async function takeOath(uid: number, id: unknown, s: SchedSettings, typed
 }
 /** امتحان الحضوري بالآيباد (مو التعويض الإلكتروني، ومو اللي انفتحله من البيت) */
 async function isIpadItem(it: Row) {
-  return it.catch_place === "ipad" || (it.catch_place !== "online" && it.kind !== "catchup" && await ipadExam(Number(it.user_id)));
+  return it.catch_place === "ipad" || (it.catch_place !== "online" && it.catch_place !== "phone" && it.kind !== "catchup" && await ipadExam(Number(it.user_id)));
 }
 /** 📱 امتحان الحضوري بالجدول الخاص بتلفونه بالمركز: ينفتح بعد الحضور مثل الآيباد، بس يصور أجوبته مثل الإلكتروني */
 async function isPhoneItem(it: Row) {
+  // ⏩ المقدَّم اللي اختاره «بمركزي بتلفوني»
+  if (it.catch_place === "phone") return true;
   return it.catch_place !== "ipad" && it.catch_place !== "online" && it.kind !== "catchup" && it.kind !== "optional" && await phoneExam(Number(it.user_id));
 }
 async function roomView(it: Row, s: SchedSettings) {
@@ -145,7 +147,7 @@ export async function openRoom(uid: number, id: unknown, s: SchedSettings, table
   const catchup = row?.kind === "catchup";
   // «💻 إلكتروني من بيته»: الإدارة فتحتله هذا الامتحان إلكتروني حتى لو هو حضوري
   const online = row?.catch_place === "online";
-  const ipad = online ? false : row?.catch_place === "ipad" ? true : catchup ? false : await ipadExam(uid);
+  const ipad = online ? false : row?.catch_place === "ipad" ? true : catchup || row?.catch_place === "phone" ? false : await ipadExam(uid);
   // 📱 الجدول الخاص بلا آيباد: بتلفونه بالمركز
   const phone = !!row && !ipad && (await isPhoneItem(row));
   need(catchup || online || (await student(uid))?.exam !== "حضوري" || ipad || phone || await photosAllowed(uid), "امتحانك حضوري، ينقدم بالمركز");
@@ -253,7 +255,7 @@ export async function submitRoom(uid: number, item: unknown, s: SchedSettings) {
   // الورقة الفارغة تتسلم هم (طلبه 2026-11-28: «يجوز يسلم ورقة فارغة»)، وتاخذ صفر بلا ذكاء ولا مصحح، فما تكلف فلوس
   const blank = !(await find("exam_answers", { item_id: it.id })).length;
   // بس امتحان الآيباد الحضوري (الإلكتروني يصور أجوبته، وزر تسليمه يطلع بعد ما يجاوب)
-  const ipad = it.catch_place === "ipad" || (it.catch_place !== "online" && it.kind !== "catchup" && await ipadExam(uid));
+  const ipad = it.catch_place === "ipad" || (it.catch_place !== "online" && it.catch_place !== "phone" && it.kind !== "catchup" && await ipadExam(uid));
   need(!blank || ipad, "ما دزيت ولا جواب");
   await update("sched_items", { id: it.id }, { status: "done", submitted_at: stamp() });
   const e = await one("bank_exams", { id: it.exam_id });

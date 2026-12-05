@@ -18,7 +18,7 @@ type Preview = { items: { title: string; at: string; skip?: boolean }[]; days: n
 type Info = {
   centerInfo?: { name: string; address: string; phone: string; whatsapp: string; telegram: string } | null;
   slowOk?: boolean; basics?: Basics | null; viewOnly?: boolean; manage?: boolean; accelOut?: boolean; appLink: string; attendCode: string; myCode?: string; ipad?: boolean | null; phoneExam?: boolean; inPerson: boolean; place: string; mode: string | null; needsChoice: boolean; repick: boolean; optional: { exam: number; title: string; chapter: string; minutes: number }[]; picks: Record<string, string> | null; late: { title: string; at: string }[]; catchup?: boolean; catchHours?: number[];
-  catchPlan?: CatchPlan | null; early?: EarlyInfo | null; guardWait?: { pending: number[]; old: boolean; travel: string; canTravel?: boolean } | null; days: { d: number; name: string; times: { t: string; label: string; full?: boolean }[] }[]; placePreview?: PlacePreview;
+  catchPlan?: CatchPlan | null; early?: EarlyInfo | null; ahead?: AheadInfo | null; aheadPlan?: AheadPlan | null; guardWait?: { pending: number[]; old: boolean; travel: string; canTravel?: boolean } | null; days: { d: number; name: string; times: { t: string; label: string; full?: boolean }[] }[]; placePreview?: PlacePreview;
   name: string; remaining: number; canDrop?: { exam: number; title: string }[]; toPlan?: { exam: number; title: string; chapter: string; skip: boolean }[]; perWeekMax?: number; pace?: Pace; needsBuild: boolean; schedule: { start: string; end: string; weekdays: number[]; hour: number; times: Record<string, string[]> | null; hol?: { from: string; to: string } | null } | null; items: Item[]; holidays: Hol[]; midHol?: { from: string; to: string; reason: string } | null; gap: number;
   today: string; nowMs?: number; minStart: string; startDays?: string[]; placeHol?: { from: string; to: string } | null; placeClosed?: { from: string; to: string } | null; table?: unknown; window: number; perDay: number; week: { i: number; name: string }[]; hours: number[]; offDays?: number[]; holiday: { start: string; days: number } | null; holReq?: { from: string; to: string; at: string } | null;
   preview?: Preview; notice?: string; error?: string; cp?: { key: string; image: string; text: string } | null; stop?: { image: string; bubble?: string }; comp?: Comp | null; lectureFiles?: string[]; inExam?: boolean; lateText: string; closedText: string; room?: Room; obj?: Obj; paper?: Paper;
@@ -185,6 +185,7 @@ export default function MyExamsClient() {
         {info && info.mode === "general" && !info.repick && <MyTimes info={info} busy={busy} call={call} />}
         {info && selfExam > 0 && !info.viewOnly && <SelfStart info={info} exam={selfExam} busy={busy} enter={enterOptional} />}
         {info?.early && !info.repick && !info.late.length && !info.viewOnly && <EarlyCard e={info.early} busy={busy} call={call} />}
+        {info?.ahead && !info.early?.offer && !info.repick && !info.late.length && !info.viewOnly && <AheadCard a={info.ahead} plan={info.aheadPlan ?? null} busy={busy} call={call} />}
         {info && !info.needsChoice && !info.needsBuild && !info.items.length && <div className="empty">{info.mode === "general" ? "مواعيدك لسه ما نزلت." : "ماكو امتحانات بعد لفصولك."}</div>}
         {info?.notice && <div className="card warn exerr">{info.notice}</div>}
         {/* الكيو آر بالرئيسية بس (طلبه 2026-11-29: «ما نخليه بامتحاناتي»)، حتى طالب الحضوري */}
@@ -291,15 +292,103 @@ function CatchupAsk({ info, busy, call }: { info: Info; busy: boolean; call: (b:
   );
 }
 
+/** ⏩ يقدم امتحانات الفصل اللي جماعته بعدهم ما بدوه: يختار الأيام والأوقات (حتى امتحان واحد بالأسبوع)، وفصله الحالي ما ينلمس */
+type AheadInfo = { chapter: string; perWeek: number; exams: { title: string; day: string }[]; week: { d: number; name: string }[]; hours: number[];
+  center: { name: string; days: { d: number; name: string; times: { t: string; label: string }[] }[] } | null };
+type AheadPlan = { items: { title: string; at: string; day: string }[]; stay: { title: string; day: string }[] };
+function AheadCard({ a, plan, busy, call }: { a: AheadInfo; plan: AheadPlan | null; busy: boolean; call: (b: Record<string, unknown>) => Promise<Info | null> }) {
+  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<"online" | "ipad" | "phone">("online");
+  const [kit, setKit] = useState(false);
+  const [picks, setPicks] = useState<Record<string, string>>({});
+  // المواعيد اللي انعرضت تخص هاي الاختيارات بالضبط: أي تغيير يشيلها لحد ما يدوس «شوف المواعيد» من جديد
+  const key = JSON.stringify([mode, picks]);
+  const [seen, setSeen] = useState("");
+  const atCenter = mode !== "online" && !!a.center;
+  const days = atCenter ? a.center!.days.map((d) => ({ d: d.d, name: d.name, times: d.times })) : a.week.map((d) => ({ d: d.d, name: d.name, times: a.hours.map((h) => { const t = `${String(h).padStart(2, "0")}:00`; return { t, label: ampm(t) }; }) }));
+  const n = Object.keys(picks).length;
+  const pickMode = (m: "online" | "ipad" | "phone") => { setMode(m); setPicks({}); setKit(false); };
+  const toggle = (d: number, first: string) => setPicks((p) => { const q = { ...p }; if (q[String(d)]) delete q[String(d)]; else q[String(d)] = first; return q; });
+  const shown = plan && seen === key ? plan : null;
+  const ready = !!shown && shown.items.length > 0 && (mode !== "ipad" || kit);
+  return (
+    <div className="card">
+      <h2>⏩ تريد تقدّم امتحانات {a.chapter}؟</h2>
+      <div className="hmlink">
+        <div>جماعتك بعدهم ما بدوا {a.chapter}. تگدر تقدّم امتحاناته ({a.exams.length}) وتمتحنها قبلهم بالأيام والأوقات اللي تختارها، حتى لو امتحان واحد بالأسبوع. امتحاناتك الحالية ويا الطلاب ما تتغير.</div>
+        {!open ? <>
+          <button type="button" className="btn" disabled={busy} onClick={() => setOpen(true)}>⏩ أريد أقدّمها</button>
+          <div className="exhint">إذا ما تريد، لا تسوي شي: تبقى بمواعيدها ويا جماعتك.</div>
+        </> : <>
+          {a.center && (
+            <div className="expad">
+              <b>وين تمتحن المقدَّم؟</b>
+              <label className="chk"><input type="radio" checked={mode === "online"} onChange={() => pickMode("online")} /> 💻 إلكتروني من البيت</label>
+              <label className="chk"><input type="radio" checked={mode === "ipad"} onChange={() => pickMode("ipad")} /> 🏫 بـ{a.center.name} بالآيباد</label>
+              <label className="chk"><input type="radio" checked={mode === "phone"} onChange={() => pickMode("phone")} /> 📱 بـ{a.center.name} بتلفوني (أصور أجوبتي)</label>
+              {mode === "ipad" && <>
+                <div className="exhint">بالمركز ما تنطبعلك أسئلة: تحل على آيبادك بالقلم. من يسجلون حضورك تنفتح أسئلتك بالآيباد بس.</div>
+                <label className="chk"><input type="checkbox" checked={kit} onChange={(ev) => setKit(ev.target.checked)} /> ✅ عندي آيباد وقلم، وإنترنت شغال وياي بالمركز</label>
+              </>}
+              {mode === "phone" && <div className="exhint">بالمركز ما تنطبعلك أسئلة: من يسجلون حضورك تنفتح أسئلتك بتلفونك، تحل على ورقتك وتصور أجوبتك.</div>}
+            </div>
+          )}
+          <div className="expad">
+            <b>اختار أيامك ووقت كل يوم</b>
+            <div className="exhint">كل يوم تختاره = امتحان واحد مقدَّم بالأسبوع. يوم واحد = امتحان بالأسبوع. أكثر شي {a.perWeek}.</div>
+            {days.map((d) => (
+              <div key={d.d} className="exline">
+                <label className="chk"><input type="checkbox" checked={!!picks[String(d.d)]} disabled={!d.times.length || (!picks[String(d.d)] && n >= a.perWeek)} onChange={() => toggle(d.d, d.times[0]?.t ?? "")} /> {d.name}</label>
+                {picks[String(d.d)] && (
+                  <select value={picks[String(d.d)]} onChange={(ev) => setPicks((p) => ({ ...p, [String(d.d)]: ev.target.value }))}>
+                    {d.times.map((t) => <option key={t.t} value={t.t}>{t.label}</option>)}
+                  </select>
+                )}
+              </div>
+            ))}
+          </div>
+          <button type="button" className="btn ghost" disabled={busy || !n} onClick={() => { setSeen(key); void call({ action: "aheadPreview", mode, picks }); }}>👀 شوف المواعيد</button>
+          {shown && (
+            <div className="expad">
+              {shown.items.length > 0 ? <>
+                <b>⏩ تنقدم ({shown.items.length}):</b>
+                <ul className="hmsteps">{shown.items.map((x) => <li key={x.title + x.at}>{x.title} <small>{prettyAt(x.at)} (ويا الطلاب چان {prettyDay(x.day)})</small></li>)}</ul>
+              </> : <div className="exhint exbad">ولا امتحان يلحگ ينقدم قبل موعد مكانه بهاي الأيام. اختار أيام أكثر.</div>}
+              {shown.stay.length > 0 && <>
+                <b>🏫 يبقن بمواعيدهن ويا الطلاب ({shown.stay.length}):</b>
+                <ul className="hmsteps">{shown.stay.map((x) => <li key={x.title + x.day}>{x.title} <small>{prettyDay(x.day)}</small></li>)}</ul>
+                <div className="exhint">هذني ما يلحگن ينقدمن قبل موعد مكانهن بهالعدد بالأسبوع.</div>
+              </>}
+            </div>
+          )}
+          <div className="exhint exbad">الامتحان اللي تقدمه إنت اللي حددت يومه وساعته: إذا فاتك وما دخلته ينحسب غياب وصفر، وما يرجع لموعد الطلاب، ويدخل بحساب السيطرة، ويوصل خبر لولي أمرك.</div>
+          <button type="button" className="btn" disabled={busy || !ready} onClick={() => void call({ action: "aheadStart", mode, picks, kit })}>✅ ثبت التقديم</button>
+          <button type="button" className="btn ghost" disabled={busy} onClick={() => setOpen(false)}>لا، أبقى بمواعيدها ويا جماعتي</button>
+        </>}
+      </div>
+    </div>
+  );
+}
+
 /** 🚀 يبدي الفصل اللي ورا عطلة نصف السنة من هسه. المراجعات إجبارية، بس هو يختار يمتحنها ويا الفصل لو يشيلها */
 type EarlySum = { first: string; last: string; before: number };
 type EarlyInfo = { offer?: { chapter: string; count: number; midFrom: string; reviews: { title: string; at: string }[]; withPlan: EarlySum | null; withoutPlan: EarlySum | null; center: string };
-  chosen?: { chapter: string; with: boolean; place: string } };
+  chosen?: { chapter: string; with: boolean; place: string; ahead?: boolean } };
 function EarlyCard({ e, busy, call }: { e: EarlyInfo; busy: boolean; call: (b: Record<string, unknown>) => Promise<Info | null> }) {
   const [open, setOpen] = useState(false);
   const [withR, setWithR] = useState(true);
   const [mode, setMode] = useState<"online" | "ipad">("online");
   const [kit, setKit] = useState(false);
+  if (e.chosen?.ahead) return (
+    <div className="card">
+      <h2>⏩ قدّمت امتحانات {e.chosen.chapter}</h2>
+      <div className="hmlink">
+        <div>مواعيدها المقدَّمة بجدولك تحت، وباقي امتحاناتك ويا الطلاب مثل ما هي. إذا غيرت رأيك، تگدر ترجعهن لمواعيدهن ويا الطلاب لحد ما يجي موعد أول امتحان مقدَّم.</div>
+        <div className="exhint exbad">الامتحان اللي قدمته ويفوتك ينحسب غياب وصفر، وما يرجع لموعد الطلاب.</div>
+        <button type="button" className="btn ghost" disabled={busy} onClick={() => void call({ action: "earlyUndo" })}>↩️ رجعهن لمواعيدهن ويا الطلاب</button>
+      </div>
+    </div>
+  );
   if (e.chosen) return (
     <div className="card">
       <h2>🚀 بديت {e.chosen.chapter} قبل جماعتك</h2>

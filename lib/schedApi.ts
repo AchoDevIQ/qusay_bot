@@ -30,8 +30,8 @@ import { AsyncLocalStorage } from "node:async_hooks";
 const ownerMode = new AsyncLocalStorage<{ by: number }>();
 const skipIds = async (): Promise<number[]> => (ownerMode.getStore() ? (await find("bank_exams")).map((e) => Number(e.id)) : await skippableExams());
 const onlineIds = async (): Promise<number[]> => (ownerMode.getStore() ? (await find("bank_exams")).map((e) => Number(e.id)) : await onlineOkExams());
-const MANAGE_ACTIONS = new Set(["goOnline", "goCenter", "info", "setBasics", "pace", "table", "tableConfirm", "preview", "confirm", "placePreview", "joinPlace", "slowSave", "slowMove", "movePick", "moveTime", "skipExam", "keepExam", "holidayKeep", "holidayOff", "lateCatchup", "lateKeep", "latePrivate"]);
-const MANAGE_FIXES = new Set(["tableConfirm", "confirm", "joinPlace", "slowSave"]);
+const MANAGE_ACTIONS = new Set(["goOnline", "goCenter", "info", "setBasics", "pace", "table", "tableConfirm", "preview", "confirm", "placePreview", "joinPlace", "slowSave", "slowMove", "movePick", "moveTime", "skipExam", "keepExam", "holidayKeep", "holidayOff", "lateCatchup", "lateKeep", "latePrivate", "aheadPreview", "aheadStart", "earlyUndo"]);
+const MANAGE_FIXES = new Set(["tableConfirm", "confirm", "joinPlace", "slowSave", "aheadStart"]);
 
 export const SCHED_PERM = "schedule";
 export async function schedSettings(): Promise<SchedSettings> {
@@ -109,7 +109,10 @@ async function catchView(uid: number, late: Row[], s: SchedSettings) {
 // امتحاناته بأيام مكانه وبالوقت اللي اختاره لكل يوم، امتحان واحد باليوم: اليوم اللي بيه امتحان إله (مراجعة أو غيره) ينعبر،
 // ومن تخلص أيام قبل العطلة يكمل بعدها. صاحب البوت يفتح الخيار من إعدادات الجدول (مسدود بالأصل)
 const earlyKey = (uid: number) => `early_ch_${uid}`;
-type Early = { at: string; chapter: string; with: boolean; place: "online" | "ipad"; exams: number[]; dropped: number[] };
+type Early = { at: string; chapter: string; with: boolean; place: "online" | "ipad" | "phone"; exams: number[]; dropped: number[]; ahead?: boolean };
+/** لسيطرة التسريع: سجل الفصل المبكر ينحفظ وينرجع ويا الاستثناء */
+export const earlyRecord = (uid: number) => earlyOf(uid);
+export const earlyPut = (uid: number, e: Early | null) => kvSet(earlyKey(uid), JSON.stringify(e));
 async function earlyOf(uid: number): Promise<Early | null> {
   try { const j = JSON.parse(await kvGet(earlyKey(uid)) ?? "null"); return j && Array.isArray(j.exams) ? j : null; } catch { return null; }
 }
@@ -167,7 +170,7 @@ async function earlyUndoable(uid: number) {
 async function earlyView(uid: number, sc: Row | null | undefined, s: SchedSettings) {
   if (sc?.mode !== "general") return null;
   const mine = await earlyOf(uid);
-  if (mine) return await earlyUndoable(uid) ? { chosen: { chapter: mine.chapter, with: mine.with, place: mine.place } } : null;
+  if (mine) return await earlyUndoable(uid) ? { chosen: { chapter: mine.chapter, with: mine.with, place: mine.place, ...(mine.ahead ? { ahead: true } : {}) } } : null;
   const c = await earlyCan(uid, sc, s);
   if (!c) return null;
   const sum = async (w: boolean) => {
@@ -219,8 +222,126 @@ async function earlyUndo(uid: number) {
   need(await earlyUndoable(uid), "بديت بامتحانات الفصل، فما يصير ترجع هسه");
   await remove("sched_items", { user_id: uid }, { where: (r) => r.kind === "early" || r.kind === "early_skip" });
   await kvSet(earlyKey(uid), "null");
+  if (e!.ahead) {
+    await logActivity(uid, `↩️ لغى تقديم امتحانات ${e!.chapter}: رجعن لمواعيدهن ويا الطلاب`);
+    return `↩️ امتحانات ${e!.chapter} رجعت لمواعيدها ويا الطلاب`;
+  }
   await logActivity(uid, `↩️ رجع ويا جماعته: ${e!.chapter} بعد نصف السنة${e!.dropped.length ? "، والمراجعات رجعت" : ""}`);
   return `↩️ رجعت ويا جماعتك: ${e!.chapter} بعد العطلة${e!.dropped.length ? "، والمراجعات رجعت لجدولك" : ""}`;
+}
+// ---------- ⏩ قدّم امتحانات الفصل الجاي (قراره 2026-12-05)
+// طالب السادس ما يأخر امتحان عن موعد مكانه، بس يگدر يقدمه: «ما دام الامتحان قبل موعده فيصير».
+// طالب «ويا الطلاب» اللي مشتري فصل جماعته بعدهم ما بدوه، يقدم امتحاناته بالأيام والأوقات اللي يختارها (حتى امتحان واحد بالأسبوع)،
+// وفصله الحالي ما ينلمس. كل امتحان مقدَّم لازم قبل موعد مكانه، واللي ما يلحگ يبقى بموعده ويا الطلاب.
+// المقدَّم اللي يفوته = غياب وصفر (هو اللي حدد يومه وساعته)، وما يرجع لموعد الطلاب. وسيطرة التسريع تنحسب عليه (lib/accel.ts).
+// الحضوري: من بيته إلكتروني، أو بمركزه بالآيباد، أو بمركزه بتلفونه (يصور أجوبته).
+type AheadCan = { chapter: string; exams: { e: Row; day: string }[] };
+type AheadMode = "online" | "ipad" | "phone";
+/** أقل فرق بين امتحانين بنفس اليوم (بالدقايق) */
+const AHEAD_GAP = 180;
+async function aheadCan(uid: number, sc: Row | null | undefined): Promise<AheadCan | null> {
+  if (sc?.mode !== "general") return null;
+  if (await (await import("./accel.ts")).accelLocked(uid)) return null;
+  const items = await find("sched_items", { user_id: uid });
+  // فصل واحد بالمرة: اللي قدمه بعده ما خلص
+  if (items.some((i) => i.kind === "early" && i.status === "waiting")) return null;
+  const days = await placeDays(sc.center_id), today = todayStr();
+  const withCh = await examWith();
+  const linked = (e: Row) => !!withCh[String(e.id)] && withCh[String(e.id)] !== e.chapter;
+  const all = await find("bank_exams");
+  const bought = await boughtExams(uid);
+  const gone = new Set(items.filter((i) => i.kind !== "optional" && (i.status !== "waiting" || i.fixed)).map((i) => i.exam_id));
+  for (const ch of await allChapters()) {
+    const list = all.filter((e) => e.chapter === ch && !linked(e));
+    // فصل جماعته بعدهم ما بدوه: كل امتحاناته بمكانه بعد اليوم
+    if (!list.length || !list.every((e) => !days.has(e.id) || days.get(e.id)! > today)) continue;
+    const exams = bought.filter((e) => e.chapter === ch && !linked(e) && !gone.has(e.id) && days.has(e.id)).map((e) => ({ e, day: days.get(e.id)! }))
+      .sort((a, b) => a.day.localeCompare(b.day));
+    // أول امتحان بمكانه باچر أو أقرب: ما بقى يوم ينقدم بيه
+    if (exams.length && exams[0].day > addDays(today, 1)) return { chapter: ch, exams };
+  }
+  return null;
+}
+async function aheadForm(uid: number, body: Row, s: SchedSettings) {
+  const place = await placeFor(uid);
+  const mode: AheadMode = body.mode === "ipad" || body.mode === "phone" ? body.mode : "online";
+  need(mode === "online" || place.inPerson, "الامتحان بالمركز لطالب المركز بس");
+  const picks: Record<string, string> = {};
+  for (const [d, t] of Object.entries(body.picks && typeof body.picks === "object" ? body.picks as Row : {})) {
+    if (!t) continue;
+    need(DAY_ORDER.includes(Number(d)) && /^\d{2}:\d{2}$/.test(String(t)), "وقت غير صحيح");
+    picks[String(Number(d))] = String(t);
+  }
+  const ds = Object.keys(picks).map(Number);
+  need(ds.length, "اختار يوم واحد على الأقل ووقته");
+  need(ds.length <= s.perWeek, `أكثر شي ${s.perWeek} امتحانات بالأسبوع`);
+  need(!ds.some((d) => s.offDays.includes(d)), `لا يوجد امتحانات في هذا اليوم: ${ds.filter((d) => s.offDays.includes(d)).map((d) => DAYS[d]).join("، ")}. اختار غيره`);
+  if (mode === "online") need(Object.values(picks).every((t) => { const h = Number(t.slice(0, 2)); return h >= s.fromHour && h <= s.toHour; }), `الامتحان يبدي من الساعة ${ampm(`${String(s.fromHour).padStart(2, "0")}:00`)} إلى ${ampm(`${String(s.toHour).padStart(2, "0")}:00`)}`);
+  else {
+    const slots = await placeSlots(place.centerId);
+    need(ds.every((d) => slots.some((x) => x.d === d && x.t === picks[String(d)])), "اختار من أيام مركزك وأوقاته بس");
+  }
+  return { mode, picks, place };
+}
+/** مواعيد التقديم: من باچر، بأيامه وأوقاته، امتحان واحد مقدَّم باليوم، وكل امتحان قبل موعد مكانه. اللي يوصل موعده يبقى هو واللي بعده ويا الطلاب */
+async function aheadPlan(uid: number, sc: Row, s: SchedSettings, c: AheadCan, picks: Record<string, string>) {
+  const ps = await placeSettings(sc.center_id, s);
+  const ranges = (await holidays()).filter((h) => !h.insert).flatMap((h) => h.places.filter((p) => p.center === sc.center_id));
+  const moving = new Set(c.exams.map((x) => x.e.id as number));
+  const mine = (await find("sched_items", { user_id: uid, status: "waiting" })).filter((i) => i.kind !== "optional" && !moving.has(i.exam_id));
+  const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  // بنفس اليوم يصير امتحانين (واحد من فصله وواحد مقدَّم)، بس مو بوقت متقارب
+  const clash = (d: string, t: string) => mine.some((i) => String(i.at).slice(0, 10) === d && Math.abs(mins(String(i.at).slice(11, 16)) - mins(t)) < AHEAD_GAP);
+  const ok = (d: string) => !inHoliday(d, ps) && !s.excluded.includes(d) && !ranges.some((r) => inRange(d, r));
+  const plan: { examId: number; at: string }[] = [];
+  let d = addDays(todayStr(), 1);
+  for (let guard = 0; plan.length < c.exams.length && guard < 900; guard++, d = addDays(d, 1)) {
+    if (d >= c.exams[plan.length].day) break;
+    const t = picks[String(weekdayOf(d))];
+    if (!t || !ok(d) || clash(d, t)) continue;
+    plan.push({ examId: c.exams[plan.length].e.id as number, at: `${d} ${t}` });
+  }
+  return { plan, stay: c.exams.slice(plan.length) };
+}
+/** شنو يطلع للطالب: الفصل اللي يگدر يقدمه، امتحاناته ومواعيد مكانها، والأيام والأوقات اللي يختار منها */
+async function aheadView(uid: number, sc: Row | null | undefined, s: SchedSettings) {
+  const c = await aheadCan(uid, sc);
+  if (!c) return null;
+  const place = await placeFor(uid);
+  return {
+    chapter: c.chapter, perWeek: s.perWeek, exams: c.exams.map((x) => ({ title: String(x.e.title), day: x.day })),
+    week: DAY_ORDER.filter((d) => !s.offDays.includes(d)).map((d) => ({ d, name: DAYS[d] })), hours: allowedHours(s),
+    center: place.inPerson ? { name: place.label, days: daysView(await placeSlots(place.centerId)).filter((x) => !s.offDays.includes(x.d)) } : null,
+  };
+}
+async function aheadPreview(uid: number, body: Row) {
+  const sc = await one("schedules", { user_id: uid }), s = await schedSettings();
+  const c = await aheadCan(uid, sc);
+  need(c, "هذا الخيار مو مفتوح إلك هسه");
+  const f = await aheadForm(uid, body, s);
+  const { plan, stay } = await aheadPlan(uid, sc!, s, c!, f.picks);
+  const byId = new Map(c!.exams.map((x) => [x.e.id as number, x]));
+  return { items: plan.map((x) => ({ title: String(byId.get(x.examId)!.e.title), at: x.at, day: byId.get(x.examId)!.day })), stay: stay.map((x) => ({ title: String(x.e.title), day: x.day })) };
+}
+async function aheadStart(uid: number, body: Row) {
+  const sc = await one("schedules", { user_id: uid }), s = await schedSettings();
+  const c = await aheadCan(uid, sc);
+  need(c, "هذا الخيار مو مفتوح إلك هسه");
+  const f = await aheadForm(uid, body, s);
+  if (f.mode === "ipad") need(body.kit === true, "أشّر إن عندك آيباد وقلم، وإنترنت شغال وياك بالمركز");
+  const { plan, stay } = await aheadPlan(uid, sc!, s, c!, f.picks);
+  need(plan.length, "ولا امتحان يلحگ ينقدم قبل موعد مكانه بهاي الأيام. اختار أيام أكثر");
+  if (f.mode !== "online") { const why = await seatProblems(f.place.centerId, plan, await student(uid), uid); need(!why, why); }
+  const moving = new Set(plan.map((x) => x.examId));
+  await tx(async () => {
+    await remove("sched_items", { user_id: uid, status: "waiting" }, { where: (r) => !r.fixed && r.kind !== "optional" && moving.has(r.exam_id) });
+    for (const x of plan) await insert("sched_items", { user_id: uid, exam_id: x.examId, at: x.at, status: "waiting", kind: "early", fixed: 1, catch_place: f.mode });
+  });
+  await earlyPut(uid, { at: stamp(), chapter: c!.chapter, with: true, place: f.mode, exams: [...moving], dropped: [], ahead: true });
+  const last = plan[plan.length - 1].at.slice(0, 10);
+  const how = f.mode === "ipad" ? `بـ${f.place.label} بالآيباد` : f.mode === "phone" ? `بـ${f.place.label} بتلفونه` : "إلكتروني";
+  await logActivity(uid, `⏩ قدّم ${plan.length} امتحان من ${c!.chapter} (${Object.keys(f.picks).length} بالأسبوع، ${how}) من ${prettyDay(plan[0].at.slice(0, 10))} إلى ${prettyDay(last)}${stay.length ? `، و${stay.length} يبقن ويا الطلاب` : ""}`);
+  return `✅ انثبت: ${plan.length} امتحان من ${c!.chapter} مقدَّم، أولها ${prettyAt(plan[0].at)} وآخرها ${prettyDay(last)}.${stay.length ? ` و${stay.length} يبقن بمواعيدهن ويا الطلاب.` : ""} الامتحان اللي تقدمه ويفوتك ينحسب غياب وصفر، وما يرجع لموعد الطلاب.`;
 }
 /** لصفحة الجدول: منو بدا فصل قبل وقته */
 async function earlyStudents() {
@@ -804,7 +925,7 @@ async function itemsView(uid: number, s: SchedSettings) {
   // وين ينقدم: الإدارة تگدر تفتحه «إلكتروني من بيته» لو «بمركزه بالآيباد»، والتعويض حسب اختياره
   // درجة ولي أمره بعده ما استلمها: الرقم ما يطلع للطالب (طلب الأستاذ 2026-11-24)
   const gw = new Set((await guardWaitOf(uid))?.pending ?? []);
-  const placeOf = (i: Row) => (i.catch_place === "online" ? "online" : i.catch_place === "ipad" ? "ipad" : i.kind === "catchup" ? "online" : ipad ? "ipad" : phone && i.kind !== "optional" ? "phone" : inPerson ? "paper" : "online");
+  const placeOf = (i: Row) => (i.catch_place === "online" ? "online" : i.catch_place === "ipad" ? "ipad" : i.catch_place === "phone" ? "phone" : i.kind === "catchup" ? "online" : ipad ? "ipad" : phone && i.kind !== "optional" ? "phone" : inPerson ? "paper" : "online");
   return (await find("sched_items", { user_id: uid }, { order: ["at"] })).filter((i) => i.status !== "skipped").map((i) => {
     const e = exams.get(i.exam_id);
     const state = roomState(i, s, now);
@@ -928,6 +1049,8 @@ async function studentInfo(uid: number) {
     catchPlan: late.length > 0 && await hasMakeup(late) ? await catchView(uid, late, s) : null,
     // 🚀 يبدي الفصل اللي ورا العطلة من هسه، ويا المراجعات لو بدونها
     early: await earlyView(uid, sched, s),
+    // ⏩ يقدم امتحانات الفصل اللي جماعته بعدهم ما بدوه، بالأيام اللي يختارها
+    ahead: await aheadView(uid, sched, s),
     // ولي الأمر ما استلم: الدرجات اللي تنتظره، والقفل بعد 3 أيام، وتأجيل السفر
     guardWait: await guardWaitOf(uid),
     items: [...(await itemsView(uid, s)).map((i) => ({ ...i, title: enTitle(i.exam, i.title), turn: turn(i as never), skippable: !general && !!sched && i.status === "waiting" && !i.optional && (i.state === "locked" || (owner && i.state === "center")) && skip.has(i.exam) && !kept.has(i.exam) })), ...lockedRows].sort((a, b) => String(a.at).localeCompare(String(b.at))), today: todayStr(), nowMs: Date.now(), minStart: addDays(todayStr(), 1), window: s.window, perDay: await perDayFor(uid, s),
@@ -1191,7 +1314,7 @@ export async function myExamAction(body: Row) {
     need(await student(mg.uid), "الطالب غير موجود");
     return await ownerMode.run({ by: mg.by }, async () => {
       const r = await myExamAction(body) as Row;
-      if (ma !== "info" && !["pace", "table", "preview", "placePreview"].includes(ma)) {
+      if (ma !== "info" && !["pace", "table", "preview", "placePreview", "aheadPreview"].includes(ma)) {
         const who = await (await import("./data.ts")).staffName(mg.by);
         await logActivity(mg.uid, `🗓 الإدارة (${who}) ${MANAGE_FIXES.has(ma) ? "رتبت جدول امتحاناته بداله" : "غيرت بجدول امتحاناته"}`);
         await send(mg.uid, MANAGE_FIXES.has(ma) ? "🗓 <b>انثبت جدول امتحاناتك.</b> افتح امتحاناتي وشوف المواعيد." : "🗓 <b>تغير جدول امتحاناتك.</b> افتح امتحاناتي وشوف المواعيد.");
@@ -1371,6 +1494,11 @@ export async function myExamAction(body: Row) {
     const pace = [heavy && `${days1.length} بالأسبوع${phase2 ? ` لحد ${prettyDay(phase2)}` : ""}`, phase2 && `${days2.length} بالأسبوع${heavy ? " بعدها" : ""}`].filter(Boolean).join("، ");
     await logActivity(id, `📅 أخذ جدول تعويض: ${plan.length} امتحان ${how} من ${prettyDay(plan[0].at.slice(0, 10))} إلى ${prettyDay(plan[plan.length - 1].at.slice(0, 10))} (${pace})`);
     return { ...await studentInfo(id), notice: `✅ انثبت جدول تعويضك: ${plan.length} امتحان، آخرها ${prettyDay(plan[plan.length - 1].at.slice(0, 10))}. الامتحان اللي يفوتك ينحسب غياب وصفر.` };
+  }
+  if (a === "aheadPreview") return { ...await studentInfo(id), aheadPlan: await aheadPreview(id, body) };
+  if (a === "aheadStart") {
+    const notice = await aheadStart(id, body);
+    return { ...await studentInfo(id), notice };
   }
   if (a === "earlyStart" || a === "earlyUndo") {
     // يتثبت أول، وبعدها ترجع الصفحة بالجدول الجديد
@@ -2059,13 +2187,17 @@ export async function forceGeneral(uid: number): Promise<string | null> {
     picks[String(d)] = pick;
   }
   const days = await placeDays(place.centerId), today = todayStr();
+  // ⏩ هو أصلاً «ويا الطلاب» ومقدّم فصل: أوقاته تبقى مثل ما هي، وبس المقدَّم يرجع لمواعيد مكانه
+  const old = await one("schedules", { user_id: uid });
+  if (old?.mode === "general") Object.assign(picks, picksOf(old));
   await tx(async () => {
     const items = await find("sched_items", { user_id: uid }, { order: ["at"] });
-    await remove("sched_items", { user_id: uid, status: "waiting" }, { where: (r) => !r.fixed && !r.kind });
-    await put("schedules", { user_id: uid, mode: "general", center_id: place.centerId, picks: JSON.stringify(picks), created: stamp() });
+    await remove("sched_items", { user_id: uid, status: "waiting" }, { where: (r) => (!r.fixed && !r.kind) || r.kind === "early" });
+    await earlyPut(uid, null);
+    await put("schedules", old?.mode === "general" ? { ...old, picks: JSON.stringify(picks) } : { user_id: uid, mode: "general", center_id: place.centerId, picks: JSON.stringify(picks), created: stamp() });
     const last = new Map<number, Row>();
-    for (const i of items) if (!i.kind && ["done", "missed"].includes(String(i.status))) last.set(Number(i.exam_id), i);
-    const held = new Set(items.filter((i) => i.status === "waiting" && i.fixed).map((i) => Number(i.exam_id)));
+    for (const i of items) if ((!i.kind || i.kind === "early") && ["done", "missed"].includes(String(i.status))) last.set(Number(i.exam_id), i);
+    const held = new Set(items.filter((i) => i.status === "waiting" && i.fixed && i.kind !== "early").map((i) => Number(i.exam_id)));
     for (const [e, old] of last) {
       const day = days.get(e);
       const at = day && day > today && !held.has(e) ? pickedAt(day, picks) : null;
