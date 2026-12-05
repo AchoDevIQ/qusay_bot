@@ -35,7 +35,7 @@ export default function CheckpointsClient() {
         {data && (
           <>
             {!data.limited && <div className="exhint tmhint">
-              افتح الفصل، وتحت أي امتحان اضغط «➕ إنشاء سيطرة». السيطرة تحسب الامتحانات من بعد السيطرة اللي قبلها لحد هذا الامتحان.
+              افتح الفصل، وتحت أي امتحان اضغط «➕ سيطرة الإيقاف والعبور». السيطرة تحسب الامتحانات من بعد السيطرة اللي قبلها لحد هذا الامتحان.
               إذا مجموعه أقل من المطلوب، أو غيابه وصل للعدد، تنوقف عليه الامتحانات (والمحاضرات إذا مشتريها) وتوصله رسالة هو وولي أمره.
               الامتحان اللي ما بيه أجوبة ينحسب غياب وصفر. ويرجع بس إذا إنت فكيته.
             </div>}
@@ -127,11 +127,11 @@ function ExamRow({ e, n, mode, pct, tags, busy, call, accel }: { e: Exam; n: num
   return (
     <div className={`cpexam${e.cp ? " cpon2" : ""}`}>
       <div className="cpname"><span>{n}. {e.title}</span>
-        {!show && <button type="button" className="exbtn cpadd" disabled={busy} onClick={() => setOpen(true)}>➕ إنشاء سيطرة</button>}
+        {!show && <button type="button" className="exbtn cpadd" disabled={busy} onClick={() => setOpen(true)}>➕ سيطرة الإيقاف والعبور</button>}
       </div>
       {show && (
         <div className="cpbox">
-          <b>🚦 {e.cp ? "سيطرة" : "سيطرة جديدة"} بعد هذا الامتحان</b>
+          <b>🚦 {e.cp ? "سيطرة الإيقاف والعبور" : "سيطرة إيقاف وعبور جديدة"} بعد هذا الامتحان</b>
           <div className="exhint">تشمل {e.since} امتحان{e.since > 1 ? `، من «${e.from}» لحد هذا` : ""}. المجموع الكلي {max}.</div>
           {mode === "percent" ? (
             <div className="exhint">الشرط والنتائج من «📏 بالنسبة لكل السيطرات» فوق: لازم يجيب {Math.ceil((pct * max) / 100)} من {max} ({pct}%).</div>

@@ -128,7 +128,7 @@ async function homeData(uid: number) {
     const stopped = await stoppedCount();
     people.push({ page: "lectures", icon: "📺", title: "محاضرات الامتحانات", note: "السكة: المحاضرات قبل كل امتحان" });
     people.push({ page: "alarm", icon: "⏰", title: "منبه الامتحانات", note: "يرن وحده بموبايل الطالب قبل كل امتحان وبوقته" });
-    people.push({ page: "path", icon: "🛤", title: "مساري والسيطرة", note: "مسار كل فصل مثل الطالب، و«＋ إنشاء سيطرة» تحت كل امتحان" });
+    people.push({ page: "path", icon: "🛤", title: "مساري والسيطرة", note: "مسار كل فصل مثل الطالب، وعلى كل امتحان «＋ سيطرة الإيقاف والعبور» و«🚀 سيطرة تسريع»" });
     // السيطرة صارت جوه «مساري» (طلبه 2026-11-25): «＋ إنشاء سيطرة» تحت كل امتحان. المربع يبقى بس إذا أكو موقوفين
     people.push({ page: "checkpoints", icon: "🚦", title: "الموقوفين بالسيطرة", note: stopped ? `${stopped} موقوف: ورقة التعهد ومسحها` : "ورقة التعهد والشهادات", hot: stopped > 0 });
   }

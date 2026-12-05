@@ -52,7 +52,9 @@ export type PathExam = { id: number; title: string };
 export type Step =
   | { kind: "lec"; id: string; title: string; n: number; state: "done" | "open" | "locked" | "buy"; pct: number }
   | { kind: "exam"; id: number; title: string; state: string; at?: string; total?: number | null; quote?: string; old?: boolean; item?: number; again?: string; tries?: { label: string; total: number }[]; self?: SelfTest; accel?: { count: number; from: string; min: number | null } | null; since?: number; from?: string; cp?: { min: number; absent: number; honor: { min: number; bday?: boolean; addr?: boolean } | null; stopImg?: string; topImg?: string } | null }
-  | { kind: "cp"; exam: number; min: number; absent: number; count: number; title?: string };
+  | { kind: "cp"; exam: number; min: number; absent: number; count: number; title?: string }
+  // 🚀 سيطرة التسريع بعد امتحانها: للأستاذ دائماً، وللطالب المسرّع اللي تنحسب عليه (ويا مجموعه لحد هسه)
+  | { kind: "acp"; exam: number; min: number; count: number; title?: string; sum?: number; open?: number };
 export type Section = { name: string; general?: boolean; steps: Step[] };
 /** 🧪 الاختبار الذاتي تحت الامتحان: open يگدر يدخله، locked يكمل محاضراته أول، used اختبر نفسه (total درجته، null ينتظر التصحيح) */
 export type SelfTest = { state: "open" | "locked" | "used"; total?: number | null; going?: boolean; item?: number };
@@ -212,6 +214,7 @@ export async function pathFor(uid: number, chArg?: unknown, envArg?: unknown) {
   const cfg = await loadCfg();
   const accelMod = await import("./accel.ts");
   const accelEx = admin ? await accelMod.accelExams() : {};
+  const accelMine = admin ? new Map<number, { min: number; count: number; sum: number; open: number }>() : await accelMod.accelMine(uid);
   const { selfTests } = await import("./schedApi.ts");
   const self = admin ? { open: new Set<number>(), done: new Map<number, Row>() } : await selfTests(uid);
   const { scheduleChapters } = await import("./schedApi.ts");
@@ -277,6 +280,9 @@ export async function pathFor(uid: number, chArg?: unknown, envArg?: unknown) {
       const steps: Step[] = [{ kind: "exam", id: x.exam.id, title: x.exam.title, state, at, total, ...(quote ? { quote } : {}), ...(old ? { old: true } : {}), ...(again ? { again } : {}), ...(state === "graded" && tries.length > 1 ? { tries } : {}), ...(faceItem && faceItem.status === "done" ? { item: Number(faceItem.id) } : {}), ...(selfTest ? { self: selfTest } : {}), ...teach }];
       const rule = cfg.mode === "percent" ? (own ? { min: Math.ceil(cfg.pct.min * since), absent: cfg.pct.absent } : null) : own;
       if (rule) { steps.push({ kind: "cp", exam: x.exam.id, min: rule.min, absent: rule.absent, count: since, title: x.exam.title }); since = 0; }
+      const ac = accelEx[String(x.exam.id)], am = accelMine.get(Number(x.exam.id));
+      if (admin && ac && ac.min !== null) steps.push({ kind: "acp", exam: x.exam.id, min: ac.min, count: ac.count, title: x.exam.title });
+      else if (am) steps.push({ kind: "acp", exam: x.exam.id, min: am.min, count: am.count, title: x.exam.title, sum: am.sum, open: am.open });
       return steps;
     }),
   }));

@@ -8,7 +8,8 @@ import VoiceRec from "../VoiceRec";
 type Step =
   | { kind: "lec"; id: string; title: string; n: number; state: "done" | "open" | "locked" | "buy"; pct: number }
   | { kind: "exam"; id: number; title: string; state: string; at?: string; total?: number | null; quote?: string; again?: string; tries?: { label: string; total: number }[]; old?: boolean; item?: number; self?: SelfTest; accel?: { count: number; from: string; min: number | null } | null; since?: number; from?: string; cp?: Cp | null }
-  | { kind: "cp"; exam: number; min: number; absent: number; count: number; title?: string };
+  | { kind: "cp"; exam: number; min: number; absent: number; count: number; title?: string }
+  | { kind: "acp"; exam: number; min: number; count: number; title?: string; sum?: number; open?: number };
 /** 🧪 الاختبار الذاتي تحت الامتحان (مرة وحدة، قبل أو بعد الرسمي) */
 type SelfTest = { state: "open" | "locked" | "used"; total?: number | null; going?: boolean; item?: number };
 type Section = { name: string; general?: boolean; steps: Step[] };
@@ -172,7 +173,7 @@ export default function PathClient() {
       const href = s.state === "buy" || s.old ? undefined : s.item ? `${examsLink()}&paper=${s.item}` : examsLink();
       const cpBtn = p?.teacher && (
         <span className="qp-cpbtns">
-          <button type="button" className="qp-addcp" onClick={(e) => { e.preventDefault(); setCpFor(s); }}>{s.cp ? "✏️ السيطرة" : "＋ إنشاء سيطرة"}</button>
+          <button type="button" className="qp-addcp" onClick={(e) => { e.preventDefault(); setCpFor(s); }}>{s.cp ? "✏️ سيطرة الإيقاف والعبور" : "＋ سيطرة الإيقاف والعبور"}</button>
           {s.accel && <button type="button" className="qp-addcp" onClick={(e) => { e.preventDefault(); setAcFor(s); }}>{s.accel.min !== null ? "✏️ سيطرة التسريع" : "🚀 سيطرة تسريع"}</button>}
         </span>
       );
@@ -231,7 +232,19 @@ export default function PathClient() {
       {!err && !p && <div className="qp-msg">جاري التحميل...</div>}
       {p && !p.sections.length && <div className="qp-msg">بعده ما أكو محاضرات بهذا الفصل</div>}
       {/* سطر «بهذا الفصل كم سيطرة» فوك انشال (طلبه 2026-12-05: «لا تحدد عدد السيطرات فوق… الطالب يمشي بالسكة راح يشوف السيطرة») */}
-      {p && splitAtCp(p.sections).map((part, i) => part.band ? (
+      {p && splitAtCp(p.sections).map((part, i) => part.aband ? (
+        // 🚀 سيطرة التسريع ظاهرة بعد امتحانها (طلبه 2026-12-05: «لازم يطلع لي هنا سيطرة ورا ما أنشأت»)
+        <div key={`a${i}`} className="qp-gate qp-agate" id={`qp-acp-${part.aband.exam}`}>
+          <span className="qp-stripes" aria-hidden="true" />
+          <div className="qp-gin">
+            <span className="qp-hand qp-rocket" aria-hidden="true">🚀</span>
+            <span className="qp-t"><b>سيطرة التسريع{part.aband.title ? ` بعد «${part.aband.title}»` : ""}</b>
+              <small>{acpRule(part.aband, !!p.teacher)}</small>
+              {!p.teacher && part.aband.sum !== undefined && <small>مجموعك لحد هسه {part.aband.sum}{part.aband.open ? `، وباقي لك ${part.aband.open === 1 ? "امتحان واحد" : `${part.aband.open} امتحانات`}` : ""}.</small>}
+            </span>
+          </div>
+        </div>
+      ) : part.band ? (
         <div key={`b${i}`} className="qp-gate" id={`qp-cp-${part.band.exam}`}>
           {/* 🚧 شكل السيطرة اللي اختاره (2026-12-05): ذراع بوابة أحمر وأبيض فوگ، ويد «قف» بدل القفل */}
           <span className="qp-arm" aria-hidden="true"><i /><b /></span>
@@ -242,7 +255,7 @@ export default function PathClient() {
                 <path d="M17 7.5a1.5 1.5 0 0 1 3 0v8.5a6 6 0 0 1 -6 6h-2h.208a6 6 0 0 1 -5.012 -2.7a69.74 69.74 0 0 1 -.196 -.3c-.312 -.479 -1.407 -2.388 -3.286 -5.728a1.5 1.5 0 0 1 .536 -2.022a1.867 1.867 0 0 1 2.28 .28l1.47 1.47" />
               </svg>
             </span>
-            <span className="qp-t"><b>سيطرة{part.band.title ? ` بعد «${part.band.title}»` : ""}</b><small>{cpRule(part.band)}</small></span>
+            <span className="qp-t"><b>سيطرة الإيقاف والعبور{part.band.title ? ` بعد «${part.band.title}»` : ""}</b><small>{cpRule(part.band)}</small></span>
           </div>
         </div>
       ) : renderSec(part.sec!, part.i!))}
@@ -619,7 +632,7 @@ function CpDialog({ step, onClose, onSaved, onPic }: { step: Extract<Step, { kin
   return (
     <div className="qp-dlg" onClick={onClose}>
       <div className="qp-box" onClick={(e) => e.stopPropagation()}>
-        <b className="qp-dt">🚦 سيطرة بعد «{step.title}»</b>
+        <b className="qp-dt">🚦 سيطرة الإيقاف والعبور بعد «{step.title}»</b>
         <div className="qp-dh">تشمل <b>{n}</b> امتحان{n > 1 ? `ات، من «${step.from}» لحد هذا` : ""}. المجموع الكلي <b>{max}</b>. وبعدها الدرجات تتصفّى وتبدي من جديد، بس <b>الغيابات تنجمع</b>: غياب السيطرات اللي قبلها بنفس الفصل ينحسب هنا هم.</div>
         <label className="qp-l">أقل مجموع يعبر بيه (من {max})
           <input inputMode="numeric" value={min} onChange={(e) => setMin(e.target.value.replace(/\D/g, ""))} />
@@ -681,6 +694,12 @@ const cpRule = (c: { count: number; min: number; absent: number }) => {
   const parts = [c.min > 0 ? `تجيب ${c.min} أو أكثر` : "", c.absent > 0 ? `غياباتك تكون أقل من ${c.absent}` : ""].filter(Boolean);
   return parts.length ? `حتى ما تنسد عليك المنصة، لازم بهاي ${c.count > 1 ? `الـ${c.count} امتحانات` : "الامتحان"} ${parts.join("، و")}` : "";
 };
+/** شرط سيطرة التسريع: للأستاذ بكلامه، وللطالب المسرّع بكلامه */
+const acpRule = (c: { count: number; min: number }, teacher: boolean) => {
+  const of = `${c.count > 1 ? `بهاي الـ${c.count} امتحانات` : "بهذا الامتحان"}`, max = c.count * 100;
+  return teacher ? `للطالب المسرّع بس: لازم ${of} يجيب ${c.min} أو أكثر من ${max}، وإذا ما وصل يطلع من التسريع ويصير ويا الطلاب.`
+    : `حتى تبقى بنظام التسريع، لازم ${of} تجيب ${c.min} أو أكثر من ${max}.`;
+};
 /** رسالة البوت: أسطرها بـ<br> */
 const br = (t: string) => t.split(String.fromCharCode(10)).join("<br>");
 function Media({ url }: { url: string }) {
@@ -701,15 +720,16 @@ function Pic({ label, hint, url, onPick, onDrop, busy }: { label: string; hint: 
 }
 
 /** الأقسام تنقسم عند كل سيطرة: الموضوع، بعده شريط السيطرة الطويل، بعده باقي الموضوع بنفس اسمه (بلا «تكملة»، طلبه 2026-12-03) */
-function splitAtCp(sections: Section[]): { sec?: Section; i?: number; band?: Extract<Step, { kind: "cp" }> }[] {
-  const out: { sec?: Section; i?: number; band?: Extract<Step, { kind: "cp" }> }[] = [];
+type Part = { sec?: Section; i?: number; band?: Extract<Step, { kind: "cp" }>; aband?: Extract<Step, { kind: "acp" }> };
+function splitAtCp(sections: Section[]): Part[] {
+  const out: Part[] = [];
   let i = 0;
   for (const sec of sections) {
     let cur: Step[] = [];
     for (const st of sec.steps) {
-      if (st.kind === "cp") {
+      if (st.kind === "cp" || st.kind === "acp") {
         if (cur.length) out.push({ sec: { ...sec, steps: cur }, i: i++ });
-        out.push({ band: st });
+        out.push(st.kind === "cp" ? { band: st } : { aband: st });
         cur = [];
       } else cur.push(st);
     }
@@ -760,7 +780,9 @@ const CSS = `
 .qp-t{display:flex;flex-direction:column;min-width:0}.qp-t b{font-size:15px}.qp-t small{color:#5C667A;font-size:13px;line-height:1.5}
 .qp-go{display:flex;flex-direction:column;gap:4px;margin:14px 16px 0;padding:16px;border-radius:14px;background:#141F33;color:#F6C94A;font-weight:800;font-size:18px;text-decoration:none;box-shadow:0 4px 14px rgba(20,31,51,.25)}.qp-go small{color:#C9D1E0;font-weight:600;font-size:13px}
 a.qp-step{text-decoration:none}
-.qp-cpbtns{flex:none;margin-inline-start:auto;display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.qp-cpbtns{flex:none;margin-inline-start:auto;display:flex;flex-direction:column;gap:6px;align-items:stretch;max-width:46%}
+.qp-cpbtns .qp-addcp{white-space:normal;line-height:1.4;padding:6px 10px}
+.qp-rocket{display:flex;align-items:center;justify-content:center;font-size:26px}
 .qp-addcp{flex:none;margin-inline-start:auto;min-height:40px;border:1px dashed #141F33;background:#fff;color:#141F33;border-radius:10px;padding:0 10px;font:inherit;font-weight:700;font-size:13px}
 .qp-link{display:block;margin:18px 16px 0;text-align:center;color:#141F33;font-weight:700}
 .qp-dlg{position:fixed;inset:0;z-index:20;background:rgba(10,15,25,.55);display:flex;align-items:flex-end;justify-content:center}

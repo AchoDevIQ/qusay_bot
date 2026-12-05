@@ -10,7 +10,7 @@
 // الغياب = صفر بالمجموع. السيطرة تنحسب بس على اللي امتحن آخر امتحان بيها بعد ما انحطت، فاللي خلصها قبل ما ينحسب عليه.
 import { ADMIN_IDS } from "./config.ts";
 import { find, insert, kvGet, kvSet, one, put, remove, type Row } from "./db.ts";
-import { guardianOf, logActivity } from "./access.ts";
+import { logActivity } from "./access.ts";
 import { staffName, student } from "./data.ts";
 import { itemState } from "./scheduleRules.ts";
 import { send } from "./telegram.ts";
@@ -130,8 +130,7 @@ async function accelOut(uid: number, g: Seg, sum: number, open: number) {
   const nextLine = next ? `\n\n🗓 <b>أول امتحان إلك ويا الطلاب:</b> ${esc(String((await one("bank_exams", { id: next.exam_id }))?.title ?? ""))}\n${dayLine(String(next.at))}` : "";
   const rest = "🔄 <b>جدولك تحدث وحده:</b> مواعيدك الخاصة انلغت، وصارت امتحاناتك ويا الطلاب بمواعيد مكانك. وين ما وصلوا تمتحن وياهم، حتى الامتحانات اللي سبقتهم بيها تعيدها وياهم، والغياب ينحسب. درجاتك القديمة باقية، والدرجات الجديدة تنضاف لها.";
   await safe(uid, `⛔ <b>طلعت من نظام التسريع</b>\nمجموعك بـ${g.ids.length} امتحانات ${sum} من ${max}، والمطلوب ${g.min}.\n\n${rest}${nextLine}\n\nافتح «جدول امتحاناتك» وشوف المواعيد الجديدة.`);
-  const gd = await guardianOf(uid);
-  if (gd) await safe(gd.guardian_id, `⛔ <b>${esc(st?.name ?? "الطالب")} طلع من نظام التسريع</b>\nمجموعه بـ${g.ids.length} امتحانات ${sum} من ${max}، والمطلوب ${g.min}.\nجدوله تحدث وحده: من هسه امتحاناته ويا الطلاب بمواعيد مكانه، والغياب ينحسب. درجاته القديمة باقية.${nextLine}`);
+  // 👪 ولي أمره ما توصله رسالة عن التسريع (قراره 2026-12-05: «ما يحتاج… ولي الأمر يهتم للدرجات»)
   for (const a of ADMIN_IDS) await safe(a, `⛔ <b>طالب طلع من نظام التسريع</b>\nالطالب: ${esc(st?.name ?? "")}\n${esc(why)}\n${problem ? `⚠️ جدوله ما تحول ويا الطلاب: ${esc(problem)}. رتبه من ملفه.` : "صار ويا الطلاب بمواعيد مكانه."}\nترجعه من صفحة السيطرة ← «🚀 التسريع» لو من ملفه.`);
 }
 
@@ -165,6 +164,14 @@ export async function accelBack(uid: number, by: number) {
   }
   try { await send(uid, `✅ <b>رجعت لنظام التسريع</b> باستثناء من قصي العميري.\nجدولك الخاص رجع مثل ما چان${lost ? "، بس بعض المواعيد فاتت: افتح امتحاناتي ورتبها" : ". افتح امتحاناتي وشوف المواعيد"}.`); } catch (e) { console.error(e); }
   return `↩️ رجع ${name} لنظام التسريع ويكمل جدوله الخاص من مكانه: رجع ${back} موعد${lost ? `، و${lost} فات وقته فلازم ينترتب من جديد` : ""}`;
+}
+
+/** لمساري: سيطرات التسريع اللي تنحسب عليه هسه (مسرّع بيها وما عبرها بسماحية)، ومجموعه بيها */
+export async function accelMine(uid: number) {
+  const state = await stateOf(uid);
+  if (state.out) return new Map<number, { min: number; count: number; sum: number; open: number }>();
+  const waived = new Set(state.waived ?? []);
+  return new Map((await progress(uid)).filter((p) => p.g.min > 0 && !waived.has(p.g.exam)).map((p) => [p.g.exam, { min: p.g.min, count: p.g.ids.length, sum: p.sum, open: p.open }]));
 }
 
 /** حالته لملفه: مسرّع (ويا مجموعه بسيطرته الحالية)، لو طالع من التسريع */
