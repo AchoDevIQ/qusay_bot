@@ -4,7 +4,7 @@
 // بالموبايل: البحث، وبعدين «يحتاجك هسه» و«اليوم»، وبعدين الأقسام تحت بعض. كل الأقسام والصلاحيات نفسها
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { StatusBar, useAdminApi } from "../adminPage";
+import { StatusBar, useAdminApi, useStayOnReload } from "../adminPage";
 
 type Tile = { page: string; icon: string; title: string; note?: string; hot?: boolean };
 type Data = { groups: { title: string; tiles: Tile[] }[]; closed?: boolean; owner?: boolean; asGrader?: boolean; asStaff?: string; asStudent?: boolean; shift?: { on: boolean; since: string; todayHours: number } | null; notice?: string };
@@ -16,6 +16,7 @@ const NOT_WAITING = new Set(["visibility"]);
 const norm = (s: string) => s.replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[ًٌٍَُِّْـ]/g, "").toLowerCase();
 
 export default function AdminHomeClient() {
+  useStayOnReload(true);
   const { data, error, busy, call } = useAdminApi<Data>("/api/admin", "⚙️ لوحة التحكم");
   const [q, setQ] = useState("");
   const search = typeof location === "undefined" ? "" : location.search;

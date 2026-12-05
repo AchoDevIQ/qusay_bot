@@ -2,7 +2,7 @@
 // 🛤 مساري: «مسارك ويا قصي العميري». كل موضوع بطاقة لحاله، جواها المحاضرات بالترتيب والامتحانات بمكانها والسيطرة 🚦.
 // المحاضرة المفتوحة تنفتح بالتطبيق نفسه (ويا ملحقاتها). الجاية مقفولة لحد ما يكمل اللي قبلها للآخر
 import { Fragment, useEffect, useState } from "react";
-import { pageAuth, pageToken } from "../adminPage";
+import { pageAuth, pageToken, useStayOnReload } from "../adminPage";
 import VoiceRec from "../VoiceRec";
 
 type Step =
@@ -65,6 +65,7 @@ function SelfLine({ exam, self }: { exam: number; self: SelfTest }) {
 }
 
 export default function PathClient() {
+  useStayOnReload();   // 🔄 «🛤 مساري والسيطرة» من اللوحة: التحديث يبقيه بيها
   const [p, setP] = useState<Path | null>(null);
   const [err, setErr] = useState("");
   const [open, setOpen] = useState<Record<number, boolean>>({});

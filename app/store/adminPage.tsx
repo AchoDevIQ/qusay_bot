@@ -65,8 +65,40 @@ export function useAdminApi<T>(url: string, button: string) {
   return { data, error, busy, call };
 }
 
+// 🔄 التحديث يبقيه بنفس الصفحة (طلبه 2026-12-05: «بالامتحانات وأريد أرست، ليش يرجعني للرئيسية؟»).
+// تليجرام والتطبيق من يحدثون يفتحون رابط اللوحة الأول، مو الصفحة اللي هو بيها. فكل صفحة تحفظ نفسها لحظة تتسد،
+// واللوحة إذا انفتحت بعدها بثواني ترجعه إلها. الرجوع بزر «⬅️ لوحة التحكم» ما يسد الصفحة، فما ينحسب
+const LAST_KEY = "qm_last_admin_page", LAST_MS = 20_000;
+export function useStayOnReload(home?: boolean) {
+  useEffect(() => {
+    if (window.parent !== window) return;   // جوه «قسّم الشاشة»
+    if (!home) {
+      const save = () => {
+        try {
+          const u = new URL(location.href);
+          u.searchParams.delete("t");
+          localStorage.setItem(LAST_KEY, JSON.stringify({ path: u.pathname + u.search, at: Date.now() }));
+        } catch { /* المتصفح مانع الحفظ */ }
+      };
+      addEventListener("pagehide", save);
+      return () => removeEventListener("pagehide", save);
+    }
+    try {
+      const j = JSON.parse(localStorage.getItem(LAST_KEY) ?? "null") as { path?: unknown; at?: unknown } | null;
+      localStorage.removeItem(LAST_KEY);
+      if (!j || typeof j.path !== "string" || !/^\/store\/[a-z]/.test(j.path) || j.path.startsWith("/store/admin") || !(Date.now() - Number(j.at) < LAST_MS)) return;
+      const t = pageToken();   // يحفظ رمز الدخول قبل ما ينتقل
+      const to = new URL(j.path, location.origin);
+      const here = new URLSearchParams(location.search);
+      for (const k of ["t", "app"]) if (here.get(k) && !to.searchParams.get(k)) to.searchParams.set(k, k === "t" ? t : here.get(k)!);
+      location.replace(to.pathname + to.search);
+    } catch { /* ذاكرة تالفة */ }
+  }, [home]);
+}
+
 /** رأس صفحة الإدارة، وزر الرجوع للوحة التحكم */
 export function AdminHeader({ title, home }: { title: string; home?: boolean }) {
+  useStayOnReload(home);
   return (
     <header className="adhead">
       {!home && <Link className="adback" href="/store/admin">⬅️ لوحة التحكم</Link>}
