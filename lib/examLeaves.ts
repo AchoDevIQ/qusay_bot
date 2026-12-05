@@ -6,6 +6,7 @@ import { find, one, put, update, type Row } from "./db.ts";
 import { logActivity } from "./access.ts";
 import { authed, need } from "./webApi.ts";
 import { esc, nowIQ, stamp } from "./util.ts";
+import { sexOf } from "./seats.ts";
 
 export const LEAVE_PERM = "leave";
 
@@ -26,13 +27,15 @@ export async function recordLeave(it: Row, phase: "left" | "back", secs: number,
 }
 
 /** ❓ السؤال الآلي (طلبه 2026-12-05: «ليش ما ندز رسالة ليش طلعت من الامتحان؟ رد آلي كأنما… حتى يدرون إنه أنا تابعتهم»):
- *  أول ما يطلع الطالب من امتحانه توصله رسالة باسم قصي العميري تسأله، للولد «طلعت» وللبنية «طلعتي». مرة وحدة لكل امتحان */
-export const whyQuestion = (gender: unknown) => (String(gender ?? "") === "بنات" ? "ليش طلعتي من الامتحان؟" : "ليش طلعت من الامتحان؟");
+ *  كل مرة يطلع الطالب من امتحانه توصله رسالة باسم قصي العميري تسأله، للولد «طلعت» وللبنية «طلعتي».
+ *  «إذا طلع أكثر من مرة، كل مرة توصل الرسالة» (نفس اليوم). الطلعات المتلاحقة بنفس الدقيقة ما تتكرر، مثل تنبيه ولي الأمر.
+ *  الطالب ما يدري إنها آلية: توصله باسم قصي العميري، وكلمة «آلي» ما تنكتب بأي مكان */
+export const whyQuestion = (gender: unknown) => (sexOf({ gender }) === "g" ? "ليش طلعتي من الامتحان؟" : "ليش طلعت من الامتحان؟");
 export async function askWhy(it: Row, exam: string) {
   const r = await one("exam_leaves", { item_id: it.id });
-  if (!r || Number(r.asked)) return false;
+  if (!r) return false;
   const uid = Number(it.user_id);
-  await update("exam_leaves", { item_id: it.id }, { asked: 1 });
+  if (!Number(r.asked)) await update("exam_leaves", { item_id: it.id }, { asked: 1 });
   const q = whyQuestion((await one("students", { user_id: uid }))?.gender);
   try {
     await (await import("./directMsg.ts")).deliverMsg(uid, `📩 <b>رسالة من قصي العميري</b>\nبخصوص امتحان: ${esc(exam)}\n\n${q}`, null);

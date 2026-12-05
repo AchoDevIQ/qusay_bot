@@ -58,7 +58,7 @@ function Row({ l, busy, call, onMsg }: { l: L; busy: boolean; call: Call; onMsg:
       <div className="exhint">{l.exam}</div>
       <div className="exhint">{l.ipad ? "📱 بالآيباد بالمركز" : l.center ? "📱 بتلفونه بالمركز" : "💻 إلكتروني"}{l.center ? ` · 🏫 ${l.center}` : ""}</div>
       <div className="exhint exbad">🚪 طلع {l.n === 1 ? "مرة وحدة" : `${l.n} مرات`} · آخر مرة الساعة {hm(l.last)}{l.away ? ` · غاب ${away(l.away)}` : ""}</div>
-      {l.asked && <div className="exhint">🤖 انسأل آلياً: «ليش طلعت من الامتحان؟»</div>}
+      {l.asked && <div className="exhint">📩 وصلته رسالتك «ليش طلعت من الامتحان؟»</div>}
       {!!l.msgs && <div className="exhint">📩 دزيتله {l.msgs === 1 ? "رسالة" : `${l.msgs} رسائل`}</div>}
       {/* 💬 رد الطالب يطلع هنا جوه سطره (طلبه 2026-12-05: «وين ألگى الجواب مال هذا الطالب؟») */}
       {(!!l.msgs || l.asked) && !(l.replies ?? []).length && <div className="exhint">💬 بعده ما رد</div>}

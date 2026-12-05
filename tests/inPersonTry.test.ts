@@ -367,9 +367,9 @@ test("🚪 صفحة «طلعوا من الامتحان»: الطلعة تصير 
   const row = r.open.find((x: any) => x.item === card.item);
   // ❓ السؤال الآلي «ليش طلعت من الامتحان؟» انحسب عليه أول ما طلع، وللبنية «طلعتي»
   const { whyQuestion, askWhy, leaveAck, LEAVE_ACK } = await import("../lib/examLeaves.ts");
-  assert.equal(row.asked, true, "انسأل آلياً");
-  assert.equal(await askWhy({ id: card.item, user_id: -k }, "س"), false, "مرة وحدة لكل امتحان");
-  assert.deepEqual([whyQuestion("بنين"), whyQuestion("بنات"), whyQuestion(null)], ["ليش طلعت من الامتحان؟", "ليش طلعتي من الامتحان؟", "ليش طلعت من الامتحان؟"]);
+  assert.equal(row.asked, true, "انسأل");
+  assert.equal(await askWhy({ id: card.item, user_id: -k }, "س"), true, "كل مرة يطلع توصله الرسالة");
+  assert.deepEqual([whyQuestion("بنين"), whyQuestion("بنات"), whyQuestion("أنثى")], ["ليش طلعت من الامتحان؟", "ليش طلعتي من الامتحان؟", "ليش طلعتي من الامتحان؟"]);
   assert.ok(row && row.ipad && row.away === 12 && /مركز الطلعة/.test(row.center));
   r = await leavesAction({ initData: sign(1), action: "done", item: card.item });
   assert.ok(!r.open.some((x: any) => x.item === card.item) && r.done.some((x: any) => x.item === card.item));
