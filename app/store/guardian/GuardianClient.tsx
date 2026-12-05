@@ -181,7 +181,7 @@ export default function GuardianClient() {
               {[...oldMarks].sort((a, b) => b.at.localeCompare(a.at)).map((m, i) => (
                 <div key={i} className="gmark">
                   <div className="gmark-t"><b>{m.title}</b>{m.chapter && <small>{m.chapter}</small>}{m.at && <small className="gdate">{dayDate(m.at)}</small>}</div>
-                  <div className={"gmark-n" + (m.total === null ? " none" : "")}>{m.total !== null ? <><b>{m.total}</b><small>من 100</small></> : <small>ما انصحح</small>}</div>
+                  <div className={"gmark-n" + (m.total === null ? " none" : "")}>{m.total !== null ? <><b>{m.total}</b><small>من 100</small></> : <small>ما اتصحح</small>}</div>
                 </div>
               ))}
             </div>

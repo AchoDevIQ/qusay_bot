@@ -53,7 +53,7 @@ function SelfLine({ exam, self }: { exam: number; self: SelfTest }) {
   if (self.state === "open") return <a className="qp-self" href={go()}><span className="qp-sic">🧪</span><span className="qp-t"><b>إذا تريد تختبر نفسك، اضغط هنا</b><small>امتحان اختياري قبل أو بعد الرسمي، ويتصحح مثل الامتحان</small></span></a>;
   if (self.state === "locked") return <div className="qp-self off"><span className="qp-sic">🧪</span><span className="qp-t"><b>اختبر نفسك (امتحان اختياري)</b><small>🔒 ينفتح بعد ما تكمل المحاضرات اللي قبله</small></span></div>;
   if (self.going) return <a className="qp-self" href={examsLink()}><span className="qp-sic">🧪</span><span className="qp-t"><b>بديت اختبارك الذاتي</b><small>دوس هنا وكمّله</small></span></a>;
-  // انصحح: دوسة تفتح ورقته المصححة، وبيها «✋ اعتراض على الدرجة» مثل الرسمي
+  // اتصحح: دوسة تفتح ورقته المصححة، وبيها «✋ اعتراض على الدرجة» مثل الرسمي
   if (self.total !== null && self.total !== undefined && self.item) return <a className="qp-self used" href={`${examsLink()}&paper=${self.item}`}><span className="qp-sic">🧪</span><span className="qp-t"><b>اختبرت نفسك: درجتك {self.total} من 100</b><small>دوس هنا تشوف ورقتك المصححة، وإذا عندك اعتراض اعترض</small></span></a>;
   return <div className="qp-self used"><span className="qp-sic">🧪</span><span className="qp-t"><b>اختبرت نفسك</b><small>ينتظر التصحيح</small></span></div>;
 }
@@ -549,7 +549,7 @@ function CpDialog({ step, onClose, onSaved, onPic }: { step: Extract<Step, { kin
             <input className="qp-small" inputMode="numeric" value={hMin} onChange={(e) => setHMin(e.target.value.replace(/\D/g, ""))} /></div>
           <label className="qp-check"><input type="checkbox" checked={bday} onChange={(e) => setBday(e.target.checked)} /> 🎂 بس اللي عيد ميلادهم صادف بفترة هالامتحانات</label>
           <label className="qp-check"><input type="checkbox" checked={addr} onChange={(e) => setAddr(e.target.checked)} /> 🏠 ويا عنوانهم الكامل (حتى تسويلهم هدية ومفاجأة)</label>
-          <div className="qp-dh">تجيك القائمة مرة وحدة، بعد ما آخر امتحان بهالسيطرة ينصحح كله.</div>
+          <div className="qp-dh">تجيك القائمة مرة وحدة، بعد ما آخر امتحان بهالسيطرة يتصحح كله.</div>
         </>}
         <div className="qp-pics">
           <Pic label="🏆 صورة أو فيديو المتفوقين" hint={`توصل اللي جابوا معدل ${honorOn ? hMin : 95} فما فوق، ويا تهنئة`} url={shown(pTop, step.cp?.topImg)} onPick={(f) => setPTop(f)} onDrop={() => setPTop("drop")} busy={busy} />

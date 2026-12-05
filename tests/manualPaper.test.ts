@@ -40,7 +40,7 @@ test("✍️ الدرجة بالإيد: تنحفظ، والورقة تصير م�
   const toG = (await find("app_msgs", { uid: GID })).map((m) => String(m.kb ?? ""));
   assert.ok(toG.some((kb) => kb.includes(`gs:${item}`)), "زر «📩 اضغط هنا لاستلام الدرجة» وصل لولي الأمر");
   assert.ok((await find("app_msgs", { uid: SID })).length > 0, "الطالب وصله خبر");
-  await assert.rejects(manualMark(ADMIN, SID, item, 50), /انصحح قبل/);
+  await assert.rejects(manualMark(ADMIN, SID, item, 50), /اتصحح قبل/);
 });
 
 test("📷 رفع الأوراق بداله: الصفحات تنحفظ والورقة تروح للتصحيح", async () => {

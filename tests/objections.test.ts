@@ -44,7 +44,7 @@ await put("staff", { user_id: 30, name: "مصحح", perms: "grade" });
 const item = await insert("sched_items", { user_id: 60, exam_id: e, at: "x", status: "done", version_id: v, submitted_at: "x" });
 
 test("بعد الدرجة يوصل للطالب زر ورقته المصححة (والاعتراض من داخلها)، وما يگدر يعترض قبل التصحيح", async () => {
-  await assert.rejects(object(60, item, { qs: "1", text_1: "x" }), /لسه ما انصحح/);
+  await assert.rejects(object(60, item, { qs: "1", text_1: "x" }), /لسه ما اتصحح/);
   await g(30, "open", { id: item });
   await g(30, "mark", { id: item, q: 1, mark: 30 });
   await g(30, "mark", { id: item, q: 2, mark: 40 });

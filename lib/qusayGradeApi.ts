@@ -71,7 +71,7 @@ async function listData(uid: number) {
     chapters, trials: trialRows,
     // ⏸ أوراق تنتظر خطه
     inkWait: await inkWaitList(),
-    // «✅ ابعث درجته»: الورقة اللي رجعها للمصححين ودرجتها محفوظة وبعدها ما انصححت
+    // «✅ ابعث درجته»: الورقة اللي رجعها للمصححين ودرجتها محفوظة وبعدها ما اتصححت
     log: await Promise.all(log.slice(-SHOW).reverse().map(async (r) => {
       let canSend = false;
       if (r.kind === "unsure" && r.item) { const res = await qgResultOf(r.item); const it = await one("sched_items", { id: r.item }); canSend = !!res && !res.sent && !!it && !it.graded_at && !it.grader_id; }

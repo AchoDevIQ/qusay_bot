@@ -136,7 +136,7 @@ test("🆕 التجربة على ورقة جديدة ما مصححة: تبقى �
   assert.equal(res!.kind, "trial");
   assert.equal(res!.total, 85);
   const it = await one("sched_items", { id });
-  assert.deepEqual([it!.graded_at ?? null, it!.grader_id ?? null], [null, null], "ما انحجزت ولا انصححت");
+  assert.deepEqual([it!.graded_at ?? null, it!.grader_id ?? null], [null, null], "ما انحجزت ولا اتصححت");
   assert.equal(tg.filter((m) => m.method.startsWith("send")).length, 0, "ما يوصل شي للطالب");
   assert.equal((await Q.qusayHeld([it!])).has(id), false, "ما يحجبها عن المصححين");
   page = await qusayAction({ initData: sign(1), action: "list" });
@@ -177,7 +177,7 @@ test("ما متأكد، بالأصل: يصححها ويبعث درجتها، و�
   reply = () => ({ questions: [{ ...good.questions[0], sure: false, reason: "الخط ما ينقرا" }, good.questions[1]] });
   await Q.qusayTick(finishByAi);
   const it = await one("sched_items", { id });
-  assert.ok(it!.graded_at, "انصححت");
+  assert.ok(it!.graded_at, "اتصححت");
   assert.equal(it!.total, 85);
   const row = (await Q.qgLog()).filter((l) => l.item === id).at(-1)!;
   assert.equal(row.kind, "sent");
@@ -229,7 +229,7 @@ test("ورقة طالب التجربة ما ترجع للمصححين حتى ل�
   const id = await addTestPaper(1, -4, ver, new Map([[1, [jpg]], [2, [jpg]]]), "qusay");
   reply = () => ({ questions: [{ ...good.questions[0], sure: false, reason: "ما واضح" }, good.questions[1]] });
   await Q.qusayTick(finishByAi);
-  assert.ok((await one("sched_items", { id }))!.graded_at, "انصححت وما رجعت");
+  assert.ok((await one("sched_items", { id }))!.graded_at, "اتصححت وما رجعت");
   await Q.saveQgSettings({ unsure: "send" });
 });
 

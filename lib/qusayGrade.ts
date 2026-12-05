@@ -1293,7 +1293,7 @@ export async function sendSaved(id: number, finish: (uid: number, itemId: number
   const r = await qgResultOf(id);
   if (!r || r.kind !== "live" || r.sent) throw new Error("ماكو درجة محفوظة تنبعث لهاي الورقة");
   const it = await one("sched_items", { id });
-  if (!it || it.graded_at) throw new Error("هاي الورقة انصححت");
+  if (!it || it.graded_at) throw new Error("هاي الورقة اتصححت");
   if (it.grader_id !== QUSAY_GRADER) {
     if (it.grader_id) throw new Error("هاي الورقة ماخذها مصحح هسه");
     const got = await tx(async () => { const cur = await one("sched_items", { id }); if (!cur || cur.graded_at || cur.grader_id) return false; await update("sched_items", { id }, { grader_id: QUSAY_GRADER }); return true; });

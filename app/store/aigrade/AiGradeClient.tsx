@@ -28,7 +28,7 @@ const UNIT_HINT: Partial<Record<Unit, string>> = {
   integration: "التكامل غير المحدد بأي صيغة صح إذا الفرق ثابت، ونسيان +c ينقص نص درجة الجواب النهائي بس، والمساحة ما تكون سالبة.",
   differential_equations: "الحل العام بأي صيغة مكافئة صح (y = ce^x و ln y = x + c)، والثابت ممكن يتغير اسمه أو شكله.",
 };
-/** نوع السؤال: سؤال الرسم ينصحح رسمه بطريقته الخاصة (شكله ونقاطه تنقارن بالحساب)، بعيد عن خطوات الحل المكتوبة */
+/** نوع السؤال: سؤال الرسم يتصحح رسمه بطريقته الخاصة (شكله ونقاطه تنقارن بالحساب)، بعيد عن خطوات الحل المكتوبة */
 const FIGURE_LABEL: Record<Figure, string> = {
   auto: "🔎 تلقائي (يعرفه من الخطوات)",
   none: "✍️ مو سؤال رسم",
@@ -97,7 +97,7 @@ export default function AiGradeClient() {
             <Compare c={data.compare} />
             <AiStudents st={data.aiStudents} busy={busy} call={call} />
             <div className="card expad">
-              <div className="exlabel">📋 أوراق مواضيعه اللي بعدها ما انصححت</div>
+              <div className="exlabel">📋 أوراق مواضيعه اللي بعدها ما اتصححت</div>
               {!data.pending.length && <div className="exhint">ماكو ورقة تنتظر بالمواضيع المأشرة.</div>}
               {data.pending.map((p) => <div key={p.id} className="aig-logrow"><div><b>{p.name}</b> · {p.exam}<br /><small>{p.state}</small></div>{p.retry && <button type="button" className="exbtn" disabled={busy} onClick={() => void call({ action: "retry", id: p.id })}>🔁 خلي يعيد تصحيحها</button>}</div>)}
               <button type="button" className="exbtn" disabled={busy} onClick={() => void call({ action: "list" })}>🔄 حدّث</button>
@@ -304,7 +304,7 @@ function QCard({ q, pdf, busy, call, fileUrl, draft, trial, linked }: { q: Q; pd
             <input dir="ltr" value={fn} maxLength={300} placeholder="الدالة أو المعادلة اللي ترسم (اختياري): y = x^2 - 4 , x^2/25 + y^2/9 = 1"
               onChange={(e) => setFn(e.target.value)} />
           )}
-          {figure !== "auto" && figure !== "none" && <div className="exhint">الرسم ينصحح لحاله: شكله، ونقاطه (التقاطع، البؤرة، الرؤوس...) تنقارن بالحساب. خطوات الحل المكتوبة تنصحح مثل أي سؤال. اكتب خطوة للرسم لحالها (مثل «الرسم») حتى تاخذ درجتها لحالها.</div>}
+          {figure !== "auto" && figure !== "none" && <div className="exhint">الرسم يتصحح لحاله: شكله، ونقاطه (التقاطع، البؤرة، الرؤوس...) تنقارن بالحساب. خطوات الحل المكتوبة تتصحح مثل أي سؤال. اكتب خطوة للرسم لحالها (مثل «الرسم») حتى تاخذ درجتها لحالها.</div>}
           {alts.length > 0 && <div className="exlabel">🔀 الطريقة الأولى</div>}
           {steps.map((s, i) => (
             <div key={i} className="aig-step">

@@ -16,7 +16,7 @@ export type RubricStep = { text: string; points: number };
 export type Rubric = { steps: RubricStep[]; alts: RubricStep[][]; figure?: Figure; fn?: string; chapter?: Chapter };
 /** نوع السؤال اللي يختاره الأستاذ وهو يحضر خطواته: auto تلقائي (الخدمة تعرفه من كلمات الخطوات)، none مو سؤال رسم،
  *  graph رسم بياني (دالة، قطع مخروطي، نقاط بالمستوي)، geometry شكل هندسي، both رسم بياني وشكل هندسي سوية.
- *  سؤال الرسم ينصحح رسمه بطريقته الخاصة (شكله ونقاطه تنقارن بالحساب) بعيد عن خطوات الحل المكتوبة */
+ *  سؤال الرسم يتصحح رسمه بطريقته الخاصة (شكله ونقاطه تنقارن بالحساب) بعيد عن خطوات الحل المكتوبة */
 export type Figure = "auto" | "none" | "graph" | "geometry" | "both";
 export const FIGURES: Figure[] = ["auto", "none", "graph", "geometry", "both"];
 /** فصل السؤال من منهج السادس العلمي، يختاره الأستاذ وهو يحضر الخطوات: كل فصل إله قواعد تصحيح ثابتة تروح ويا كل ورقة
@@ -37,7 +37,7 @@ export type Strictness = "lenient" | "standard" | "strict";
 export const STRICTNESS: Strictness[] = ["lenient", "standard", "strict"];
 /** الشدة الأصلية لكل موضوع ما اختار له صاحب البوت شدة (قراره 2026-11-14: الأقل شدة)، حتى الموضوع الجديد */
 export const DEFAULT_STRICT: Strictness = "lenient";
-/** hold: الورقة اللي مو متأكد منها ترجع للمصحح (true) لو تنصحح وتنبعث ويتبلغ بالسبب (false). بدون اختيار: من AI_HOLD_UNSURE */
+/** hold: الورقة اللي مو متأكد منها ترجع للمصحح (true) لو تتصحح وتنبعث ويتبلغ بالسبب (false). بدون اختيار: من AI_HOLD_UNSURE */
 export type AiSettings = { exams: number[]; unsure: Record<string, number>; calib: number; students: number[]; strict: Record<string, Strictness>; hold?: boolean };
 /** سطر بسجل نظام التصحيح: ورقة صححها، أو ورقة حولها لمصحح، أو خطوات طلعها من صورة حل */
 export type LogRow = { at: string; kind: "sent" | "unsure" | "rubric" | "try" | "failed" | "objection" | "calib"; note?: string; item?: number; sid?: number; name?: string; exam?: string; total?: number; to?: number | null; q?: number; usage: Usage[] };
@@ -144,7 +144,7 @@ export async function aiStudentsState(nameOf: (uid: number) => Promise<string>, 
   cands.sort((a, b) => (b.avg ?? 0) - (a.avg ?? 0) || b.papers - a.papers);
   return { minAvg, minPapers, chosen, candidates: cands.slice(0, 50) };
 }
-/** «الأوراق اللي مو متأكد منها»: ترجع للمصحح، لو تنصحح وتنبعث (طلب الأستاذ 2026-11-24: «خلي مؤمل يصحح كل الأوراق») */
+/** «الأوراق اللي مو متأكد منها»: ترجع للمصحح، لو تتصحح وتنبعث (طلب الأستاذ 2026-11-24: «خلي مؤمل يصحح كل الأوراق») */
 export const holdUnsure = (s: AiSettings) => s.hold ?? process.env.AI_HOLD_UNSURE === "1";
 export async function setHold(hold: boolean) {
   const s = await aiSettings();
@@ -210,7 +210,7 @@ export async function rubricFull(qid: number): Promise<Rubric | null> {
 export async function rubricOf(qid: number): Promise<RubricStep[] | null> {
   return (await rubricFull(qid))?.steps ?? null;
 }
-/** خطوات الطريقة اللي انصحح بيها الجواب: 1 الأولى، 2 فما فوق من الطرق الثانية. رقم ما موجود يرجع للأولى */
+/** خطوات الطريقة اللي اتصحح بيها الجواب: 1 الأولى، 2 فما فوق من الطرق الثانية. رقم ما موجود يرجع للأولى */
 export const methodSteps = (r: Rubric, method = 1): RubricStep[] => r.alts[method - 2] ?? r.steps;
 export const METHOD_NAME = ["الأولى", "الثانية", "الثالثة", "الرابعة", "الخامسة"];
 const methodName = (k: number) => METHOD_NAME[k - 1] ?? String(k);
@@ -459,15 +459,15 @@ export function photoFlags(raw: unknown): PhotoFlag[] {
 export function photoAlert(name: string, exam: string, res: AiQuestion[]): string {
   const lines = res.flatMap((q) => (q.photo ?? []).map((f) => `• س${q.n}، الصورة ${f.page}: ${PHOTO_WORD[f.problem]}`));
   if (!lines.length) return "";
-  return `👤 <b>تنبيه إداري، ما يوصل للطالب</b>\n📷 <b>صورة مو واضحة بورقة عند نظام التصحيح AI</b>\nالطالب: <b>${name}</b>\nالامتحان: ${exam}\n${lines.join("\n")}\n\nالورقة ما توگفت: انصححت مثل باقي الأوراق. إذا تريد تتأكد من درجتها افتح 🎓 الطلاب ← الطالب ← 📝 أوراقه.`;
+  return `👤 <b>تنبيه إداري، ما يوصل للطالب</b>\n📷 <b>صورة مو واضحة بورقة عند نظام التصحيح AI</b>\nالطالب: <b>${name}</b>\nالامتحان: ${exam}\n${lines.join("\n")}\n\nالورقة ما توگفت: اتصححت مثل باقي الأوراق. إذا تريد تتأكد من درجتها افتح 🎓 الطلاب ← الطالب ← 📝 أوراقه.`;
 }
-/** نص تنبيه المسؤول عن ورقة انصححت وبيها ملاحظة: أي سؤال، درجته، وشنو السبب. فارغ إذا ماكو ملاحظة.
+/** نص تنبيه المسؤول عن ورقة اتصححت وبيها ملاحظة: أي سؤال، درجته، وشنو السبب. فارغ إذا ماكو ملاحظة.
  *  الورقة ما توگف: هذا تنبيه بس، والدرجة واصلة للطالب */
 export function issueAlert(name: string, exam: string, res: AiQuestion[]): string {
   const lines = res.filter((q) => q.review).map((q) => `• س${q.n} (${q.score}/${q.max}): ${q.reason || "ما متأكد"}`);
   if (!lines.length) return "";
   return "👤 <b>تنبيه إداري، ما يوصل للطالب</b>\n🤖 <b>نظام التصحيح AI صحح ورقة وبيها ملاحظة</b>\nالطالب: <b>" + name + "</b>\nالامتحان: " + exam + "\n" + lines.join("\n")
-    + "\n\nالورقة انصححت كاملة ووصلت درجتها للطالب. إذا تحتاج تعديل، عدّلها من «✏️ تعديل التصحيح».";
+    + "\n\nالورقة اتصححت كاملة ووصلت درجتها للطالب. إذا تحتاج تعديل، عدّلها من «✏️ تعديل التصحيح».";
 }
 export async function aiResultOf(itemId: number): Promise<AiQuestion[] | null> {
   const j = await readJson<AiQuestion[] | null>(resultKey(itemId), null);
@@ -543,7 +543,7 @@ const figureBody = (fig: QuestionKind = {}) => ({
 const cacheKey = (steps: RubricStep[], imgs: Buffer[], version = "", alts: RubricStep[][] = [], fig: QuestionKind = {}) => {
   const h = createHash("sha256").update(engineTag(ENGINE, version)).update(JSON.stringify(steps));
   if (alts.length) h.update(JSON.stringify(alts));
-  // نوع السؤال وفصله يغيرون طريقة التصحيح (الرسم ينصحح لحاله، قواعد الفصل)، فيدخلون بالمفتاح
+  // نوع السؤال وفصله يغيرون طريقة التصحيح (الرسم يتصحح لحاله، قواعد الفصل)، فيدخلون بالمفتاح
   if ((fig.figure && fig.figure !== "auto") || fig.fn || (fig.chapter && fig.chapter !== "auto")) h.update(JSON.stringify(figureBody(fig)));
   // الشدة ما تدخل بالمفتاح: الورقة تنقرا مرة وحدة، وكل شدة تاخذ درجاتها من نفس القراءة (levels)
   for (const b of imgs) h.update(b);
@@ -584,7 +584,7 @@ async function gradeQuestion(q: Row, steps: RubricStep[], imgs: Buffer[], exampl
   res.level = strict;
   const levels = levelsOf(r.by_strictness);
   if (levels) res.levels = levels;
-  // ما نحفظ نتيجة ما متأكد منها: المرة الجاية تنصحح من جديد
+  // ما نحفظ نتيجة ما متأكد منها: المرة الجاية تتصحح من جديد
   if (useCache && !res.review) await kvSet(key, JSON.stringify({ ...res, usage: [] }));
   return res;
 }
@@ -654,7 +654,7 @@ async function examChapter(q: Row): Promise<Chapter> {
 }
 /** الطالب يحل بطريقة وحدة من طرق الحل النموذجي. كل الطرق تروح للخدمة بطلب واحد: تقارن جوابه بكل طريقة
  *  وتصحح على الأقرب له (أعلى درجة). method يگول بأي طريقة انحسبت (حتى الاعتراض وعرض الحل يمشون عليها).
- *  خدمة قديمة ما تعرف الطرق (ما ترجع ways): ينصحح بالطريقة الأولى، وإذا ما أخذ الدرجة كاملة بكل طريقة لحالها */
+ *  خدمة قديمة ما تعرف الطرق (ما ترجع ways): يتصحح بالطريقة الأولى، وإذا ما أخذ الدرجة كاملة بكل طريقة لحالها */
 async function gradeBest(q: Row, rubric: Rubric, imgs: Buffer[], examples: Example[] = [], strict: Strictness = "standard"): Promise<AiQuestion> {
   // 📝 ملاحظات قصي العميري لهذا الامتحان (صفحة «ملاحظات التصحيح»): محرك مؤمل ما عنده مكان لملاحظات الأستاذ، فتروح
   // كملاحظته على «مثال» درجة الذكاء بيه تساوي درجته (ما يميل التصحيح لفوگ ولا لجوه)
@@ -724,7 +724,7 @@ export async function aiJudgeObjection(it: Row, qn: number, text: string, oldMar
   if (!q) throw new Error("السؤال غير موجود");
   const rubric = await rubricFull(q.id);
   if (!rubric) throw new Error(`سؤال ${qn} بدون خطوات`);
-  // نفس صور التصحيح: صور السؤال، والجواب اللي ملف كامل للورقة (مو لسؤال معين) لأنه انصحح ويا كل سؤال
+  // نفس صور التصحيح: صور السؤال، والجواب اللي ملف كامل للورقة (مو لسؤال معين) لأنه اتصحح ويا كل سؤال
   const answers = (await find("exam_answers", { item_id: it.id }, { order: ["id"] })).filter((a) => a.q === qn || !a.q);
   const imgs = (await Promise.all(answers.map((a) => readRef(a.file)))).filter((b): b is Buffer => !!b);
   if (!imgs.length) throw new Error("ماكو صورة جواب لهذا السؤال");
@@ -742,10 +742,10 @@ export async function aiJudgeObjection(it: Row, qn: number, text: string, oldMar
   return { accept: !!r.accept && mark !== oldMark, mark, reason: String(r.reason ?? "") };
 }
 
-/** «🔁 خلي يعيد تصحيحها»: الورقة اللي حوّلها أو فشل بيها ترجع لدوره من جديد (إذا بعدها ما انصححت) */
+/** «🔁 خلي يعيد تصحيحها»: الورقة اللي حوّلها أو فشل بيها ترجع لدوره من جديد (إذا بعدها ما اتصححت) */
 export async function aiRetry(itemId: number) {
   const it = await one("sched_items", { id: itemId });
-  if (!it || it.graded_at) throw new Error("الورقة انصححت، ما ترجع");
+  if (!it || it.graded_at) throw new Error("الورقة اتصححت، ما ترجع");
   await kvSet(triesKey(itemId), "0");
   await kvSet(errKey(itemId), "");
   await kvSet(resultKey(itemId), "null");
@@ -753,7 +753,7 @@ export async function aiRetry(itemId: number) {
   await remove("question_marks", { item_id: itemId });
   await update("sched_items", { id: itemId }, { grader_id: null });
 }
-/** أوراق المواضيع المأشرة اللي بعدها ما انصححت، ووين واقفة كل وحدة */
+/** أوراق المواضيع المأشرة اللي بعدها ما اتصححت، ووين واقفة كل وحدة */
 export async function aiPending(nameOf: (it: Row) => Promise<string>, staffName: (id: number) => Promise<string>) {
   const s = await aiSettings();
   const scope = new Set(s.exams), picked = new Set(s.students);
@@ -807,7 +807,7 @@ async function makeTaker() {
     return true;
   };
 }
-/** أوراق «أول الأوراق» اللي بعدها ما انصححت: تطلع بس لصاحب البوت وللمساعد اللي عنده صلاحية 🎓 */
+/** أوراق «أول الأوراق» اللي بعدها ما اتصححت: تطلع بس لصاحب البوت وللمساعد اللي عنده صلاحية 🎓 */
 export async function aiCalibIds(papers: Row[]): Promise<Set<number>> {
   const s = await aiSettings();
   const out = new Set<number>();
@@ -941,7 +941,7 @@ async function forward(it: Row, res: AiQuestion[], usage: Usage[], nameOf: (it: 
   await update("sched_items", { id: it.id }, { grader_id: to || null });
   const name = await nameOf(it);
   const why = res.filter((q) => q.review).map((q) => `• س${q.n}: ${q.reason || "ما متأكد"}`).join("\n");
-  const text = `👤 <b>لصاحب البوت بس، ما توصل للطالب</b>\n🤖 <b>نظام التصحيح AI حوّل ورقة</b>\nصحح باقي الأسئلة، وهذني ما متأكد منها، فلازم تنصحح بالإيد (بس هذني):\nالطالب: <b>${name}</b>\nالامتحان: ${e?.title ?? ""}\n${why}\n\nافتح لوحة التحكم ← ✍️ التصحيح.`;
+  const text = `👤 <b>لصاحب البوت بس، ما توصل للطالب</b>\n🤖 <b>نظام التصحيح AI حوّل ورقة</b>\nصحح باقي الأسئلة، وهذني ما متأكد منها، فلازم تتصحح بالإيد (بس هذني):\nالطالب: <b>${name}</b>\nالامتحان: ${e?.title ?? ""}\n${why}\n\nافتح لوحة التحكم ← ✍️ التصحيح.`;
   // ما محدد مصحح لهذا الفصل: الخبر يوصل لصاحب البوت، حتى الورقة ما تضيع بالقائمة بدون ما أحد يدري
   for (const id of to ? [to] : ADMIN_IDS) await send(id, text);
   await addLog({ at: stamp(), kind: "unsure", item: it.id, sid: it.user_id, name, exam: e?.title ?? "", to: to || null, usage });
@@ -986,10 +986,10 @@ export async function aiGradeTick(finish: (uid: number, itemId: number) => Promi
       await kvSet(resultKey(it.id), JSON.stringify(res));
       // 🖍 تصحيحه ينرسم بالأحمر على ورقة الطالب بطريقة «تصحيح قصي» (طلب الأستاذ 2026-11-24)
       try { const q: number[] = JSON.parse((await kvGet("mu_mk_q")) ?? "[]"); if (!q.includes(it.id)) await kvSet("mu_mk_q", JSON.stringify([...q, it.id])); } catch { /* الرسم مو ضروري */ }
-      // صورة معتمة أو مهزوزة ما توگف الورقة: تنصحح عادي، والأستاذ (واللي عنده صلاحية 📷) يتبلغ بالسؤال ورقم الصورة
+      // صورة معتمة أو مهزوزة ما توگف الورقة: تتصحح عادي، والأستاذ (واللي عنده صلاحية 📷) يتبلغ بالسؤال ورقم الصورة
       const alert = photoAlert(await nameOf(it), (await one("bank_exams", { id: it.exam_id }))?.title ?? "", res);
       if (alert) for (const id of await staffIds(PHOTO_PERM)) await send(id, alert).catch((e) => console.error("ai photo alert", it.id, e));
-      // ولا ورقة تنرفض ولا تنتظر مصحح: الورقة اللي بيها ملاحظة (خطوة ما انقرت، الجبر والقراءة مختلفين...) تنصحح كلها
+      // ولا ورقة تنرفض ولا تنتظر مصحح: الورقة اللي بيها ملاحظة (خطوة ما انقرت، الجبر والقراءة مختلفين...) تتصحح كلها
       // وتوصل درجتها للطالب، والمسؤول يتبلغ بالسؤال والسبب. AI_HOLD_UNSURE=1 يرجّع الطريقة القديمة (تحويل للمصحح)
       const flagged = res.filter((q) => q.review);
       // ورقة التجربة اللي اختارها صاحب البوت لمؤمل: تنبعث دايماً (هو يريد يشوف تصحيحه)

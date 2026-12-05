@@ -342,7 +342,7 @@ async function typedPng(q: Row, curr: unknown): Promise<Buffer | null> {
   return png;
 }
 
-/** «📂 ورقتي»: كل شي يخص امتحان سلمه الطالب: درجته، درجة كل سؤال، ورقته المصححة (أو جوابه إذا بعده ما انصحح)، والأسئلة */
+/** «📂 ورقتي»: كل شي يخص امتحان سلمه الطالب: درجته، درجة كل سؤال، ورقته المصححة (أو جوابه إذا بعده ما اتصحح)، والأسئلة */
 export async function myPaper(uid: number, itemId: unknown) {
   const it = await one("sched_items", { id: Number(itemId), user_id: uid });
   need(it?.version_id && (it.submitted_at || it.status === "done"), "هذا الامتحان بعده ما مسلم", 404);

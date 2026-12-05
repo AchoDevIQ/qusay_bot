@@ -110,7 +110,7 @@ test("يصحح وحده: الدرجة تنحفظ وتوصل للطالب، وا�
   assert.equal(await staffName(AI_GRADER), "🤖 نظام التصحيح AI");
 });
 
-test("📷 صورة معتمة أو مهزوزة: الورقة تنصحح وتوصل للطالب عادي، والأستاذ واللي عنده صلاحية 📷 يتبلغون بالسؤال ورقم الصورة", async () => {
+test("📷 صورة معتمة أو مهزوزة: الورقة تتصحح وتوصل للطالب عادي، والأستاذ واللي عنده صلاحية 📷 يتبلغون بالسؤال ورقم الصورة", async () => {
   const { photoFlags, photoAlert } = await import("../lib/aiGrade.ts");
   assert.deepEqual(photoFlags([{ problem: "" }, { problem: "blurred" }, { problem: "dark" }]), [{ page: 2, problem: "blurred" }, { page: 3, problem: "dark" }]);
   assert.deepEqual(photoFlags(undefined), []);
@@ -538,7 +538,7 @@ test("نفس الصور ونفس الخطوات: النتيجة المحفوظة
   const b = await tryGrade(q1, [img]);
   assert.equal(n, 1);
   assert.equal(a.score, b.score);
-  // صورة ثانية: تنصحح
+  // صورة ثانية: تتصحح
   await tryGrade(q1, [Buffer.from([0xff, 0xd8, 0xff, 0xe0, 7])]);
   assert.equal(n, 2);
   process.env.AI_CACHE = "0";
@@ -747,7 +747,7 @@ test("🔀 الحل النموذجي بطريقتين: كل طريقة تنحف�
 });
 
 // ───── الوضع العادي من 2026-11-13: ولا ورقة تنرفض ولا تنتظر مصحح. فوگ، AI_HOLD_UNSURE=1 يفحص الطريقة القديمة (التحويل)
-test("ورقة بيها ملاحظة تنصحح كلها وتوصل للطالب، والمسؤول يتبلغ بالسؤال والسبب", async () => {
+test("ورقة بيها ملاحظة تتصحح كلها وتوصل للطالب، والمسؤول يتبلغ بالسؤال والسبب", async () => {
   const { issueAlert } = await import("../lib/aiGrade.ts");
   delete process.env.AI_HOLD_UNSURE;
   try {
@@ -770,7 +770,7 @@ test("ورقة بيها ملاحظة تنصحح كلها وتوصل للطالب
     assert.equal(r.unsure, 0);
     assert.equal(r.failed, 0);
     assert.equal(r.noted, 1);
-    // الورقة انصححت كلها بنفس الدكة: السؤالين انحفظت درجتهم وما راحت لمصحح
+    // الورقة اتصححت كلها بنفس الدكة: السؤالين انحفظت درجتهم وما راحت لمصحح
     const row = (await one("sched_items", { id: p }))!;
     assert.equal(row.grader_id, AI_GRADER);
     assert.ok(row.graded_at);
@@ -817,7 +817,7 @@ test("🔀 خدمة تعرف الطرق: كل طرق الحل تروح بطلب 
   assert.deepEqual([t.score, t.method, t.ways], [10, 2, 2]);
 });
 
-test("ورقة بيها جواب ملف كامل (مو لسؤال معين) تنصحح: الملف يروح ويا كل سؤال", async () => {
+test("ورقة بيها جواب ملف كامل (مو لسؤال معين) تتصحح: الملف يروح ويا كل سؤال", async () => {
   const { tryGrade: _unused } = await import("../lib/aiGrade.ts");
   const e7 = await insert("bank_exams", { slug: "c7w", chapter: "فصل الملف الكامل", ord: 1, title: "ملف كامل", minutes: 60, pos: 7 });
   const v7 = await insert("bank_versions", { exam_id: e7, model: "A", kind: "mandatory", ok: 1 });
@@ -834,7 +834,7 @@ test("ورقة بيها جواب ملف كامل (مو لسؤال معين) تن
   ai.length = 0;
   for (let i = 0; i < 3 && !(await one("sched_items", { id: p }))!.graded_at; i++) await tick();
   const row = (await one("sched_items", { id: p }))!;
-  assert.ok(row.graded_at, "الورقة ما انصححت");
+  assert.ok(row.graded_at, "الورقة ما اتصححت");
   assert.deepEqual((await find("question_marks", { item_id: p })).map((m) => [m.q, m.mark]).sort(), [[1, 7], [2, 7]]);
   assert.equal(ai.filter((c) => c.route === "/bot/grade").every((c) => c.body.images.length === 1), true);
 });

@@ -331,7 +331,7 @@ function Report({ report, busy, call }: { report?: Data["report"]; busy: boolean
           </tbody></table>
           <div className="exhint expad">«انقبل» = الاعتراضات اللي انقبلت على أوراقه، والنسبة من كل أوراقه. كل ما قلت، تصحيحه أدق.</div>
         </>
-      ) : <div className="empty">ماكو أوراق انصححت بهاي الفترة.</div>)}
+      ) : <div className="empty">ماكو أوراق اتصححت بهاي الفترة.</div>)}
     </div>
   );
 }

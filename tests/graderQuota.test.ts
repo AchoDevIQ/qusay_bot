@@ -71,7 +71,7 @@ test("الغرامة: يوم ما وصل بيه حصته والأوراق ما �
   P.clearQuotaCache();
   assert.deepEqual((await P.fineDays(32)).map((f) => [f.day, f.done, f.target]), [[old, 0, 2]], "ما صحح والأوراق ما خلصت");
   assert.deepEqual((await P.fineDays(31)).map((f) => [f.day, f.done, f.target]), [[old, 1, 3]]);
-  // ورقة آخر اليوم انصححت بنفس اليوم: خلصت، فماكو غرامة على أحد (غيرهم عوض)
+  // ورقة آخر اليوم اتصححت بنفس اليوم: خلصت، فماكو غرامة على أحد (غيرهم عوض)
   await update("sched_items", { id: ids[5] }, { grader_id: 33, graded_at: `${old} 23:00` });
   P.clearQuotaCache();
   assert.equal((await P.fineDays(32)).length, 0);

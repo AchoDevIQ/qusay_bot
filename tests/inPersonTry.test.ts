@@ -292,7 +292,7 @@ test("📄 ورقة فارغة: تتسلم وتاخذ صفر بلا ذكاء", a
   await submitRoom(-k, card.item, s);
   const it = (await one("sched_items", { id: card.item }))!;
   assert.equal(it.status, "done");
-  assert.ok(it.graded_at, "انصححت وحدها");
+  assert.ok(it.graded_at, "اتصححت وحدها");
   assert.equal(Number(it.total), 0);
 });
 

@@ -204,7 +204,7 @@ export async function runCheckpoints(uid: number) {
     }
     // وهو موقوف ما تنحسب سيطرة جديدة
     if (stop) continue;
-    if (res.some((x) => x === null)) continue;   // باقي امتحان ما انصحح أو ما صار وقته
+    if (res.some((x) => x === null)) continue;   // باقي امتحان ما اتصحح أو ما صار وقته
     // امتحانات فاتته وهو موقوف: هذي السيطرة ما تنحسب عليه
     if (its.some((i) => stops.some(([a, b]) => String(i!.at) >= a && String(i!.at) <= b))) {
       await put("checkpoint_done", { user_id: uid, chapter: g.chapter, block: g.exam, passed: 2, score: null, absent: null, created: now });
@@ -332,7 +332,7 @@ export async function sweepCheckpoints(force = false) {
   return ids.length;
 }
 
-/** 📄 قائمة المتفوقين لكل سيطرة طلبها: تندز مرة وحدة لصاحب البوت، بعد ما آخر امتحان بالسيطرة انصحح كله */
+/** 📄 قائمة المتفوقين لكل سيطرة طلبها: تندز مرة وحدة لصاحب البوت، بعد ما آخر امتحان بالسيطرة اتصحح كله */
 export async function honorReports(now = stamp()) {
   const cfg = await loadCfg();
   const segs = segmentsOf(await bookExams(), cfg);
@@ -342,7 +342,7 @@ export async function honorReports(now = stamp()) {
     const last = await find("sched_items", { exam_id: g.exam });
     if (!last.length) continue;
     const s = await schedSettings();
-    // باقي أحد ما امتحن أو ما انصحح: ننتظر
+    // باقي أحد ما امتحن أو ما اتصحح: ننتظر
     const waiting = last.some((i) => i.kind !== "optional" && !i.graded_at && !(i.status === "missed" || (i.status === "waiting" && itemState("waiting", i.at, s.window, now) === "missed")));
     if (waiting) continue;
     const n = g.ids.length, need2 = honor.min * n;

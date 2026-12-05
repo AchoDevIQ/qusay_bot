@@ -69,7 +69,7 @@ const view = (o: Row) => ({ q: o.q, text: o.text ?? "", voice: !!o.voice, status
 async function gradedItem(uid: number, raw: unknown) {
   const it = await one("sched_items", { id: Number(raw), user_id: uid });
   need(it, "الامتحان غير موجود");
-  need(it!.graded_at, "هذا الامتحان لسه ما انصحح");
+  need(it!.graded_at, "هذا الامتحان لسه ما اتصحح");
   return it!;
 }
 

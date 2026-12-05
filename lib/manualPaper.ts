@@ -22,7 +22,7 @@ async function allowed(uid: number) {
 async function itemOf(sid: number, itemId: number): Promise<Row> {
   const it = await one("sched_items", { id: itemId });
   need(it && Number(it.user_id) === sid, "هذا الامتحان مو لهذا الطالب");
-  need(!it!.graded_at, "هذا الامتحان انصحح قبل. تعدل درجته من «📄 أوراقه» ← «✏️ عدل التصحيح والدرجة»");
+  need(!it!.graded_at, "هذا الامتحان اتصحح قبل. تعدل درجته من «📄 أوراقه» ← «✏️ عدل التصحيح والدرجة»");
   return it!;
 }
 async function examTitle(it: Row) {

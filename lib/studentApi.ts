@@ -154,7 +154,7 @@ async function refundOut(id: number) {
 /** جدول الطالب بملفه، ويا اختيارات الإعادة (نسخ امتحاناته والمصححين والمصحح الثابت) */
 async function schedOut(id: number) {
   const sc = await studentSchedule(id);
-  // ✍️📷 الدرجة بالإيد ورفع الأوراق: لازم نعرف كل امتحان انصحح لو لا
+  // ✍️📷 الدرجة بالإيد ورفع الأوراق: لازم نعرف كل امتحان اتصحح لو لا
   const rows = new Map((await find("sched_items", { user_id: id })).map((r) => [Number(r.id), r]));
   const items = sc.items.map((i) => ({ ...i, graded: !!rows.get(Number(i.id))?.graded_at }));
   return { id, ...sc, items, view: `/store/myexams?t=${viewToken(id)}&view=1`, retake: await (await import("./retakeOpts.ts")).retakeOptions(sc.items.map((i: { exam: number }) => Number(i.exam))) };

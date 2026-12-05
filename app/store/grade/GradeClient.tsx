@@ -446,7 +446,7 @@ function OutCard({ only, busy, act }: { only: Only; busy: boolean; act: Call }) 
   );
 }
 
-/** سجل التصحيح: كل ورقة ودرجتها وشوكت انصححت، وحالة الاعتراضات عليها */
+/** سجل التصحيح: كل ورقة ودرجتها وشوكت اتصححت، وحالة الاعتراضات عليها */
 function HistoryTab({ h, busy, act }: { h: History; busy: boolean; owner: boolean; act: Call }) {
   const go = (day: string, all = !!h.everyone) => void act({ action: "history", day, all });
   const MONTHS = ["كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول"];

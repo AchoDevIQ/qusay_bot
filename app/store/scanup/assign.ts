@@ -10,7 +10,7 @@ export type PageItem = { id: number; ok: boolean; name: string; graded?: boolean
 export function assignPages<T extends PageHit>(hits: T[], items: Map<number, PageItem>) {
   const good: T[] = [], problems: string[] = [];
   for (const [id, it] of items) {
-    if (!it.ok) { problems.push(it.graded ? `ورقة ${it.name} انصححت قبل، ما تنرفع مرة ثانية` : `ورقة رقم ${id} مو معروفة`); continue; }
+    if (!it.ok) { problems.push(it.graded ? `ورقة ${it.name} اتصححت قبل، ما تنرفع مرة ثانية` : `ورقة رقم ${id} مو معروفة`); continue; }
     const mine = hits.filter((h) => h.item === id);
     const written = mine.filter((h) => !h.blank);
     let done: T[] = [];

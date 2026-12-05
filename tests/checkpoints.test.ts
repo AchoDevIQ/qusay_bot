@@ -55,13 +55,13 @@ test("صفحة السيطرة لصاحب البوت بس، والسيطرة تن
   assert.equal(d.chapters[0].exams[4].cp, null);
 });
 
-test("اللي يعبر ما ينوقف، والسيطرة تنتظر لحد ما تنصحح كل الامتحانات", async () => {
+test("اللي يعبر ما ينوقف، والسيطرة تنتظر لحد ما تتصحح كل الامتحانات", async () => {
   await reg(50, "عابر");
   await graded(50, 0, 60); await graded(50, 1, 50);
   await insert("sched_items", { user_id: 50, exam_id: exams[2], at: "2026-02-03 10:00:00", status: "done", submitted_at: "x" });
   await runCheckpoints(50);
   assert.equal(await activeStop(50), null);
-  await graded(50, 3, 90);   // الرابع من السيطرة الثانية، والثالثة لسه ما انصححت
+  await graded(50, 3, 90);   // الرابع من السيطرة الثانية، والثالثة لسه ما اتصححت
   await runCheckpoints(50);
   assert.equal(await activeStop(50), null);
 });
@@ -138,7 +138,7 @@ test("الإعادة: الغياب ينمسح إذا اجت درجة بعده، 
   const r0 = await insert("sched_items", { user_id: 80, exam_id: exams[0], at: "2099-01-01 10:00", status: "waiting", fixed: "retake" });
   await runCheckpoints(80);
   assert.equal((await find("checkpoint_done", { user_id: 80 })).length, 0);
-  // صارت الإعادتين وانصححن: الغياب راح وتبقى الدرجات
+  // صارت الإعادتين واتصححن: الغياب راح وتبقى الدرجات
   await put("sched_items", { id: r0, user_id: 80, exam_id: exams[0], at: "2026-03-01 10:00", status: "done", total: 70, graded_at: "x", fixed: "retake" });
   await insert("sched_items", { user_id: 80, exam_id: exams[1], at: "2026-03-02 10:00", status: "done", total: 80, graded_at: "x", fixed: "retake" });
   await runCheckpoints(80);
@@ -242,7 +242,7 @@ test("امتحن الامتحان اللي فتحته الإدارة وهو مو
   assert.equal(it.status, "exception"); assert.equal(it.catch_place, "online"); assert.equal(Number(it.exc_by), 1);
   await checkStopped(60, gone);   // يدخل هذا
   await assert.rejects(checkStopped(60, 999), (e: any) => e.status === 423);   // غيره لا
-  // امتحن وانصحح: 60+60+80 = 200 فوك 150 والغياب انشال
+  // امتحن واتصحح: 60+60+80 = 200 فوك 150 والغياب انشال
   calls.length = 0;
   await update("sched_items", { id: gone }, { status: "done", total: 80, graded_at: "y", submitted_at: "y" });
   await runCheckpoints(60);
@@ -253,7 +253,7 @@ test("امتحن الامتحان اللي فتحته الإدارة وهو مو
   assert.ok(calls.some((c) => c.p.chat_id === 1 && /انشال إيقاف وحده/.test(c.p.text)));
 });
 
-test("🏆 قائمة المتفوقين: تنحفظ ويا السيطرة، وتندز PDF مرة وحدة بعد ما ينصحح آخر امتحان، وعيد الميلاد بفترة الامتحانات", async () => {
+test("🏆 قائمة المتفوقين: تنحفظ ويا السيطرة، وتندز PDF مرة وحدة بعد ما يتصحح آخر امتحان، وعيد الميلاد بفترة الامتحانات", async () => {
   const { honorReports, bdayIn } = await import("../lib/checkpoints.ts");
   assert.equal(bdayIn("2008-02-02", "2026-02-01", "2026-02-03"), true);
   assert.equal(bdayIn("2008-03-02", "2026-02-01", "2026-02-03"), false);

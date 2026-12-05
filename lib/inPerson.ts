@@ -416,7 +416,7 @@ async function paperItem(raw: unknown) {
   const it = await one("sched_items", { id: Number(raw) });
   need(it && it.version_id, "ورقة غير معروفة");
   need((await student(it!.user_id))?.exam === "حضوري", "هذي مو ورقة طالب حضوري");
-  need(!it!.graded_at, `ورقة ${(await student(it!.user_id))?.name ?? ""} انصححت قبل`);
+  need(!it!.graded_at, `ورقة ${(await student(it!.user_id))?.name ?? ""} اتصححت قبل`);
   return it!;
 }
 export async function scanUpload(form: FormData) {
@@ -463,7 +463,7 @@ export async function attendAction(body: Row) {
     const raw = String(body.code ?? "").trim();
     const sid = /^\d+$/.test(raw) ? Number(raw) : await studentFromQr(raw);
     need(sid, "هذا مو كيو آر طالب، لو الطالب بعده ما فتح التطبيق");
-    // إذا ورقته انرسلت اليوم وبعدها ما انصححت: تنفتح حتى يضيف صفحة نساها
+    // إذا ورقته انرسلت اليوم وبعدها ما اتصححت: تنفتح حتى يضيف صفحة نساها
     const sent = (await find("sched_items", { user_id: sid! })).find((i) => i.status === "done" && !i.graded_at && i.version_id && String(i.at).startsWith(todayStr()));
     // ورقته انمسحت حتى تنرفع من جديد (حتى لو مو اليوم): تنفتح نفس الورقة
     const again = sent ? 0 : await rescanItemOf(sid!);

@@ -263,13 +263,13 @@ function FileView({ s, file, data, busy, call, close }: { s: S; file: StudentFil
           {chapterBox}
           <div className="exhint adtop">{graded.length} درجة{avg !== null ? ` · معدل ${avg}` : ""}</div>
           {inChapter.length ? inChapter.map((p) => (
-            <div key={p.id} className="adsale">{p.title}{p.optional ? " (اختياري)" : ""}<small>{p.chapter}</small><small>{(p.graded || p.submitted).slice(0, 10)}</small><b>{p.total !== null ? `${p.total} من 100` : "بعده ما انصحح"}</b></div>
+            <div key={p.id} className="adsale">{p.title}{p.optional ? " (اختياري)" : ""}<small>{p.chapter}</small><small>{(p.graded || p.submitted).slice(0, 10)}</small><b>{p.total !== null ? `${p.total} من 100` : "بعده ما اتصحح"}</b></div>
           )) : <div className="exhint">ماكو درجات.</div>}
           {/* 🔁 درجاته بالتطبيق القديم (انتقل من لوحة 1): بس للعرض، ما تدخل بالمعدل ولا بحساب المصححين */}
           {!!file.oldMarks?.length && <>
             <div className="exlabel adtop">📜 درجاته بالتطبيق القديم</div>
             {file.oldMarks.filter((m) => !chapter || m.chapter === chapter).map((m, i) => (
-              <div key={i} className="adsale">{m.title}<small>{m.chapter}</small><small>{m.at}</small><b>{m.total !== null ? `${m.total} من 100` : "ما انصحح"}</b></div>
+              <div key={i} className="adsale">{m.title}<small>{m.chapter}</small><small>{m.at}</small><b>{m.total !== null ? `${m.total} من 100` : "ما اتصحح"}</b></div>
             ))}
           </>}
         </div>
@@ -729,7 +729,7 @@ function SchedPanel({ sched, id, busy, call }: { sched: NonNullable<Data["sched"
   );
 }
 
-/** ✍️📷 لأي امتحان ما انصحح (طلبه 2026-12-04): «حط درجة بإيدك» لورقة صححها برّا السيستم، لو «ارفع أوراقه» بالكاميرا بدال الطالب.
+/** ✍️📷 لأي امتحان ما اتصحح (طلبه 2026-12-04): «حط درجة بإيدك» لورقة صححها برّا السيستم، لو «ارفع أوراقه» بالكاميرا بدال الطالب.
  *  الدرجة توصل للطالب وولي أمره مثل أي درجة، والأوراق تروح للتصحيح العادي */
 function PaperByHand({ id, item, busy, call }: { id: number; item: number; busy: boolean; call: Call }) {
   const upload = useContext(UploadCtx);
@@ -796,7 +796,7 @@ function TestStudents({ tests, chapters, busy, act, gdev }: { tests: TestStudent
         <div className="exhint">3 طلاب تجربة، لكل واحد ورقة مسلمة بكل امتحان جاهز (جوابها الحل النموذجي). أوراقهم تطلع بالتصحيح مثل أي طالب. بعد التصحيح افتح صفحة الطالب وشوف درجته واعترض كأنك هو. ينحسبون مثل الطلاب الحقيقيين (بأجور المصححين وأرقام الطلاب والترتيب)، وكل رسالة توصلهم توصلك إنت وفوكها اسمه. قبل إطلاق المشروع امسحهم.</div>
         {tests.map((t) => (
           <div key={t.id} className="atrow">
-            <span><b>{t.name}</b> <small className="pdmode">منهج {t.curr ?? "عربي"} · {t.papers} ورقة · انصححت {t.graded}{t.chapters?.length ? ` · 📚 ${t.chapters.join("، ")}` : ""}</small></span>
+            <span><b>{t.name}</b> <small className="pdmode">منهج {t.curr ?? "عربي"} · {t.papers} ورقة · اتصححت {t.graded}{t.chapters?.length ? ` · 📚 ${t.chapters.join("، ")}` : ""}</small></span>
             <a className="exbtn" style={{ textDecoration: "none" }} href={t.link}>👁 افتح امتحاناته كطالب</a>
             {t.home && <a className="exbtn" style={{ textDecoration: "none" }} href={t.home} target="_blank" rel="noreferrer">🏠 افتح حسابه كطالب (المتجر وكلشي)</a>}
             {/* 👨‍👧 ولي أمر تجربة بدوسة (طلبه 2026-11-29) */}
@@ -1054,7 +1054,7 @@ function PapersPanel({ papers, canEdit }: { papers: NonNullable<Data["papers"]>;
       {papers.list.map((p) => (
         <details key={p.id} className="stp-paper">
           <summary>
-            <b>{p.title}</b>{p.optional ? " (اختياري)" : ""} · {p.total !== null ? <b>{p.total} من 100</b> : <span className="exbad">بعده ما انصحح</span>}
+            <b>{p.title}</b>{p.optional ? " (اختياري)" : ""} · {p.total !== null ? <b>{p.total} من 100</b> : <span className="exbad">بعده ما اتصحح</span>}
             <small> · {(p.graded || p.submitted).slice(0, 10)}</small>
           </summary>
           <div className="exhint">
@@ -1065,7 +1065,7 @@ function PapersPanel({ papers, canEdit }: { papers: NonNullable<Data["papers"]>;
           {canEdit && p.graded && <a className="exbtn" style={{ textDecoration: "none", display: "inline-block", margin: "6px 0" }} href={`/store/grade?edit=${p.id}`}>✏️ عدل التصحيح والدرجة</a>}
           <div className="stp-marks">{p.marks.map((m) => <span key={m.n}>س{m.n}: {m.skip ? "⏭ ترك" : <><b>{m.mark ?? "-"}</b>/{m.max}</>}</span>)}</div>
           {(p.objections.open + p.objections.ok + p.objections.no > 0) && <div className="exhint">✋ اعتراضات: {p.objections.open} تنتظر · {p.objections.ok} انقبل · {p.objections.no} انرفض</div>}
-          {!p.gradedPages && p.pages.length > 0 && <div className="exhint">{p.graded ? "صور جوابه مثل ما رفعها (هذي الورقة انصححت بدون صور مصححة)" : "صور جوابه مثل ما رفعها"}</div>}
+          {!p.gradedPages && p.pages.length > 0 && <div className="exhint">{p.graded ? "صور جوابه مثل ما رفعها (هذي الورقة اتصححت بدون صور مصححة)" : "صور جوابه مثل ما رفعها"}</div>}
           <div className="stp-pages">{p.pages.map((r) => <img key={r} src={url(r)} alt="الورقة" loading="lazy" />)}</div>
         </details>
       ))}

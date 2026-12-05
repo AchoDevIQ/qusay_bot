@@ -29,7 +29,7 @@ const paper = (grader: number, exam: number, total: number, x: object = {}) => i
 const a1 = await paper(40, e1, 90), a2 = await paper(40, e1, 80), a3 = await paper(40, e2, 70);
 await paper(41, e1, 50);
 await paper(40, e1, 10, { user_id: -3 });   // ورقة تجربة ما تنحسب
-await insert("sched_items", { user_id: 70, exam_id: e1, at: "x", status: "done", submitted_at: "x", grader_id: 40 });   // ما انصححت
+await insert("sched_items", { user_id: 70, exam_id: e1, at: "x", status: "done", submitted_at: "x", grader_id: 40 });   // ما اتصححت
 
 test("المصححين وكم ورقة، والمواضيع ويا معدله ومعدل الباقين", async () => {
   const all = await checkData();

@@ -98,7 +98,7 @@ export async function aiFinish(finish: (uid: number, itemId: number) => Promise<
   return "held";
 }
 
-/** كل أوراق المجموعة انصححت: يوصل لصاحب البوت (ولصاحب الصلاحية) مرة وحدة */
+/** كل أوراق المجموعة اتصححت: يوصل لصاحب البوت (ولصاحب الصلاحية) مرة وحدة */
 async function tellReady(it: Row) {
   const place = await placeOf(it);
   const key = groupKey(it, place.key);

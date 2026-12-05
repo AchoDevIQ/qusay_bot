@@ -25,7 +25,7 @@ async function uploaders(item: number): Promise<number[]> { try { const j = JSON
 
 /** المسح: صفحاته ودرجاته ورسمه تنشال، والورقة ترجع تنتظر الرفع. الرسالة توصل للي رفعها */
 export async function rescanPaper(by: number, it: { id: number; user_id: number; exam_id: number; at: string; graded_at?: string | null }, stamp: string) {
-  need(!it.graded_at, "الورقة انصححت، ما تنمسح");
+  need(!it.graded_at, "الورقة اتصححت، ما تنمسح");
   const st = await student(it.user_id);
   const e = await one("bank_exams", { id: it.exam_id });
   // الإلكتروني: الطالب نفسه رفعها، فتنمسح وينفتح إله الامتحان من جديد حتى يعيد رفعها

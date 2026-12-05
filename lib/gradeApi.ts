@@ -56,7 +56,7 @@ async function claimPaper(uid: number, id: number) {
     return true;
   });
 }
-/** الأوراق اللي يگدر يصححها: ما انصححت، وما أخذها غيره، ومن فصوله */
+/** الأوراق اللي يگدر يصححها: ما اتصححت، وما أخذها غيره، ومن فصوله */
 async function waitingFor(uid: number, papers: Row[]) {
   const scope = await gradeScope(uid);
   // أوراق ينتظرها نظام التصحيح AI ما تطلع. والورقة اللي حولها لهذا المصحح تطلعله حتى لو مو من فصوله
@@ -679,7 +679,7 @@ export async function gradeAction(body: Row) {
     return { ok: true, ...await voicesOf(it) };
   }
   if (a === "free") {
-    // فحص خفيف كل كم ثانية: الأوراق اللي بعدها فاضية (ما انصححت وما أخذها مصحح ثاني)، حتى القائمة تشيل اللي انحجزت
+    // فحص خفيف كل كم ثانية: الأوراق اللي بعدها فاضية (ما اتصححت وما أخذها مصحح ثاني)، حتى القائمة تشيل اللي انحجزت
     const rows = await find("sched_items", { status: "done" });
     return { free: rows.filter((p) => !p.graded_at && (!p.grader_id || p.grader_id === uid)).map((p) => p.id as number) };
   }
@@ -732,7 +732,7 @@ export async function gradeAction(body: Row) {
     need(await can(uid, EDIT_PERM), "ما عندك صلاحية تعديل التصحيح", 403);
     const it = await one("sched_items", { id: Number(body.id) });
     const heldAi = !!body.quiet && it?.status === "done" && !it.graded_at && !!(await (await import("./aiReview.ts")).heldMap())[String(it.id)];
-    need(it?.status === "done" && (it.graded_at || heldAi), "هذي الورقة بعدها ما انصححت");
+    need(it?.status === "done" && (it.graded_at || heldAi), "هذي الورقة بعدها ما اتصححت");
     await kvSet(editKey(it!.id), String(uid));
     await kvSet(quietKey(it!.id), body.quiet ? "1" : "");
     paper = await paperView(it!, false, true);
@@ -1185,7 +1185,7 @@ ${esc(text)}` : ""}`;
 // يوصل خبر للمصحح ولصاحب البوت، والورقة تطلع بقائمته بـ «📤 مصححة وما انرسلت» حتى يفتحها ويضغط حفظ
 const touchKey = (item: number) => `grade_touch_${item}`;
 const UNSENT_MIN = 20;
-/** أوراق هذا المصحح (أو الكل لصاحب البوت) اللي كل أسئلتها انصححت وبعدها ما انرسلت */
+/** أوراق هذا المصحح (أو الكل لصاحب البوت) اللي كل أسئلتها اتصححت وبعدها ما انرسلت */
 async function unsentPapers(uid: number | null) {
   const out: Row[] = [];
   for (const p of await find("sched_items", { status: "done" })) {

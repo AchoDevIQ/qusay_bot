@@ -23,7 +23,7 @@ export default function CommentsClient() {
         {!data && !error && <div className="empty">جاري التحميل...</div>}
         {data && (
           <>
-            <div className="exhint tmhint">لمن تنصحح الورقة، الطالب توصله درجته ويا مقولة عشوائية من مدى درجته، وما تتكرر عليه لحد ما يشوف كل مقولات المدى. إذا المقولة إلها ملصق يوصل وياها، وإذا لا ينختار ملصق عشوائي من نفس المدى.</div>
+            <div className="exhint tmhint">لمن تتصحح الورقة، الطالب توصله درجته ويا مقولة عشوائية من مدى درجته، وما تتكرر عليه لحد ما يشوف كل مقولات المدى. إذا المقولة إلها ملصق يوصل وياها، وإذا لا ينختار ملصق عشوائي من نفس المدى.</div>
             <div className="card expad">
               <div className="exlabel">📊 عدد المقولات لكل درجة</div>
               <div className="cmbars">
