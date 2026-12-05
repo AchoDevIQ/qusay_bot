@@ -16,8 +16,33 @@ export const MANUAL_PERM = "editgrade";
 const MAX_PAGES = 20;
 const MAX_BYTES = 15 * 1024 * 1024;
 
+export const canUploadFor = async (uid: number) => await isAdmin(uid) || await can(uid, MANUAL_PERM);
 async function allowed(uid: number) {
-  need(await isAdmin(uid) || await can(uid, MANUAL_PERM), "هذا يحتاج صلاحية «✏️ تعديل التصحيح والدرجات بعد الحفظ»", 403);
+  need(await canUploadFor(uid), "هذا يحتاج صلاحية «✏️ تعديل التصحيح والدرجات بعد الحفظ»", 403);
+}
+
+/** 📷 «أوراق تنتظر الرفع» (طلبه 2026-12-05: «نرفع له الأوراق مباشر، تسهل الوضعية»):
+ *  طالب الآيباد أو التلفون بالمركز نسى جهازه، فانطبعتله ورقة أو انفتحت أسئلته على تلفون ثاني، وخلص وقت امتحانه،
+ *  وبعد ما وصلت أوراقه (لا من السكانر ولا من الكاميرا). يطلعون بالرئيسية ويم كل واحد «📷 ارفع أوراقه» */
+export type PaperWait = { sid: number; item: number; name: string; title: string; at: string };
+export async function papersWaiting(): Promise<PaperWait[]> {
+  const { atCenterDevice } = await import("./examRoom.ts");
+  const { paperMarkKey } = await import("./inPerson.ts");
+  const { schedSettings } = await import("./schedApi.ts");
+  const { answersClose } = await import("./scheduleRules.ts");
+  const { kvGet } = await import("./db.ts");
+  const s = await schedSettings();
+  const now = stamp();
+  const out: PaperWait[] = [];
+  for (const it of await find("sched_items", { status: "attended" })) {
+    if (it.graded_at || !it.attended_at || !await kvGet(paperMarkKey(it.id))) continue;
+    if (!await atCenterDevice(it)) continue;
+    const e = await one("bank_exams", { id: it.exam_id });
+    if (now < answersClose(it.attended_at, e?.minutes ?? 75, s.extra)) continue;
+    if ((await find("exam_answers", { item_id: it.id })).length) continue;
+    out.push({ sid: Number(it.user_id), item: Number(it.id), name: String((await student(Number(it.user_id)))?.name ?? ""), title: String(e?.title ?? "الامتحان"), at: String(it.at ?? "") });
+  }
+  return out.sort((a, b) => a.at.localeCompare(b.at));
 }
 async function itemOf(sid: number, itemId: number): Promise<Row> {
   const it = await one("sched_items", { id: itemId });

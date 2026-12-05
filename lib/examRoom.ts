@@ -58,7 +58,7 @@ export async function closeFinished(uid: number, s: SchedSettings) {
   }
 }
 /** امتحان بالمركز بالآيباد أو بالتلفون (مو الإلكتروني من البيت، ومو الورقة المطبوعة) */
-async function atCenterDevice(it: Row) {
+export async function atCenterDevice(it: Row) {
   if (it.catch_place === "online") return false;
   return await isIpadItem(it) || await isPhoneItem(it);
 }

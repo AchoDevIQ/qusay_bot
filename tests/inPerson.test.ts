@@ -250,5 +250,13 @@ test("📱 الحاضر يبقى حاضر: طالب التلفون سجلوا ح
   const it3 = await insert("sched_items", { user_id: 93, exam_id: ex, at: old, status: "started", attended_at: old, opened_at: old, started_at: old, attended_by: 40 });
   await me(93, "info");
   assert.equal((await one("sched_items", { id: it3 }))!.status, "done");
+  // 📷 «أوراق تنتظر الرفع»: اللي انطبعتله ورقة وخلص وقته يطلع بالقائمة، واللي اتصفر ما يطلع. من تنرفع أوراقه يختفي
+  const { papersWaiting } = await import("../lib/manualPaper.ts");
+  const w = await papersWaiting();
+  assert.ok(w.some((x) => x.item === it && x.sid === 93 && x.name === "حاضر ناسي تلفونه"));
+  assert.ok(!w.some((x) => x.item === it2 || x.item === it3));
+  const { insert: ins } = await import("../lib/db.ts");
+  await ins("exam_answers", { item_id: it, q: 0, file: "x.jpg", created: stamp() });
+  assert.ok(!(await papersWaiting()).some((x) => x.item === it));
   void update;
 });
