@@ -216,12 +216,17 @@ export default function PathClient() {
       {/* سطر «بهذا الفصل كم سيطرة» فوك انشال (طلبه 2026-12-05: «لا تحدد عدد السيطرات فوق… الطالب يمشي بالسكة راح يشوف السيطرة») */}
       {p && splitAtCp(p.sections).map((part, i) => part.band ? (
         <div key={`b${i}`} className="qp-gate" id={`qp-cp-${part.band.exam}`}>
-          <i className="qp-stripes" />
+          {/* 🚧 شكل السيطرة اللي اختاره (2026-12-05): ذراع بوابة أحمر وأبيض فوگ، ويد «قف» بدل القفل */}
+          <span className="qp-arm" aria-hidden="true"><i /><b /></span>
           <div className="qp-gin">
-            <span className="qp-bico">🚦</span>
+            <span className="qp-hand" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M8 13v-7.5a1.5 1.5 0 0 1 3 0v6.5" /><path d="M11 5.5v-2a1.5 1.5 0 1 1 3 0v8.5" /><path d="M14 5.5a1.5 1.5 0 0 1 3 0v6.5" />
+                <path d="M17 7.5a1.5 1.5 0 0 1 3 0v8.5a6 6 0 0 1 -6 6h-2h.208a6 6 0 0 1 -5.012 -2.7a69.74 69.74 0 0 1 -.196 -.3c-.312 -.479 -1.407 -2.388 -3.286 -5.728a1.5 1.5 0 0 1 .536 -2.022a1.867 1.867 0 0 1 2.28 .28l1.47 1.47" />
+              </svg>
+            </span>
             <span className="qp-t"><b>سيطرة{part.band.title ? ` بعد «${part.band.title}»` : ""}</b><small>{cpRule(part.band)}</small></span>
           </div>
-          <i className="qp-stripes" />
         </div>
       ) : renderSec(part.sec!, part.i!))}
       {p?.teacher && <a className="qp-link" href={`/store/checkpoints?t=${encodeURIComponent(token())}`}>⛔ الموقوفين، ورسالة الإيقاف وصورته</a>}
@@ -765,9 +770,14 @@ a.qp-step{text-decoration:none}
 .qp-go{background:linear-gradient(135deg,#1C2A44,#141F33);border:2px solid #FFC947;color:#FFC947}
 .qp-addcp{background:transparent;border:1px dashed #FFC947;color:#FFC947}
 .qp-try{background:linear-gradient(135deg,#1C2A44,#141F33);border:1px dashed rgba(255,201,71,.5)}.qp-tryhead{color:#b9c4d8}.qp-trybtn{background:transparent;border-color:#FFC947;color:#FFC947}
-.qp-gate{background:linear-gradient(135deg,#FFD97A,#FFC947);color:#141F33;border:2px solid #141F33;box-shadow:0 4px 16px rgba(20,31,51,.3);scroll-margin-top:90px}
-.qp-gate .qp-t b{font-size:19px;color:#141F33}.qp-gate .qp-t small{color:#2b3650;font-weight:700;font-size:14px;line-height:1.7}
-.qp-bico{font-size:32px}
+.qp-gate{background:#141F33;color:#fff;border:1px solid rgba(255,201,71,.45);box-shadow:0 4px 16px rgba(20,31,51,.3);scroll-margin-top:90px}
+.qp-gate .qp-t b{font-size:19px;color:#FFC947}.qp-gate .qp-t small{color:#E6ECF7;font-weight:700;font-size:14px;line-height:1.7}
+.qp-arm{display:flex;align-items:center;direction:ltr;padding:8px 10px 0}
+.qp-arm i{display:block;flex:1;height:9px;border-radius:2px 0 0 2px;background:repeating-linear-gradient(90deg,#E24B4A 0 34px,#fff 34px 68px)}
+.qp-arm b{display:block;position:relative;width:12px;height:26px;border-radius:2px;background:#FFC947}
+.qp-arm b::after{content:"";position:absolute;left:2px;top:9px;width:8px;height:8px;border-radius:50%;background:#141F33}
+.qp-hand{flex:none;width:54px;height:54px;border-radius:50%;border:2px solid #FFC947;color:#FFC947;display:flex;align-items:center;justify-content:center}
+.qp-hand svg{width:30px;height:30px}
 .qp-box{background:#141F33;color:#fff;border-top:3px solid #FFC947}.qp-dh{color:#b9c4d8}
 .qp-l input,.qp-small{background:#243352;color:#fff;border-color:rgba(255,201,71,.35)}
 .qp-chips button{background:#243352;color:#fff;border-color:rgba(255,201,71,.35)}.qp-chips button.on{background:#FFC947;color:#141F33;border-color:#FFC947}
