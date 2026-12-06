@@ -81,69 +81,68 @@ const htmlToPng = (htmlPath: string, pngPath: string, w = 760, h = 1000) =>
   render(pngPath, "qstore_png", ["--hide-scrollbars", "--force-device-scale-factor=2", `--window-size=${w},${h}`, "--screenshot=" + path.resolve(pngPath)], htmlPath, { png: { w, h } });
 
 // ---------- طلبات التوصيل: كل طلب بورقة A5 مستقلة
-/** كود QR بوصل الطلب اللي بيه امتحانات: الطالب يقراه لمن يوصله الطلب */
-async function examQr(oid: number) {
+/** كود QR بوصل الطلب: الطالب يقراه لمن يوصله الطلب. يرجع {svg, code} أو null */
+async function orderQr(oid: number) {
   const code = (await one("order_codes", { order_id: oid }))?.code as string | undefined;
-  if (!code) return "";
-  const svg = await QRCode.toString(code, { type: "svg", margin: 1, errorCorrectionLevel: "M" });
-  return `<div style="display:flex;align-items:center;gap:12px;margin-top:10px;padding:8px 10px;border:1.5px solid #101929;border-radius:10px;break-inside:avoid">
-<div style="width:92px;height:92px;flex:none">${svg}</div>
-<div style="font-size:11.5px;line-height:1.7"><b style="font-size:13px">🔓 افتح طلبك بالبوت</b><br>اضغط زر «وصلني الطلب» بالبوت، ووجه الكاميرا على هذا الكود.<br>أو اكتب الرقم: <b dir="ltr" style="font-size:20px;letter-spacing:2px">${code}</b></div>
-</div>`;
+  if (!code) return null;
+  return { code, svg: await QRCode.toString(code, { type: "svg", margin: 1, errorCorrectionLevel: "M" }) };
 }
 
+// 🧾 وصل التوصيل بالشكل ٤ اللي اختاره قصي العميري (2026-12-06): عمود كحلي يمين بيه الشعار ورقم الطلب والكود،
+// والمعلومات والمنتجات يسار. المنهج الإنجليزي يبقى أخضر بشريط مخطط حتى المجهز ما يغلط، حتى لو انطبع أبيض وأسود
 async function ordersHtml(orders: Row[]) {
   const logo = logoTag();
-  const pages = await Promise.all(await Promise.all(orders.map(async (o) => {
+  const pages = await Promise.all(orders.map(async (o) => {
     const rows = orderItems(o).map((it) => `<tr><td>${esc(itemLabel(it))}</td><td class=n>${it.qty}</td><td class=n>${num(it.qty * it.price)}</td></tr>`).join("");
     const en = o.curr === "إنجليزي";
-    return `<section class="page ${en ? "en" : "ar"}">
-<div class=currbar>${en ? "ENGLISH — منهج إنجليزي" : "منهج عربي"}</div>
-<div class=head>${logo}<div class=ht><h1>متجر قصي العميري</h1><p>الرياضيات · السادس الإعدادي</p></div>
-<div class=no><b>#${o.id}</b><span>${esc(o.created)}</span></div></div>
-<table class=info>
-<tr><th>الاسم</th><td colspan=3 class=big>${esc(o.name)}</td></tr>
-<tr><th>المنهج</th><td>${esc(o.curr ?? "")}</td><th>المحافظة</th><td>${esc(placeOf(o))}</td></tr>
-<tr><th>المنطقة</th><td colspan=3>${esc(o.area)}</td></tr>
-<tr><th>الهاتف 1</th><td class=ph>${esc(o.phone1)}</td><th>الهاتف 2</th><td class=ph>${esc(o.phone2)}</td></tr></table>
-<table class=items><tr><th>المنتج</th><th class=n>العدد</th><th class=n>السعر</th></tr>${rows}
+    const qr = await orderQr(o.id);
+    const f = (label: string, v: unknown, cls = "") => v ? `<div class=f><label>${label}</label><b class="${cls}">${esc(v)}</b></div>` : "";
+    return `<section class="page ${en ? "en" : "ar"}"><aside>${logo}<h1>متجر<br>قصي العميري</h1>
+<div class=no><span>رقم الطلب</span><b>${o.id}</b></div><div class=dt>${esc(o.created)}</div><div class=cur>${en ? "ENGLISH<br>منهج إنجليزي" : "منهج عربي"}</div>
+${qr ? `<div class=q>${qr.svg}</div><p><b>🔓 افتح طلبك بالتطبيق</b><br>من يوصلك الطلب: «🧾 مشترياتي» ← «📷 افتح الكاميرا» ووجهها على هذا الكود.</p><p class=code>أو اكتب الرقم: <b dir=ltr>${qr.code}</b></p>` : ""}</aside>
+<main><div class=hd>الرياضيات · السادس الإعدادي</div>
+${f("الاسم الرباعي", o.name, "big")}${f("المنهج", o.curr)}${f("المحافظة", placeOf(o))}${f("العنوان التفصيلي", o.area)}${f("الهاتف 1", o.phone1, "ph")}${f("الهاتف 2", o.phone2, "ph")}
+<table><tr><th>المنتج</th><th class=n>العدد</th><th class=n>السعر</th></tr>${rows}
 <tr class=s><td colspan=2>مجموع المنتجات</td><td class=n>${num(o.subtotal)}</td></tr>
 <tr class=s><td colspan=2>التوصيل</td><td class=n>${num(o.fee)}</td></tr>
 <tr class=t><td colspan=2>المبلغ الكلي</td><td class=n>${num(o.total)} د.ع</td></tr></table>
-${await examQr(o.id)}<div class=foot>⚠️ جميع المشتريات غير قابلة للإرجاع إطلاقاً ولأي سبب كان</div>
+<div class=foot>⚠️ جميع المشتريات غير قابلة للإرجاع إطلاقاً ولأي سبب كان</div></main>
 </section>`;
-  })));
+  }));
   return `<!doctype html><html lang=ar dir=rtl><head><meta charset=utf-8><style>${await pageFonts()}
-@page{size:A5;margin:9mm}
+@page{size:A5;margin:0}
 html,body{margin:0}
-body{font-family:${FONT_STACK};color:#101929}
-.page{page-break-after:always;break-after:page}
-.page:last-child{page-break-after:auto;break-after:auto}
-.head{display:flex;align-items:center;gap:10px;background:#101929;color:#fff;border-radius:10px;padding:8px 12px;border-bottom:4px solid #CEA239}
-.head img{height:46px}
-.ht{flex:1}.ht h1{margin:0;font-size:16px;color:#F9C445}.ht p{margin:1px 0 0;font-size:10px;color:#cfd7e6}
-.no{text-align:center}.no b{display:block;font-size:22px;color:#F9C445;line-height:1.1}.no span{font-size:9px;color:#cfd7e6}
-table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:9px}
-td,th{padding:6px 8px;border:1px solid #d9dde5;text-align:right}
-.info th{background:#FFF3CF;width:62px;font-weight:700;white-space:nowrap}
-.big{font-size:15px;font-weight:700}
-.ph{direction:ltr;text-align:left;font-weight:800;font-size:14px;letter-spacing:.5px}
-.items th{background:#101929;color:#fff;font-weight:600;border-color:#101929}
-.n{text-align:center;white-space:nowrap}
-.s td{background:#f5f6f8}.t td{background:#F9C445;font-weight:800;font-size:15px;border-color:#CEA239}
-.foot{margin-top:10px;font-size:10.5px;text-align:center;color:#8a2a20;border:1px dashed #d98b80;border-radius:8px;padding:5px}
 html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.page{box-sizing:border-box}
-.currbar{text-align:center;font-weight:800;font-size:13px;border-radius:8px;padding:3px;margin-bottom:6px;background:#FFF3CF;color:#101929;border:1px solid #CEA239}
-/* المنهج الإنجليزي شكله كله غير، حتى المجهز ما يغلط، وحتى إذا انطبع أبيض وأسود */
-.page.en{min-height:188mm;padding:4mm;border:5px double #0b5d3b;border-radius:6px;background:#e4f5ea}
-.en .currbar{background:repeating-linear-gradient(45deg,#0b5d3b,#0b5d3b 10px,#127a4f 10px,#127a4f 20px);color:#fff;font-size:18px;padding:7px;letter-spacing:1px;border:0}
-.en .head{background:#0b5d3b;border-bottom-color:#7fd1a4}
-.en .ht h1,.en .no b{color:#fff}
-.en td,.en th{border-color:#9ecdb1;background-color:#f3fbf6}
-.en .info th{background:#c9ecd6}
-.en .items th{background:#0b5d3b;border-color:#0b5d3b;color:#fff}
-.en .s td{background:#dcf1e4}.en .t td{background:#0b5d3b;color:#fff;border-color:#0b5d3b}
+body{font-family:${FONT_STACK};color:#101929}
+.page{width:148mm;height:210mm;box-sizing:border-box;display:flex;overflow:hidden;page-break-after:always;break-after:page;background:#fff}
+.page:last-child{page-break-after:auto;break-after:auto}
+aside{width:46mm;flex:none;box-sizing:border-box;background:#141F33;color:#fff;padding:7mm 4mm;text-align:center;border-left:1.6mm solid #F9C445}
+aside img{height:16mm}
+aside h1{font-size:15px;color:#F9C445;margin:6px 0 10px;line-height:1.4}
+.no{border:2px solid #F9C445;border-radius:12px;padding:4px}.no span{display:block;font-size:10px;color:#cfd7e6}.no b{font-size:30px;line-height:1.2}
+.dt{font-size:10px;color:#cfd7e6;margin-top:6px;direction:ltr}
+.cur{margin:9px auto;background:#F9C445;color:#141F33;font-weight:900;border-radius:8px;padding:3px;font-size:13px}
+aside .q{background:#fff;border-radius:10px;padding:5px;width:32mm;height:32mm;margin:12px auto 4px;box-sizing:border-box}
+aside .q svg{width:100%;height:100%;display:block}
+aside p{font-size:9.5px;color:#cfd7e6;line-height:1.6;margin:4px 0}aside p b{color:#fff}
+aside .code b{color:#F9C445;font-size:19px;letter-spacing:2px}
+main{flex:1;padding:7mm 6mm;box-sizing:border-box}
+.hd{font-weight:900;font-size:16px;color:#141F33;border-bottom:3px solid #F9C445;padding-bottom:4px;margin-bottom:2px}
+.f{padding:4px 0;border-bottom:1px solid #eceef2}.f label{display:block;font-size:9.5px;color:#7a8296}.f b{font-size:13.5px}
+.f .big{font-size:15.5px}.f .ph{direction:ltr;unicode-bidi:isolate;letter-spacing:.5px;font-weight:800}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-top:9px}
+td,th{padding:5px 6px;text-align:right;border-bottom:1px solid #e6e8ee}
+th{background:#f1f2f5;color:#141F33;border-bottom:2px solid #141F33}
+.n{text-align:center;white-space:nowrap}
+.s td{font-size:11.5px;color:#555}
+.t td{background:#141F33;color:#F9C445;font-weight:900;font-size:14.5px;border-color:#141F33}
+.foot{margin-top:9px;font-size:10px;text-align:center;color:#8a2a20;border:1px dashed #d98b80;border-radius:8px;padding:4px}
+/* المنهج الإنجليزي: العمود أخضر بشريط مخطط والجدول أخضر */
+.en aside{background:#0b5d3b;border-left-color:#7fd1a4}
+.en aside h1,.en .no b{color:#fff}.en .no{border-color:#7fd1a4}
+.en .cur{background:repeating-linear-gradient(45deg,#fff,#fff 6px,#c9ecd6 6px,#c9ecd6 12px);color:#0b5d3b;font-size:14px;letter-spacing:.5px}
+.en main{background:#f3fbf6}.en .hd{border-bottom-color:#0b5d3b}
+.en th{background:#c9ecd6;border-bottom-color:#0b5d3b}.en .t td{background:#0b5d3b;color:#fff;border-color:#0b5d3b}
 </style></head><body>${pages.join("")}</body></html>`;
 }
 

@@ -129,7 +129,8 @@ function normalDb(db: Record<string, any[]>) {
 }
 const scrubFiles = (f: Record<string, string>) =>
   // السطور الفارغة بالـ HTML ما تأثر على الرسم (الوصل القديم بيه سطر فارغ داخل التنسيق)
-  Object.fromEntries(Object.entries(f).map(([k, v]) => [scrub(k), scrub(v)
+  // 🧾 وصل التوصيل انرسم من جديد بالشكل ٤ اللي اختاره قصي العميري (2026-12-06): الملف موجود، وشكله ما ينقارن بالقديم
+  Object.fromEntries(Object.entries(f).map(([k, v]) => [scrub(k), /^orders_.*.html$/.test(scrub(k)) ? "<ORDERS_PAGE>" : scrub(v)
     // الخطوط اختيار صاحب البوت (✍️ الخط)، مو سلوك: تنشال من المقارنة
     .replace(/@font-face\{[^}]*\}/g, "").replace(/font-family:[^;}]*/g, "font-family:*").replace(/<div style="display:flex;align-items:center;gap:12px;margin-top:10px[\s\S]*?افتح طلبك بالبوت[\s\S]*?<\/div>\s*<\/div>/g, "").replace(/\n{2,}/g, "\n")]));
 
