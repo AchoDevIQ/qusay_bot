@@ -101,8 +101,10 @@ test("الطلب يوصل السيرفر مباشرة وينحفظ باسم صا
   const fee = (await get("SELECT fee FROM fees WHERE gov='البصرة'"))!.fee;
   const n = (await get("SELECT COUNT(*) n FROM orders WHERE user_id=2"))!.n;
   await assert.rejects(act("order"), (e: any) => e.status === 400);
-  assert.deepEqual(await act("order", { order: { p1: "07701234567", p2: "07801234567", i: [[pid, 1]], t: 1000 + fee, ag: 1 } }), { close: true });
+  const r = await act("order", { order: { p1: "07701234567", p2: "07801234567", i: [[pid, 1]], t: 1000 + fee, ag: 1 } });
   const o = (await get("SELECT * FROM orders WHERE user_id=2 ORDER BY id DESC LIMIT 1"))!;
+  // ✅ يرجّع رقم الطلب حتى الصفحة تطلع «تم استلام طلبك»
+  assert.deepEqual(r, { oid: o.id });
   assert.equal((await get("SELECT COUNT(*) n FROM orders WHERE user_id=2"))!.n, n + 1);
   assert.equal(o.username, "u2");
   assert.ok(!calls.some((c) => /طلب جديد/.test(c.p.text ?? "")));   // الطلب يطلع بالصفحة، بدون رسالة
