@@ -792,4 +792,7 @@ html:has(.rsd),html:has(.rsd) body{background:#101929}
 .rg .rgpkgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px;margin:2px 0 8px}
 .rg .rgpk{min-height:42px;padding:8px 4px;border-radius:12px;background:linear-gradient(180deg,#26375c,#1d2c47);border:1px solid #33476e;box-shadow:0 4px 0 var(--gold2),0 6px 10px rgba(0,0,0,.3);color:#fff;font-family:inherit;font-size:14px;font-weight:700;line-height:1.3;text-align:center;cursor:pointer;transition:transform .08s,box-shadow .08s;-webkit-tap-highlight-color:transparent}
 .rg .rgpk:active{transform:translateY(3px);box-shadow:0 1px 0 var(--gold2)}
+.rg .rgaddr{display:block;width:100%;min-height:104px;margin:0 0 6px;padding:12px 14px;border-radius:14px;background:linear-gradient(180deg,#26375c,#1d2c47);border:1px solid #33476e;box-shadow:0 5px 0 var(--gold2),0 7px 12px rgba(0,0,0,.3);color:#fff;font-family:inherit;font-size:15px;line-height:1.7;resize:none;outline:none}
+.rg .rgaddr::placeholder{color:#c9d3e3;opacity:.85}
+.rg .rgaddr:focus{box-shadow:0 5px 0 var(--gold2),0 0 0 2px var(--gold) inset}
 .rg .rgpk.on{transform:translateY(3px);box-shadow:0 1px 0 var(--gold2),0 0 0 2px var(--gold) inset;color:var(--gold)}

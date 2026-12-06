@@ -280,8 +280,9 @@ export default function RegFlow({ D, app }: { D: RegData; app?: AppMode }) {
                 )}
               </>
             )}
-            <label>العنوان التفصيلي <i>*</i></label>
-            <input placeholder="المنطقة، المحلة، أقرب نقطة دالة" autoComplete="off" value={f.area ?? ""} onChange={(e) => set("area", e.target.value)} />
+            {/* الشكل ٢ اللي اختاره قصي العميري (2026-12-06): خانة كبيرة ٣ سطور مرفوعة مثل أزرار الكيبورد، حتى تبين للطالب */}
+            <label>📍 العنوان التفصيلي <i>*</i></label>
+            <textarea className="rgaddr" rows={3} placeholder="المنطقة، المحلة، أقرب نقطة دالة" autoComplete="off" value={f.area ?? ""} onChange={(e) => set("area", e.target.value.replace(/\n/g, " "))} />
             <Err id="area" errs={errs} />
           </div>
         </div>
