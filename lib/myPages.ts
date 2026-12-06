@@ -14,7 +14,9 @@ async function myOrders(uid: number) {
   return await Promise.all(rows.map(async (o) => {
     let items: { name: string; qty: number }[] = [];
     try { items = (JSON.parse(String(o.items || "[]")) as Row[]).map((i) => ({ name: itemLabel(i), qty: Number(i.qty ?? 1) })); } catch { items = []; }
-    return { id: Number(o.id), at: String(o.created ?? "").slice(0, 16), items, total: Number(o.total ?? 0), status: await STATUS(o), cancel: !Number(o.printed), receipt: Number(o.printed) === 3 || Number(o.printed) === 1, where: Number(o.printed) === 3 ? String(o.gov ?? "") : "" };
+    return { id: Number(o.id), at: String(o.created ?? "").slice(0, 16), items, total: Number(o.total ?? 0), status: await STATUS(o), cancel: !Number(o.printed),
+      // 🔑 طلب توصيل بي كود ما انستعمل: يطلع يمه «📷 افتح الكاميرا» و«اكتب الكود» حتى يفتح امتحاناته (التطبيق ما بي كاميرا التليگرام)
+      code: Number(o.printed) <= 1 && !!await one("order_codes", { order_id: o.id, used_at: null }), receipt: Number(o.printed) === 3 || Number(o.printed) === 1, where: Number(o.printed) === 3 ? String(o.gov ?? "") : "" };
   }));
 }
 /** شنو عنده هسه (الفصول اللي انفتحتله، من المكتبة لو المتجر لو التطبيق) */
@@ -53,6 +55,17 @@ export async function myAction(body: Row) {
     need(p, "ما گدرنا نسوي الوصل، حاول مرة ثانية", 500);
     const fs = await import("node:fs");
     return { img: `data:image/png;base64,${fs.readFileSync(p!).toString("base64")}` };
+  }
+  if (a === "code") {
+    // 🔑 كود وصل التوصيل من التطبيق: نفس تفعيل البوت، ورسالة النتيجة توصله بـ«📬 رسائلي» هم (طلبه 2026-12-06: «اشتريت بالتوصيل وما يطلع لي افتح الكاميرا»)
+    const raw = String(body.code ?? "").trim().slice(0, 200);
+    need(raw.length >= 4, "اكتب الكود المطبوع بوصل طلبك");
+    const open = async () => (await Promise.all((await find("orders", { user_id: uid! })).map(async (o) => await one("order_codes", { order_id: o.id, used_at: null }) ? 1 : 0))).reduce((x: number, y: number) => x + y, 0);
+    const before = await open();
+    const { redeemCode } = await import("./exams.ts");
+    await redeemCode(uid!, uid!, raw);
+    const done = (await open()) < before;
+    return await listOut(uid!, done ? "✅ تم استلام طلبك وانفتح اللي بيه. التفاصيل وصلتك بـ«📬 رسائلي»." : "⚠️ الكود ما فتح شي. السبب وصلك بـ«📬 رسائلي» (غلط، لو مو لطلبك، لو الطلب بعده ما وصل).");
   }
   need(a === "orders", "أمر غير معروف");
   return await listOut(uid!);
