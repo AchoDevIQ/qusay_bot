@@ -3,7 +3,7 @@
 //   ١. امتحان مفتوح هسه  ٢. امتحاناته اليوم وباچر (إذا عنده امتحانين، مثلاً تعويض الفصل الأول والثالث، بطاقتين جنب بعض)
 //   ٣. إشعارات ما قراها (تطلع هنا، وما يحتاج يفوت للإشعارات)  ٤. درجة طلعت بآخر يومين  ٥. طلب بعده يتجهز
 //   ٦. إذا ماكو شي من فوك: امتحانه الجاي
-import { find, type Row } from "./db.ts";
+import { find, one, type Row } from "./db.ts";
 import { student } from "./data.ts";
 import { roomState } from "./examRoom.ts";
 import { plain } from "./appPush.ts";
@@ -31,6 +31,10 @@ export async function nowCards(uid: number, now = stamp()): Promise<NowCard[]> {
   const where = (i: Row) => (i.kind === "catchup" ? (i.catch_place === "ipad" ? "تعويض حضوري بمركزك بالآيباد" : "تعويض إلكتروني") : i.catch_place === "online" ? "إلكتروني من بيتك" : i.catch_place === "ipad" ? "بمركزك بالآيباد" : i.catch_place === "phone" ? "بمركزك بتلفونك" : inPerson ? (byPhone ? "بمركزك، وأسئلتك تنفتح بتلفونك من يسجلون حضورك" : "بمركزك") : "إلكتروني");
   const when = (at: string) => `${at.slice(0, 10) === today ? "اليوم" : at.slice(0, 10) === tomorrow ? "غداً إن شاء الله" : prettyDay(at.slice(0, 10))} الساعة ${ampm(at.slice(11, 16))}`;
   const out: NowCard[] = [];
+  // 🔑 طلب توصيل انرسل وكوده بعده ما تفعّل: أول بطاقة، تودي لـ«🧾 مشترياتي» وبيها «📷 افتح الكاميرا» (طلبه 2026-12-06: «يطلع على السطح»)
+  for (const o of (await find("orders", { user_id: uid, printed: 1 })).filter((x) => String(x.created ?? "") >= addDays(today, -60))) {
+    if (await one("order_codes", { order_id: o.id, used_at: null })) out.push({ kind: "order", id: Number(o.id), hot: true, title: "🔑 وصلك طلبك؟ فعّل الكود", text: `طلب رقم ${o.id}: دوس هنا ← «📷 افتح الكاميرا» على الكود اللي بالوصل`, go: "orders" });
+  }
   // ١. مفتوح هسه
   for (const i of items) {
     if (i.status === "done" || i.graded_at) continue;
