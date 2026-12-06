@@ -283,7 +283,8 @@ export async function appState(form: { id?: unknown; env?: unknown; push?: unkno
   //    يطلع من يشتري أول فصل (محاضرات، امتحانات، لو الثنين)، مو وقت التسجيل (طلبه 2026-12-06: «من يشتري الفصول يصير ربط»)
   const tl = await import("./tgLink.ts");
   const tgLink = owns && await tl.needsTgLink(uid).catch(() => false) ? await tl.tgLinkUrl(uid) : "";
-  return { pilot, bought, guardian, guardianNote, needSchedule: await needsSchedule(uid), notices: await unreadNotices(uid), chat: await unreadChat(uid), now, alarms, guardLock, slides, tgLink, ...(await toneFor(uid)) };
+  // 🔒 owns: اشترى فصل فعلاً (توصيل لازم يتفعّل كوده). لا: الرئيسية تبين مساري والامتحانات والراصد وولي الأمر مقفولة (الشكل ١، طلبه 2026-12-06)
+  return { pilot, bought, owns, guardian, guardianNote, needSchedule: await needsSchedule(uid), notices: await unreadNotices(uid), chat: await unreadChat(uid), now, alarms, guardLock, slides, tgLink, ...(await toneFor(uid)) };
 }
 
 // ---------- مشاهدات المحاضرات (طلب الأستاذ 2026-11-17): التطبيق يبلغ البوت لما الطالب يفتح محاضرة ولوين وصل منها.
