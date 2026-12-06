@@ -233,8 +233,8 @@ function Store({ D }: { D: Data }) {
                       : <div className="pp">{fmt(p)}</div>}
                   </div>
                   <div className="pq">
-                    {!!cart[id] && <><button type="button" className="qb" aria-label="نقّص" onClick={() => chg(id, -1)}>−</button><b>{cart[id]}</b></>}
-                    <button type="button" className="qb add" aria-label="زيد" onClick={() => chg(id, 1)}>+</button>
+                    {!!cart[id] && <><button type="button" className="pqb" aria-label="نقّص" onClick={() => chg(id, -1)}>−</button><b>{cart[id]}</b></>}
+                    <button type="button" className="pqb add" aria-label="زيد" onClick={() => chg(id, 1)}>+</button>
                   </div>
                 </div>
               ))}

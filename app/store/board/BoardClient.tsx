@@ -998,7 +998,7 @@ export default function BoardClient() {
   const barPos = set.barPos ?? "bottom";
 
   const Btn = ({ id, icon, t, on, run, dis }: { id?: Pop; icon: React.ReactNode; t: string; on?: boolean; run: (el: HTMLElement) => void; dis?: boolean }) => (
-    <button type="button" className={`qb-btn${on ? " on" : ""}`} disabled={dis} data-pop={id} onClick={(e) => run(e.currentTarget)}>
+    <button type="button" className={`qb-btn${on ? " on" : ""}`} disabled={dis} data-pop={id} title={t} aria-label={t} onClick={(e) => run(e.currentTarget)}>
       <span className="qb-ic">{icon}</span><span className="qb-t">{t}</span>
     </button>
   );
@@ -1047,7 +1047,11 @@ export default function BoardClient() {
       </div>
 
       {barDown && <button type="button" className="qb-tab" aria-label="طلع الأدوات" onClick={() => setBarDown(false)}>⌃ الأدوات</button>}
+      {/* 🖊 اسم الأداة اللي بإيدك هسه، فوگ الرصيف (الأزرار بلا كلام) */}
+      {!barDown && <div className="qb-curtool">{({ pen: "القلم", hl: "التظليل", eraser: "الممحاة", shape: "الأشكال", move: "التحريك" } as Record<Tool, string>)[tool]}</div>}
       <div className="qb-bar" style={barDown ? { display: "none" } : undefined} {...tapGuard}>
+        {/* 🎨 الشكل ١-ب (اختاره قصي العميري 2026-12-06): كل الأدوات برصيف واحد، وببدايته شعاره واسمه مثل التوقيع */}
+        <div className="qb-brand" aria-hidden="true"><img src="/app-logo.png" alt="" /><div><b>قصي العميري</b><small>السبورة</small></div></div>
         <div className="qb-grp">
           <Btn id="menu" icon={IC.menu} t="القائمة" on={pop === "menu"} run={(el) => open("menu", el)} />
           <Btn icon={IC.pdf} t="فتح PDF" run={() => pdfInput.current?.click()} />
@@ -1492,6 +1496,29 @@ const CSS = `
 .qb-splash b{color:#F6C94A;font-size:min(56px,9vh)}
 .qb-splash span{color:#aab3c5;font-size:min(22px,4vh)}
 @media (max-width:900px){.qb-btn{width:52px}.qb-t{font-size:11px}.qb-pal{grid-template-columns:repeat(14,24px)}.qb-pal button{width:24px;height:24px}}
+/* 🎨 الرصيف (الشكل ١-ب، 2026-12-06): شريط واحد مدوّر بخط ذهبي فوگ، أزرار مدوّرة مرفوعة مثل الكيبورد، وببدايته شعاره واسمه */
+.qb-bar{box-sizing:border-box;max-width:calc(100vw - 16px);min-width:0;margin:0 8px 8px;border-radius:24px;background:rgba(22,34,56,.96);border:1px solid #2a3b5c;border-top:3px solid #F9C445;box-shadow:0 10px 26px rgba(0,0,0,.45);padding:0 10px;gap:8px}
+.qb.pos-top .qb-bar{margin:8px 8px 0;border-top:1px solid #2a3b5c;border-bottom:3px solid #F9C445}
+.qb.pos-left .qb-bar{margin:8px 0 8px 8px;border-top:1px solid #2a3b5c;border-left:3px solid #F9C445}
+.qb.pos-right .qb-bar{margin:8px 8px 8px 0;border-top:1px solid #2a3b5c;border-right:3px solid #F9C445}
+.qb-brand{display:flex;align-items:center;gap:8px;flex:none;padding-inline-end:10px;border-inline-end:1px solid #2a3b5c;height:48px}
+.qb-brand img{width:40px;height:40px;object-fit:contain}
+.qb-brand b{display:block;color:#F9C445;font-size:14px;line-height:1.2;white-space:nowrap}.qb-brand small{display:block;color:#9fb0c9;font-size:11px}
+.qb.pos-left .qb-brand,.qb.pos-right .qb-brand{flex-direction:column;border-inline-end:0;border-bottom:1px solid #2a3b5c;padding:0 0 6px;height:auto}
+.qb.pos-left .qb-brand div,.qb.pos-right .qb-brand div{display:none}
+.qb-btn{width:46px;height:46px;border-radius:50%;background:linear-gradient(180deg,#26375c,#1d2c47);border:1px solid #33476e;box-shadow:0 4px 0 #CEA239;margin:0 2px 4px;gap:0}
+.qb-btn .qb-t{display:none}
+.qb-btn.on{width:54px;height:54px;background:linear-gradient(180deg,#2c3f68,#22325a);color:#F9C445;box-shadow:0 4px 0 #CEA239,inset 0 0 0 2px #F9C445}
+.qb-btn:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 #CEA239}
+.qb-btn:disabled{box-shadow:0 4px 0 #33476e}
+.qb-w{width:42px;height:42px;border-radius:50%;background:linear-gradient(180deg,#26375c,#1d2c47);border:1px solid #33476e;box-shadow:0 4px 0 #CEA239;margin:0 2px 4px}
+.qb-w.on{background:linear-gradient(180deg,#2c3f68,#22325a);box-shadow:0 4px 0 #CEA239,inset 0 0 0 2px #F9C445}
+.qb-sep{background:#2a3b5c}
+.qb-pg{color:#fff;font-weight:800}
+.qb-curtool{position:fixed;left:50%;bottom:${BAR + 14}px;transform:translateX(-50%);z-index:24;background:#F9C445;color:#101929;font-weight:800;font-size:13px;border-radius:8px;padding:2px 12px;pointer-events:none;box-shadow:0 4px 10px rgba(0,0,0,.35)}
+.qb.pos-top .qb-curtool{bottom:auto;top:${BAR + 16}px}.qb.pos-left .qb-curtool,.qb.pos-right .qb-curtool{bottom:12px}
+.qb.pos-left .qb-bar,.qb.pos-right .qb-bar{max-width:none;max-height:calc(100vh - 16px)}
+@media (max-width:900px){.qb-btn{width:42px;height:42px}.qb-btn.on{width:50px;height:50px}.qb-brand div{display:none}}
 `;
 
 /** يحط لمساته الشخصية (من الإعدادات) على الشرح */
