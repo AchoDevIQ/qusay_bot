@@ -814,7 +814,7 @@ export async function qaExplain(body: Row) {
   need(ex.length < EXPLAIN_PER_ANSWER, en ? "You asked about this solution enough times. If it is still not clear, send it to the teacher" : "سألت هواية على هذا الحل. إذا بعدك ما فهمت، وصّله للأستاذ");
   const dayKey = `qa_ex_day_${uid}_${new Date().toISOString().slice(0, 10)}`;
   const today = Number(await kvGet(dayKey)) || 0;
-  need(today < EXPLAIN_PER_DAY, en ? "That is enough for today, try again tomorrow" : "خلصت أسئلة اليوم، ارجع باچر");
+  need(today < EXPLAIN_PER_DAY, en ? "That is enough for today, try again tomorrow" : "خلصت أسئلة اليوم، ارجع غداً إن شاء الله");
   // شرح الأستاذ من ملزمته: المحاضرة اللي انحل منها السؤال أول، بعدها الموضوع
   let context = "";
   if (a.chapter && a.tid) {

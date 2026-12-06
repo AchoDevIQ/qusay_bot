@@ -24,8 +24,8 @@ test("امتحانين باچر (تعويض الأول والثالث ويا ج�
   await insert("sched_items", { user_id: 80, exam_id: e3, at: "2026-11-25 17:00", status: "waiting" });
   const c = await nowCards(80, NOW);
   assert.deepEqual(c.map((x) => x.title), ["📝 الأعداد المركبة", "📝 القطوع المخروطية"]);
-  assert.match(c[0].text, /باچر الساعة 10:00 صباحاً · تعويض إلكتروني/);
-  assert.match(c[1].text, /باچر الساعة 5:00 مساءً · إلكتروني/);
+  assert.match(c[0].text, /غداً إن شاء الله الساعة 10:00 صباحاً · تعويض إلكتروني/);
+  assert.match(c[1].text, /غداً إن شاء الله الساعة 5:00 مساءً · إلكتروني/);
 });
 
 test("المفتوح هسه أول، والإشعار والدرجة والطلب وراه", async () => {

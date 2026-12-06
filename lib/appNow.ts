@@ -26,7 +26,7 @@ export async function nowCards(uid: number, now = stamp()): Promise<NowCard[]> {
     .sort((a, b) => String(a.at).localeCompare(String(b.at)));
   const title = (i: Row) => String(exams.get(i.exam_id)?.title ?? "امتحان");
   const where = (i: Row) => (i.kind === "catchup" ? (i.catch_place === "ipad" ? "تعويض حضوري بمركزك بالآيباد" : "تعويض إلكتروني") : i.catch_place === "online" ? "إلكتروني من بيتك" : i.catch_place === "ipad" ? "بمركزك بالآيباد" : i.catch_place === "phone" ? "بمركزك بتلفونك" : inPerson ? (byPhone ? "بمركزك، وأسئلتك تنفتح بتلفونك من يسجلون حضورك" : "بمركزك") : "إلكتروني");
-  const when = (at: string) => `${at.slice(0, 10) === today ? "اليوم" : at.slice(0, 10) === tomorrow ? "باچر" : prettyDay(at.slice(0, 10))} الساعة ${ampm(at.slice(11, 16))}`;
+  const when = (at: string) => `${at.slice(0, 10) === today ? "اليوم" : at.slice(0, 10) === tomorrow ? "غداً إن شاء الله" : prettyDay(at.slice(0, 10))} الساعة ${ampm(at.slice(11, 16))}`;
   const out: NowCard[] = [];
   // ١. مفتوح هسه
   for (const i of items) {

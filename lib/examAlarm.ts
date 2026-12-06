@@ -181,7 +181,7 @@ export async function alarmsFor(uid: number, now = stamp()) {
     }
     if (cfg.night) {
       const t = `${addMinutes(at, -24 * 60).slice(0, 10)} 21:00`;
-      if (t > now && t < at) out.push({ key: `${it.id}-n`, at: iso(t), title: "🌙 باچر عندك امتحان", body: `«${title}» الساعة ${at.slice(11, 16)}. نام زين وجهز نفسك.` });
+      if (t > now && t < at) out.push({ key: `${it.id}-n`, at: iso(t), title: "🌙 غداً إن شاء الله عندك امتحان", body: `«${title}» الساعة ${at.slice(11, 16)}. نام زين وجهز نفسك.` });
     }
   }
   return out.sort((a, b) => a.at.localeCompare(b.at)).slice(0, 40);
