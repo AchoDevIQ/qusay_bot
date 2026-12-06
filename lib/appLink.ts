@@ -265,7 +265,8 @@ export async function appState(form: { id?: unknown; env?: unknown; push?: unkno
   const { ownedChapters } = await import("./notes.ts");
   // 🛒 المنصة الجديدة (التجريبية): حتى لو ما اشترى بعد، يروح لواجهتنا ومتجرنا، مو لشاشة الترحيب مال التطبيق القديم
   //    (متجرها ما يشتغل بالتجريبية: «حدث خطأ أثناء تحميل المتجر»، طلبه 2026-12-04: «ماكو يطلع لي مشتريات أقدر أشتريها»)
-  const bought = env === "staging" || (await ownedChapters(uid).catch(() => [])).length > 0;
+  const owns = (await ownedChapters(uid).catch(() => [])).length > 0;
+  const bought = env === "staging" || owns;
   // 🔒 ولي الأمر ما استلم 3 درجات: التطبيق يقفل المحاضرات ويطلّع هاي الرسالة (طلبه 2026-11-29)
   const gl = await import("./guardianLock.ts");
   const guardLock = await gl.studyLocked(uid) ? gl.STUDY_LOCK : "";
@@ -276,9 +277,10 @@ export async function appState(form: { id?: unknown; env?: unknown; push?: unkno
   // كلام الشريط وزر التواصل من «👨‍👧 ربط ولي الأمر» بلوحة التحكم (يتغيرن بلا تحديث للتطبيق).
   // الزر يفتح الواتساب لو التليگرام والرسالة مكتوبة بيها اسم الطالب الكامل (طلبه 2026-12-04)
   const guardianNote = guardian ? null : await (await import("./guardianContact.ts")).guardianNote(String((await student(uid))?.name ?? ""), uid, (await student(uid))?.gender).catch((e) => { console.error("guardian note", e); return null; });
-  // ✈️ الربط الإجباري: الطالب الجديد والمنقول ما يدخل التطبيق إلا يربط تليگرامه (الشكل ١، طلبه 2026-12-06)
+  // ✈️ الربط الإجباري: الطالب الجديد والمنقول ما يكمل بالتطبيق إلا يربط تليگرامه (الشكل ١، طلبه 2026-12-06).
+  //    يطلع من يشتري أول فصل (محاضرات، امتحانات، لو الثنين)، مو وقت التسجيل (طلبه 2026-12-06: «من يشتري الفصول يصير ربط»)
   const tl = await import("./tgLink.ts");
-  const tgLink = await tl.needsTgLink(uid).catch(() => false) ? await tl.tgLinkUrl(uid) : "";
+  const tgLink = owns && await tl.needsTgLink(uid).catch(() => false) ? await tl.tgLinkUrl(uid) : "";
   return { pilot, bought, guardian, guardianNote, needSchedule: await needsSchedule(uid), notices: await unreadNotices(uid), chat: await unreadChat(uid), now, alarms, guardLock, slides, tgLink, ...(await toneFor(uid)) };
 }
 
