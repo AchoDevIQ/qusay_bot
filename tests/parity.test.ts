@@ -88,7 +88,7 @@ const noPartsColumn = (db: Record<string, any[]>) => {
   return db;
 };
 function dropNotesCode(e: any) {
-  if (typeof e.p?.text === "string" && e.p.text.includes("وتنفتح ملازمك")) { e.p.text = e.p.text.slice(0, e.p.text.indexOf("\n\n📘")); delete e.p.reply_markup; }
+  if (typeof e.p?.text === "string" && e.p.text.includes("وتنفتح محاضراتك")) { e.p.text = e.p.text.slice(0, e.p.text.indexOf("\n\n🎬")); delete e.p.reply_markup; }
   return e;
 }
 // قائمة لوحة التحكم صارت صفحة وحدة، فأزرارها ما تنقارن بالبوت القديم

@@ -182,12 +182,13 @@ function Store({ D }: { D: Data }) {
         {oid > 0 && !canceled ? (
           <>
             <div className="okcard">🚚 سيصلك الطلب خلال مدة من <b>12 ساعة إلى 48 ساعة</b>.<br />⚠️ وللتذكير: جميع المشتريات <b>غير قابلة للإرجاع إطلاقاً ولأي سبب كان</b>.</div>
-            <p className="oksmall">↩️ يمكنك إلغاء الطلب ما دام زر الإلغاء ظاهر، وعندما يختفي لا يمكن بعدها إلغاء الطلب، لأنه انرسل لشركة التوصيل.</p>
+            {canCancel ? <p className="oksmall">↩️ يمكنك إلغاء الطلب ما دام زر الإلغاء ظاهر، وعندما يختفي لا يمكن بعدها إلغاء الطلب، لأنه انرسل لشركة التوصيل.</p> : <p className="oksmall">🚚 طلبك انرسل لشركة التوصيل.</p>}
           </>
         ) : canceled ? <div className="okcard">{canceled}</div> : <p className="oksmall">رقم طلبك وتفاصيله وصلت بمحادثة البوت.</p>}
         {cancelErr && <div className="card warn exerr">⚠️ {cancelErr}</div>}
         <div className="okbtns">
-          {D.tk && <a className="okkey" href={`/store/home?t=${encodeURIComponent(D.tk)}`}>🏠 رجوع للرئيسية</a>}
+          {/* 🏠 بالتطبيق يرجع للدائرة (رئيسية التطبيق) مو لشبكة المتجر (طلبه 2026-12-06) */}
+          {D.tk && <a className="okkey" href={typeof window !== "undefined" && new URLSearchParams(location.search).get("app") ? "qmath://home" : `/store/home?t=${encodeURIComponent(D.tk)}`}>🏠 رجوع للرئيسية</a>}
           {oid > 0 && !canceled && canCancel && D.tk && <button type="button" className="okcancel" onClick={() => void cancelOrder()}>❌ إلغاء الطلب #{oid}</button>}
         </div>
       </div>

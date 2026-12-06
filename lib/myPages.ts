@@ -14,7 +14,8 @@ async function myOrders(uid: number) {
   return await Promise.all(rows.map(async (o) => {
     let items: { name: string; qty: number }[] = [];
     try { items = (JSON.parse(String(o.items || "[]")) as Row[]).map((i) => ({ name: itemLabel(i), qty: Number(i.qty ?? 1) })); } catch { items = []; }
-    return { id: Number(o.id), at: String(o.created ?? "").slice(0, 16), items, total: Number(o.total ?? 0), status: await STATUS(o), cancel: !Number(o.printed),
+    return { id: Number(o.id), at: String(o.created ?? "").slice(0, 16), items, total: Number(o.subtotal ?? o.total ?? 0),   // 💰 بلا التوصيل: التوصيل شغلة الإدارة (طلب قصي العميري 2026-12-06)
+      status: await STATUS(o), cancel: !Number(o.printed),
       // 🔑 طلب توصيل بي كود ما انستعمل: يطلع يمه «📷 افتح الكاميرا» و«اكتب الكود» حتى يفتح امتحاناته (التطبيق ما بي كاميرا التليگرام)
       code: Number(o.printed) <= 1 && !!await one("order_codes", { order_id: o.id, used_at: null }), receipt: Number(o.printed) === 3 || Number(o.printed) === 1, where: Number(o.printed) === 3 ? String(o.gov ?? "") : "" };
   }));

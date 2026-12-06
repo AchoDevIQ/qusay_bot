@@ -102,10 +102,10 @@ test("طلب محاضرات بالتوصيل: ينطيه كود، والكود �
   await redeemCode(15, 15, code);
   assert.deepEqual(await myBooks(15), []);          // بعده ما انطبع
   await update("orders", { id: oid }, { printed: 1 });
-  assert.match((await readyExtras(oid)).text, /ملازمك/);
+  assert.match((await readyExtras(oid)).text, /محاضراتك/);
   assert.deepEqual(await myBooks(15), []);          // انطبع بس بعده ما وصل
   await redeemCode(15, 15, code);
-  assert.ok(sent.some((t) => t.includes("انفتحت ملازمك")));
+  assert.ok(sent.some((t) => t.includes("انفتحت محاضراتك")));
   assert.deepEqual((await myBooks(15)).map((b) => b.title), ["ثالث"]);
   assert.equal(await one("exam_access", { user_id: 15 }), null);   // ما يفتح امتحانات
 });

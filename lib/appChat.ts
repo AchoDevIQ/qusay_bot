@@ -172,6 +172,8 @@ export async function chatList(uid: number, after = 0) {
   if (kb.flat().some((b) => MAIN.has(String(b?.text ?? ""))) && await (await import("./appLink.ts")).isPilot(uid)) kb = [];
   return {
     msgs: rows.map((r) => ({ id: Number(r.id), mid: Number(r.tg), dir: r.dir, text: r.text ?? "", html: !!r.html, kb: parse(r.kb) ?? null, media: parse(r.media) ?? [], at: r.created, edited: r.edited ?? "" })),
+    // 🗑 الممسوحة تنبلغ للصفحة المفتوحة حتى تشيلها (زر الإلغاء كان يبقى بعد الطباعة، 2026-12-06)
+    gone: after ? every.filter((r) => r.del && Number(r.id) <= after).map((r) => Number(r.id)) : [],
     kb, last: rows.reduce((m, r) => Math.max(m, Number(r.id)), after), voice: await voiceAllowed(uid), write: write.ok, hint: write.hint,
   };
 }

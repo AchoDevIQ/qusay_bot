@@ -13,7 +13,7 @@ function iconOf(m: Msg) {
   const e = /^(\p{Extended_Pictographic}️?)/u.exec(t);
   return e ? e[1] : m.media.some((x) => x.t === "photo") ? "🖼" : "📬";
 }
-type List = { msgs: Msg[]; kb: Btn[][]; last: number; answer?: string; error?: string; voice?: boolean; write?: boolean; hint?: string };
+type List = { msgs: Msg[]; gone?: number[]; kb: Btn[][]; last: number; answer?: string; error?: string; voice?: boolean; write?: boolean; hint?: string };
 
 const ALLOWED = new Set(["B", "STRONG", "I", "EM", "U", "INS", "S", "STRIKE", "DEL", "CODE", "PRE", "A", "BLOCKQUOTE", "TG-SPOILER", "SPAN", "BR"]);
 /** HTML تليگرام بس (عريض، مائل، كود، رابط...)، وأي شي ثاني يصير نص */
@@ -50,6 +50,8 @@ export default function ChatClient() {
     setMsgs((old) => {
       const m = new Map(old.map((x) => [x.id, x]));
       for (const x of r.msgs) m.set(x.id, x);
+      // 🗑 الرسالة اللي انمسحت (مثل زر إلغاء الطلب بعد الطباعة) تنشال من الصفحة المفتوحة هم
+      for (const id of r.gone ?? []) m.delete(id);
       return [...m.values()].sort((a, b) => a.id - b.id);
     });
     setKb(r.kb ?? []);

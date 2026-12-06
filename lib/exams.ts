@@ -57,12 +57,13 @@ export async function readyExtras(oid: number): Promise<{ text: string; kb?: Kb 
   const code = await one("order_codes", { order_id: oid, used_at: null });
   if (!code) return { text: "" };
   if (!JSON.parse(code.chapters || "[]").length) return {
-    text: "\n\n📘 <b>لمن يوصلك الطلب</b> اضغط الزر جوة، ووجه الكاميرا على الكود المطبوع بالوصل، وتنفتح ملازمك.",
-    kb: [[btn("📷 وصلني الطلب: افتح ملازمي", `xs:${oid}`)]],
+    // طلب بلا امتحانات = محاضرات (طلب الملازم الورق بس ما إله كود). طلبه 2026-12-06: «ما طلبت ملزمة»، والزر «افتح الكاميرا»
+    text: "\n\n🎬 <b>لمن يوصلك الطلب</b> اضغط الزر جوة، ووجه الكاميرا على الكود المطبوع بالوصل، وتنفتح محاضراتك.",
+    kb: [[btn("📷 وصلني الطلب: افتح الكاميرا", `xs:${oid}`)]],
   };
   return {
     text: "\n\n📝 طلبك بيه امتحانات. <b>لمن يوصلك الطلب</b> اضغط الزر جوة، ووجه الكاميرا على الكود المطبوع بالوصل، وتنفتح امتحاناتك.",
-    kb: [[btn("📷 وصلني الطلب: افتح الامتحانات", `xs:${oid}`)]],
+    kb: [[btn("📷 وصلني الطلب: افتح الكاميرا", `xs:${oid}`)]],
   };
 }
 function normalCode(raw: string) {
@@ -85,7 +86,7 @@ export async function redeemCode(chat: number, uid: number, raw: string) {
   await setSession(uid, "", {});
   const chapters: string[] = JSON.parse(r.chapters);
   if (r.used_at) {
-    await send(chat, chapters.length ? "ℹ️ هذا الكود انستخدم قبل، وامتحاناته مفتوحة عندك." : "ℹ️ هذا الكود انستخدم قبل، وملازمك مفتوحة عندك.", { replyKb: await mainKb(uid) });
+    await send(chat, chapters.length ? "ℹ️ هذا الكود انستخدم قبل، وامتحاناته مفتوحة عندك." : "ℹ️ هذا الكود انستخدم قبل، ومحاضراتك مفتوحة عندك بـ«🛤 مساري».", { replyKb: await mainKb(uid) });
     if (chapters.length) await examsMenu(chat, uid);
     return;
   }
@@ -94,8 +95,8 @@ export async function redeemCode(chat: number, uid: number, raw: string) {
     await update("order_codes", { code: r.code }, { used_at: stamp() });
   });
   if (!chapters.length) {
-    await logActivity(uid, `✅ استلم الطلب #${r.order_id} وفتح ملازمه برمز الوصل`);
-    await send(chat, `✅ <b>تم استلام طلبك #${r.order_id}</b>\n\n` + "🔓 <b>انفتحت ملازمك</b>\nتلگاها بمربع «ملازمي» بالقائمة الرئيسية.", { replyKb: await mainKb(uid) });
+    await logActivity(uid, `✅ استلم الطلب #${r.order_id} وفتح محاضراته برمز الوصل`);
+    await send(chat, `✅ <b>تم استلام طلبك #${r.order_id}</b>\n\n` + "🔓 <b>انفتحت محاضراتك</b>\nتلگاها بـ«🛤 مساري».", { replyKb: await mainKb(uid) });
     return;
   }
   await logActivity(uid, `✅ استلم الطلب #${r.order_id} وفتح امتحانات ${chapters.join("، ")} برمز الوصل`);
@@ -121,7 +122,7 @@ export async function examCb(chat: number, uid: number, d: string): Promise<stri
     const o = { printed: ord!.printed, used_at: c.used_at };
     if (o.used_at) {
       if (JSON.parse(c.chapters || "[]").length) await examsMenu(chat, uid);
-      else await send(chat, "ℹ️ ملازمك مفتوحة عندك بمربع «ملازمي» بالقائمة الرئيسية.");
+      else await send(chat, "ℹ️ محاضراتك مفتوحة عندك بـ«🛤 مساري».");
       return null;
     }
     if (o.printed !== 1) return "طلبك لسه ما تجهز";
