@@ -12,7 +12,10 @@ import { addDays, ampm, prettyDay } from "./scheduleRules.ts";
 import { stamp, todayStr } from "./util.ts";
 import { paperWaits } from "./guardianLock.ts";
 
-export type NowCard = { kind: "exam" | "vote" | "notice" | "grade" | "order" | "next"; title: string; text: string; go: "exams" | "inbox" | "orders"; hot?: boolean; id?: number };
+// atMs: وقت الامتحان (ملي ثانية) للامتحان اللي بعده ما بدا، حتى التطبيق يطلع عداد «باقي على امتحانك» بالثانية (طلبه 2026-12-06)
+export type NowCard = { kind: "exam" | "vote" | "notice" | "grade" | "order" | "next"; title: string; text: string; go: "exams" | "inbox" | "orders"; hot?: boolean; id?: number; atMs?: number; exam?: string; day?: string };
+/** «2026-12-08 16:00» بتوقيت بغداد → ملي ثانية */
+export const atMs = (at: string) => Date.parse(`${at.replace(" ", "T").slice(0, 16)}:00+03:00`) || undefined;
 const MAX = 8;
 
 export async function nowCards(uid: number, now = stamp()): Promise<NowCard[]> {
@@ -39,7 +42,7 @@ export async function nowCards(uid: number, now = stamp()): Promise<NowCard[]> {
   for (const i of items) {
     const at = String(i.at ?? "");
     if (i.status !== "waiting" || at <= now || at.slice(0, 10) > tomorrow) continue;
-    out.push({ kind: "exam", hot: true, id: Number(i.id), title: `📝 ${title(i)}`, text: `${when(at)} · ${where(i)}`, go: "exams" });
+    out.push({ kind: "exam", hot: true, id: Number(i.id), title: `📝 ${title(i)}`, text: `${when(at)} · ${where(i)}`, go: "exams", atMs: atMs(at), exam: title(i), day: `${prettyDay(at.slice(0, 10))} · ${ampm(at.slice(11, 16))}` });
   }
   // تصويت ينتظر صوته: التطبيق يفتح «الإشعارات» (صفحتنا)، وفوكها زر التصويت. ما يحتاج تحديث للتطبيق
   const { openFor } = await import("./polls.ts");
@@ -60,7 +63,7 @@ export async function nowCards(uid: number, now = stamp()): Promise<NowCard[]> {
   // ٦. ماكو شي: امتحانه الجاي
   if (!out.some((c) => c.kind === "exam")) {
     const next = items.find((i) => i.status === "waiting" && String(i.at ?? "") > now);
-    if (next) out.push({ kind: "next", id: Number(next.id), hot: true, title: "📅 امتحانك الجاي", text: `${title(next)} · ${when(String(next.at))} · ${where(next)}`, go: "exams" });
+    if (next) out.push({ kind: "next", id: Number(next.id), hot: true, title: "📅 امتحانك الجاي", text: `${title(next)} · ${when(String(next.at))} · ${where(next)}`, go: "exams", atMs: atMs(String(next.at)), exam: title(next), day: `${prettyDay(String(next.at).slice(0, 10))} · ${ampm(String(next.at).slice(11, 16))}` });
   }
   return out.slice(0, MAX);
 }
