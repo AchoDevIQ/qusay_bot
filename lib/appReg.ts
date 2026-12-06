@@ -96,6 +96,10 @@ async function pickCurriculum(env: AppEnv, tok: string, grade: string) {
   const word = grade.includes("الخامس") ? "الخامس" : "السادس";
   return String((list.find((c) => String(c.arabicTitle ?? "").includes(word)) ?? list[0]).id);
 }
+/** صفة الحساب داخل مفتاح الدخول (طالب، مدرس، …). بلاها نظام التطبيق يرفض المناهج وإكمال المعلومات */
+export function roleOf(idToken: string): string {
+  try { return String((JSON.parse(Buffer.from(idToken.split(".")[1] ?? "", "base64url").toString("utf8")) as Row).role ?? ""); } catch { return ""; }
+}
 /** مركز التطبيق: نفس اسم مركزه بالبوت، أو الإلكتروني، أو أول مركز بمحافظته */
 async function pickCenter(env: AppEnv, tok: string, r: Row) {
   const list = (await dcQuery(env, tok, "GetExamCenters", { signupVisible: true })).examCenters as Row[] ?? [];
@@ -189,6 +193,14 @@ async function register(env: AppEnv, phone: string, r: Row, district: string) {
     if (st.stage < 3) {
       // ٣. منهجه ومركزه بالتطبيق (يصير حسابه فعال)
       const tok2 = await signIn(phone, st.password);
+      // 🪪 نظام التطبيق لازم يعطي الحساب صفة «طالب» من ينخلق. إذا ما انعطت يرفض كل شي بعدها، فنكتب السبب ونگول للطالب بوضوح (2026-12-06: «صار خطأ» على رقم قصي العميري بنظام التطبيق الحقيقي)
+      const role = roleOf(tok2);
+      if (role !== "student") {
+        const info = await idToolkit("accounts:lookup", { localId: [st.fu] }).catch(() => null);
+        const claims = ((info?.users as Row[] | undefined) ?? [])[0]?.customAttributes ?? "ماكو";
+        console.error(`appreg no student role (${env}): role=${role || "ماكو"} claims=${claims}`);
+        need(false, "حسابك انفتح بالتطبيق بس بعده ما تفعّل كطالب. هذا مو من رقمك، الإدارة راح تصلحه، وبعدها دوس «إنشاء الحساب» مرة ثانية", 409);
+      }
       await callFn(env, "completeStudentProfile", { curriculumId: await pickCurriculum(env, tok2, String(r.grade)), track: r.curr === "إنجليزي" ? "english" : "arabic", examCenterId: await pickCenter(env, tok2, r) }, tok2);
       st.stage = 3;
       await keep();

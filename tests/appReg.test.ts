@@ -14,7 +14,7 @@ globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
   const json = (o: object, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json" } });
   const body = init?.body ? JSON.parse(String(init.body)) : {};
   if (u.includes("api.telegram.org")) return json({ ok: true, result: { message_id: 1 } });
-  if (u.includes("identitytoolkit")) { calls.push("signIn"); return json({ idToken: "tok" }); }
+  if (u.includes("identitytoolkit")) { calls.push("signIn"); return json({ idToken: `x.${Buffer.from(JSON.stringify({ role: "student" })).toString("base64url")}.y` }); }
   if (u.includes("executeQuery")) {
     if (body.operationName === "GetCurriculums") return json({ data: { curricula: [{ id: "c5", arabicTitle: "الخامس", status: "published" }, { id: "c6", arabicTitle: "السادس العلمي", status: "published" }] } });
     if (body.operationName === "GetExamCenters") return json({ data: { examCenters: [{ id: "x1", name: "مركز", provinces: ["البصرة"] }, { id: "on", name: "الامتحان الإلكتروني", provinces: [] }] } });
@@ -76,4 +76,12 @@ test("نسيت الرمز: طلبه يوصل للإدارة، والجواب ن�
   const { homeToken } = await import("../lib/webAuth.ts");
   const list: any = await passAction({ initData: `tk:${homeToken(1)}`, action: "list" });
   assert.deepEqual(list.requests.map((x: any) => [x.id, x.app]), [[uid, true]]);
+});
+
+test("roleOf: يقرا صفة الحساب من مفتاح الدخول", async () => {
+  const { roleOf } = await import("../lib/appReg.ts");
+  const jwt = (o: object) => `x.${Buffer.from(JSON.stringify(o)).toString("base64url")}.y`;
+  assert.equal(roleOf(jwt({ role: "student" })), "student");
+  assert.equal(roleOf(jwt({ sub: "1" })), "");
+  assert.equal(roleOf("خربان"), "");
 });
