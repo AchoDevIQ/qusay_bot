@@ -126,7 +126,14 @@ export async function examCb(chat: number, uid: number, d: string): Promise<stri
     }
     if (o.printed !== 1) return "طلبك لسه ما تجهز";
     await setSession(uid, "x:code", { oid });
-    await send(chat, (STORE_URL ? "📷 اضغط الزر جوة ووجه الكاميرا على الكود المطبوع بالوصل.\nأو " : "") + "اكتب هنا الرمز المطبوع تحت الكود، مثل <code>482917</code>:",
+    // 📱 طالب التطبيق: كاميرا التليگرام ما تشتغل بالتطبيق، فالزر يفتح «🧾 مشترياتي» وبيها «📷 افتح الكاميرا» (طلبه 2026-12-06)
+    if (STORE_URL && (await (await import("./appChat.ts")).chatMode(chat)) === "app") {
+      const { homeToken } = await import("./webAuth.ts");
+      await send(chat, "📷 اضغط الزر جوة ووجه الكاميرا على الكود المطبوع بالوصل.\nأو اكتب هنا الرمز المطبوع تحت الكود، مثل <code>482917</code>:",
+        { kb: [[{ text: "📷 افتح الكاميرا", web_app: { url: `${STORE_URL}/store/myorders?t=${encodeURIComponent(homeToken(uid))}` } }]], replyKb: flowKb() });
+      return null;
+    }
+    await send(chat, (STORE_URL ?"📷 اضغط الزر جوة ووجه الكاميرا على الكود المطبوع بالوصل.\nأو " : "") + "اكتب هنا الرمز المطبوع تحت الكود، مثل <code>482917</code>:",
       { replyKb: STORE_URL ? scanKb(oid) : flowKb() });
   } else if (d.startsWith("xc:")) {
     const chapters = await myChapters(uid);

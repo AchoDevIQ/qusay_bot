@@ -7,7 +7,9 @@ import { isStudentQr } from "../../lib/studentQr.ts";
 
 type Det = { detect(s: CanvasImageSource): Promise<{ rawValue: string }[]> };
 
-export default function QrScan({ onCode, onClose }: { onCode: (raw: string) => void; onClose: () => void }) {
+/** accept: شنو يقبل (الأصل كود الطالب). full: الكاميرا تغطي الشاشة كلها (كود وصل الطلب بمشترياتي، طلبه 2026-12-06) */
+export default function QrScan({ onCode, onClose, accept = isStudentQr, title = "📷 وجه الكاميرا على كيو آر الطالب", hint = "الطالب يطلّع الكيو آر مالته من التطبيق: «الرئيسية» ← «🪪 الكيو آر مالتي»، لو «بطاقة الطالب»، لو صورته بالاستوديو.", full = false }:
+  { onCode: (raw: string) => void; onClose: () => void; accept?: (raw: string) => boolean; title?: string; hint?: string; full?: boolean }) {
   const video = useRef<HTMLVideoElement>(null);
   const [err, setErr] = useState("");
   useEffect(() => {
@@ -25,7 +27,7 @@ export default function QrScan({ onCode, onClose }: { onCode: (raw: string) => v
         try { det = BD ? new BD({ formats: ["qr_code"] }) : null; } catch { det = null; }
         let reading = false;
         const hit = (raw: string | undefined) => {
-          if (!raw || done || !isStudentQr(raw)) return;
+          if (!raw || done || !accept(raw)) return;
           done = true;
           try { navigator.vibrate?.(80); } catch { /* ما يهتز */ }
           onCode(raw);
@@ -38,7 +40,7 @@ export default function QrScan({ onCode, onClose }: { onCode: (raw: string) => v
           g.drawImage(v, 0, 0, canvas.width, canvas.height);
           if (det) {
             reading = true;
-            void det.detect(canvas).then((codes) => hit(codes.map((c) => c.rawValue).find((x) => isStudentQr(x)))).catch(() => { det = null; }).finally(() => { reading = false; });
+            void det.detect(canvas).then((codes) => hit(codes.map((c) => c.rawValue).find((x) => accept(x)))).catch(() => { det = null; }).finally(() => { reading = false; });
             return;
           }
           const d = g.getImageData(0, 0, canvas.width, canvas.height);
@@ -50,10 +52,19 @@ export default function QrScan({ onCode, onClose }: { onCode: (raw: string) => v
     })();
     return () => { off = true; if (timer) clearInterval(timer); stream?.getTracks().forEach((t) => t.stop()); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (full) return (
+    <div style={{ position: "fixed", inset: 0, zIndex: 100, background: "#000", display: "flex", flexDirection: "column" }}>
+      {err ? <div className="exhint exbad" style={{ margin: "auto 16px", textAlign: "center" }}>⚠️ {err}</div>
+        : <video ref={video} playsInline muted style={{ flex: 1, width: "100%", objectFit: "cover", minHeight: 0 }} />}
+      <div style={{ position: "absolute", top: 0, left: 0, right: 0, padding: "18px 16px", textAlign: "center", color: "#FFC947", fontWeight: 800, fontSize: 17, background: "linear-gradient(#000c,#0000)" }}>{title}</div>
+      <div style={{ position: "absolute", left: "50%", top: "50%", width: "64vw", height: "64vw", maxWidth: 320, maxHeight: 320, transform: "translate(-50%,-50%)", border: "3px solid #F9C445", borderRadius: 22, boxShadow: "0 0 0 2000px rgba(0,0,0,.35)", pointerEvents: "none" }} />
+      <button type="button" onClick={onClose} style={{ position: "absolute", bottom: 24, left: "50%", transform: "translateX(-50%)", borderRadius: 14, border: "1px solid #33476e", background: "linear-gradient(180deg,#26375c,#1d2c47)", boxShadow: "0 4px 0 #CEA239", color: "#fff", fontFamily: "inherit", fontWeight: 800, fontSize: 16, padding: "12px 28px" }}>✖ سد الكاميرا</button>
+    </div>
+  );
   return (
     <div className="card">
-      <h2>📷 وجه الكاميرا على كيو آر الطالب</h2>
-      <div className="exhint">الطالب يطلّع الكيو آر مالته من التطبيق: «الرئيسية» ← «🪪 الكيو آر مالتي»، لو «بطاقة الطالب»، لو صورته بالاستوديو.</div>
+      <h2>{title}</h2>
+      <div className="exhint">{hint}</div>
       {err ? <div className="exhint exbad">⚠️ {err}</div> : <video ref={video} playsInline muted style={{ width: "100%", borderRadius: 12, background: "#000", marginTop: 8 }} />}
       <button type="button" className="exbtn adtop" onClick={onClose}>✖ سد الكاميرا</button>
     </div>

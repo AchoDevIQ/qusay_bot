@@ -1,7 +1,7 @@
 // واجهة الطالب: التسجيل، المتجر، الطلبات
 import { find, getSession, insert, kvSet, one, put, setSession, update, type Row } from "./db.ts";
 import {
-  AGREE_TIMES, AR_WORD, BANNER, BTN_ME, BTN_OPEN, BTN_REG, BTN_SHOP, CURRS, EXAMS, GENDERS, GOVS, GRADES, NO_REFUND, SIDES, STORE_URL, SUCCESS, WORD_CHECK, successText,
+  AGREE_TIMES, AR_WORD, BANNER, BTN_ME, BTN_OPEN, BTN_REG, BTN_SHOP, CURRS, EXAMS, GENDERS, GOVS, GRADES, NO_REFUND, SIDES, STORE_URL, WORD_CHECK, successText,
 } from "./config.ts";
 import {
   can, cat, cats, centerAreas, centerName, checkPhone, feeOf, govMode, newOrdersCount, orderItems, placeOf, product, products, profileText, staffIds, student,
@@ -305,8 +305,8 @@ async function finalize(chat: number, uid: number, data: Row, items: Row[], sub:
   await (await import("./stock.ts")).takeStock(items, data.curr);
   await logActivity(uid, `🛒 طلب توصيل #${oid}: ${items.map((i) => `${i.name} ×${i.qty}`).join("، ")}`);
   await setSession(uid, "", {});
-  // الكلام مكتوب داخل صورة النجاح، والنص يطلع بس إذا الصورة ما وصلت
-  await sendImage(chat, SUCCESS, "success", "", await mainKb(uid), successText(oid));
+  // ✅ بلا صورة النجاح القديمة (شعار وأزرق): الكلام بس، مثل صفحة «تم استلام طلبك» الجديدة (طلبه 2026-12-06)
+  await send(chat, successText(oid), { replyKb: await mainKb(uid) });
   const r: any = await send(chat, `↩️ <b>طلبك رقم #${oid}</b>\nيمكنك إلغاء الطلب ما دامت رسالة إلغاء الطلب ظاهرة، وعندما تختفي لا يمكن بعدها إلغاء الطلب، لأنه انرسل لشركة التوصيل.`,
     { kb: [[btn(`❌ إلغاء الطلب #${oid}`, `oc:${oid}`)]] });
   if (r) await kvSet(`ocmsg_${oid}`, String(r.message_id ?? ""));

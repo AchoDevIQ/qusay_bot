@@ -29,6 +29,22 @@ export default function MyOrdersClient() {
     if (j) { setList(j.list); setOwned(j.owned ?? []); setNotice(j.notice ?? ""); }
   }
   useEffect(() => { void call({ action: "orders" }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // 🔄 الطلب تطبع بهالوقت؟ القائمة تتحدث وحدها (كل 15 ثانية ولما يرجع للصفحة) حتى زر الإلغاء يختفي (طلبه 2026-12-06)
+  async function refresh() {
+    try {
+      const res = await fetch("/api/my", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: new URLSearchParams(location.search).get("t") ?? "", device: await deviceId(), action: "orders" }) });
+      if (!res.ok) return null;
+      const j = await res.json();
+      setList(j.list); setOwned(j.owned ?? []);
+      return j.list as O[];
+    } catch { return null; }
+  }
+  useEffect(() => {
+    const t = setInterval(() => { if (!document.hidden) void refresh(); }, 15000);
+    const v = () => { if (!document.hidden) void refresh(); };
+    document.addEventListener("visibilitychange", v);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", v); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const sum = (list ?? []).filter((o) => !o.status.startsWith("❌")).reduce((s, o) => s + o.total, 0);
   return (
     <>
@@ -64,11 +80,11 @@ export default function MyOrdersClient() {
             {o.receipt && <button type="button" className="btn ghost" disabled={busy} onClick={async () => { const j = await post({ action: "receipt", id: o.id }); if (j?.img) setImg(j.img); }}>🖼 الوصل الملون</button>}
             {o.cancel && (ask === o.id
               ? <div className="seg"><button type="button" className="on" disabled={busy} onClick={() => void call({ action: "cancel", id: o.id })}>✅ إي، ألغيه</button><button type="button" onClick={() => setAsk(0)}>↩️ لا، خليه</button></div>
-              : <button type="button" className="btn ghost" disabled={busy} onClick={() => setAsk(o.id)}>❌ ألغي الطلب</button>)}
+              : <button type="button" className="btn ghost" disabled={busy} onClick={async () => { const l = await refresh(); if (!l || l.find((x) => x.id === o.id)?.cancel) setAsk(o.id); else setNotice(`🚚 طلبك #${o.id} انرسل لشركة التوصيل، فما يمكن إلغاؤه`); }}>❌ ألغي الطلب</button>)}
           </div></div>
         ))}
       </div>
-      {scan && <QrScan onClose={() => setScan(false)} onCode={(raw) => { setScan(false); void call({ action: "code", code: raw }); }} />}
+      {scan && <QrScan full title="📷 وجه الكاميرا على الكود اللي بوصل طلبك" accept={(raw) => raw.trim().length >= 4 && raw.trim().length <= 40} onClose={() => setScan(false)} onCode={(raw) => { setScan(false); void call({ action: "code", code: raw }); }} />}
       {img && (
         <div className="mo-view" onClick={() => setImg(null)}>
           <img src={img} alt="الوصل" />

@@ -98,8 +98,10 @@ function dropMenuButtons(e: any) {
 }
 function normalDb(db: Record<string, any[]>) {
   const out: Record<string, any[]> = {};
-  for (const [t, rows] of Object.entries(db)) {
+  for (let [t, rows] of Object.entries(db)) {
     if (NEW_TABLES.includes(t)) continue;
+    // صورة النجاح القديمة انشالت (2026-12-06)، فرقم ملفها المحفوظ ما يبقى
+    if (t === "kv") rows = rows.filter((r) => r.k !== "success_id");
     out[t] = rows.map((r) => {
       const x = { ...r };
       if (t === "offices") { delete x.gov; delete x.address; delete x.phone; delete x.shown; }   // 📍 وين أشتري ميزة جديدة
@@ -142,7 +144,14 @@ for (const driver of ["sqlite", "firestore"]) for (const file of fs.readdirSync(
       // طلب من صاحب البوت: صورة نجاح الطلب تطلع لوحدها، لأن نفس الكلام مكتوب داخلها
       // جملة «مرة وحدة بس» انشالت من التسجيل بطلب صاحب البوت
       const noOnceNote = (e: any) => { if (typeof e.p?.text === "string") e.p.text = e.p.text.replace(" (مرة وحدة بس، وبعدها معلوماتك تطلع تلقائياً بالمتجر والأسئلة)", ""); return e; };
-      const photoOnly = (e: any) => { if (e.m === "sendPhoto" && /تم استلام طلبك/.test(e.p.caption ?? "")) { delete e.p.caption; delete e.p.parse_mode; } return e; };
+      // 2026-12-06 صاحب البوت: صورة النجاح القديمة (شعار وأزرق) انشالت، والكلام نفسه ينرسل نص
+      const photoOnly = (e: any) => {
+        if (e.m === "sendPhoto" && /تم استلام طلبك/.test(e.p.caption ?? "")) {
+          const { caption, photo: _p, ...rest } = e.p;
+          return { m: "sendMessage", p: { ...rest, chat_id: Number(rest.chat_id), disable_web_page_preview: true, parse_mode: "HTML", text: caption } };
+        }
+        return e;
+      };
       const dropPhotoMode = (e: any) => { if (e.m === "sendPhoto" && !e.p.caption) delete e.p.parse_mode; return e; };
       const a = normal(ts.trace.map(oldSaleNames).map(dropNewButtons).map(dropPhotoMode).map(dropMenuButtons).map(dropProtect).map(dropNotesCode).map(dropMoneyParts)), b = normal(py.trace.map(photoOnly).map(dropMenuButtons).map(noOnceNote));
       for (let i = 0; i < Math.max(a.length, b.length); i++) assert.deepEqual(a[i], b[i], `الرسالة رقم ${i}`);

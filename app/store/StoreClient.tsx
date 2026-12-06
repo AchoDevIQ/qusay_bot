@@ -144,6 +144,22 @@ function Store({ D }: { D: Data }) {
     setSending(false);
   }
 
+  // 🔄 من يتطبع الطلب (انرسل للتوصيل) زر الإلغاء يختفي وحده (طلبه 2026-12-06)
+  const [canCancel, setCanCancel] = useState(true);
+  useEffect(() => {
+    if (!sent || !(oid > 0) || canceled || !D.tk) return;
+    const check = async () => {
+      try {
+        const res = await fetch("/api/my", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: D.tk, action: "orders", device: await deviceId() }) });
+        if (!res.ok) return;
+        const o = ((await res.json()).list as { id: number; cancel: boolean }[]).find((x) => x.id === oid);
+        if (o && !o.cancel) setCanCancel(false);
+      } catch { /* ماكو اتصال: يبقى مثل ما هو */ }
+    };
+    const t = setInterval(() => { if (!document.hidden) void check(); }, 15000);
+    document.addEventListener("visibilitychange", check);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", check); };
+  }, [sent, oid, canceled]); // eslint-disable-line react-hooks/exhaustive-deps
   async function cancelOrder() {
     if (!confirm(`إلغاء الطلب #${oid}؟`)) return;
     setCancelErr("");
@@ -172,7 +188,7 @@ function Store({ D }: { D: Data }) {
         {cancelErr && <div className="card warn exerr">⚠️ {cancelErr}</div>}
         <div className="okbtns">
           {D.tk && <a className="okkey" href={`/store/home?t=${encodeURIComponent(D.tk)}`}>🏠 رجوع للرئيسية</a>}
-          {oid > 0 && !canceled && D.tk && <button type="button" className="okcancel" onClick={() => void cancelOrder()}>❌ إلغاء الطلب #{oid}</button>}
+          {oid > 0 && !canceled && canCancel && D.tk && <button type="button" className="okcancel" onClick={() => void cancelOrder()}>❌ إلغاء الطلب #{oid}</button>}
         </div>
       </div>
     </div>

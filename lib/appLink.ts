@@ -278,7 +278,9 @@ export async function appState(form: { id?: unknown; env?: unknown; push?: unkno
   const guardian = await (await import("./guardianPin.ts")).guardianReady(uid);
   // كلام الشريط وزر التواصل من «👨‍👧 ربط ولي الأمر» بلوحة التحكم (يتغيرن بلا تحديث للتطبيق).
   // الزر يفتح الواتساب لو التليگرام والرسالة مكتوبة بيها اسم الطالب الكامل (طلبه 2026-12-04)
-  const guardianNote = guardian ? null : await (await import("./guardianContact.ts")).guardianNote(String((await student(uid))?.name ?? ""), uid, (await student(uid))?.gender).catch((e) => { console.error("guardian note", e); return null; });
+  // 📝 شريط «ولي أمرك لازم يتواصل ويانا…» بس للي عنده امتحانات (اشترى امتحانات، لو محاضرات وامتحانات). محاضرات بس: ما يطلع (طلبه 2026-12-06)
+  const hasExams = !!(await one("exam_access", { user_id: uid }).catch(() => null));
+  const guardianNote = guardian || !hasExams ? null : await (await import("./guardianContact.ts")).guardianNote(String((await student(uid))?.name ?? ""), uid, (await student(uid))?.gender).catch((e) => { console.error("guardian note", e); return null; });
   // ✈️ الربط الإجباري: الطالب الجديد والمنقول ما يكمل بالتطبيق إلا يربط تليگرامه (الشكل ١، طلبه 2026-12-06).
   //    يطلع من يشتري أول فصل (محاضرات، امتحانات، لو الثنين)، مو وقت التسجيل (طلبه 2026-12-06: «من يشتري الفصول يصير ربط»)
   const tl = await import("./tgLink.ts");

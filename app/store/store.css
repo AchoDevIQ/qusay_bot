@@ -5,12 +5,11 @@ html,body{margin:0;background:var(--ink);color:var(--txt);font-family:QAppEn,QAp
 button,input,select,textarea{font-family:inherit}
 body{padding-bottom:110px}
 .wrap{max-width:640px;margin:0 auto;padding:0 14px}
-/* الهيدر «سما زرقة»: أزرق غامق ونور من فوگ، واسم قصي العميري أبيض */
-header{position:relative;padding:24px 14px 20px;text-align:center;background:
- radial-gradient(ellipse at 50% -10%,#3b82f6 0%,transparent 65%),linear-gradient(180deg,#1e3a8a,#0f1d40);border-bottom:1px solid #1e3a8a}
-header img{height:92px;filter:drop-shadow(0 8px 18px rgba(0,0,0,.5))}
-header h1{font-family:QAppEn,QAppAr,Cairo;font-weight:400;font-size:34px;margin:6px 0 0;color:#fff;text-shadow:0 2px 12px rgba(59,130,246,.7)}
-header p{margin:2px 0 0;color:#bfdbfe;font-size:14px}
+/* الهيدر بكل الصفحات كحلي وذهبي مثل التطبيق، بلا الأزرق (طلب قصي العميري 2026-12-06: «ما نستخدم هذا اللون») */
+header{position:relative;padding:24px 14px 20px;text-align:center;background:#141F33;border-bottom:3px solid #F9C445;border-radius:0 0 22px 22px}
+header img{height:92px;content:url(/app-logo.png);filter:drop-shadow(0 0 14px rgba(249,196,69,.3))}
+header h1{font-family:QAppEn,QAppAr,Cairo;font-weight:400;font-size:34px;margin:6px 0 0;color:#FFC947;text-shadow:none}
+header p{margin:2px 0 0;color:#9fb0c9;font-size:14px}
 .steps{display:flex;gap:8px;justify-content:center;margin:16px 0 4px}
 .steps span{font-size:13px;padding:5px 12px;border-radius:99px;border:1px solid var(--line);color:var(--mut)}
 .steps span.on{background:var(--goldbg,var(--gold));color:var(--ongold,var(--ink));border-color:var(--gold);font-weight:700}

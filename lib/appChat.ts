@@ -164,7 +164,12 @@ export async function chatList(uid: number, after = 0) {
   const every = await find("app_msgs", { uid });
   const write = await writeState(uid, every);
   const rows = every.filter((r) => !r.del && (Number(r.id) > after || (after && r.edited))).sort((a, b) => Number(a.id) - Number(b.id)).slice(-150);
-  const kb = parse(await kvGet(`app_kb_${uid}`)) ?? [];
+  let kb = (parse(await kvGet(`app_kb_${uid}`)) ?? []) as { text?: string }[][];
+  // 🧭 طالب الواجهة الجديدة: قائمة البوت الرئيسية (المتجر، معلوماتي، سؤال علمي، السبورة، ولي الأمر…) ما تطلع برسائلي،
+  //    لأن كلها بدائرة الرئيسية (طلبه 2026-12-06). أزرار الخطوات (مثل «إلغاء») تبقى
+  const { BTN_SHOP, BTN_ME, BTN_ASK, BTN_HOME } = await import("./config.ts");
+  const MAIN = new Set([BTN_SHOP, BTN_ME, BTN_ASK, BTN_HOME]);
+  if (kb.flat().some((b) => MAIN.has(String(b?.text ?? ""))) && await (await import("./appLink.ts")).isPilot(uid)) kb = [];
   return {
     msgs: rows.map((r) => ({ id: Number(r.id), mid: Number(r.tg), dir: r.dir, text: r.text ?? "", html: !!r.html, kb: parse(r.kb) ?? null, media: parse(r.media) ?? [], at: r.created, edited: r.edited ?? "" })),
     kb, last: rows.reduce((m, r) => Math.max(m, Number(r.id)), after), voice: await voiceAllowed(uid), write: write.ok, hint: write.hint,
