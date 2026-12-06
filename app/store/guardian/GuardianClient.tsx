@@ -130,8 +130,14 @@ export default function GuardianClient() {
       {state?.hasPin && !g && !face && (
         <div className="wrap"><div className="card"><div className="form">
           <div className="exhint">ولي الأمر يكتب الرمز اللي انطاه الأستاذ حتى يشوف الدرجات ويستلمها.</div>
-          <input type="password" inputMode="numeric" value={pin} onChange={(e) => setPin(digits(e.target.value))} placeholder="••••" />
-          <button type="button" className="btn" disabled={busy || pin.length !== 4} onClick={() => void call({ action: "open", pin }).then((r) => { if (r) { setG(r.gtoken); setPin(""); } })}>🔓 افتح</button>
+          {/* 🔢 الشكل ١ (اختاره قصي العميري 2026-12-06): أربع مربعات للرمز، ولوحة أرقام مثل أزرار الكيبورد بلا كيبورد التلفون */}
+          <div className="gpin" aria-label="الرمز">{[0, 1, 2, 3].map((i) => <span key={i} className={pin.length > i ? "f" : ""}>{pin.length > i ? "•" : ""}</span>)}</div>
+          <div className="gpad">
+            {["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"].map((k, i) => k === "" ? <span key={i} /> : (
+              <button type="button" key={i} aria-label={k === "⌫" ? "امسح" : k} onClick={() => setPin((x) => (k === "⌫" ? x.slice(0, -1) : digits(x + k)))}>{k}</button>
+            ))}
+          </div>
+          <button type="button" className="gkey" disabled={busy || pin.length !== 4} onClick={() => void call({ action: "open", pin }).then((r) => { if (r) { setG(r.gtoken); setPin(""); } })}>🔓 افتح</button>
         </div></div></div>
       )}
       {GUARD_LINK_ON && g && !face && state && !state.own && (
@@ -213,6 +219,24 @@ function at12(v: string) {
 
 // 🧾 كل درجة ببطاقة لحالها: إطار بلون الحبر وشريط أصفر بلون التطبيق على اليمين، والدرجة كبيرة (طلبه 2026-12-04)
 const GCSS = `
+html:has(.gpage),html:has(.gpage) body{background:#101929}
+.chatpage.gpage{background:linear-gradient(180deg,#162238 0,#101929 320px);--ink:#101929;--ink2:#162238;--ink3:#1d2c47;--line:#2a3b5c;--txt:#F4F1E8;--mut:#9fb0c9;--gold:#F9C445;--gold2:#CEA239}
+.gpage header{background:#141F33;border-radius:0 0 22px 22px}.gpage header h1{color:#F9C445}.gpage header p{color:#fff}
+.gpage .card{background:#162238;border:1px solid #2a3b5c;border-top:3px solid #F9C445;color:#F4F1E8}
+.gpage .exhint{color:#d5dceb}
+.gpin{display:flex;gap:12px;justify-content:center;margin:16px 0}
+.gpin span{width:56px;height:62px;border-radius:14px;background:#101929;border:2px solid #2a3b5c;display:grid;place-items:center;font-size:30px;color:#F9C445}
+.gpin span.f{border-color:#F9C445}
+.gpad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:6px 0 14px}
+.gpad button{border-radius:14px;background:linear-gradient(180deg,#26375c,#1d2c47);border:1px solid #33476e;box-shadow:0 4px 0 #CEA239;color:#fff;font-family:inherit;font-weight:800;font-size:22px;padding:8px;margin-bottom:4px;cursor:pointer}
+.gpad button:active,.gkey:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 #CEA239}
+.gkey{display:block;width:100%;border-radius:14px;background:linear-gradient(180deg,#26375c,#1d2c47);border:1px solid #33476e;box-shadow:0 4px 0 #CEA239,0 6px 10px rgba(0,0,0,.35);color:#fff;font-family:inherit;font-weight:800;font-size:16px;padding:12px;margin-bottom:4px;cursor:pointer}
+.gkey:disabled{opacity:.5;cursor:default}
+.gpage .chatrow .bubble{background:#162238!important;color:#F4F1E8!important;border:1px solid #2a3b5c!important;border-top:3px solid #F9C445!important;border-radius:14px!important;box-shadow:0 8px 18px rgba(0,0,0,.25)!important}
+.gpage .chatrow .bubble b{color:#F9C445}
+.gpage .inrow button{border-radius:12px;background:linear-gradient(180deg,#26375c,#1d2c47);border:1px solid #33476e;box-shadow:0 4px 0 #CEA239;color:#fff;padding:12px;font-size:15px;margin-bottom:4px}
+.gpage .gmark{background:#162238;border:1px solid #2a3b5c;border-top:3px solid #F9C445;border-inline-start:1px solid #2a3b5c}
+.gpage .gmark-n{background:#101929;color:#F9C445;border:1.5px solid #F9C445}
 .gpage .chatrow{max-width:100%;margin:0 0 16px}
 .gpage .bubble{width:100%;box-sizing:border-box;border:2px solid var(--gold);border-inline-start:7px solid var(--gold2bg,var(--gold2));border-radius:14px;padding:10px 14px;box-shadow:0 2px 6px rgba(20,31,51,.08)}
 .gpage .bubble small{display:block;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);color:var(--mut)}
