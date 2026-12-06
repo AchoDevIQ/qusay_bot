@@ -755,6 +755,10 @@ html:has(.shop),html:has(.shop) body{background:#101929}
 .oh{font-size:16px;font-weight:800;margin:0 0 8px;color:#fff;background:none;border:0;padding:0}
 .olock{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}.olock .ow{grid-column:1/-1}
 .olock small{display:block;color:#9fb0c9;font-size:12px;font-weight:700}.olock b{display:block;color:#fff;font-size:15px}
+/* كل معلومة مقفولة بفريمها، نفس أزرار الكيبورد مال التسجيل (طلب قصي العميري 2026-12-06) */
+.olock>div{background:linear-gradient(180deg,#26375c,#1d2c47);border:1px solid #33476e;border-radius:12px;box-shadow:0 4px 0 #CEA239,0 6px 10px rgba(0,0,0,.3);padding:9px 12px 10px;min-width:0}
+.olock>div b{overflow-wrap:anywhere}
+.olock{gap:14px 10px;margin-bottom:4px}
 .onote{font-size:13px;color:#9fb0c9;line-height:1.8;margin:0 0 6px}
 .oform input,.oform select{background:transparent;border:0;border-bottom:2px solid #CEA239;border-radius:0;padding:8px 4px;color:#fff}
 .oform input:focus,.oform select:focus{border-bottom-color:#F9C445}
