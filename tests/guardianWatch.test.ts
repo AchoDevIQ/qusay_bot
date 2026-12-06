@@ -101,10 +101,13 @@ test("الدرجة الجديدة تنتظر لحد ما ولي الأمر يد�
   calls.length = 0;
   await handleUpdate({ callback_query: { id: "c9", from: { id: 501 }, data: `gs:${a}`, message: { message_id: 4, chat: { id: 501 } } } });
   const got = calls.filter((c) => String(c.p.chat_id) === "501" && c.method === "sendMessage");
-  assert.equal(got.length, 1);
-  assert.match(got[0].p.text, /64/);
-  assert.equal(got[0].p.reply_markup.inline_keyboard[0][0].text, "📩 اضغط هنا لاستلام الدرجة");
-  assert.equal(got[0].p.reply_markup.inline_keyboard[0][0].callback_data, `gs:${b}`);
+  // 📩 الدوسة تطلعله بطاقة الأولى (80)، وبعدها الثانية توصل بلا رقم بزرها
+  assert.equal(got.length, 2);
+  assert.match(got[0].p.text, /80/);
+  assert.match(got[1].p.text, /وصلت درجة جديدة/);
+  assert.doesNotMatch(got[1].p.text, /64/);
+  assert.equal(got[1].p.reply_markup.inline_keyboard[0][0].text, "📩 اضغط هنا لاستلام الدرجة");
+  assert.equal(got[1].p.reply_markup.inline_keyboard[0][0].callback_data, `gs:${b}`);
   const st = await gw.guardianState(91);
   assert.equal(st.held, 0);
   assert.equal(st.unseen, 1);

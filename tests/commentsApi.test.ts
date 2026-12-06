@@ -113,7 +113,9 @@ test("لمن تخلص الورقة: الطالب توصله بطاقة الدر�
   assert.match(toStudent.p.reply_markup.inline_keyboard[0][0].web_app.url, /\/store\/path\?/);
   assert.match(toStudent.p.reply_markup.inline_keyboard[1][0].web_app.url, new RegExp(`&paper=${id}$`));
   assert.ok(String((await find("sched_items", { id }))[0]!.quote ?? "").length > 0, "المقولة انحفظت ويا الامتحان");
-  assert.match(toParent.p.text, /60<\/b> من 100[\s\S]*علي حسن محمد كاظم/);
+  // 📩 (طلبه 2026-12-06): ولي الأمر ما يشوف الدرجة إلا يدوس «اضغط هنا لاستلام الدرجة»
+  assert.match(toParent.p.text, /وصلت درجة جديدة[\s\S]*علي حسن محمد كاظم/);
+  assert.doesNotMatch(toParent.p.text, /60/);
   assert.doesNotMatch(toParent.p.text, /💬/);
   assert.equal(toParent.p.reply_markup.inline_keyboard[0][0].callback_data, `gs:${id}`);
 });

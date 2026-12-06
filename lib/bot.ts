@@ -185,6 +185,8 @@ async function onCallback(q: Row) {
     if (d !== "gs:done" && note.startsWith("✅")) {
       if (mid) await api("editMessageReplyMarkup", { chat_id: chat, message_id: mid, reply_markup: { inline_keyboard: [[{ text: "✅ تم", callback_data: "gs:done" }]] } });
       // الدرجة اللي كانت تنتظر هذا الاستلام توصل هسه
+      // 📩 الدوسة نفسها تطلعله البطاقة (قبلها كانت مخفية، طلبه 2026-12-06)
+      try { await (await import("./gradeApi.ts")).guardianCard(chat, Number(d.slice(3))); } catch (e) { console.error(e); }
       try { const it = await one("sched_items", { id: Number(d.slice(3)) }); const { releaseHeld, releaseStudent } = await import("./gradeApi.ts"); if (it) { await releaseStudent(Number(it.user_id)); await releaseHeld(Number(it.user_id)); } } catch (e) { console.error(e); }
     }
   } else if (d.startsWith("gtr:")) {

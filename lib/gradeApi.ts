@@ -969,7 +969,6 @@ export async function deliverGrade(it: Row, total: number, title: string, fallba
   const when = String(it.started_at || it.attended_at || it.at || "");
   const cardInfo = { name: String(st?.name ?? fallbackName), exam: titleFor(await one("bank_exams", { id: it.exam_id }), st?.curr) || title, center: (await examLabel(it.user_id)).replace(/^حضوري — /, ""), total, at: when.length >= 16 ? prettyAt(when) : when };
   const card = await gradeCardPng(it.id, cardInfo);
-  const deliver = deliverCard;
   {
     const g = await guardianOf(it.user_id);
     if (g) {
@@ -977,10 +976,8 @@ export async function deliverGrade(it: Row, total: number, title: string, fallba
       const prev = await unseenBefore(it.user_id);
       if (prev && prev !== it.id) await holdGrade(it.user_id, g.guardian_id, it.id, prev);
       else {
-        await deliver(g.guardian_id, SEEN_CAPTION, seenButton(it.id), card, `${head}
-الطالب: <b>${esc(String(st?.name ?? fallbackName))}</b>
-
-${SEEN_CAPTION}`);
+        // 📩 الدرجة مخفية لحد ما يدوس «اضغط هنا لاستلام الدرجة» (طلبه 2026-12-06): الدوسة تنحسب استلام وتطلعله البطاقة
+        await send(g.guardian_id, newGradeText(String(st?.name ?? fallbackName), title), { kb: seenButton(it.id), extra: { protect_content: true } });
         await guardianSent(it.user_id, g.guardian_id, it.id);
       }
     }
@@ -1053,13 +1050,28 @@ export async function releaseHeld(sid: number) {
   const e = await one("bank_exams", { id: it.exam_id });
   const when = String(it.started_at || it.attended_at || it.at || "");
   const info = { name: String(st?.name ?? ""), exam: titleFor(e, st?.curr), center: (await examLabel(sid)).replace(/^حضوري — /, ""), total: Number(it.total), at: when.length >= 16 ? prettyAt(when) : when };
-  const card = await gradeCardPng(it.id, info);
-  await deliverCard(g.guardian_id, SEEN_CAPTION, seenButton(it.id), card, `📝 <b>تم تصحيح امتحان ${esc(info.exam)}</b>
-الدرجة: <b>${info.total}</b> من 100
-الطالب: <b>${esc(info.name)}</b>
-
-${SEEN_CAPTION}`);
+  await send(g.guardian_id, newGradeText(info.name, info.exam), { kb: seenButton(it.id), extra: { protect_content: true } });
   await guardianSent(sid, g.guardian_id, it.id);
+}
+
+/** 📩 رسالة ولي الأمر قبل الاستلام: بلا درجة، بس زر «اضغط هنا لاستلام الدرجة» */
+const newGradeText = (name: string, exam: string) => `📩 <b>وصلت درجة جديدة</b>
+الطالب: <b>${esc(name)}</b>
+الامتحان: <b>${esc(exam)}</b>
+
+${SEEN_CAPTION}`;
+/** ✅ ولي الأمر داس «اضغط هنا لاستلام الدرجة»: تنحسب استلام (guardianSeen)، وهسه تطلعله بطاقة الدرجة (بلا مقولة) */
+export async function guardianCard(gid: number, itemId: number) {
+  const it = await one("sched_items", { id: itemId });
+  if (!it || it.total === null || it.total === undefined) return;
+  const st = await student(Number(it.user_id));
+  const e = await one("bank_exams", { id: it.exam_id });
+  const when = String(it.started_at || it.attended_at || it.at || "");
+  const info = { name: String(st?.name ?? ""), exam: titleFor(e, st?.curr) || String(e?.title ?? "امتحان"), center: (await examLabel(Number(it.user_id))).replace(/^حضوري — /, ""), total: Number(it.total), at: when.length >= 16 ? prettyAt(when) : when };
+  const card = await gradeCardPng(it.id, info);
+  await deliverCard(gid, "", [], card, `📝 <b>تم تصحيح امتحان ${esc(info.exam)}</b>
+الدرجة: <b>${info.total}</b> من 100
+الطالب: <b>${esc(info.name)}</b>`);
 }
 
 /** المصحح الآلي يحفظ الورقة مثل أي مصحح: الدرجة والمقولة توصل للطالب وولي أمره */
