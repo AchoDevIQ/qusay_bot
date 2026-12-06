@@ -1,6 +1,6 @@
 "use client";
 // تسجيل الطالب الجديد خطوة خطوة: «تعليمات التسجيل» (مو «الشروط»، طلبه 2026-12-05) وسؤال «إي لو لا» عن كل شرط، معلوماته، وبعدها كلمة المرور
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { normWord, typedCheck } from "../../../lib/termText.ts";
 import { CURR_OPTS, Err, type Errs, PhoneInput, SIDE_OPTS, Seg, cleanPhone, closeApp, haptic, nameOk, phoneErr, scrollToFirst } from "../shared";
 
@@ -49,6 +49,35 @@ function Top({ at, sub }: { at: number; sub?: string }) {
         ))}
       </div>
     </>
+  );
+}
+/** 🎡 عجلة اختيار: تنسحب لفوگ وجوه وتوقف على سطر، والسطر اللي بنص الخطين الذهبيين هو المختار.
+ *  أول سطر اسمها («اليوم»…) يعني ما اختار بعد */
+const ROW = 36;
+function Wheel({ label, items, value, onPick }: { label: string; items: { v: string; t: string }[]; value: string; onPick: (v: string) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const all = [{ v: "", t: label }, ...items];
+  const at = Math.max(0, all.findIndex((x) => x.v === value));
+  const [shown, setShown] = useState(at);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => { const el = ref.current; if (el && Math.round(el.scrollTop / ROW) !== at) el.scrollTop = at * ROW; }, [at]);
+  function onScroll() {
+    const el = ref.current;
+    if (!el) return;
+    const i = Math.min(all.length - 1, Math.max(0, Math.round(el.scrollTop / ROW)));
+    setShown(i);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => { if (all[i].v !== value) { haptic(); onPick(all[i].v); } }, 140);
+  }
+  return (
+    <div className="rgwcol" ref={ref} onScroll={onScroll} role="listbox" aria-label={label}>
+      <div className="rgwpad" />
+      {all.map((x, i) => (
+        <div key={x.v || "_"} role="option" aria-selected={i === shown} className={"rgwrow" + (i === shown ? " on" : "") + (x.v ? "" : " lab")}
+          onClick={() => ref.current?.scrollTo({ top: i * ROW, behavior: "smooth" })}>{x.t}</div>
+      ))}
+      <div className="rgwpad" />
+    </div>
   );
 }
 function Foot({ children }: { children: ReactNode }) {
@@ -169,9 +198,10 @@ export default function RegFlow({ D, app }: { D: RegData; app?: AppMode }) {
         <div className="rgbody rgform">
           <h2 className="rgh">معلوماتك الشخصية</h2>
           <p className="rgsub">مثال: عبد الله مصطفى علي احمد — ضع كل جزء في خانته دون تكرار</p>
-          <div className="rgcard">
+          {/* 🪪 الشكل ٢ (اختاره 2026-12-06): كل قسم ببطاقة بخط ذهبي فوگ، الاسم بمربعين بمربعين، والخانة خط ذهبي جوه */}
+          <div className="rgcard rgnames">
             {NAME_PARTS.map((p) => (
-              <div key={p.key} className="rgrow">
+              <div key={p.key}>
                 <label>{p.label} <i>*</i></label>
                 <input placeholder={p.hint} autoComplete="off" value={f[p.key] ?? ""} onChange={(e) => set(p.key, e.target.value)} />
                 <Err id={p.key} errs={errs} />
@@ -185,10 +215,11 @@ export default function RegFlow({ D, app }: { D: RegData; app?: AppMode }) {
           </div>
           <div className="rgcard" id="birth">
             <label>تاريخ ميلادك <i>*</i></label>
-            <div className="rgbirth">
-              <select aria-label="اليوم" value={f.bd ?? ""} onChange={(e) => set("bd", e.target.value)}><option value="">اليوم</option>{DAYS_31.map((d) => <option key={d} value={d}>{Number(d)}</option>)}</select>
-              <select aria-label="الشهر" value={f.bm ?? ""} onChange={(e) => set("bm", e.target.value)}><option value="">الشهر</option>{MONTHS_AR.map((m, i) => <option key={m} value={String(i + 1).padStart(2, "0")}>{i + 1} - {m}</option>)}</select>
-              <select aria-label="السنة" value={f.by ?? ""} onChange={(e) => set("by", e.target.value)}><option value="">السنة</option>{YEARS.map((y) => <option key={y} value={y}>{y}</option>)}</select>
+            {/* 🎡 عجلة تدورها بإصبعك بدل القوائم (اللي ما عجبته)، وأول سطر بكل عجلة اسمها يعني بعد ما اختار */}
+            <div className="rgwheel">
+              <Wheel label="اليوم" value={f.bd ?? ""} onPick={(v) => set("bd", v)} items={DAYS_31.map((d) => ({ v: d, t: String(Number(d)) }))} />
+              <Wheel label="الشهر" value={f.bm ?? ""} onPick={(v) => set("bm", v)} items={MONTHS_AR.map((m, i) => ({ v: String(i + 1).padStart(2, "0"), t: m }))} />
+              <Wheel label="السنة" value={f.by ?? ""} onPick={(v) => set("by", v)} items={YEARS.map((y) => ({ v: y, t: y }))} />
             </div>
             <Err id="birth" errs={errs} />
           </div>

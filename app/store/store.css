@@ -666,3 +666,21 @@ tr.mxnow>td:first-child{border-right:8px solid #FFC947!important}
 .ntsolnav{justify-content:space-between;align-items:center;gap:8px}.ntsolnav span{font-size:14px}
 /* ⬇️ تلميح بمكان زر الإرسال لحد ما يوصل لآخر الطلب */
 .barhint{flex:1;text-align:center;color:var(--gold);font-weight:800;font-size:14px;align-self:center}
+/* 🪪 فورمة التسجيل بالشكل ٢ (اختاره 2026-12-06): كل قسم ببطاقة بخط ذهبي فوگ، الخانات خط ذهبي جوه، والاختيارات كبسولات */
+.rgform .rgcard{border-top:3px solid var(--gold)}
+.rgform input,.rgform select{background:transparent;border:0;border-bottom:2px solid var(--gold2);border-radius:0;padding:8px 4px}
+.rgform input:focus,.rgform select:focus{border-bottom-color:var(--gold)}
+.rgform select option{background:#162238;color:#F4F1E8}
+.rgform .seg button{border-radius:99px;padding:10px}
+.rgnames{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}.rgnames label{margin-top:0!important}
+/* 🎡 عجلة تاريخ الميلاد */
+.rgwheel{display:grid;grid-template-columns:1fr 1.6fr 1.1fr;gap:6px;position:relative;background:var(--ink);border-radius:12px;padding:0 6px;margin-top:4px}
+.rgwheel::before{content:"";position:absolute;left:6px;right:6px;top:36px;height:36px;border-top:1.5px solid var(--gold);border-bottom:1.5px solid var(--gold);border-radius:6px;pointer-events:none}
+.rgwcol{height:108px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;-webkit-mask-image:linear-gradient(180deg,transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(180deg,transparent,#000 30%,#000 70%,transparent)}
+.rgwcol::-webkit-scrollbar{display:none}
+.rgwpad{height:36px}
+.rgwrow{height:36px;line-height:36px;text-align:center;scroll-snap-align:center;color:var(--mut);font-size:15px;cursor:pointer;white-space:nowrap}
+.rgwrow.on{color:#fff;font-weight:800;font-size:17px}.rgwrow.lab{font-size:13px}.rgwrow.lab.on{color:var(--gold);font-weight:700;font-size:14px}
+/* ⌨️ أزرار التسجيل مثل أزرار الكيبورد: مرفوعة وتحتها خط ذهبي (مثل مربعات الكلمات) */
+.rg .rgbtn{background:linear-gradient(180deg,#26375c,#1d2c47);color:#fff;border:1px solid #33476e;box-shadow:0 4px 0 var(--gold2),0 6px 10px rgba(0,0,0,.35);margin-bottom:4px;transition:transform .08s,box-shadow .08s}
+.rg .rgbtn:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 var(--gold2),0 2px 4px rgba(0,0,0,.35)}
