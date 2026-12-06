@@ -1,6 +1,7 @@
-// 🖨 ملف طلبات التوصيل ينفتح بالتطبيق نفسه بدل محادثة البوت (طلبه 2026-12-02)، ويا «🖨 اطبع لو احفظ PDF»،
+// 🖨 ملف طلبات التوصيل ينفتح بالتطبيق نفسه بدل محادثة البوت (طلبه 2026-12-02)، ويا «🖨 اطبع» و«💾 احفظ PDF»،
 // وتحته السؤال نفسه اللي كان بالبوت: «✅ تم الطباعة (إخفاؤها)» لو «↩️ لا، خليها»
-import { withPrintBar } from "../../../../lib/documents.ts";
+import fs from "node:fs";
+import { ordersPdfFile, withPrintBar } from "../../../../lib/documents.ts";
 import { ordersFile } from "../../../../lib/orderApi.ts";
 import { ensure } from "../../../../lib/webApi.ts";
 import { verifyInitData } from "../../../../lib/webAuth.ts";
@@ -19,6 +20,12 @@ export async function GET(req: Request) {
   const uid = verifyInitData(`tk:${t}`);
   if (uid === null) return no("هذا الرابط انتهى. افتح الصفحة من جديد", 401);
   try {
+    // 💾 «احفظ PDF»: نفس الطلبات كملف ينحفظ، بلا ما يتغير شي بحالة الطلبات
+    if (u.searchParams.get("pdf") === "1") {
+      const p = await ordersPdfFile(await ordersFile(uid, u.searchParams, true).then((x) => x.ids));
+      if (!p) return no("⚠️ ما گدرت أسوي الملف هسه. جرب «🖨 اطبع» واختار «حفظ PDF» من الطابعات", 500);
+      return new Response(new Uint8Array(fs.readFileSync(p.path)), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${p.name}"`, "Cache-Control": "no-store" } });
+    }
     const f = await ordersFile(uid, u.searchParams);
     const ask = f.reprint
       ? `<div class="noprint" style="background:#141F33;padding:14px;text-align:center"><a href="${back}" style="${BTN};display:inline-block;background:#2A3A55;color:#fff;text-decoration:none">↩️ رجوع للطلبات</a></div>`
@@ -40,7 +47,7 @@ document.getElementById("qdone").onclick = async function () {
   } catch (e) { m.textContent = "⚠️ ماكو اتصال، حاول مرة ثانية"; this.disabled = false; }
 };
 </script>`;
-    const html = withPrintBar(f.html.replace("<head>", '<head><meta name="viewport" content="width=device-width,initial-scale=1">'), "🖨 اطبع لو احفظ PDF").replace(/<\/body>/i, `${ask}</body>`);
+    const html = withPrintBar(f.html.replace("<head>", '<head><meta name="viewport" content="width=device-width,initial-scale=1">'), "🖨 اطبع", false, `/api/orders/file?${new URLSearchParams([...u.searchParams, ["pdf", "1"]])}`).replace(/<\/body>/i, `${ask}</body>`);
     return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
   } catch (e) { return no(`⚠️ ${(e as Error).message || "صار خطأ"}`, Number((e as { status?: number }).status) || 400); }
 }

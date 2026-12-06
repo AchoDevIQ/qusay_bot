@@ -271,7 +271,7 @@ async function salesDayTable(off: Row | null, day: string) {
 }
 /** 🖨 ملف طلبات التوصيل ينفتح بالتطبيق (طلبه 2026-12-02: «ليش على البوت؟ يرفع PDF بالتطبيق ويسألني إخفاؤها لو لا»).
  *  re=1 إعادة طباعة المطبوعة. غيرها: الجديدة بس، وينسجل منو طبعها، والصفحة تسأله «✅ تم الطباعة (إخفاؤها)» لو «↩️ لا، خليها» */
-export async function ordersFile(uid: number, q: URLSearchParams) {
+export async function ordersFile(uid: number, q: URLSearchParams, saveOnly = false) {
   need(await can(uid, "orders"), "ما عندك صلاحية", 403);
   const reprint = q.get("re") === "1";
   const want = idList(String(q.get("ids") ?? "").split(","));
@@ -281,11 +281,13 @@ export async function ordersFile(uid: number, q: URLSearchParams) {
     const mine = new Set((await find("orders", owner ? { printed: 1 } : { printed: 1, printed_by: uid })).map((o) => o.id));
     ids = want.filter((i) => mine.has(i));
     need(ids.length, "الطلبات المحددة مو بالمطبوعة عندك");
+    if (saveOnly) return { ids, reprint, html: "" };
     await logActivity(uid, `🖨 إعادة طباعة ${ids.length} طلب (بالتطبيق)`);
   } else {
     const live = new Set((await find("orders", {}, { where: (o) => !o.printed })).map((o) => o.id));
     ids = want.filter((i) => live.has(i));
     need(ids.length, "الطلبات المحددة ما بقت بالجديدة");
+    if (saveOnly) return { ids, reprint, html: "" };
     for (const id of ids) await update("orders", { id }, { printed_by: uid, printed_at: stamp() });
     await logActivity(uid, `🖨 طبع ${ids.length} طلب (بالتطبيق)`);
   }

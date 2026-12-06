@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.os.Bundle
+import android.net.Uri
 import android.print.PrintManager
 import android.util.Base64
 import android.webkit.JavascriptInterface
@@ -60,6 +61,8 @@ class MainActivity : Activity() {
                 }
             }
         }
+        // 💾 «احفظ PDF»: الملف يتنزل بالمتصفح، لأن صفحة التطبيق ما تنزل ملفات (طلب قصي العميري 2026-12-06)
+        web.setDownloadListener { url, _, _, _, _ -> try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: Exception) {} }
         web.addJavascriptInterface(Bridge(), "QApp")
         startPrinter()
         if (saved != null) web.restoreState(saved) else web.loadUrl(START)
