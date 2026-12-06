@@ -3,18 +3,18 @@
 import { useState, type ReactNode } from "react";
 import { haptic } from "./shared";
 
-/** «2 من 3»: نقاط كبيرة، المخلصة ✓ والحالية تلمع، حتى الطالب يشوف إنه انتقل للخطوة الجاية (طلبه 2026-12-01: «عباله الشاشة تشلب») */
-function StepDots({ step }: { step: string }) {
+/** «2 من 3»: شريط خطوات فوگ مثل التسجيل (الشكل ١ اللي اختاره 2026-12-06): الحالية ذهبي، المخلصة ذهبي غامق، وتحت الحالية «الخطوة 2 من 3» */
+function StepBar({ step }: { step: string }) {
   const m = /(\d+)\s*من\s*(\d+)/.exec(step);
   if (!m) return <small className="agstep">{step}</small>;
   const n = Number(m[1]), of = Number(m[2]);
   return (
-    <div className="agdots" aria-label={`الخطوة ${n} من ${of}`}>
-      {Array.from({ length: of }, (_, i) => <span key={i} className={i + 1 < n ? "done" : i + 1 === n ? "now" : ""}>{i + 1 < n ? "✓" : i + 1}</span>)}
-      <small>الخطوة {n} من {of}</small>
+    <div className="agsteps" aria-label={`الخطوة ${n} من ${of}`}>
+      {Array.from({ length: of }, (_, i) => <span key={i} className={i + 1 < n ? "done" : i + 1 === n ? "on" : ""}><i />{i + 1 === n ? `الخطوة ${n} من ${of}` : ""}</span>)}
     </div>
   );
 }
+const noEmoji = (t: string) => t.replace(/^(⚠️|✅|✍️)\s*/, "");
 
 function shuffled(sentence: string) {
   const w = sentence.split(" ");
@@ -27,16 +27,18 @@ function shuffled(sentence: string) {
   return w;
 }
 
+// 🎨 الشكل ١ (اختاره قصي العميري 2026-12-06): بطاقة بخط ذهبي فوگ ورمز ⚠، وزر مثل زر الكيبورد (بلا ✅ الأخضر)
 export function AgreeNotice({ step, title = "⚠️ تنبيه مهم", children, onOk, okLabel = "✅ موافق", other }: { step?: string; title?: string; children: ReactNode; onOk: () => void; okLabel?: string; other?: ReactNode }) {
   return (
-    <div className="card agcard agin">
-      <h2>{title}</h2>
-      <div className="agbody">
-        {step && <StepDots step={step} />}
-        <p className="agtext">{children}</p>
-        <button type="button" className="btn agbtn" onClick={() => { haptic(); onOk(); }}>{okLabel}</button>
-        {other}
+    <div className="agwrap agin">
+      {step && <StepBar step={step} />}
+      <div className="agcard2">
+        <div className="agic">⚠</div>
+        <div className="agttl">{noEmoji(title)}</div>
+        <p className="agtext2">{children}</p>
       </div>
+      <button type="button" className="agkey" onClick={() => { haptic(); onOk(); }}>{noEmoji(okLabel)}</button>
+      {other}
     </div>
   );
 }
@@ -59,33 +61,31 @@ export function WordOrder({ step, sentence, onDone, title = "✍️ رتب ال�
     } else setPicked(next);
   }
   return (
-    <div className="card agcard agin">
-      <h2>{title}</h2>
-      <div className="agbody">
-        {step && <StepDots step={step} />}
-        <p className="agtext">{sentence}</p>
-        {/* الكلمات اللي اختارها: كل وحدة يدوسها تنمسح وترجع للكلمات جوة */}
-        <div className={"agbuilt" + (done ? " ok" : "")} aria-live="polite">
-          {!picked.length ? <span className="agsmall">{intro}</span> : done ? built : picked.map((i, k) => (
-            <button type="button" key={k} className="agchip" aria-label={`امسح ${pool[i]}`} onClick={() => { haptic(); setPicked(picked.filter((_, j) => j !== k)); }}>{pool[i]} <span>✕</span></button>
-          ))}
-        </div>
-        {!done && !!picked.length && (
-          <div className="agfix">
-            <small>اخترت كلمة غلط؟ دوس عليها فوك حتى تنمسح.</small>
-            <button type="button" className="exbtn" onClick={() => { haptic(); setPicked(picked.slice(0, -1)); }}>⌫ امسح آخر كلمة</button>
-            <button type="button" className="exbtn" onClick={() => { haptic(); setPicked([]); }}>🗑 امسح الكل</button>
-          </div>
-        )}
-        {wrong && <div className="agwrong">⚠️ الترتيب غلط، رتبها مرة ثانية.</div>}
-        {done ? <button type="button" className="btn agbtn" onClick={() => { haptic(); onDone(); }}>{okLabel}</button> : (
-          <>
-            <div className="agwords">
-              {pool.map((w, i) => !picked.includes(i) && <button type="button" key={i} className="agword" onClick={() => pick(i)}>{w}</button>)}
-            </div>
-          </>
-        )}
+    <div className="agwrap agin">
+      {step && <StepBar step={step} />}
+      <div className="agcard2">
+        <div className="agttl">{title}</div>
+        <p className="agtext2">{sentence}</p>
       </div>
+      {/* الجملة جوه المربع لحد ما يدوس أول كلمة، والكلمة اللي يدوسها بالمربع تنمسح وترجع جوه */}
+      <div className={"agcard2 agbuilt2" + (done ? " ok" : "")} aria-live="polite">
+        {!picked.length ? <span className="agph">✍️ {intro}</span> : done ? built : picked.map((i, k) => (
+          <button type="button" key={k} className="agchip2" aria-label={`امسح ${pool[i]}`} onClick={() => { haptic(); setPicked(picked.filter((_, j) => j !== k)); }}>{pool[i]}</button>
+        ))}
+      </div>
+      {!done && !!picked.length && (
+        <div className="agfix2">
+          <button type="button" className="aglink" onClick={() => { haptic(); setPicked(picked.slice(0, -1)); }}>↩️ رجّع كلمة</button>
+          <button type="button" className="aglink" onClick={() => { haptic(); setPicked([]); }}>🗑 امسح الكل</button>
+        </div>
+      )}
+      {wrong && <div className="agwrong">⚠️ الترتيب غلط، رتبها مرة ثانية.</div>}
+      {!done && (
+        <div className="agwords2">
+          {pool.map((w, i) => !picked.includes(i) && <button type="button" key={i} className="agtile" onClick={() => pick(i)}>{w}</button>)}
+        </div>
+      )}
+      <button type="button" className="agkey" disabled={!done} onClick={() => { haptic(); onDone(); }}>{noEmoji(okLabel)}</button>
     </div>
   );
 }

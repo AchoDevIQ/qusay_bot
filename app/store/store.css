@@ -487,7 +487,7 @@ body.grwide .grtop{padding-left:104px}
 .pcsteps span { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; border: 2px solid var(--gold, #cea239); opacity: 0.45; }
 .pcsteps span.done { opacity: 1; }
 .pcsteps span.on { opacity: 1; background: var(--gold); color: var(--ink); }
-.pcopt { display: flex; flex-direction: column; gap: 4px; width: 100%; text-align: right; padding: 12px 14px; margin-top: 8px; border-radius: 12px; border: 2px solid rgba(206, 162, 57, 0.45); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.pcopt { display: flex; flex-direction: column; gap: 4px; width: 100%; text-align: right; padding: 12px 14px; margin-top: 8px; border-radius: 12px; border: 2px solid rgba(206, 162, 57, 0.45); background: transparent; color: inherit; font: QAppEn,QAppAr,Cairo,system-ui,sans-serif; cursor: pointer; }
 .pcopt > b { font-size: 1.05em; }
 .pcopt span { font-size: 0.92em; line-height: 1.6; opacity: 0.9; }
 .pcopt.on { border-color: var(--gold, #cea239); background: rgba(206, 162, 57, 0.16); }
@@ -707,10 +707,10 @@ html:has(.shop),html:has(.shop) body{background:#101929}
 .prow .pt{flex:1;min-width:0}.prow .pn{font-weight:700;font-size:14.5px;color:#fff;line-height:1.6}.prow .pt>small{color:var(--mut);font-size:12px}
 .prow .pp{font-weight:800;color:#F9C445;font-size:14px}.prow .pp s{color:var(--mut);font-weight:600}.prow .pp small{display:block;color:var(--mut);font-weight:600;font-size:11.5px}
 .pq{display:flex;align-items:center;gap:7px}.pq b{min-width:16px;text-align:center;font-size:16px}
-.qb{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font:800 18px/1 inherit;background:linear-gradient(180deg,#26375c,#1d2c47);border:1px solid #33476e;box-shadow:0 3px 0 #CEA239;color:#fff;margin-bottom:3px;cursor:pointer;padding:0}
+.qb{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font:800 18px/1 QAppEn,QAppAr,Cairo,system-ui,sans-serif;background:linear-gradient(180deg,#26375c,#1d2c47);border:1px solid #33476e;box-shadow:0 3px 0 #CEA239;color:#fff;margin-bottom:3px;cursor:pointer;padding:0}
 .qb.add{background:#F9C445;color:#101929;box-shadow:0 3px 0 #a8861f;border-color:#F9C445}
 .qb:active,.pkey:active{transform:translateY(2px);box-shadow:0 1px 0 #CEA239}
-.pkey{border-radius:10px;padding:7px 12px;font:700 13px inherit;background:linear-gradient(180deg,#26375c,#1d2c47);border:1px solid #33476e;box-shadow:0 3px 0 #CEA239;color:#fff;cursor:pointer;white-space:nowrap}
+.pkey{border-radius:10px;padding:7px 12px;font:700 13px QAppEn,QAppAr,Cairo,system-ui,sans-serif;background:linear-gradient(180deg,#26375c,#1d2c47);border:1px solid #33476e;box-shadow:0 3px 0 #CEA239;color:#fff;cursor:pointer;white-space:nowrap}
 .shop .bar{background:#141F33;border-top:1px solid #2a3b5c}
 .shop .bar strong{color:#fff}
 .shop .bar .btn:not(.ghost){background:linear-gradient(180deg,#26375c,#1d2c47);color:#fff;border:1px solid #33476e;box-shadow:0 4px 0 var(--gold2),0 6px 10px rgba(0,0,0,.35);margin-bottom:4px}
@@ -722,5 +722,40 @@ html:has(.shop),html:has(.shop) body{background:#101929}
 .okcard{text-align:right;background:#162238;border:1px solid #2a3b5c;border-top:3px solid #F9C445;border-radius:14px;padding:12px 14px;box-shadow:0 8px 18px rgba(0,0,0,.25);font-size:14.5px;line-height:1.9;margin-bottom:12px;color:#F4F1E8}
 .oksmall{text-align:right;font-size:13px;color:#9fb0c9;line-height:1.8;margin:0 2px 16px}
 .okbtns{display:grid;gap:12px;margin-top:8px}
-.okkey{display:block;border-radius:14px;background:linear-gradient(180deg,#26375c,#1d2c47);border:1px solid #33476e;box-shadow:0 4px 0 #CEA239,0 6px 10px rgba(0,0,0,.35);color:#fff!important;font:800 16px inherit;text-align:center;padding:12px;text-decoration:none}
-.okcancel{border-radius:14px;border:1.5px solid #ff7a6b;color:#ff9b8f;font:800 15px inherit;text-align:center;padding:11px;background:rgba(255,122,107,.06);cursor:pointer}
+.okkey{display:block;border-radius:14px;background:linear-gradient(180deg,#26375c,#1d2c47);border:1px solid #33476e;box-shadow:0 4px 0 #CEA239,0 6px 10px rgba(0,0,0,.35);color:#fff!important;font:800 16px QAppEn,QAppAr,Cairo,system-ui,sans-serif;text-align:center;padding:12px;text-decoration:none}
+.okcancel{border-radius:14px;border:1.5px solid #ff7a6b;color:#ff9b8f;font:800 15px QAppEn,QAppAr,Cairo,system-ui,sans-serif;text-align:center;padding:11px;background:rgba(255,122,107,.06);cursor:pointer}
+/* ⚠️ تنبيهات المتجر وترتيب الكلمات بالشكل ١ (اختاره 2026-12-06): شريط خطوات، بطاقة بخط ذهبي فوگ ورمز ⚠، كلمات وأزرار مثل الكيبورد */
+.agwrap{margin:8px 0 18px}
+.agsteps{display:flex;gap:6px;margin:0 0 14px}
+.agsteps span{flex:1;text-align:center;font-size:12px;color:var(--mut);white-space:nowrap}
+.agsteps span i{display:block;height:4px;border-radius:4px;background:var(--line);margin-bottom:5px}
+.agsteps span.on{flex:1.6;color:#F9C445;font-weight:700}.agsteps span.on i{background:#F9C445}.agsteps span.done i{background:#CEA239}
+.agcard2{background:#162238;border:1px solid #2a3b5c;border-top:3px solid #F9C445;border-radius:14px;padding:14px;box-shadow:0 8px 18px rgba(0,0,0,.25);margin-bottom:14px;color:#F4F1E8}
+.agic{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:rgba(249,196,69,.12);color:#F9C445;font-size:20px;margin-bottom:8px}
+.agttl{font-weight:800;color:#F9C445;font-size:16px;margin-bottom:4px}
+.agtext2{margin:0;font-size:16px;line-height:1.9}
+.agbuilt2{min-height:64px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:17px;line-height:1.8}
+.agbuilt2.ok{border-color:#F9C445}
+.agph{color:#9fb0c9;font-size:14px;font-weight:700;line-height:1.8}
+.agchip2{border:0;background:none;color:#fff;font:inherit;padding:0 2px;cursor:pointer}
+.agfix2{display:flex;gap:14px;margin:-6px 2px 10px}.aglink{background:none;border:0;color:#9fb0c9;font:600 13px QAppEn,QAppAr,Cairo,system-ui,sans-serif;text-decoration:underline;cursor:pointer;padding:0}
+.agwords2{display:flex;flex-wrap:wrap;gap:9px;margin-bottom:16px}
+.agtile{border-radius:12px;background:linear-gradient(180deg,#26375c,#1d2c47);color:#fff;border:1px solid #33476e;box-shadow:0 4px 0 #CEA239,0 6px 10px rgba(0,0,0,.35);font:600 17px QAppEn,QAppAr,Cairo,system-ui,sans-serif;padding:7px 14px;margin-bottom:4px;cursor:pointer;transition:transform .08s,box-shadow .08s}
+.agtile:active{transform:translateY(3px);box-shadow:0 1px 0 #CEA239}
+.agkey{display:block;width:100%;border-radius:14px;background:linear-gradient(180deg,#26375c,#1d2c47);border:1px solid #33476e;box-shadow:0 4px 0 #CEA239,0 6px 10px rgba(0,0,0,.35);color:#fff;font:800 16px QAppEn,QAppAr,Cairo,system-ui,sans-serif;text-align:center;padding:13px;margin:4px 0 10px;cursor:pointer}
+.agkey:disabled{opacity:.5;cursor:default}
+.agkey:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 #CEA239}
+.agghost{display:block;width:100%;border-radius:14px;border:1px solid #2a3b5c;background:transparent;color:#9fb0c9;font:700 15px QAppEn,QAppAr,Cairo,system-ui,sans-serif;padding:11px;cursor:pointer}
+/* 📝 صفحة معلومات الطلب بالشكل ١ */
+.ocard{background:#162238;border:1px solid #2a3b5c;border-top:3px solid #F9C445;border-radius:14px;padding:12px 14px;box-shadow:0 8px 18px rgba(0,0,0,.25);margin-bottom:14px;color:#F4F1E8}
+.oh{font-size:16px;font-weight:800;margin:0 0 8px;color:#fff;background:none;border:0;padding:0}
+.olock{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}.olock .ow{grid-column:1/-1}
+.olock small{display:block;color:#9fb0c9;font-size:12px;font-weight:700}.olock b{display:block;color:#fff;font-size:15px}
+.onote{font-size:13px;color:#9fb0c9;line-height:1.8;margin:0 0 6px}
+.oform input,.oform select{background:transparent;border:0;border-bottom:2px solid #CEA239;border-radius:0;padding:8px 4px;color:#fff}
+.oform input:focus,.oform select:focus{border-bottom-color:#F9C445}
+.oform select option{background:#162238;color:#F4F1E8}
+.oform .seg button{border-radius:99px}
+.or{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:5px 0;color:#c9d3e3}.or b{color:#fff;white-space:nowrap}.or small{display:block;color:#9fb0c9;font-size:11.5px}
+.otot{border-top:1px dashed #2a3b5c;margin-top:4px;padding-top:8px;font-weight:800;color:#fff}.otot b{color:#F9C445;font-size:17px}
+.owarn{font-size:13px;line-height:1.7;background:rgba(249,196,69,.08);border:1px solid rgba(249,196,69,.35);border-radius:10px;padding:8px 10px;margin-top:10px}

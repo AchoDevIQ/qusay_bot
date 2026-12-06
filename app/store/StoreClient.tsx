@@ -196,7 +196,7 @@ function Store({ D }: { D: Data }) {
         {gate === "aw" && <WordOrder step="3 من 3" sentence={REFUND_SENTENCE} onDone={() => show("")} />}
         {gate === "many" && (
           <AgreeNotice title="⚠️ تذكر" okLabel="✅ أكمل الطلب" onOk={() => { setManyFor(chaptersKey); afterShop(chaptersKey); }}
-            other={<button type="button" className="btn ghost agbtn" onClick={() => show("")}>✏️ أعدل طلبي</button>}>
+            other={<button type="button" className="agghost" onClick={() => show("")}>✏️ أعدل طلبي</button>}>
             جميع المشتريات غير قابلة للإرجاع إطلاقاً، <span className="agflash">لذلك من الأفضل لك أن تسجل الآن في فصل واحد.</span>
           </AgreeNotice>
         )}
@@ -242,59 +242,67 @@ function Store({ D }: { D: Data }) {
           ))}
         </section>
 
-        <section className={!gate && page === 2 ? "" : "hide"}>
-          <div className="card">
-            <h2>📝 معلومات الطلب</h2>
-            <div className="form">
-              {locked && (
-                <div className="warn locked">
-                  📞 <b>أرقام الهاتف</b> تگدر تغيرها لهذا الطلب، بس إذا تريد الطلب يوصل على أرقام أخرى.
-                </div>
-              )}
-              <label>الاسم الرباعي</label>
-              <input placeholder="بالعربي، مثال: عبد الله مصطفى علي احمد" autoComplete="off" value={name} disabled={locked} onChange={(e) => setName(e.target.value)} />
-              <Err id="name" errs={errs} />
-
-              <label>المنهج</label>
-              <Seg options={CURR_OPTS} value={curr} onPick={setCurr} disabled={locked} />
-              <Err id="curr" errs={errs} />
-
-              <label>المحافظة</label>
-              <select value={gov} disabled={locked} onChange={(e) => onGov(e.target.value)}>
-                <option value="">اختر المحافظة</option>
-                {D.g.map((g, i) => <option key={g} value={g}>{g + "  —  توصيل " + fmt(D.f[i])}</option>)}
-              </select>
-              <Err id="gov" errs={errs} />
-
-              <div className={gov === "بغداد" ? "" : "hide"}>
-                <label>الجانب</label>
-                <Seg options={SIDE_OPTS} value={side} onPick={setSide} disabled={locked} />
-                <Err id="side" errs={errs} />
+        {/* 📝 الشكل ١ (اختاره قصي العميري 2026-12-06): مثل فورمة التسجيل، بطاقات بخط ذهبي فوگ؛ المسجل معلوماته مقفولة بقفل صغير،
+            والتلفونات ببطاقة لحالها تحتها خط ذهبي، والملخص ببطاقة ثالثة */}
+        <section className={!gate && page === 2 ? "oform" : "hide"}>
+          <div className="ocard">
+            <h2 className="oh">📝 معلومات الطلب</h2>
+            {locked ? (
+              <div className="olock">
+                <div className="ow"><small>الاسم الرباعي 🔒</small><b>{name || "—"}</b></div>
+                <div><small>المنهج 🔒</small><b>{curr || "—"}</b></div>
+                <div><small>المنطقة 🔒</small><b>{area || "—"}</b></div>
+                <div className="ow"><small>المحافظة 🔒</small><b>{gov ? gov + (side ? " - " + side : "") : "—"}</b></div>
               </div>
+            ) : (
+              <div className="form">
+                <label>الاسم الرباعي</label>
+                <input placeholder="بالعربي، مثال: عبد الله مصطفى علي احمد" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
+                <Err id="name" errs={errs} />
+                <label>المنهج</label>
+                <Seg options={CURR_OPTS} value={curr} onPick={setCurr} />
+                <Err id="curr" errs={errs} />
+                <label>المحافظة</label>
+                <select value={gov} onChange={(e) => onGov(e.target.value)}>
+                  <option value="">اختر المحافظة</option>
+                  {D.g.map((g, i) => <option key={g} value={g}>{g + "  —  توصيل " + fmt(D.f[i])}</option>)}
+                </select>
+                <Err id="gov" errs={errs} />
+                <div className={gov === "بغداد" ? "" : "hide"}>
+                  <label>الجانب</label>
+                  <Seg options={SIDE_OPTS} value={side} onPick={setSide} />
+                  <Err id="side" errs={errs} />
+                </div>
+                <label>المنطقة</label>
+                <input placeholder="اسم المنطقة" autoComplete="off" value={area} onChange={(e) => setArea(e.target.value)} />
+                <Err id="area" errs={errs} />
+              </div>
+            )}
+          </div>
 
-              <label>المنطقة</label>
-              <input placeholder="اسم المنطقة" autoComplete="off" value={area} disabled={locked} onChange={(e) => setArea(e.target.value)} />
-              <Err id="area" errs={errs} />
-
+          <div className="ocard">
+            {locked && <p className="onote">📞 <b>أرقام الهاتف</b> تگدر تغيرها لهذا الطلب، بس إذا تريد الطلب يوصل على أرقام أخرى.</p>}
+            <div className="form">
               <label>رقم الهاتف الأول (بالأرقام الإنجليزية)</label>
               <PhoneInput id="ph1" value={ph1} onChange={setPh1} errs={errs} setErrs={setErrs} />
-
               <label>رقم الهاتف الثاني (بالأرقام الإنجليزية)</label>
               <PhoneInput id="ph2" value={ph2} onChange={setPh2} errs={errs} setErrs={setErrs} />
             </div>
           </div>
 
-          <div className="card sumbox">
-            <h2>🧾 ملخص الطلب</h2>
-            <table><tbody>
-              <tr><th>المنتج</th><th className="p">العدد</th><th className="p">السعر</th></tr>
-              {entries.map(([id, q]) => <tr key={id}><td>{prod.get(id)!.n}{disc.has(id) && <><br /><small>{RET_DISC_LABEL}: بدل {fmt(prod.get(id)!.p)} صار {fmt(disc.get(id)!)}{q > 1 ? " (لنسخة وحدة)" : ""}</small></>}</td><td className="p">{q}</td><td className="p">{fmt(line(id, q))}</td></tr>)}
-              {sdOff > 0 && <tr><td colSpan={2}>🎁 خصم التفوق بالسيطرة {D.sd!.p}% (المحاضرات والامتحانات)</td><td className="p">−{fmt(sdOff)}</td></tr>}
-              <tr><td colSpan={2}>مجموع المنتجات</td><td className="p">{fmt(sub)}</td></tr>
-              <tr><td colSpan={2}>التوصيل{gov ? ` (${gov})` : ""}</td><td className="p">{gov ? fmt(fee) : "اختر المحافظة"}</td></tr>
-              <tr className="tot"><td colSpan={2}>💰 المبلغ الكلي</td><td className="p">{fmt(sub + fee)}</td></tr>
-            </tbody></table>
-            <div className="note">⚠️ <b>للتذكير:</b> جميع المشتريات <b>غير قابلة للإرجاع إطلاقاً ولأي سبب كان</b>.</div>
+          <div className="ocard osum">
+            <h2 className="oh">🧾 ملخص الطلب</h2>
+            {entries.map(([id, q]) => (
+              <div className="or" key={id}>
+                <span>{prod.get(id)!.n} ×{q}{disc.has(id) && <small>{RET_DISC_LABEL}: بدل {fmt(prod.get(id)!.p)} صار {fmt(disc.get(id)!)}{q > 1 ? " (لنسخة وحدة)" : ""}</small>}</span>
+                <b>{fmt(line(id, q))}</b>
+              </div>
+            ))}
+            {sdOff > 0 && <div className="or"><span>🎁 خصم التفوق بالسيطرة {D.sd!.p}% (المحاضرات والامتحانات)</span><b>−{fmt(sdOff)}</b></div>}
+            <div className="or"><span>مجموع المنتجات</span><b>{fmt(sub)}</b></div>
+            <div className="or"><span>التوصيل{gov ? ` (${gov})` : ""}</span><b>{gov ? fmt(fee) : "اختر المحافظة"}</b></div>
+            <div className="or otot"><span>💰 المبلغ الكلي</span><b>{fmt(sub + fee)}</b></div>
+            <div className="owarn">⚠️ <b>للتذكير:</b> جميع المشتريات <b>غير قابلة للإرجاع إطلاقاً ولأي سبب كان</b>.</div>
           </div>
           <div ref={endRef} style={{ height: 1 }} />
         </section>
