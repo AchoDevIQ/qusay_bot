@@ -80,7 +80,7 @@ export default function NotesClient() {
   const chapters = [...new Set(shown.map((b) => b.chapter))].sort((x, y) => rank(x) - rank(y));
   const openBook = (b: Book, sol: boolean) => { haptic(); void post({ action: "open", book: b.id }).catch(() => undefined); setSolFirst(sol); setStart(sol && b.saved ? Math.min(b.saved, b.pages) : 1); setOpen(b); };
   return (
-    <>
+    <div className="rsd">
       <header><img src="/logo.png" alt="" /><h1>قصي العميري</h1><p>📝 الراصد</p></header>
       <div className="wrap">
         {error && <div className="card warn exerr">⚠️ {error}</div>}
@@ -91,26 +91,27 @@ export default function NotesClient() {
             {langs.map((l) => <button type="button" key={l} className={"btn" + (l === pickLang ? " on" : "")} onClick={() => { haptic(); setViewLang(l); try { localStorage.setItem("ntlang", l); } catch { /* ما ينحفظ */ } }}>{l === "en" ? "🇬🇧 إنجليزي" : "🇮🇶 عربي"}</button>)}
           </div>
         )}
+        {/* 📚 الشكل ١ (اختاره قصي العميري 2026-12-06): كل فصل كتاب بغلاف كحلي وطرف ذهبي، ويمه الزرين مثل أزرار الكيبورد،
+            وتحتهم وين وصل وشريط يبين قديش قرا */}
         {chapters.map((c) => {
           const list = shown.filter((b) => b.chapter === c);
-          return (
-            <div className="card" key={c}>
-              <h2>📝 راصد {c}</h2>
-              {list.map((b) => (
-                <div key={b.id} className="expad ntrasidrow">
-                  {list.length > 1 && <b>{b.title}</b>}
-                  <div className="ntrasidbtns">
-                    <button type="button" className="btn agbtn" onClick={() => openBook(b, false)}>📝 السؤال وفراغ تحل بيه</button>
-                    <button type="button" className="btn ntsolbtn" onClick={() => openBook(b, true)}>📘 الجواب النموذجي</button>
-                  </div>
-                  <div className="ntrasidfoot"><small>{b.pages} صفحة{b.saved ? ` · 🔖 وصلت ص${b.saved}` : ""}</small><button type="button" className="exbtn ntindex" onClick={() => { haptic(); setTocOf(b); }}>📑 الأسئلة</button></div>
+          return list.map((b) => (
+            <div className="rsbook" key={b.id}>
+              <div className="rscover" aria-hidden="true"><img src="/app-logo.png" alt="" /><small>الراصد</small></div>
+              <div className="rsinfo">
+                <b>📝 راصد {c}{list.length > 1 ? ` · ${b.title}` : ""}</b>
+                <div className="rsbtns">
+                  <button type="button" className="rskey" onClick={() => openBook(b, false)}>📝 السؤال وفراغ تحل بيه</button>
+                  <button type="button" className="rskey sol" onClick={() => openBook(b, true)}>📘 الجواب النموذجي</button>
                 </div>
-              ))}
+                <div className="rsfoot"><small>{b.pages} صفحة{b.saved ? ` · 🔖 وصلت ص${b.saved}` : ""}</small><button type="button" className="rslink" onClick={() => { haptic(); setTocOf(b); }}>📑 الأسئلة</button></div>
+                {!!b.saved && <div className="rsprog"><i style={{ width: `${Math.min(100, (100 * b.saved) / Math.max(1, b.pages))}%` }} /></div>}
+              </div>
             </div>
-          );
+          ));
         })}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -309,8 +310,11 @@ function Reader({ book, start = 1, startSol = false, onClose }: { book: Book; st
       <form className="ntbar ntfind" onSubmit={(e) => { e.preventDefault(); go(Number(find)); (document.activeElement as HTMLElement | null)?.blur(); }}>
         <span>صفحة <b>{page}</b> من {book.pages}</span>
         <span className="ntgap" />
-        <input inputMode="numeric" aria-label="رقم الصفحة" placeholder="رقم الصفحة" value={find} onChange={(e) => setFind(e.target.value.replace(/\D/g, "").slice(0, 4))} />
-        <button type="submit" className="gk-btn" disabled={!find}>🔍 روح</button>
+        {/* 🔢 خانة وحدة مرتبة (طلبه 2026-12-06): «اكتب رقم الصفحة» جوه الخانة تختفي من يكتب، و«ابحث» يبقى يمها */}
+        <span className="ntjump">
+          <input inputMode="numeric" aria-label="رقم الصفحة" placeholder="اكتب رقم الصفحة" value={find} onChange={(e) => setFind(e.target.value.replace(/\D/g, "").slice(0, 4))} />
+          <button type="submit" disabled={!find}>🔍 ابحث</button>
+        </span>
       </form>
       {toc && <TocPanel book={book} onClose={() => setToc(false)} onPick={(n) => { setToc(false); requestAnimationFrame(() => go(n)); }} />}
       {!!sol && (
