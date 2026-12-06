@@ -243,37 +243,33 @@ export async function sendProfileCard(chat: number, s: Row, title: string, capti
 
 // ---------- بطاقة الدرجة: توصل للطالب وولي أمره بعد التصحيح (الأوراق نفسها بصفحة امتحاناتي)
 export type GradeCard = { name: string; exam: string; center: string; total: number; at: string; sticker?: string; quote?: string };
+/** 🎟 بطاقة الدرجة بالشكل ٢ (اختاره قصي العميري 2026-12-06): مثل التطبيق، كحلية، الدرجة حلقة ذهبية تمتلي بقد الدرجة ويمها الملصق،
+ *  والمعلومات مربعات مثل أزرار الكيبورد، وكلمة قصي العميري ببطاقة بخط ذهبي على الجنب. بلا أخضر */
 export function gradeCardHtml(c: GradeCard, css = fontsCss()) {
-  const color = c.total >= 90 ? "#4ade80" : c.total >= 50 ? "#F9C445" : "#ff7a6b";
-  const row = (icon: string, k: string, v: string) => `<tr><td class="k"><span>${icon}</span>${k}</td><td class="v">${esc(v)}</td></tr>`;
-  // رموز مرسومة بدل الإيموجي (طلبه 2026-11-29: طلعت مربعات فارغة، لأن الخادم ما بيه خط الإيموجي)
-  const svg = (d: string) => `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#F9C445" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-7px">${d}</svg>`;
-  const I = {
-    user: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>'),
-    exam: svg('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>'),
-    center: svg('<path d="M3 21h18M5 21V10l7-5 7 5v11"/><path d="M10 21v-5h4v5"/>'),
-    clock: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
-  };
+  const t = Math.max(0, Math.min(100, Number(c.total) || 0));
+  const C = 628, off = Math.round(C * (1 - t / 100));
+  const tile = (k: string, v: string) => `<div class="tile"><div class="k">${k}</div><div class="v">${esc(v)}</div></div>`;
   return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>
 ${css}
 *{box-sizing:border-box}html,body{margin:0;width:760px;background:#101929;color:#F4F1E8;font-family:${FONT_STACK}}
-.top{padding:30px 20px 26px;text-align:center;background:radial-gradient(ellipse at 50% -10%,#3b82f6 0%,transparent 65%),linear-gradient(180deg,#1e3a8a,#0f1d40)}
-.top img{height:120px;filter:drop-shadow(0 8px 18px rgba(0,0,0,.5))}
-.top h1{margin:8px 0 0;font-size:52px;font-weight:400;color:#fff;text-shadow:0 2px 14px rgba(59,130,246,.75)}
-.top p{margin:4px 0 0;font-size:24px;color:#bfdbfe}
-.grade{margin:-34px auto 0;width:300px;height:300px;border-radius:50%;background:#162238;border:10px solid ${color};display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 18px 40px rgba(0,0,0,.45);position:relative}
-.gradew{position:relative}.stk{position:absolute;left:16px;top:44px;width:205px;height:205px;object-fit:contain;filter:drop-shadow(0 8px 16px rgba(0,0,0,.5))}
-.grade b{font-family:${FONT_STACK};font-size:130px;line-height:1;color:${color};font-weight:800}
-.grade span{font-family:${FONT_STACK};font-size:34px;color:#9fb0c9;font-weight:700}
-table{width:calc(100% - 56px);margin:30px 28px 34px;border-collapse:collapse;background:#162238;border:1px solid #2a3b5c;border-radius:22px;overflow:hidden}
-td{padding:16px 22px;border-top:1px solid #2a3b5c;font-size:27px;vertical-align:middle}tr:first-child td{border-top:0}
-td.k{width:36%;color:#9fb0c9;white-space:nowrap}td.k span{display:inline-block;width:46px}td.v{color:#fff}
-.q{margin:-8px 44px 32px;text-align:center;font-size:26px;line-height:1.6;color:#cbd5e1}
+body{background:linear-gradient(180deg,#162238,#101929);padding:30px 30px 34px}
+.hd{display:flex;align-items:center;gap:16px}.hd img{height:86px;filter:drop-shadow(0 6px 14px rgba(0,0,0,.45))}
+.hd b{display:block;font-size:42px;font-weight:800;color:#fff;line-height:1.3}.hd span{font-size:24px;color:#9fb0c9}
+.box{margin-top:26px;background:#162238;border:1px solid #2a3b5c;border-top:6px solid #F9C445;border-radius:24px;padding:26px;display:flex;align-items:center;justify-content:${c.sticker ? "space-between" : "center"};gap:24px}
+.ring{width:250px;height:250px;position:relative;flex:none}.ring svg{position:absolute;inset:0}
+.ring .t{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring b{font-family:${FONT_STACK};font-size:96px;line-height:1;color:#F9C445;font-weight:800}.ring span{font-family:${FONT_STACK};font-size:26px;color:#9fb0c9;font-weight:700}
+.stk{width:220px;height:220px;object-fit:contain;filter:drop-shadow(0 8px 16px rgba(0,0,0,.5));margin-inline-end:20px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:22px}
+.tile{border-radius:18px;background:linear-gradient(180deg,#26375c,#1d2c47);border:1px solid #33476e;box-shadow:0 6px 0 #CEA239;padding:14px 18px;margin-bottom:6px}
+.tile .k{font-size:20px;color:#9fb0c9}.tile .v{font-size:25px;color:#fff;font-weight:700;line-height:1.4}
+.q{margin-top:22px;background:#162238;border:1px solid #2a3b5c;border-right:7px solid #F9C445;border-radius:16px;padding:16px 22px;font-size:26px;line-height:1.6;color:#e6ecf7}
+.q em{display:block;font-style:normal;font-size:19px;color:#F9C445;font-weight:700}
 </style></head><body>
-<div class="top">${logoTag()}<h1>قصي العميري</h1><p>نتيجة الامتحان</p></div>
-<div class="gradew">${c.sticker ? `<img class="stk" src="${c.sticker}">` : ""}<div class="grade"><b>${c.total}</b><span>من 100</span></div></div>
-<table>${row(I.user, "الطالب", c.name)}${row(I.exam, "الامتحان", c.exam)}${row(I.center, "المركز", c.center)}${row(I.clock, "وقت الامتحان", c.at)}</table>
-${c.quote ? `<p class="q">${esc(c.quote)}</p>` : ""}
+<div class="hd">${logoTag()}<div><b>قصي العميري</b><span>نتيجة الامتحان</span></div></div>
+<div class="box"><div class="ring"><svg viewBox="0 0 250 250"><circle cx="125" cy="125" r="100" fill="none" stroke="#2a3b5c" stroke-width="18"/><circle cx="125" cy="125" r="100" fill="none" stroke="#F9C445" stroke-width="18" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${off}" transform="rotate(-90 125 125)"/></svg><div class="t"><b>${c.total}</b><span>من 100</span></div></div>${c.sticker ? `<img class="stk" src="${c.sticker}">` : ""}</div>
+<div class="tiles">${tile("الطالب", c.name)}${tile("الامتحان", c.exam)}${tile("المركز", c.center)}${tile("وقت الامتحان", c.at)}</div>
+${c.quote ? `<div class="q"><em>كلمة قصي العميري</em>${esc(c.quote)}</div>` : ""}
 </body></html>`;
 }
 /** يرسم بطاقة الدرجة صورة. إذا ما صار الرسم يرجع null، والمرسل يدز نص بدالها */
@@ -284,13 +280,15 @@ export async function gradeCardPng(item: number, c: GradeCard, tag = ""): Promis
     fs.writeFileSync(hp, gradeCardHtml(c, await pageFonts()), "utf8");
     // المقولة جوة البطاقة: الصورة تطول بقدر سطورها
     const quoteH = cardQuoteH(c.quote);
-    if (await htmlToPng(hp, pp, 760, 940 + quoteH)) return fs.readFileSync(pp);
+    if (await htmlToPng(hp, pp, 760, cardH(c) + quoteH)) return fs.readFileSync(pp);
   } catch (e) { console.error(e); }
   return null;
 }
 
 /** طول المقولة جوة البطاقة: بعض الخطوط أعرض، فنحسب 36 حرف بالسطر حتى ما تنقص */
-const cardQuoteH = (q?: string) => (q ? 34 + Math.ceil(q.length / 36) * 44 : 0);
+const cardQuoteH = (q?: string) => (q ? 90 + Math.ceil(q.length / 40) * 42 : 0);
+/** طول البطاقة بلا المقولة: المعلومات الطويلة (اسم الامتحان) تنزل سطر ثاني */
+const cardH = (c: GradeCard) => 700 + (Math.max(String(c.name).length, String(c.exam).length) > 24 ? 40 : 0) + (String(c.at).length > 24 ? 40 : 0);
 /** بطاقة درجة تجريبية بخط معين، لصفحة اختيار الخط */
 export async function gradeCardSample(f: Partial<FontChoice>): Promise<Buffer | null> {
   try {
@@ -298,7 +296,7 @@ export async function gradeCardSample(f: Partial<FontChoice>): Promise<Buffer | 
     const hp = path.join(PDF_DIR, "grade_sample.html"), pp = path.join(PDF_DIR, "grade_sample.png");
     const c: GradeCard = { name: "زينب علي حسين جاسم", exam: "قبل x & y المحاضرة (1 & 2) · Mid-Year Exam", center: "الإلكتروني", total: 84, at: "السبت 3/1/2027 · 5:00 PM", quote: "گلي شنو صعب عليك؟ چان أحسن لو تدرس أكثر، بس إنت للأحلى." };
     fs.writeFileSync(hp, gradeCardHtml(c, fontsCss({ ar: f.ar || DEFAULT_FONTS.ar, en: f.en || DEFAULT_FONTS.en })), "utf8");
-    if (await htmlToPng(hp, pp, 760, 940 + cardQuoteH(c.quote))) return fs.readFileSync(pp);
+    if (await htmlToPng(hp, pp, 760, cardH(c) + cardQuoteH(c.quote))) return fs.readFileSync(pp);
   } catch (e) { console.error(e); }
   return null;
 }
