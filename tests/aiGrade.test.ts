@@ -105,7 +105,7 @@ test("يصحح وحده: الدرجة تنحفظ وتوصل للطالب، وا�
   assert.equal(row.total, 48);
   const marks = await find("question_marks", { item_id: p });
   assert.deepEqual(marks.map((m) => [m.q, m.mark]).sort(), [[1, 48], [2, 0]]);
-  assert.ok(tg.some((c) => c.method === "sendMessage" && String(c.p.chat_id) === "90" && /اتصححت ورقتك/.test(c.p.text) && !/48/.test(c.p.text)), "رسالة بلا رقم، والدرجة بمساري");
+  assert.ok(tg.some((c) => c.method === "sendMessage" && String(c.p.chat_id) === "90" && /تم تصحيح امتحان/.test(c.p.text) && /48/.test(c.p.text)), "🎨 الدرجة توصله برسائله (البطاقة، وإذا ما انرسمت كتابة)");
   assert.equal((await aiResultOf(p))![0].steps[0].reason, "صح");
   assert.equal(await staffName(AI_GRADER), "🤖 نظام التصحيح AI");
 });
@@ -124,7 +124,7 @@ test("📷 صورة معتمة أو مهزوزة: الورقة تتصحح وتو
   assert.equal(ai.length, 1);
   const row = (await one("sched_items", { id: p }))!;
   assert.deepEqual([row.grader_id, row.total], [AI_GRADER, 52]);
-  assert.ok(tg.some((c) => c.method === "sendMessage" && String(c.p.chat_id) === "90" && /اتصححت ورقتك/.test(c.p.text)));
+  assert.ok(tg.some((c) => c.method === "sendMessage" && String(c.p.chat_id) === "90" && /تم تصحيح امتحان/.test(c.p.text)));
   for (const who of ["1", "42"]) assert.ok(tg.some((c) => String(c.p.chat_id) === who && /صورة مو واضحة/.test(c.p.text ?? "") && /س1، الصورة 1: معتمة جداً/.test(c.p.text ?? "") && /ما توگفت/.test(c.p.text ?? "")), `تنبيه ${who}`);
   // التنبيه ما يوصل للطالب ولا للمصحح العادي
   assert.ok(!tg.some((c) => ["90", "41"].includes(String(c.p.chat_id)) && /صورة مو واضحة/.test(c.p.text ?? "")));

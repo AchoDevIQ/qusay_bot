@@ -7,6 +7,12 @@ import { appKey } from "../shared";
 type Btn = { text: string; callback_data?: string; url?: string; web_app?: { url: string }; copy_text?: { text: string } };
 type Media = { t: string; n?: string };
 type Msg = { id: number; mid: number; dir: "in" | "out"; text: string; html: boolean; kb: Btn[][] | null; media: Media[]; at: string; edited: string };
+/** رمز نوع الرسالة: أول رمز بكلامها (📝 امتحان، 🔓 درجة، 🚚 طلب…)، وإذا ماكو 📬 */
+function iconOf(m: Msg) {
+  const t = (m.text || "").replace(/<[^>]+>/g, "").trim();
+  const e = /^(\p{Extended_Pictographic}️?)/u.exec(t);
+  return e ? e[1] : m.media.some((x) => x.t === "photo") ? "🖼" : "📬";
+}
 type List = { msgs: Msg[]; kb: Btn[][]; last: number; answer?: string; error?: string; voice?: boolean; write?: boolean; hint?: string };
 
 const ALLOWED = new Set(["B", "STRONG", "I", "EM", "U", "INS", "S", "STRIKE", "DEL", "CODE", "PRE", "A", "BLOCKQUOTE", "TG-SPOILER", "SPAN", "BR"]);
@@ -122,13 +128,15 @@ export default function ChatClient() {
   const fileUrl = (m: Msg, k: number) => { const a = auth(); return `/api/chat/file?t=${encodeURIComponent(a.token)}&app=${a.app}&m=${m.id}&k=${k}`; };
 
   return (
-    <div className="chatpage">
-      <style>{CHAT_CSS}</style>
+    <div className="chatpage c2">
+      <style>{CHAT_CSS + C2_CSS}</style>
       <div className="chatlist">
         {!msgs.length && !error && <div className="empty qload">جاري التحميل...</div>}
         {msgs.map((m) => (
           <div key={m.id} className={"chatrow " + m.dir}>
+            {/* 📬 الشكل ٢ (اختاره قصي العميري 2026-12-06): كل رسالة بطاقة بخط ذهبي فوگ، وبزاويتها رمز نوعها */}
             <div className="bubble">
+              {m.dir === "in" && <span className="mic" aria-hidden="true">{iconOf(m)}</span>}
               {m.media.map((x, k) => x.t === "photo" ? <img key={k} src={fileUrl(m, k)} alt="" />
                 : x.t === "voice" || x.t === "audio" ? <audio key={k} controls src={fileUrl(m, k)} />
                 : x.t === "video" || x.t === "video_note" || x.t === "animation" ? <video key={k} controls playsInline src={fileUrl(m, k)} />
@@ -166,6 +174,24 @@ export default function ChatClient() {
   );
 }
 
+/** 📬 «رسائلي» بالشكل ٢ (اختاره قصي العميري 2026-12-06): الصفحة كحلية، رسائلنا بطاقات بخط ذهبي فوگ ورمز نوعها بالزاوية،
+ *  والأزرار مثل أزرار الكيبورد */
+const C2_CSS = `
+html:has(.c2),html:has(.c2) body{background:#101929}
+.chatpage.c2{background:linear-gradient(180deg,#162238 0,#101929 320px);--ink:#101929;--ink2:#162238;--ink3:#1d2c47;--line:#2a3b5c;--txt:#F4F1E8;--mut:#9fb0c9}
+.c2 .chatlist{padding:12px 12px 4px}
+.c2 .chatrow.in{max-width:100%;width:100%}
+.c2 .chatrow.in .bubble{position:relative;width:100%;background:#162238;border:1px solid #2a3b5c;border-top:3px solid #F9C445;border-radius:14px;color:#F4F1E8;padding:10px 12px 8px 52px;box-shadow:0 8px 18px rgba(0,0,0,.25);font-size:14.5px}
+.c2 .chatrow.in .bubble b{color:#F9C445}
+.c2 .mic{position:absolute;left:10px;top:10px;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:rgba(249,196,69,.12);font-size:17px}
+.c2 .bubble small{color:#9fb0c9;opacity:1;text-align:left}
+.c2 .bubble a{color:#F9C445}
+.c2 .chatrow.out .bubble{background:#1d2c47;border-color:#33476e;color:#fff}
+.c2 .inrow button{border-radius:12px;background:linear-gradient(180deg,#26375c,#1d2c47);border:1px solid #33476e;box-shadow:0 3px 0 #CEA239;color:#fff;margin-bottom:3px}
+.c2 .inrow button:active{transform:translateY(2px);box-shadow:0 1px 0 #CEA239}
+.c2 .chatbar{background:#141F33;border-top:1px solid #2a3b5c}
+.c2 .chatclosed{color:#9fb0c9}
+`;
 export const CHAT_CSS = `
 .chatpage{display:flex;flex-direction:column;height:100dvh;background:var(--ink)}
 .chatlist{flex:1;overflow-y:auto;padding:12px 10px 4px}

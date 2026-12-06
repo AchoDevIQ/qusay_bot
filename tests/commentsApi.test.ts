@@ -107,9 +107,8 @@ test("لمن تخلص الورقة: الطالب توصله بطاقة الدر�
   assert.match(await guardianSeen(51, id), /^✅/);
   await releaseStudent(50);
   const toStudent = calls.find((x) => x.method === "sendMessage" && String(x.p.chat_id) === "50")!;
-  // 🛤 الدرجة مكانها مساري (طلبه 2026-12-05): رسالته بلا رقم ولا مقولة، بزرين: مساري وورقته. والمقولة محفوظة ويا الامتحان
-  assert.match(toStudent.p.text, /ولي أمرك استلم[\s\S]*مساري/);
-  assert.doesNotMatch(toStudent.p.text, /60|💬/);
+  // 🎨 (طلبه 2026-12-06): الدرجة والمقولة توصل برسائله وبالتليگرام (البطاقة، وإذا ما انرسمت كتابة)، بزرين: مساري وورقته
+  assert.match(toStudent.p.text, /ولي أمرك استلم[\s\S]*60[\s\S]*💬/);
   assert.equal(toStudent.p.protect_content, true);
   assert.match(toStudent.p.reply_markup.inline_keyboard[0][0].web_app.url, /\/store\/path\?/);
   assert.match(toStudent.p.reply_markup.inline_keyboard[1][0].web_app.url, new RegExp(`&paper=${id}$`));
@@ -147,7 +146,7 @@ test("الحفظ ويا صور الورقة: الصور ما توصل للبوت
   // طالب التجربة: كل اللي يوصله يوصل لصاحب البوت، وفوكه اسمه
   assert.ok(test.length && test.every((x) => String(x.p.chat_id) === "1"));
   assert.ok(test.some((x) => /الرسالة الجاية توصل لـ «طالب تجربة 9»/.test(x.p.text ?? "")));
-  assert.ok(test.some((x) => /اتصححت ورقتك/.test(x.p.text ?? "")));
+  assert.ok(test.some((x) => /تم تصحيح امتحان/.test(x.p.text ?? "")));
 });
 
 test("رسالة المصحح: كتابة أو صوت، والزر يحتاج اسم صحيح، وورقة التجربة توصل للمصحح", async () => {
