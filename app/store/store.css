@@ -678,6 +678,10 @@ tr.mxnow>td:first-child{border-right:8px solid #FFC947!important}
 .rgwheel::before{content:"";position:absolute;left:6px;right:6px;top:36px;height:36px;border-top:1.5px solid var(--gold);border-bottom:1.5px solid var(--gold);border-radius:6px;pointer-events:none}
 .rgwcol{height:108px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;-webkit-mask-image:linear-gradient(180deg,transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(180deg,transparent,#000 30%,#000 70%,transparent)}
 .rgwcol::-webkit-scrollbar{display:none}
+/* ⌨️ الكيبورد طالع: العجلة ما تتحرك، السحب يحرك الصفحة بس */
+.rgtyping .rgwcol{overflow-y:hidden;touch-action:pan-y}
+/* مسافة تحت حتى الخانة الأخيرة تگدر تصعد فوگ الكيبورد */
+.rgtyping .rgform{padding-bottom:45vh}
 .rgwpad{height:36px}
 .rgwrow{height:36px;line-height:36px;text-align:center;scroll-snap-align:center;color:var(--mut);font-size:15px;cursor:pointer;white-space:nowrap}
 .rgwrow.on{color:#fff;font-weight:800;font-size:17px}.rgwrow.lab{font-size:13px}.rgwrow.lab.on{color:var(--gold);font-weight:700;font-size:14px}

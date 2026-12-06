@@ -107,6 +107,21 @@ export default function RegFlow({ D, app }: { D: RegData; app?: AppMode }) {
     call<Info>({ action: "regInfo" }).then(setInfo).catch((e: Error) => setLoadErr(e.message));
   }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ⌨️ يكتب رقم (مثل رقم ولي الأمر): الصفحة تصعد وحدها للخانة فوگ الكيبورد، حتى ما يضطر يسحب الشاشة.
+  //    وطول ما الكيبورد طالع عجلة التاريخ ما تتحرك، فلو سحب الشاشة ما يتبدل شهر ميلاده بالغلط (طلبه 2026-12-06)
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    const field = () => { const el = document.activeElement as HTMLElement | null; return el?.matches?.("input:not([readonly]),textarea") && el.closest(".rg") ? el : null; };
+    const toField = () => field()?.scrollIntoView({ block: "center", behavior: "smooth" });
+    const timers: number[] = [];
+    const onIn = () => { if (!field()) return; setTyping(true); timers.push(window.setTimeout(toField, 120), window.setTimeout(toField, 450)); };
+    const onOut = () => timers.push(window.setTimeout(() => setTyping(!!field()), 60));
+    document.addEventListener("focusin", onIn);
+    document.addEventListener("focusout", onOut);
+    window.visualViewport?.addEventListener("resize", toField);
+    return () => { document.removeEventListener("focusin", onIn); document.removeEventListener("focusout", onOut); window.visualViewport?.removeEventListener("resize", toField); timers.forEach((t) => window.clearTimeout(t)); };
+  }, []);
+
   const page = (n: number) => { setStep(n); window.scrollTo(0, 0); };
   const gov = f.gov ?? "";
   const mode = D.m[D.g.indexOf(gov)] || "online";
@@ -193,7 +208,7 @@ export default function RegFlow({ D, app }: { D: RegData; app?: AppMode }) {
 
   if (step === T) {
     return (
-      <div className="rg">
+      <div className={"rg" + (typing ? " rgtyping" : "")}>
         <Top at={2} />
         <div className="rgbody rgform">
           <h2 className="rgh">معلوماتك الشخصية</h2>
