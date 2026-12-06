@@ -66,6 +66,13 @@ async function onMessage(m: Row) {
     await setSession(uid, "g:phone", { sid: r.sid });
     return;
   }
+  // ✈️ الطالب داس «ابدأ» من رابط «اربط التليگرام» بالتطبيق
+  if (text.startsWith("/start tgl_")) {
+    const r = await (await import("./tgLink.ts")).linkTg(uid, text.slice(text.indexOf("tgl_") + 4).trim());
+    await setSession(uid, "", {});
+    await send(chat, r.error ?? r.ok!);
+    return;
+  }
   if (text.startsWith("/start par_")) {
     const r = await linkGuardian(uid, text.slice(text.indexOf("par_") + 4).trim());
     if (r.error) { await send(chat, r.error); return; }
@@ -278,6 +285,8 @@ export async function handleUpdate(u: any) {
     if (me?.username) await kvSet("bot_username", me.username);
     await watchBlocks();
   }
+  // ✈️ تليگرام طالب مربوط: البوت يتعامل وياه كأنه من حسابه هو
+  await (await import("./tgLink.ts")).asLinkedStudent(u).catch((e) => console.error("tg link", e));
   if (u.message) await onMessage(u.message);
   else if (u.callback_query) await onCallback(u.callback_query);
   else if (u.my_chat_member) await onMemberUpdate(u.my_chat_member);

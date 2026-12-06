@@ -16,14 +16,16 @@ const modeCache = new Map<number, { m: "app" | "both" | "tg"; at: number }>();
 export async function chatMode(chat: unknown): Promise<"app" | "both" | "tg"> {
   const id = Number(chat);
   if (!Number.isSafeInteger(id) || id <= 0) return "tg";
-  if (id >= APP_UID_BASE) return "app";
+  // ✈️ ربط تليگرامه (الربط الإجباري): رسائله توصله بالتليگرام وبالتطبيق سوه
+  const { linkedTg } = await import("./tgLink.ts");
+  if (id >= APP_UID_BASE) return await linkedTg(id) ? "both" : "app";
   const c = modeCache.get(id);
   if (c && Date.now() - c.at < 60_000) return c.m;
   // طالب يستعمل التطبيق (اتفاق الأستاذ 2026-11-17): رسائل البوت توصله بالتطبيق بس، مو بتليگرام،
   // إلا إذا صاحب البوت فتحله الطوارئ (إله بالاسم، أو «افتح الكل للكل»): وقتها بالاثنين
   // الكادر اللي عنده باب بدون تليگرام: بالاثنين
   let m: "app" | "both" | "tg";
-  if (await one("app_links", { uid: id }).catch(() => null)) m = await emergencyFor(id) ? "both" : "app";
+  if (await one("app_links", { uid: id }).catch(() => null)) m = await emergencyFor(id) || await linkedTg(id) ? "both" : "app";
   else m = (await one("door_links", { user_id: id }).catch(() => null)) ? "both" : "tg";
   modeCache.set(id, { m, at: Date.now() });
   return m;

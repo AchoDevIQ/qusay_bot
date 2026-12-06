@@ -263,10 +263,13 @@ export async function moveAction(body: Row) {
   else if (a === "opens") { notice = await changeOpens(uid, String(body.fu ?? ""), (body.opens ?? {}) as Record<string, number>); extra = { detail: await oldDetail(String(body.fu ?? "")) }; }
   else if (a === "back") notice = await moveBack(String(body.fu ?? ""));
   else if (a === "clean") notice = await cleanBack(String(body.fu ?? ""));
+  else if (a === "tgforce") { const tl = await import("./tgLink.ts"); await tl.setTgForce(!!body.on); notice = body.on ? "✈️ تشغّل: الطالب الجديد والمنقول ما يدخل التطبيق إلا يربط تليگرامه" : "✈️ انطفى: ما أحد ينطلب منه يربط"; }
   else need(a === "list", "أمر غير معروف");
   const linked = new Map((await find("app_links")).map((l) => [String(l.fu), Number(l.uid)]));
   const here = new Set((await find("students")).map((s) => Number(s.user_id)));
   // here: راجع وبعده موجود عدنا (رجع قبل ما «رجّعه» يصير يشيله): يطلعله زر «🧹 شيله من لوحتنا»
-  const list = Object.entries(await moves()).map(([fu, x]) => ({ fu, name: x.name, at: x.at, back: x.back ?? "", here: !!x.back && here.has(linked.get(fu) ?? Number(x.uid)) })).sort((p, q) => q.at.localeCompare(p.at));
-  return { notice, moved: list, ...extra };
+  const { linkedTg, tgForceOn } = await import("./tgLink.ts");
+  const list = await Promise.all(Object.entries(await moves()).map(async ([fu, x]) => ({ fu, name: x.name, at: x.at, back: x.back ?? "", here: !!x.back && here.has(linked.get(fu) ?? Number(x.uid)), tg: !!await linkedTg(linked.get(fu) ?? Number(x.uid)) })));
+  list.sort((p, q) => q.at.localeCompare(p.at));
+  return { notice, moved: list, tgForce: await tgForceOn(), ...extra };
 }

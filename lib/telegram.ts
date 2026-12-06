@@ -39,7 +39,8 @@ export async function api<T = any>(method: string, params: Record<string, unknow
   // طالب التطبيق: رسائله تنحفظ لمحادثة التطبيق، واللي ما عنده تليگرام ما تروح لتليگرام أبد
   const viaApp = await (await appChat()).beforeTelegram(method, params);
   if (viaApp) return viaApp.result as T;
-  const r = await apiTelegram<T>(method, params, tries);
+  // ✈️ طالب ربط تليگرامه برقم غير رقم حسابه: الرسالة تروح لتليگرامه، وتنحفظ بالتطبيق برقم حسابه
+  const r = await apiTelegram<T>(method, await (await import("./tgLink.ts")).toLinkedChat(params), tries);
   await (await appChat()).afterTelegram(method, params, r).catch((e) => console.error("app chat mirror", e));
   return r;
 }
@@ -93,6 +94,8 @@ export async function upload(method: string, fields: Record<string, string>, fil
   const kind = ({ sendPhoto: "photo", sendDocument: "document", sendVideo: "video", sendVoice: "voice", sendAudio: "audio", sendAnimation: "animation" } as Record<string, string>)[method] ?? "document";
   const local = await (await appChat()).uploadForApp(method, fields, [{ b: typeof file === "string" ? fs.readFileSync(file) : file, name: fname, type: ctype, kind }]);
   if (local) return local;
+  const orig = fields;
+  fields = await (await import("./tgLink.ts")).toLinkedChat(fields);
   const fd = new FormData();
   const owner = await toOwner(method, fields.chat_id);
   if (owner) { fields = { ...fields, chat_id: String(owner), protect_content: "false" }; const rm = innerOnly(fields.reply_markup); if (rm) fields.reply_markup = String(rm); else delete fields.reply_markup; }
@@ -103,7 +106,7 @@ export async function upload(method: string, fields: Record<string, string>, fil
     const r = await fetch(base() + method, { method: "POST", body: fd, signal: AbortSignal.timeout(120_000) });
     const j: any = await r.json();
     if (!j.ok) console.error("Telegram error:", method, j.description);
-    await (await appChat()).afterTelegram(method, fields, j.ok ? j.result : null).catch((e) => console.error("app chat mirror", e));
+    await (await appChat()).afterTelegram(method, orig, j.ok ? j.result : null).catch((e) => console.error("app chat mirror", e));
     return j.ok ? j.result : null;
   } catch (e) { console.error("Connection problem:", method, e); return null; }
 }
@@ -150,6 +153,7 @@ export async function sendAlbum(chat: number | string, photos: Buffer[], caption
   let sent = 0;
   // طالب التطبيق: الألبوم ينحفظ لمحادثة التطبيق، واللي ما عنده تليگرام ما ينرسله شي هناك
   if (await (await appChat()).albumForApp(chat, photos, caption) === "app") return Math.ceil(photos.length / 10);
+  chat = (await (await import("./tgLink.ts")).toLinkedChat({ chat_id: chat })).chat_id;
   const owner = await toOwner("sendMediaGroup", chat);
   if (owner) { chat = owner; protect = false; }
   for (let i = 0; i < photos.length; i += 10) {

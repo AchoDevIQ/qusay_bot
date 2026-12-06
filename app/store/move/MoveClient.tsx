@@ -7,7 +7,7 @@ import { AdminHeader, Confirm, StatusBar, useAdminApi } from "../adminPage";
 type Found = { fu: string; name: string; phone: string; province: string; serial: number | null; moved: boolean };
 type Ch = { n: number; label: string; lec: boolean; exam: boolean; exams: { id: number; title: string }[]; taken: { title: string; total: number | null; at: string; matched: boolean }[]; suggest: number };
 type Detail = { fu: string; name: string; phone: string; province: string; lang: string; chapters: Ch[]; moved: boolean; movedAt: string; opens: Record<string, number> | null };
-type Data = { notice: string; moved: { fu: string; name: string; at: string; back: string; here?: boolean }[]; found?: Found[]; detail?: Detail };
+type Data = { notice: string; tgForce?: boolean; moved: { fu: string; name: string; at: string; back: string; here?: boolean; tg?: boolean }[]; found?: Found[]; detail?: Detail };
 
 export default function MoveClient() {
   const { data, error, busy, call } = useAdminApi<Data>("/api/move", "🔁 نقل الطلاب");
@@ -28,6 +28,20 @@ export default function MoveClient() {
               تدور على طالب من لوحة 1 (التطبيق القديم مال صديقك). النقل: ينسخ معلوماته للوحتنا، فصوله المشتراة ببلاش (ما تنحسب بالفلوس)، حسابه بالبوت يبقى نفسه،
               والمحاضرات اللي قبل الامتحان اللي تختاره تنفتحله. من يفتح التطبيق ينتقل تلفونه وحده ويسجل دخول مرة وحدة بنفس رقمه وكلمته.
               <b> يشتغل بعد نشر نسخة التطبيق الجديدة.</b>
+            </div>
+            <div className="card">
+              <h2>✈️ ربط التليگرام الإجباري</h2>
+              <div className="expad exhint">
+                لما يشتغل: الطالب الجديد اللي يسجل بالتطبيق، والطالب المنقول من لوحة 1، يطلعله «آخر خطوة: اربط التليگرام» وما يدخل التطبيق إلا يربط.
+                يدوس «✈️ افتح التليگرام»، بالبوت يدوس «ابدأ»، ويرجع ينفتح التطبيق وحده. بعدها رسائله توصله بالتليگرام وبـ«📬 رسائلي» سوه.
+                <b> التليگرام محجوب بالعراق، فاللي ما يشتغل عنده يبقى ما يدخل لحد ما يشغله.</b>
+              </div>
+              <div className="exadd">
+                <b>{data.tgForce ? "✅ شغّال" : "⏸ مطفي"}</b>
+                {data.tgForce
+                  ? <Confirm label="⏸ طفّيه" disabled={busy} onYes={() => void call({ action: "tgforce", on: false })} />
+                  : <Confirm label="✈️ شغّله" disabled={busy} onYes={() => void call({ action: "tgforce", on: true })} />}
+              </div>
             </div>
             <div className="card">
               <h2>🔎 ابحث عن طالب</h2>
@@ -57,7 +71,7 @@ export default function MoveClient() {
               <table className="extable"><tbody>
                 {data.moved.map((m) => (
                   <tr key={m.fu}>
-                    <td><b>{m.name}</b>{m.back ? <small className="pdmode">↩️ رجع {m.back.slice(0, 10)}</small> : null}</td>
+                    <td><b>{m.name}</b>{m.back ? <small className="pdmode">↩️ رجع {m.back.slice(0, 10)}</small> : null}{!m.back ? <small className="pdmode">{m.tg ? "✈️ ربط التليگرام" : "✈️ ما ربط بعد"}</small> : null}</td>
                     <td className="p"><small>{m.at.slice(0, 16)}</small></td>
                     <td>
                       {!m.back && <button type="button" className="exbtn adsmall" disabled={busy} onClick={() => void open(m.fu)}>✏️ امتحان بدايته</button>}
