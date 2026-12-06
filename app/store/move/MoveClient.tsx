@@ -30,20 +30,6 @@ export default function MoveClient() {
               <b> يشتغل بعد نشر نسخة التطبيق الجديدة.</b>
             </div>
             <div className="card">
-              <h2>✈️ ربط التليگرام الإجباري</h2>
-              <div className="expad exhint">
-                لما يشتغل: الطالب الجديد اللي يسجل بالتطبيق، والطالب المنقول من لوحة 1، يطلعله «آخر خطوة: اربط التليگرام» وما يدخل التطبيق إلا يربط.
-                يدوس «✈️ افتح التليگرام»، بالبوت يدوس «ابدأ»، ويرجع ينفتح التطبيق وحده. بعدها رسائله توصله بالتليگرام وبـ«📬 رسائلي» سوه.
-                <b> التليگرام محجوب بالعراق، فاللي ما يشتغل عنده يبقى ما يدخل لحد ما يشغله.</b>
-              </div>
-              <div className="exadd">
-                <b>{data.tgForce ? "✅ شغّال" : "⏸ مطفي"}</b>
-                {data.tgForce
-                  ? <Confirm label="⏸ طفّيه" disabled={busy} onYes={() => void call({ action: "tgforce", on: false })} />
-                  : <Confirm label="✈️ شغّله" disabled={busy} onYes={() => void call({ action: "tgforce", on: true })} />}
-              </div>
-            </div>
-            <div className="card">
               <h2>🔎 ابحث عن طالب</h2>
               <div className="exadd">
                 <input placeholder="الاسم، لو رقم التلفون، لو التسلسل" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void search(); }} />

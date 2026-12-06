@@ -4,7 +4,7 @@ import { useState } from "react";
 import { AdminHeader, Confirm, StatusBar, useAdminApi } from "../adminPage";
 
 type Term = { id: number; text: string; kind?: "cond" | "info"; q?: string; a?: "yes" | "no" };
-type Data = { terms: Term[]; notice: string };
+type Data = { terms: Term[]; notice: string; tgForce?: boolean };
 type Call = (b: Record<string, unknown>) => Promise<Data | null>;
 
 export default function TermsClient() {
@@ -17,6 +17,20 @@ export default function TermsClient() {
         {!data && !error && <div className="empty qload">جاري التحميل...</div>}
         {data && (
           <>
+            <div className="card">
+              <h2>✈️ ربط التليگرام الإجباري</h2>
+              <div className="expad exhint">
+                لما يشتغل: الطالب الجديد اللي يسجل بالتطبيق، من يشتري أول فصل (محاضرات، امتحانات، لو الثنين)، والطالب المنقول من لوحة 1، يطلعله «آخر خطوة: اربط التليگرام» وما يكمل بالتطبيق إلا يربط.
+                يدوس «✈️ افتح التليگرام»، بالبوت يدوس «ابدأ»، ويرجع ينفتح التطبيق وحده. بعدها رسائله توصله بالتليگرام وبـ«📬 رسائلي» سوه.
+                <b> التليگرام محجوب بالعراق، فاللي ما يشتغل عنده يبقى واقف لحد ما يشغله.</b>
+              </div>
+              <div className="exadd">
+                <b>{data.tgForce ? "✅ شغّال" : "⏸ مطفي"}</b>
+                {data.tgForce
+                  ? <Confirm label="⏸ طفّيه" disabled={busy} onYes={() => void call({ action: "tgforce", on: false })} />
+                  : <Confirm label="✈️ شغّله" disabled={busy} onYes={() => void call({ action: "tgforce", on: true })} />}
+              </div>
+            </div>
             <div className="exhint tmhint">الطالب الجديد يقرأ هاي بالترتيب. كل وحدة تختار نوعها: «✍️ شرط» يعيد كتابته كله كلمة كلمة (ما يگدر يلصق، والهمزات والفواصل ما تفرق)، لو «📖 تعليمة» يقراها ويدوس «فهمت». التعديل يطبق على اللي يسجلون بعده.</div>
             {data.terms.map((t, i) => <TermCard key={t.id + t.text} term={t} n={i + 1} busy={busy} call={call} />)}
             {!data.terms.length && <div className="empty">ماكو شروط، والطالب يبدي من معلوماته مباشرة.</div>}

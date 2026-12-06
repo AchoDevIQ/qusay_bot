@@ -73,7 +73,11 @@ export async function termsAction(body: Row) {
     need(terms.some((t) => t.id === id), "الشرط غير موجود");
     terms = terms.filter((t) => t.id !== id);
     notice = "🗑 انحذف الشرط";
+  } else if (a === "tgforce") {
+    // ✈️ مفتاح ربط التليگرام الإجباري: مكانه ويا التسجيل وشروطه (طلبه 2026-12-06، جان بـ«🔁 نقل الطلاب»)
+    await (await import("./tgLink.ts")).setTgForce(!!body.on);
+    notice = body.on ? "✈️ تشغّل: الطالب الجديد والمنقول ما يكمل بالتطبيق إلا يربط تليگرامه" : "✈️ انطفى: ما أحد ينطلب منه يربط";
   } else need(a === "list", "أمر غير معروف");
-  if (a !== "list") await kvSet(KEY, JSON.stringify(terms));
-  return { terms, notice };
+  if (a !== "list" && a !== "tgforce") await kvSet(KEY, JSON.stringify(terms));
+  return { terms, notice, tgForce: await (await import("./tgLink.ts")).tgForceOn() };
 }

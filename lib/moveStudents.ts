@@ -263,7 +263,6 @@ export async function moveAction(body: Row) {
   else if (a === "opens") { notice = await changeOpens(uid, String(body.fu ?? ""), (body.opens ?? {}) as Record<string, number>); extra = { detail: await oldDetail(String(body.fu ?? "")) }; }
   else if (a === "back") notice = await moveBack(String(body.fu ?? ""));
   else if (a === "clean") notice = await cleanBack(String(body.fu ?? ""));
-  else if (a === "tgforce") { const tl = await import("./tgLink.ts"); await tl.setTgForce(!!body.on); notice = body.on ? "✈️ تشغّل: الطالب الجديد والمنقول ما يدخل التطبيق إلا يربط تليگرامه" : "✈️ انطفى: ما أحد ينطلب منه يربط"; }
   else need(a === "list", "أمر غير معروف");
   const linked = new Map((await find("app_links")).map((l) => [String(l.fu), Number(l.uid)]));
   const here = new Set((await find("students")).map((s) => Number(s.user_id)));
