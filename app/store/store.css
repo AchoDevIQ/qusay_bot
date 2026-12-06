@@ -786,3 +786,10 @@ html:has(.rsd),html:has(.rsd) body{background:#101929}
 .ntjump input::placeholder{color:#9fb0c9;font-size:13px}
 .ntjump button{border:0;background:linear-gradient(180deg,#26375c,#1d2c47);color:#F9C445;font-family:inherit;font-weight:800;font-size:13.5px;padding:7px 14px;cursor:pointer;border-right:1px solid #33476e}
 .ntjump button:disabled{color:#6f7f9a;cursor:default}
+
+/* 🟨 التسجيل: المحافظة والمنطقة مربعات مثل أزرار الكيبورد (الشكل ١، 2026-12-06) */
+.rg .rgpkhint{margin:0 0 8px}
+.rg .rgpkgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px;margin:2px 0 8px}
+.rg .rgpk{min-height:42px;padding:8px 4px;border-radius:12px;background:linear-gradient(180deg,#26375c,#1d2c47);border:1px solid #33476e;box-shadow:0 4px 0 var(--gold2),0 6px 10px rgba(0,0,0,.3);color:#fff;font-family:inherit;font-size:14px;font-weight:700;line-height:1.3;text-align:center;cursor:pointer;transition:transform .08s,box-shadow .08s;-webkit-tap-highlight-color:transparent}
+.rg .rgpk:active{transform:translateY(3px);box-shadow:0 1px 0 var(--gold2)}
+.rg .rgpk.on{transform:translateY(3px);box-shadow:0 1px 0 var(--gold2),0 0 0 2px var(--gold) inset;color:var(--gold)}

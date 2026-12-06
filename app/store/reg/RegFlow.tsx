@@ -80,6 +80,22 @@ function Wheel({ label, items, value, onPick }: { label: string; items: { v: str
     </div>
   );
 }
+/** 🟨 الشكل ١ (اختاره قصي العميري 2026-12-06): المحافظات والمناطق مربعات مثل أزرار الكيبورد، يدوس على وحدة بدل القائمة */
+function Picks({ items, value, hint, onPick }: { items: string[]; value: string; hint: string; onPick: (v: string) => void }) {
+  return (
+    <>
+      <p className="rgsub rgpkhint">{hint}</p>
+      {!!items.length && (
+        <div className="rgpkgrid" role="radiogroup">
+          {items.map((x) => (
+            <button key={x} type="button" role="radio" aria-checked={x === value} className={"rgpk" + (x === value ? " on" : "")}
+              onClick={() => { if (x !== value) { haptic(); onPick(x); } }}>{x}</button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
 function Foot({ children }: { children: ReactNode }) {
   return <div className="rgfoot"><div className="rgfootin">{children}</div></div>;
 }
@@ -246,10 +262,7 @@ export default function RegFlow({ D, app }: { D: RegData; app?: AppMode }) {
           </div>
           <div className="rgcard">
             <label>المحافظة <i>*</i></label>
-            <select value={gov} onChange={(e) => { setF((x) => ({ ...x, gov: e.target.value, side: "", exam: "" })); setCarea(0); setCenter(0); setErrs((r) => ({ ...r, gov: "" })); }}>
-              <option value="">اختر محافظتك</option>
-              {D.g.map((g) => <option key={g} value={g}>{g}</option>)}
-            </select>
+            <Picks items={D.g} value={gov} hint="اختر محافظتك" onPick={(v) => { setF((x) => ({ ...x, gov: v, side: "", exam: "" })); setCarea(0); setCenter(0); setErrs((r) => ({ ...r, gov: "" })); }} />
             <Err id="gov" errs={errs} />
             {gov === "بغداد" && (
               <>
@@ -259,11 +272,9 @@ export default function RegFlow({ D, app }: { D: RegData; app?: AppMode }) {
                 {app && (
                   <>
                     <label>المنطقة <i>*</i></label>
-                    <select value={f.dz ?? ""} onChange={(e) => set("dz", e.target.value)}>
-                      <option value="">{app.bySide && !f.side ? "اختار الجانب أول" : "اختر منطقتك"}</option>
-                      {/* مناطق الجانب اللي اختاره بس (طلبه 2026-12-01) */}
-                      {(app.bySide ? app.bySide[f.side ?? ""] ?? [] : app.districts).map((d) => <option key={d} value={d}>{d}</option>)}
-                    </select>
+                    {/* مناطق الجانب اللي اختاره بس (طلبه 2026-12-01) */}
+                    <Picks items={app.bySide ? app.bySide[f.side ?? ""] ?? [] : app.districts} value={f.dz ?? ""}
+                      hint={app.bySide && !f.side ? "اختار الجانب أول" : "اختر منطقتك"} onPick={(v) => set("dz", v)} />
                     <Err id="dz" errs={errs} />
                   </>
                 )}
