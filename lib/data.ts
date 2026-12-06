@@ -132,6 +132,17 @@ export async function centerName(cid: number | null | undefined) {
 }
 export const govMode = async (gov: string): Promise<string> => (await one("govmode", { gov }))?.mode ?? "online";
 export const placeOf = (s: Row) => s.gov + (s.side ? " - " + s.side : "");
+/** 👤 معلوماتي بالتطبيق (الشكل ٣ اللي اختاره 2026-12-06): نفس معلومات profileText، مجموعة ببطاقات، كل بطاقة رمز وأسطرها */
+export async function profileGroups(s: Row): Promise<{ icon: string; rows: [string, string][] }[]> {
+  const study: [string, string][] = [["المنهج", String(s.curr ?? "")], ["صفك بالمدرسة هذه السنة", String(s.grade ?? "")], ["الامتحان", String(s.exam ?? "")]];
+  if (s.exam === "حضوري") study.push(["المركز الامتحاني", await centerName(s.center_id) || "—"]);
+  return [
+    { icon: "👤", rows: [["الاسم", String(s.name ?? "")]] },
+    { icon: "📚", rows: study },
+    { icon: "📍", rows: [["المحافظة", placeOf(s)], ["العنوان", String(s.area ?? "")]] },
+    { icon: "📞", rows: [["الهاتف 1", String(s.phone1 ?? "")], ["الهاتف 2", String(s.phone2 ?? "")]] },
+  ];
+}
 export async function profileText(s: Row) {
   const lines = [`الاسم: <b>${esc(s.name)}</b>`, `المنهج: ${esc(s.curr)}`, `صفك بالمدرسة هذه السنة: ${esc(s.grade)}`,
     `المحافظة: ${esc(placeOf(s))}`, `العنوان: ${esc(s.area)}`,

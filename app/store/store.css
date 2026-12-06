@@ -684,3 +684,11 @@ tr.mxnow>td:first-child{border-right:8px solid #FFC947!important}
 /* ⌨️ أزرار التسجيل مثل أزرار الكيبورد: مرفوعة وتحتها خط ذهبي (مثل مربعات الكلمات) */
 .rg .rgbtn{background:linear-gradient(180deg,#26375c,#1d2c47);color:#fff;border:1px solid #33476e;box-shadow:0 4px 0 var(--gold2),0 6px 10px rgba(0,0,0,.35);margin-bottom:4px;transition:transform .08s,box-shadow .08s}
 .rg .rgbtn:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 var(--gold2),0 2px 4px rgba(0,0,0,.35)}
+/* 👤 معلوماتي بالشكل ٣ (اختاره 2026-12-06): الصفحة كحلية، بطاقات بخط ذهبي فوگ ورمز بالزاوية */
+html:has(.mi),html:has(.mi) body{background:#101929}
+.mi{min-height:100vh;background:linear-gradient(180deg,#162238 0,#101929 320px);color:#F4F1E8}
+.micard{position:relative;background:#162238;border:1px solid #2a3b5c;border-top:3px solid #F9C445;border-radius:14px;padding:10px 14px;margin-bottom:12px;box-shadow:0 8px 20px rgba(0,0,0,.25)}
+.miic{position:absolute;left:10px;top:10px;width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:rgba(249,196,69,.12);font-size:16px}
+.miline{padding:6px 0 6px 44px}.miline+.miline{border-top:1px dashed #2a3b5c}
+.miline small{display:block;color:#9fb0c9;font-size:12.5px;font-weight:700}.miline b{display:block;color:#fff;font-size:16px;word-break:break-word}
+.minote{text-align:center;color:#9fb0c9;font-size:13.5px;margin:6px 0 20px}

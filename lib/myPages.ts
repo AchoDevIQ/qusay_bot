@@ -1,7 +1,7 @@
 // صفحات الطالب بالتطبيق بدل صفحات التطبيق القديمة: «👤 معلوماتي» و«🧾 مشترياتي» (كل اللي اشتراه: المتجر والمكتبة، طلبه 2026-11-26)
 import { find, one, type Row } from "./db.ts";
 import { checkDevice } from "./deviceLock.ts";
-import { profileText, student } from "./data.ts";
+import { profileGroups, profileText, student } from "./data.ts";
 import { itemLabel } from "./orderRules.ts";
 import { ensure, need } from "./webApi.ts";
 import { verifyHomeToken } from "./webAuth.ts";
@@ -33,7 +33,7 @@ export async function myAction(body: Row) {
   if (a === "me") {
     const s = await student(uid!);
     need(s, "ما لگينا معلوماتك", 404);
-    return { name: String(s!.name ?? ""), html: await profileText(s!), note: "🔒 لتغيير أي معلومة تواصل ويا قصي العميري." };
+    return { name: String(s!.name ?? ""), html: await profileText(s!), groups: await profileGroups(s!), note: "🔒 لتغيير أي معلومة تواصل ويا قصي العميري." };
   }
   if (a === "cancel") {
     const o = await one("orders", { id: Number(body.id), user_id: uid! });
