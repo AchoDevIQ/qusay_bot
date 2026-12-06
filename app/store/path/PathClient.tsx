@@ -128,94 +128,83 @@ export default function PathClient() {
       location.href = `qmath://lecture/${s.id}`;
     }).catch((e) => say((e as Error).message));
   };
-  const renderSec = (sec: Section, i: number) => {
-    const lecs = sec.steps.filter((x) => x.kind === "lec") as Extract<Step, { kind: "lec" }>[];
-    const done = lecs.length && lecs.every((x) => x.state === "done");
-    return (
-      <section key={i} className={`qp-sec${sec.general ? " gen" : ""}${done ? " done" : ""}`}>
-        <button type="button" className="qp-head" onClick={() => setOpen((o) => ({ ...o, [i]: !o[i] }))}>
-          <span className="qp-num">{done ? "✓" : sec.general ? "📝" : "📘"}</span>
-          <b>{sec.name}</b>
-          {lecs.length > 0 && <small>{lecs.filter((x) => x.state === "done").length}/{lecs.length}</small>}
-          <span className="qp-arr">{open[i] ? "▴" : "▾"}</span>
-        </button>
-        {open[i] && <div className="qp-steps">{sec.steps.map((s, k) => stepView(s, k, sec))}</div>}
-        {open[i] && p?.teacher && p.edit && !sec.general && topicOf(sec.name) && <TeachAdd topic={topicOf(sec.name)!} edit={p.edit} lecCount={lecs.length} teach={teach} />}
-      </section>
-    );
-  };
-  const stepView = (s: Step, k: number, sec?: Section) => s.kind === "lec" ? (
-    <Fragment key={k}>
-    {/* 🛤 الأستاذ: المحاضرة نفسها، والأسهم و«✏️ عدّل» جوه بطاقتها على الجنب (طلبه 2026-12-02)، مثل «＋ إنشاء سيطرة» بالامتحان */}
-    {p?.teacher && sec && !sec.general && topicOf(sec.name) ? (
-      <div role="button" tabIndex={0} className={`qp-step lec ${s.state}`} onClick={() => openLec(s, sec.name)}>
-      <span className={`qp-ic${s.state === "open" ? " play" : ""}`}>{s.state === "done" ? "✓" : s.state === "open" ? "▶" : "🔒"}</span>
-      <span className="qp-t"><b>🎬 {s.title}</b>{(s.state !== "open" || s.pct > 0) && <small>{s.state === "done" ? "كملتها" : s.state === "open" ? `وصلت ${s.pct}٪، كمّلها للآخر` : s.state === "buy" ? "اشتري المحاضرات" : "تنفتح بعد اللي قبلها"}</small>}</span>
-        <span style={{ display: "flex", gap: 4, flex: "none", alignItems: "center" }} onClick={(e) => e.stopPropagation()}>
-          {p.edit?.drafts.includes(s.id) && <span style={{ fontSize: 11, color: "#f5c04a" }}>📝 مسودة</span>}
-          <button type="button" className="qp-mini" aria-label="فوك" onClick={() => void teach({ action: "moveLec", subjectId: topicOf(sec.name)!.id, id: s.id, dir: "up" })}>▲</button>
-          <button type="button" className="qp-mini" aria-label="جوه" onClick={() => void teach({ action: "moveLec", subjectId: topicOf(sec.name)!.id, id: s.id, dir: "down" })}>▼</button>
-          <button type="button" className="qp-mini" onClick={() => openLec(s, sec.name)}>✏️ عدّل</button>
-        </span>
-      </div>
-    ) : (
-    <button type="button" className={`qp-step lec ${s.state}`} onClick={() => openLec(s, sec?.name)}>
-      <span className={`qp-ic${s.state === "open" ? " play" : ""}`}>{s.state === "done" ? "✓" : s.state === "open" ? "▶" : "🔒"}</span>
-      <span className="qp-t"><b>🎬 {s.title}</b>{(s.state !== "open" || s.pct > 0) && <small>{s.state === "done" ? "كملتها" : s.state === "open" ? `وصلت ${s.pct}٪، كمّلها للآخر` : s.state === "buy" ? "اشتري المحاضرات" : "تنفتح بعد اللي قبلها"}</small>}</span>
-    </button>
-    )}
-    </Fragment>
-  ) : s.kind === "exam" ? (
-    <Fragment key={k}>
-    {/* الاختبار الذاتي فوك الرسمي: يجي قبله (طلبه 2026-11-26) */}
-    {s.self && <SelfLine exam={s.id} self={s.self} />}
-    {(() => {
-      const graded = s.state === "graded" && s.total !== null && s.total !== undefined;
-      const href = s.state === "buy" || s.old ? undefined : s.item ? `${examsLink()}&paper=${s.item}` : examsLink();
-      const cpBtn = p?.teacher && (
-        <span className="qp-cpbtns">
-          <button type="button" className="qp-addcp" onClick={(e) => { e.preventDefault(); setCpFor(s); }}>{s.cp ? "✏️ سيطرة الإيقاف والعبور" : "＋ سيطرة الإيقاف والعبور"}</button>
-          {s.accel && <button type="button" className="qp-addcp" onClick={(e) => { e.preventDefault(); setAcFor(s); }}>{s.accel.min !== null ? "✏️ سيطرة التسريع" : "🚀 سيطرة تسريع"}</button>}
-        </span>
+  // 🛣 الشكل ٣ (اختاره قصي العميري 2026-12-06): طريق متعرج مثل مراحل اللعبة. كل محاضرة دائرة والامتحان مربع، يمين ويسار بالتناوب،
+  // والطريق اللي مشاه الطالب ذهبي واللي بعده منقط. السيطرات بوابات بعرض الصفحة على نفس الطريق
+  const stOf = (s: Step) => s.kind === "lec" ? s.state : s.kind === "exam" ? (s.state === "graded" || s.state === "done" ? "done" : s.state === "open" ? "open" : "locked") : "locked";
+  const nodeView = (s: Step, sec: Section) => {
+    if (s.kind === "lec") {
+      const tch = p?.teacher && !sec.general && topicOf(sec.name);
+      return (
+        <div className={`qr-node ${s.state === "buy" ? "locked" : s.state}`}>
+          <button type="button" className="qr-o" onClick={() => openLec(s, sec.name)} aria-label={s.title}>{s.state === "done" ? "✓" : s.state === "open" ? "▶" : "🔒"}</button>
+          <b onClick={() => openLec(s, sec.name)}>🎬 {s.title}</b>
+          {(s.state !== "open" || s.pct > 0) && <small>{s.state === "done" ? "كملتها" : s.state === "open" ? `وصلت ${s.pct}٪، كمّلها للآخر` : s.state === "buy" ? "اشتري المحاضرات" : "تنفتح بعد اللي قبلها"}</small>}
+          {tch && (
+            <span className="qr-tch">
+              {p!.edit?.drafts.includes(s.id) && <span style={{ fontSize: 11, color: "#f5c04a" }}>📝 مسودة</span>}
+              <button type="button" className="qp-mini" aria-label="فوك" onClick={() => void teach({ action: "moveLec", subjectId: topicOf(sec.name)!.id, id: s.id, dir: "up" })}>▲</button>
+              <button type="button" className="qp-mini" aria-label="جوه" onClick={() => void teach({ action: "moveLec", subjectId: topicOf(sec.name)!.id, id: s.id, dir: "down" })}>▼</button>
+              <button type="button" className="qp-mini" onClick={() => openLec(s, sec.name)}>✏️ عدّل</button>
+            </span>
+          )}
+        </div>
       );
-      // 🎟 الامتحان المصحح: بطاقة الدرجة بمكانها (طلبه 2026-12-05: «الدرجة بالسيطرة ويا الامتحانات، مكان واحد»)
-      if (graded) return (
-        <>
-        <a className="qp-step exam graded qp-gr" href={href}>
-          <span className="qp-grtop">
-            <span className="qp-t"><b>{s.title}</b><small>{EXAM.graded}{s.old ? " (بالتطبيق القديم)" : ""}</small>{s.at && <small className="qp-when">🗓 {when(s.at)}</small>}</span>
-            <GradeMeter total={Number(s.total)} />
-            <span className="qp-grn"><b>{Math.round(Number(s.total))}%</b><small>{Number(s.total)} من 100</small></span>
-            {cpBtn}
-          </span>
-          {s.again && <span className="qp-again">🔁 تمتحنه مرة ثانية ويا الطلاب: {when(s.again)}</span>}
-          {s.quote && <span className="qp-quote"><em>كلمة قصي العميري</em><span>{s.quote}</span></span>}
-        </a>
-        {/* 🏆 الأعلى على الوجه، وكل درجاته بهذا الامتحان بالدوسة */}
+    }
+    if (s.kind !== "exam") return null;
+    const graded = s.state === "graded" && s.total !== null && s.total !== undefined;
+    const href = s.state === "buy" || s.old ? undefined : s.state === "gwait" ? examsLink() : s.item ? `${examsLink()}&paper=${s.item}` : examsLink();
+    const st = graded ? "done graded" : stOf(s);
+    return (
+      <div className={`qr-node exam ${st}`}>
+        <a className="qr-o" href={href}>{graded ? `${Math.round(Number(s.total))}%` : s.state === "gwait" || s.state === "buy" ? "🔒" : "📝"}</a>
+        <a className="qr-lb" href={href}><b>{s.title}{graded && <GradeMeter total={Number(s.total)} />}</b></a>
+        <small>{graded ? EXAM.graded : s.state === "locked" ? "" : EXAM[s.state] ?? s.state}{s.old ? " (بالتطبيق القديم)" : ""}</small>
+        {graded && <small>{Number(s.total)} من 100</small>}
+        {s.at && <small>🗓 {when(s.at)}</small>}
+        {s.at && s.state === "locked" && left(s.at, now) && <span className="qr-left">⏳ {left(s.at, now)}</span>}
+        {s.again && <small className="qr-again">🔁 تمتحنه مرة ثانية ويا الطلاب: {when(s.again)}</small>}
+        {s.quote && <span className="qr-quote"><em>كلمة قصي العميري</em>{s.quote}</span>}
         {s.tries && (
-          <details className="qp-tries">
-            <summary>🏆 هاي أعلى درجاتك · شوف كل درجاتك بهذا الامتحان ({s.tries.length})</summary>
+          <details className="qp-tries qr-tries">
+            <summary>🏆 أعلى درجاتك · كل درجاتك ({s.tries.length})</summary>
             {s.tries.map((t, n) => <div key={n} className="qp-try"><span>{t.label}</span><b>{t.total} من 100</b></div>)}
           </details>
         )}
-        </>
-      );
-      return (
-        <a className={`qp-step exam ${s.state}`} href={s.state === "gwait" ? examsLink() : href}>
-          <span className="qp-ic">{s.state === "gwait" ? "🔒" : "📝"}</span>
-          <span className="qp-t"><b>{s.title}</b><small>{s.state === "locked" ? "" : EXAM[s.state] ?? s.state}{s.old ? " (بالتطبيق القديم)" : ""}</small>
-            {s.at && <small className="qp-when">🗓 {when(s.at)}</small>}
-            {s.at && s.state === "locked" && left(s.at, now) && <span className="qp-left">⏳ {left(s.at, now)}</span>}</span>
-          {cpBtn}
-        </a>
-      );
-    })()}
-    {p?.teacher && p.edit && <ExamPlaceBox exam={s} edit={p.edit} teach={teach} />}
-    </Fragment>
-  ) : null;
+        {s.self && <div className="qr-self"><SelfLine exam={s.id} self={s.self} /></div>}
+        {p?.teacher && (
+          <span className="qp-cpbtns">
+            <button type="button" className="qp-addcp" onClick={(e) => { e.preventDefault(); setCpFor(s); }}>{s.cp ? "✏️ سيطرة الإيقاف والعبور" : "＋ سيطرة الإيقاف والعبور"}</button>
+            {s.accel && <button type="button" className="qp-addcp" onClick={(e) => { e.preventDefault(); setAcFor(s); }}>{s.accel.min !== null ? "✏️ سيطرة التسريع" : "🚀 سيطرة تسريع"}</button>}
+          </span>
+        )}
+      </div>
+    );
+  };
+  const renderRoad = (sec: Section, i: number) => {
+    const lecs = sec.steps.filter((x) => x.kind === "lec") as Extract<Step, { kind: "lec" }>[];
+    const steps = sec.steps.filter((x) => x.kind === "lec" || x.kind === "exam");
+    const future = steps.length > 0 && steps.every((x) => stOf(x) === "locked");
+    return (
+      <section key={i} className={`qr-sec${future ? " dim" : ""}`}>
+        <div className="qr-tp"><span>{sec.general ? "📝" : "📘"} {sec.name}{lecs.length > 0 && <small>{lecs.filter((x) => x.state === "done").length}/{lecs.length}</small>}</span></div>
+        {steps.map((s, k) => (
+          <Fragment key={k}>
+            {k > 0 && (
+              <svg className={`qr-curve${stOf(s) !== "locked" ? " on" : ""}`} viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
+                <path d={k % 2 ? "M73 0 C73 24, 27 16, 27 40" : "M27 0 C27 24, 73 16, 73 40"} vectorEffect="non-scaling-stroke" />
+              </svg>
+            )}
+            <div className={`qr-row ${k % 2 ? "l" : "r"}`}>{nodeView(s, sec)}</div>
+            {s.kind === "exam" && p?.teacher && p.edit && <ExamPlaceBox exam={s} edit={p.edit} teach={teach} />}
+          </Fragment>
+        ))}
+        {p?.teacher && p.edit && !sec.general && topicOf(sec.name) && <TeachAdd topic={topicOf(sec.name)!} edit={p.edit} lecCount={lecs.length} teach={teach} />}
+      </section>
+    );
+  };
   const progress = p ? (() => { const l = p.sections.flatMap((s) => s.steps.filter((x) => x.kind === "lec")) as Extract<Step, { kind: "lec" }>[]; return { done: l.filter((x) => x.state === "done").length, all: l.length }; })() : null;
   return (
-    <div className="qp" dir="rtl">
+    <div className="qp qr" dir="rtl">
       <style>{CSS}</style>
       <header>
         <img src="/app-logo.png" alt="" />
@@ -235,7 +224,7 @@ export default function PathClient() {
       {/* سطر «بهذا الفصل كم سيطرة» فوك انشال (طلبه 2026-12-05: «لا تحدد عدد السيطرات فوق… الطالب يمشي بالسكة راح يشوف السيطرة») */}
       {p && splitAtCp(p.sections).map((part, i) => part.aband ? (
         // 🚀 سيطرة التسريع ظاهرة بعد امتحانها (طلبه 2026-12-05: «لازم يطلع لي هنا سيطرة ورا ما أنشأت»)
-        <div key={`a${i}`} className="qp-gate qp-agate" id={`qp-acp-${part.aband.exam}`}>
+        <div key={`a${i}`} className="qp-gate qp-agate qr-gate" id={`qp-acp-${part.aband.exam}`}>
           {/* 🚀 الرسمة من تصميم كانفا اللي اختاره (2026-12-05: «سيطرة التسريع هاي أم الصاروخ»)، والكلام يكتبه التطبيق */}
           <div className="qp-gin qp-ain">
             <span className="qp-t"><b>سيطرة التسريع{part.aband.title ? ` بعد «${part.aband.title}»` : ""}</b>
@@ -247,7 +236,7 @@ export default function PathClient() {
           </div>
         </div>
       ) : part.band ? (
-        <div key={`b${i}`} className="qp-gate" id={`qp-cp-${part.band.exam}`}>
+        <div key={`b${i}`} className="qp-gate qr-gate" id={`qp-cp-${part.band.exam}`}>
           {/* 🚧 الرسمة من تصميم كانفا اللي اختاره (2026-12-05): بوابة سيطرة بيد «قف» وذراع حاجز، والكلام يكتبه التطبيق */}
           <div className="qp-gin qp-ain">
             <span className="qp-t"><b>سيطرة الإيقاف والعبور{part.band.title ? ` بعد «${part.band.title}»` : ""}</b><small>{cpRule(part.band)}</small></span>
@@ -255,7 +244,7 @@ export default function PathClient() {
             <img className="qp-aimg qp-simg" src="/stop-gate.webp" alt="" aria-hidden="true" />
           </div>
         </div>
-      ) : renderSec(part.sec!, part.i!))}
+      ) : renderRoad(part.sec!, part.i!))}
       {p?.teacher && <a className="qp-link" href={`/store/checkpoints?t=${encodeURIComponent(token())}`}>⛔ الموقوفين، ورسالة الإيقاف وصورته</a>}
 
       {editLec && <LecEdit key={editLec.id} at={editLec} env={envNow()} onClose={closeEdit} teach={async (b) => { const ok = await teach(b); if (ok) closeEdit(); }} />}
@@ -880,4 +869,44 @@ a.qp-step{text-decoration:none}
 .qp-quote{display:block;background:#101828;border-top:1px solid #FFC947;padding:10px 12px}
 .qp-quote em{display:block;font-style:normal;font-size:12px;font-weight:700;color:#FFC947;margin-bottom:2px}
 .qp-quote span{display:block;font-size:16px;font-weight:700;line-height:1.8;color:#fff}
+/* 🛣 الشكل ٣ (2026-12-06): الصفحة كحلية، طريق متعرج، دوائر مرفوعة، والسيطرات بوابات على الطريق */
+html:has(.qr),html:has(.qr) body{background:#101929}
+.qp.qr{background:linear-gradient(180deg,#162238 0,#101929 360px);color:#F4F1E8}
+.qr header{background:#141F33;border-bottom:0;border-radius:0 0 22px 22px}
+.qr .qp-bar{background:#2a3b5c;margin:10px 16px 0;border-radius:6px;overflow:hidden}
+.qr .qp-ch{scrollbar-width:none}.qr .qp-ch::-webkit-scrollbar{display:none}
+.qr .qp-ch button{background:transparent;border:1px solid #2a3b5c;color:#9fb0c9}
+.qr .qp-ch button.on{background:transparent;color:#F9C445;border-color:#F9C445}
+.qr .qp-msg{color:#9fb0c9}
+.qr-sec{padding:6px 12px 4px}.qr-sec.dim{opacity:.55}
+.qr-tp{display:flex;justify-content:center;margin:16px 0 10px}
+.qr-tp span{padding:5px 16px;border-radius:99px;background:#162238;border:1px solid #2a3b5c;border-top:2px solid #F9C445;font-weight:800;font-size:15px;color:#fff}
+.qr-tp small{color:#9fb0c9;margin-inline-start:8px;font-weight:700}
+.qr-row{display:flex}.qr-row.r{justify-content:flex-start}.qr-row.l{justify-content:flex-end}
+.qr-node{width:54%;display:flex;flex-direction:column;align-items:center;text-align:center;gap:1px}
+.qr-node b{font-size:14px;color:#fff;line-height:1.5;cursor:pointer}
+.qr-node small{font-size:12px;color:#9fb0c9;line-height:1.6}
+.qr-node a{text-decoration:none;color:inherit}
+.qr-o{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:22px;line-height:1;font-family:inherit;background:linear-gradient(180deg,#26375c,#1d2c47);border:2px solid #33476e;box-shadow:0 4px 0 #33476e;color:#9fb0c9;margin-bottom:6px;cursor:pointer;text-decoration:none;padding:0}
+.qr-node.done .qr-o{border-color:#CEA239;box-shadow:0 4px 0 #CEA239;color:#F9C445}
+.qr-node.open .qr-o{width:74px;height:74px;background:#F9C445;color:#101929;border-color:#F9C445;box-shadow:0 4px 0 #a8861f,0 0 0 8px rgba(249,196,69,.15);font-size:26px}
+.qr-node.exam .qr-o{border-radius:18px;width:66px;height:66px}
+.qr-node.graded .qr-o{color:#fff;font-size:18px}
+.qr-node .qp-seg{display:inline-flex;vertical-align:middle;margin-inline-start:6px}
+.qr-left{color:#F9C445;font-weight:700;font-size:12.5px}
+.qr-again{color:#F9C445!important}
+.qr-quote{display:block;margin-top:4px;font-size:13px;color:#fff;background:#162238;border-top:1px solid #F9C445;border-radius:10px;padding:6px 8px}.qr-quote em{display:block;font-style:normal;font-size:11px;color:#F9C445;font-weight:700}
+.qr-tries{width:100%;margin-top:4px}
+.qr-self{width:100%;margin-top:6px}.qr-self .qp-self{background:#101929;color:#F4F1E8;border-color:#F9C445;text-align:right}.qr-self .qp-self small{color:#9fb0c9}
+.qr-tch{display:flex;gap:4px;align-items:center;justify-content:center;margin-top:4px;flex-wrap:wrap}
+.qr-curve{display:block;width:100%;height:46px;overflow:visible}
+.qr-curve path{fill:none;stroke:#2a3b5c;stroke-width:5;stroke-dasharray:2 11;stroke-linecap:round}
+.qr-curve.on path{stroke:#CEA239;stroke-dasharray:none}
+.qr .qp-gate.qr-gate{position:relative;margin:34px 14px 30px;background:#162238;border:1px solid #2a3b5c;border-top:3px solid #F9C445;border-radius:16px;box-shadow:0 10px 22px rgba(0,0,0,.35);overflow:visible}
+.qr .qp-gate.qr-gate::before,.qr .qp-gate.qr-gate::after{content:"";position:absolute;left:50%;width:2px;height:30px;background:repeating-linear-gradient(#CEA239 0 6px,transparent 6px 12px)}
+.qr .qp-gate.qr-gate::before{top:-33px}.qr .qp-gate.qr-gate::after{bottom:-31px}
+.qr .qp-gate.qr-gate .qp-t b{color:#F9C445;font-size:16px}.qr .qp-gate.qr-gate .qp-t small{color:#d5dceb;font-size:13px}
+.qr .qp-gate.qp-agate.qr-gate{border-top-color:#CEA239}
+.qr .qp-gate.qr-gate .qp-aimg{height:100px;max-width:34%;object-fit:contain}
+.qr .qp-stop{background:#162238}
 `;
