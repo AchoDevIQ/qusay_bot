@@ -176,14 +176,15 @@ export default function ChatClient() {
   );
 }
 
-/** 📬 «رسائلي» بالشكل ٢ (اختاره قصي العميري 2026-12-06): الصفحة كحلية، رسائلنا بطاقات بخط ذهبي فوگ ورمز نوعها بالزاوية،
+/** 📬 «رسائلي» بالشكل ٢ (اختاره قصي العميري 2026-12-06): الصفحة كحلية، رسائلنا مستطيل كحلي مرفوع والذهبي من جوه تحت مثل زر «موافق» (طلبه 2026-12-06)، ورمز نوعها بالزاوية،
  *  والأزرار مثل أزرار الكيبورد */
 const C2_CSS = `
 html:has(.c2),html:has(.c2) body{background:#101929}
 .chatpage.c2{background:linear-gradient(180deg,#162238 0,#101929 320px);--ink:#101929;--ink2:#162238;--ink3:#1d2c47;--line:#2a3b5c;--txt:#F4F1E8;--mut:#9fb0c9}
 .c2 .chatlist{padding:12px 12px 4px}
 .c2 .chatrow.in{max-width:100%;width:100%}
-.c2 .chatrow.in .bubble{position:relative;width:100%;background:#162238;border:1px solid #2a3b5c;border-top:3px solid #F9C445;border-radius:14px;color:#F4F1E8;padding:10px 12px 8px 52px;box-shadow:0 8px 18px rgba(0,0,0,.25);font-size:14.5px}
+.c2 .chatrow.in .bubble{position:relative;width:100%;background:linear-gradient(180deg,#2a3f7a,#22356a);border:1px solid #3a4f8a;border-radius:18px;color:#F4F1E8;padding:12px 14px 9px 52px;box-shadow:0 6px 0 #F9C445,0 10px 16px rgba(0,0,0,.4);margin-bottom:8px;font-size:14.5px}
+.c2 .chatrow.in .bubble small{color:#b9c6e0}
 .c2 .chatrow.in .bubble b{color:#F9C445}
 .c2 .mic{position:absolute;left:10px;top:10px;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:rgba(249,196,69,.12);font-size:17px}
 .c2 .bubble small{color:#9fb0c9;opacity:1;text-align:left}
