@@ -294,7 +294,7 @@ export async function onStudentCb(chat: number, uid: number, mid: number, d: str
   return null;
 }
 
-async function finalize(chat: number, uid: number, data: Row, items: Row[], sub: number, fee: number, user: Row) {
+async function finalize(chat: number, uid: number, data: Row, items: Row[], sub: number, fee: number, user: Row): Promise<number> {
   const oid = await insert("orders", {
     user_id: uid, username: user.username ?? "", name: data.name, curr: data.curr ?? "", gov: data.gov, side: data.side ?? "", area: data.area,
     phone1: data.phone1, phone2: data.phone2, items: JSON.stringify(items), subtotal: sub, fee, total: sub + fee, created: stamp(),
@@ -311,10 +311,12 @@ async function finalize(chat: number, uid: number, data: Row, items: Row[], sub:
     { kb: [[btn(`❌ إلغاء الطلب #${oid}`, `oc:${oid}`)]] });
   if (r) await kvSet(`ocmsg_${oid}`, String(r.message_id ?? ""));
   await notifyAdmins(oid);
+  return oid;
 }
 
 /** الطلب اللي يجي من صفحة المتجر */
-export async function onStoreOrder(chat: number, uid: number, raw: string, user: Row) {
+/** يرجّع رقم الطلب إذا انحفظ (حتى صفحة التطبيق تطلع «تم استلام طلبك»)، وإلا الرد وصل بالمحادثة */
+export async function onStoreOrder(chat: number, uid: number, raw: string, user: Row): Promise<number | undefined> {
   const { data } = await getSession(uid);
   if (!PAGE_AGREE && (data.agreed ?? 0) < AGREE_TIMES) { await openShop(chat, uid); return; }
   let o: any;
@@ -368,7 +370,7 @@ export async function onStoreOrder(chat: number, uid: number, raw: string, user:
     await send(chat, "ℹ️ تحدثت بعض الأسعار، هذا طلبك بالأسعار الجديدة:\n\n" + s.text, { kb: CONFIRM_KB("✏️ تعديل") });
     return;
   }
-  await finalize(chat, uid, data, s.items, s.sub, s.fee, user);
+  return await finalize(chat, uid, data, s.items, s.sub, s.fee, user);
 }
 
 // ---------- إشعار الإدارة بالطلب

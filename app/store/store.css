@@ -692,3 +692,35 @@ html:has(.mi),html:has(.mi) body{background:#101929}
 .miline{padding:6px 0 6px 44px}.miline+.miline{border-top:1px dashed #2a3b5c}
 .miline small{display:block;color:#9fb0c9;font-size:12.5px;font-weight:700}.miline b{display:block;color:#fff;font-size:16px;word-break:break-word}
 .minote{text-align:center;color:#9fb0c9;font-size:13.5px;margin:6px 0 20px}
+/* 🛒 المتجر بالشكل ١ (اختاره 2026-12-06): الصفحة كحلية، كل منتج سطر مرفوع مثل زر الكيبورد، وأزرار صغار للزيادة والنقصان */
+html:has(.shop),html:has(.shop) body{background:#101929}
+.shop{--ink:#101929;--ink2:#162238;--ink3:#1d2c47;--line:#2a3b5c;--gold:#F9C445;--gold2:#CEA239;--goldbg:#F9C445;--gold2bg:#CEA239;--ongold:#101929;--txt:#F4F1E8;--mut:#9fb0c9;--red:#ff7a6b;min-height:100vh;background:linear-gradient(180deg,#162238 0,#101929 320px);color:var(--txt);padding-bottom:110px}
+.shop .steps{gap:6px;margin:12px auto 2px;max-width:420px}
+.shop .steps span{flex:1;border:0;border-radius:0;padding:0;background:none;color:var(--mut);font-size:12.5px;text-align:center}
+.shop .steps span::before{content:"";display:block;height:4px;border-radius:4px;background:var(--line);margin-bottom:5px}
+.shop .steps span.on{background:none;color:var(--gold)}.shop .steps span.on::before{background:var(--gold)}
+.pcat{margin:6px 0 14px}
+.pcath{font-size:15px;font-weight:800;color:#fff;margin:4px 2px 9px}
+.prow{display:flex;align-items:center;gap:10px;border-radius:14px;background:linear-gradient(180deg,#22325a,#1a2844);border:1px solid #33476e;box-shadow:0 3px 0 #CEA239,0 5px 8px rgba(0,0,0,.25);padding:9px 10px;margin-bottom:11px}
+.prow.sel{border-color:#F9C445}
+.prow.off{opacity:.7;box-shadow:0 3px 0 #33476e}
+.prow .pt{flex:1;min-width:0}.prow .pn{font-weight:700;font-size:14.5px;color:#fff;line-height:1.6}.prow .pt>small{color:var(--mut);font-size:12px}
+.prow .pp{font-weight:800;color:#F9C445;font-size:14px}.prow .pp s{color:var(--mut);font-weight:600}.prow .pp small{display:block;color:var(--mut);font-weight:600;font-size:11.5px}
+.pq{display:flex;align-items:center;gap:7px}.pq b{min-width:16px;text-align:center;font-size:16px}
+.qb{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font:800 18px/1 inherit;background:linear-gradient(180deg,#26375c,#1d2c47);border:1px solid #33476e;box-shadow:0 3px 0 #CEA239;color:#fff;margin-bottom:3px;cursor:pointer;padding:0}
+.qb.add{background:#F9C445;color:#101929;box-shadow:0 3px 0 #a8861f;border-color:#F9C445}
+.qb:active,.pkey:active{transform:translateY(2px);box-shadow:0 1px 0 #CEA239}
+.pkey{border-radius:10px;padding:7px 12px;font:700 13px inherit;background:linear-gradient(180deg,#26375c,#1d2c47);border:1px solid #33476e;box-shadow:0 3px 0 #CEA239;color:#fff;cursor:pointer;white-space:nowrap}
+.shop .bar{background:#141F33;border-top:1px solid #2a3b5c}
+.shop .bar strong{color:#fff}
+.shop .bar .btn:not(.ghost){background:linear-gradient(180deg,#26375c,#1d2c47);color:#fff;border:1px solid #33476e;box-shadow:0 4px 0 var(--gold2),0 6px 10px rgba(0,0,0,.35);margin-bottom:4px}
+/* ✅ «تم استلام طلبك» بالشكل ١ */
+.okpage{text-align:center;padding-top:8px}
+.okmark{width:96px;height:96px;margin:18px auto 14px;border-radius:50%;display:grid;place-items:center;border:2px solid #F9C445;box-shadow:0 0 0 8px rgba(249,196,69,.08),0 0 30px rgba(249,196,69,.2);color:#F9C445;font-size:46px;font-weight:800}
+.okh{font-size:22px;font-weight:800;margin:0;color:#fff}
+.oknum{margin:10px 0 16px}.oknum span{display:inline-block;padding:2px 16px;border-radius:99px;border:1.5px solid #F9C445;color:#F9C445;font-weight:800;font-size:16px}
+.okcard{text-align:right;background:#162238;border:1px solid #2a3b5c;border-top:3px solid #F9C445;border-radius:14px;padding:12px 14px;box-shadow:0 8px 18px rgba(0,0,0,.25);font-size:14.5px;line-height:1.9;margin-bottom:12px;color:#F4F1E8}
+.oksmall{text-align:right;font-size:13px;color:#9fb0c9;line-height:1.8;margin:0 2px 16px}
+.okbtns{display:grid;gap:12px;margin-top:8px}
+.okkey{display:block;border-radius:14px;background:linear-gradient(180deg,#26375c,#1d2c47);border:1px solid #33476e;box-shadow:0 4px 0 #CEA239,0 6px 10px rgba(0,0,0,.35);color:#fff!important;font:800 16px inherit;text-align:center;padding:12px;text-decoration:none}
+.okcancel{border-radius:14px;border:1.5px solid #ff7a6b;color:#ff9b8f;font:800 15px inherit;text-align:center;padding:11px;background:rgba(255,122,107,.06);cursor:pointer}

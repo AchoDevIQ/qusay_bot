@@ -135,8 +135,9 @@ export async function homeAction(body: Row) {
   if (a === "order") {
     need(body.order && typeof body.order === "object", "الطلب ناقص");
     // الردود توصل بالمحادثة مثل كل طلب، والصفحة تتسكر
-    await onStoreOrder(id, id, JSON.stringify(body.order), { username: (await student(id))?.username ?? "" });
-    return { close: true };
+    const oid = await onStoreOrder(id, id, JSON.stringify(body.order), { username: (await student(id))?.username ?? "" });
+    // ✅ انحفظ: الصفحة تطلع «تم استلام طلبك» مالتنا (طلبه 2026-12-06)، وإلا الرد (غلط، أسعار تغيرت) بالمحادثة
+    return oid ? { oid } : { close: true };
   }
   if (a === "pass") {
     // الطلب ينتظر الإدارة، وتكراره ما يسوي طلب ثاني

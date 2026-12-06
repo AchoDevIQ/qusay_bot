@@ -45,6 +45,10 @@ function Store({ D }: { D: Data }) {
   const [atEnd, setAtEnd] = useState(false);
   const [sendErr, setSendErr] = useState("");
   const [sent, setSent] = useState(false);
+  // ✅ رقم الطلب بعد ما انحفظ، وإلغاؤه من صفحة «تم استلام طلبك» نفسها
+  const [oid, setOid] = useState(0);
+  const [canceled, setCanceled] = useState("");
+  const [cancelErr, setCancelErr] = useState("");
   const [name, setName] = useState(P?.n ?? "");
   const [curr, setCurr] = useState(P?.cu ?? "");
   const [gov, setGov] = useState(P?.g ?? "");
@@ -133,29 +137,48 @@ function Store({ D }: { D: Data }) {
     try {
       const res = await fetch("/api/home", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: D.tk, action: "order", order, device: await deviceId() }) });
       const j = await res.json();
+      if (res.ok && j.oid) { setOid(Number(j.oid)); setSent(true); setSending(false); window.scrollTo(0, 0); return; }
       if (res.ok) { if (!closeApp()) { setSent(true); setSending(false); window.scrollTo(0, 0); } return; }
       setSendErr(j.error ?? "ما انرسل الطلب، حاول مرة ثانية");
     } catch { setSendErr("ماكو اتصال، ما انرسل الطلب. حاول مرة ثانية"); }
     setSending(false);
   }
 
+  async function cancelOrder() {
+    if (!confirm(`إلغاء الطلب #${oid}؟`)) return;
+    setCancelErr("");
+    try {
+      const res = await fetch("/api/my", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: D.tk, action: "cancel", id: oid, device: await deviceId() }) });
+      const j = await res.json();
+      if (res.ok) setCanceled(j.notice || `❌ انلغى طلبك #${oid}`); else setCancelErr(j.error ?? "صار خطأ");
+    } catch { setCancelErr("ماكو اتصال، حاول مرة ثانية"); }
+  }
   // باللابتوب (متصفح عادي) ماكو شي يتسد: الصفحة تگول وصل، بدل ما تبقى «جاري الإرسال»
+  // ✅ «تم استلام طلبك» بالشكل ١ اللي اختاره قصي العميري (2026-12-06): علامة صح بدائرة ذهبية، رقم الطلب، التفاصيل ببطاقة،
+  // وزرين: رجوع للرئيسية، وإلغاء الطلب (يختفي من ينلغي)
   if (sent) return (
-    <>
+    <div className="shop">
       <header><img src="/logo.png" alt="" /><h1>قصي العميري</h1></header>
-      <div className="wrap">
-        <div className="card agcard agin" style={{ margin: "24px auto" }}>
-          <h2>✅ وصل طلبك</h2>
-          <div className="agbody">
-            <p className="agtext">رقم طلبك وتفاصيله وصلت بمحادثة البوت.</p>
-            {D.tk && <a className="btn agbtn" style={{ textAlign: "center" }} href={`/store/home?t=${encodeURIComponent(D.tk)}`}>🏠 رجوع للرئيسية</a>}
-          </div>
+      <div className="wrap okpage">
+        <div className="okmark">✓</div>
+        <h2 className="okh">{canceled ? "انلغى طلبك" : oid ? "تم استلام طلبك بنجاح" : "وصل طلبك"}</h2>
+        {oid > 0 && <div className="oknum"><span>رقم الطلب #{oid}</span></div>}
+        {oid > 0 && !canceled ? (
+          <>
+            <div className="okcard">🚚 سيصلك الطلب خلال مدة من <b>12 ساعة إلى 48 ساعة</b>.<br />⚠️ وللتذكير: جميع المشتريات <b>غير قابلة للإرجاع إطلاقاً ولأي سبب كان</b>.</div>
+            <p className="oksmall">↩️ يمكنك إلغاء الطلب ما دام زر الإلغاء ظاهر، وعندما يختفي لا يمكن بعدها إلغاء الطلب، لأنه انرسل لشركة التوصيل.</p>
+          </>
+        ) : canceled ? <div className="okcard">{canceled}</div> : <p className="oksmall">رقم طلبك وتفاصيله وصلت بمحادثة البوت.</p>}
+        {cancelErr && <div className="card warn exerr">⚠️ {cancelErr}</div>}
+        <div className="okbtns">
+          {D.tk && <a className="okkey" href={`/store/home?t=${encodeURIComponent(D.tk)}`}>🏠 رجوع للرئيسية</a>}
+          {oid > 0 && !canceled && D.tk && <button type="button" className="okcancel" onClick={() => void cancelOrder()}>❌ إلغاء الطلب #{oid}</button>}
         </div>
       </div>
-    </>
+    </div>
   );
   return (
-    <>
+    <div className="shop">
       <header>
         <img src="/logo.png" alt="" />
         <h1>قصي العميري</h1>
@@ -193,28 +216,28 @@ function Store({ D }: { D: Data }) {
           {!!D.mk?.length && <div className="card warn">⚠️ <b>تنبيه:</b> <b>{D.mk.join("، ")}</b> بدا من فترة. إذا تشتريه، نسويلك <b>جدول تعويضي مكثف إلكتروني</b> للمادة اللي فاتتك، وبعدها ترجع تمتحن ويا جماعتك.</div>}
           {!!D.lb?.length && <WhereToBuy list={D.lb} gov={P?.g ?? ""} />}
           {D.c.map(([cname, items]) => (
-            <div className="card" key={cname}>
-              <h2>📂 {cname}</h2>
-              <table><tbody>
-                <tr><th>المنتج</th><th className="p">السعر</th><th className="q">الكمية</th></tr>
-                {items.map(([id, n, p, ok]) => ok === 0 ? (
-                  <tr key={id}>
-                    <td>{n}<br /><small>⏳ خلص لمنهجك هسه</small></td><td className="p">{fmt(p)}</td>
-                    <td className="q"><button type="button" className="exbtn" onClick={() => void notifyMe(id)}>🔔 بلّغني</button></td>
-                  </tr>
-                ) : (
-                  <tr key={id} className={cart[id] ? "sel" : ""}>
+            // 🛒 الشكل ١ (اختاره 2026-12-06): كل منتج سطر مرفوع مثل زر الكيبورد، ويمه زرين صغار للزيادة والنقصان
+            <div className="pcat" key={cname}>
+              <h2 className="pcath">📂 {cname}</h2>
+              {items.map(([id, n, p, ok]) => ok === 0 ? (
+                <div key={id} className="prow off">
+                  <div className="pt"><div className="pn">{n}</div><small>⏳ خلص لمنهجك هسه</small></div>
+                  <button type="button" className="pkey" onClick={() => void notifyMe(id)}>🔔 بلّغني</button>
+                </div>
+              ) : (
+                <div key={id} className={"prow" + (cart[id] ? " sel" : "")}>
+                  <div className="pt">
+                    <div className="pn">{n}{D.ss?.[id] && <small className="pdseason"> · موسم {D.ss[id]}</small>}</div>
                     {disc.has(id)
-                      ? <><td>{n}{D.ss?.[id] && <small className="pdseason"> · موسم {D.ss[id]}</small>}<br /><small>{RET_DISC_LABEL}</small></td><td className="p"><s>{fmt(p)}</s><br /><b>{fmt(disc.get(id)!)}</b></td></>
-                      : <><td>{n}{D.ss?.[id] && <small className="pdseason"> · موسم {D.ss[id]}</small>}</td><td className="p">{fmt(p)}</td></>}
-                    <td className="q"><span className="qty">
-                      <button type="button" onClick={() => chg(id, -1)}>−</button>
-                      <b>{cart[id] ?? 0}</b>
-                      <button type="button" className="add" onClick={() => chg(id, 1)}>+</button>
-                    </span></td>
-                  </tr>
-                ))}
-              </tbody></table>
+                      ? <div className="pp"><s>{fmt(p)}</s> {fmt(disc.get(id)!)} <small>{RET_DISC_LABEL}</small></div>
+                      : <div className="pp">{fmt(p)}</div>}
+                  </div>
+                  <div className="pq">
+                    {!!cart[id] && <><button type="button" className="qb" aria-label="نقّص" onClick={() => chg(id, -1)}>−</button><b>{cart[id]}</b></>}
+                    <button type="button" className="qb add" aria-label="زيد" onClick={() => chg(id, 1)}>+</button>
+                  </div>
+                </div>
+              ))}
             </div>
           ))}
         </section>
@@ -288,7 +311,7 @@ function Store({ D }: { D: Data }) {
           <button type="button" className="btn" disabled={sending || (page === 1 && sub === 0)} onClick={submit}>{page === 1 ? "التالي" : sending ? "جاري الإرسال..." : "تأكيد وإرسال الطلب"}</button>
         )}
       </div></div>}
-    </>
+    </div>
   );
 }
 
