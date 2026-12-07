@@ -216,7 +216,7 @@ const isTablet = () => {
 /** 📅 جدول التعويض (اتفاق قصي العميري 2026-12-07): نحسبله من يبدي وكم امتحان بالأسبوع حتى يلحگ جماعته،
  *  وهو يوافق يلحگهم لو يبقى جدول خاص لحد نهاية الفصل. بعدها إطارات: العدد، الأيام، ووقت كل يوم */
 type MkDay = { d: number; name: string; times: { t: string; label: string }[] };
-type MakeupView = { chapters: string[]; count: number; start: string; starts: string[]; phase2: string | null; max: number; exams: { title: string; group: string | null }[];
+type MakeupView = { chapters: string[]; count: number; start: string; starts: string[]; phase2: string | null; next?: string | null; needs?: Record<string, { online: number | null; ipad: number | null }>; max: number; exams: { title: string; group: string | null }[];
   need: { online: number | null; ipad: number | null }; online: MkDay[]; center: { name: string; days: MkDay[] } | null };
 type MkPlan = { items: { title: string; at: string }[]; done: boolean; join: { title: string; day: string | null } | null; slowFrom: string | null };
 type MkState = { join: boolean; joined: boolean; waiting: number; canGiveUp: boolean };
@@ -235,7 +235,10 @@ function MakeupAsk({ info, busy, call }: { info: Info; busy: boolean; call: (b: 
   const [plan, setPlan] = useState<MkPlan | null>(null);
   const ipad = mode === "ipad" && !!m.center;
   const week = ipad ? m.center!.days : m.online;
-  const need = ipad ? m.need.ipad : m.need.online;
+  // العدد اللي يلحگ بيه يتغير ويا يوم البداية
+  const needOf = (d: string) => { const n = m.needs?.[d] ?? (d === m.start ? m.need : null); return n ? (ipad ? n.ipad : n.online) : null; };
+  const need = needOf(start);
+  const earlier = !need && m.starts.some((d) => d < start && needOf(d));
   const body = { mode, kit, start, join: !!join, per, days, times };
   const ready = days.length === per && days.every((d) => times[String(d)]) && (!ipad || kit);
   const reset = () => { setDays([]); setTimes({}); setOpen(null); setPlan(null); };
@@ -247,12 +250,14 @@ function MakeupAsk({ info, busy, call }: { info: Info; busy: boolean; call: (b: 
         <div className="hmlink">
           <div>{chs} بدا من فترة، وفاتك منه امتحانات. نرتبلك امتحاناته ({m.count} امتحان) بجدول خاص بالأيام اللي تختارها.</div>
           <div className="mkplan">
-            📌 تبدي من: <b>{prettyDay(start)}</b>
-            {m.starts.length > 1 && !early && <><br /><button type="button" className="mked" onClick={() => setEarly(true)}>✏️ أريد أبدي أبكر</button></>}
-            {early && <div className="mkgrid">{m.starts.map((d) => <button type="button" key={d} className={`mkchip${start === d ? " on" : ""}`} onClick={() => { haptic(); setStart(d); }}>{prettyDay(d).split(" ")[0]}<span className="t">{prettyDay(d).split(" ")[1]}</span></button>)}</div>}
-            <br />{need
-              ? <>حتى تلحگ جماعتك لازم تمتحن <b>{NUMS[need - 1]} بالأسبوع</b> أو أكثر. إذا أقل، ما تلحگهم وتبقى جدول خاص لحد نهاية الفصل.</>
-              : <>جماعتك سابقيك بهذا الفصل، فتمتحنه كله بجدول خاص.</>}
+            {need
+              ? <>📌 حتى تلحگ جماعتك تبدي من <b>{prettyDay(start)}</b>، ولازم تمتحن <b>{NUMS[need - 1]} بالأسبوع</b> أو أكثر. إذا أقل، ما تلحگهم وتبقى جدول خاص لحد نهاية الفصل.</>
+              : earlier
+                ? <>📌 إذا تبدي من <b>{prettyDay(start)}</b> ما تلحگ جماعتك. ابدي أوگت حتى تلحگهم، لو ابقى جدول خاص لحد نهاية الفصل.</>
+                : <>📌 تبدي من <b>{prettyDay(start)}</b>. جماعتك سابقيك بهذا الفصل، فتمتحنه كله بجدول خاص.</>}
+            {!early && <><br /><button type="button" className="mked" onClick={() => setEarly(true)}>✏️ تريد تبدي أوگت لو بعدين؟</button></>}
+            {early && <div className="mkgrid">{m.starts.map((d) => <button type="button" key={d} className={`mkchip sm${start === d ? " on" : ""}`} onClick={() => { haptic(); setStart(d); }}>{prettyDay(d).split(" ")[0]}<span className="t">{d === m.start ? "⭐ " : ""}{Number(d.slice(8, 10))}/{Number(d.slice(5, 7))}</span></button>)}</div>}
+            {early && <div className="exhint">⭐ المفضل: بعد ما اشتريت بيومين. وتگدر تختار أي يوم.</div>}
             {m.phase2 && <><br />🐢 من يبدون جماعتك الفصل الجاي (<b>{prettyDay(m.phase2)}</b>) تمشي وياهم بيه، والباقي من هذا الفصل يخف وحده لـ<b>امتحان واحد بالأسبوع</b>.</>}
           </div>
           {m.center && (
@@ -290,6 +295,7 @@ function MakeupAsk({ info, busy, call }: { info: Info; busy: boolean; call: (b: 
         <div className="mkgrid four">{NUMS.slice(0, Math.min(m.max, week.length)).map((t, i) => (
           <button type="button" key={t} disabled={!!join && !!need && i + 1 < need} className={`mkchip${per === i + 1 ? " on" : ""}`} onClick={() => { haptic(); setPer(i + 1); reset(); }}>{t}</button>
         ))}</div>
+        {m.phase2 && m.phase2 > start && <div className="mkplan">⚠️ ترى من <b>{prettyDay(m.phase2)}</b> يصير عندك <b>امتحان واحد بالأسبوع</b> من {chs}، لأن راح تبدي {m.next ?? "الفصل الجاي"} ويا جماعتك.</div>}
         <div className="mklbl">بيا أيام؟ دوس اليوم واختار وقته</div>
         <div className="mkgrid">{week.map((w) => {
           const on = days.includes(w.d), t = times[String(w.d)];

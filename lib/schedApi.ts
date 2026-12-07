@@ -73,14 +73,16 @@ export function catchDaysError(days: number[], per: number, allowed: number[], l
   return "";
 }
 /** فصل التعويض: يوم يبدي الفصل اللي بعده (من «مراحل الفصول»)، ومنه يخف التعويض. null إذا ما محدد */
-async function catchPhase2(late: Row[]): Promise<string | null> {
+async function catchPhase2(late: Row[]): Promise<string | null> { return (await catchNext(late))?.day ?? null; }
+/** الفصل اللي بعد فصل التعويض ويوم يبدونه جماعته */
+async function catchNext(late: Row[]): Promise<{ day: string; chapter: string } | null> {
   const order = await allChapters();
   const idx = late.flatMap((e) => labelChapters(String(e.chapter ?? ""))).map((c) => order.indexOf(c)).filter((i) => i >= 0);
   if (!idx.length) return null;
   const next = order[Math.min(...idx) + 1];
   const { chapterStages } = await import("./chapterStages.ts");
   const st = next ? (await chapterStages())[next]?.start : null;
-  return st && validDay(st) ? st : null;
+  return st && validDay(st) ? { day: st, chapter: next } : null;
 }
 /** يوم ينفع للتعويض: مو عطلة الإدارة ولا مستثنى ولا عطلة مكانه، وما بيه امتحان ويا جماعته */
 async function catchDayOk(uid: number, sc: Row, s: SchedSettings) {
@@ -138,7 +140,7 @@ export function seqNeed(exams: SeqExam[], allowed: number[], from: string, phase
   return null;
 }
 const MK_KEY = (uid: number) => `mk_pick_${uid}`;
-type MkPick = { join: boolean; start: string; mode: "online" | "ipad"; days: number[]; times: Record<string, string>; chapters: string[]; at: string; joined?: string };
+type MkPick = { join: boolean; start: string; mode: "online" | "ipad"; days: number[]; times: Record<string, string>; chapters: string[]; at: string; joined?: string; joinTitle?: string };
 async function mkPickOf(uid: number): Promise<MkPick | null> { try { return JSON.parse(await kvGet(MK_KEY(uid)) ?? "null"); } catch { return null; } }
 const chNorm = (c: string) => c.replace(/[أإآ]/g, "ا").trim();
 /** الفصول اللي ينفع تعويضها حضوري بمركز الطالب (مفتاح قصي العميري لكل فصل) */
@@ -178,7 +180,14 @@ async function mkSet(uid: number, sched: Row | null, s: SchedSettings) {
   const list = left.filter((e) => labelChapters(String(e.chapter ?? "")).some((c) => chapters.includes(c)) && (lateIds.has(e.id) || !days.has(e.id) || days.get(e.id)! >= todayStr()));
   const pos = new Map(list.map((e, i) => [e.id, i]));
   list.sort((a, b) => { const x = days.get(a.id) ?? "9999", y = days.get(b.id) ?? "9999"; return x.localeCompare(y) || pos.get(a.id)! - pos.get(b.id)!; });
-  return { place, center, chapters, late, list, seq: list.map((e) => ({ id: Number(e.id), group: days.get(e.id) ?? null })), start: startOf(chapters), phase2: await catchPhase2(late) };
+  const nx = await catchNext(late);
+  return { place, center, chapters, late, list, seq: list.map((e) => ({ id: Number(e.id), group: days.get(e.id) ?? null })), start: startOf(chapters), phase2: nx?.day ?? null, next: nx?.chapter ?? null };
+}
+/** أيام البداية اللي يختار منها: المفضل بعد الشراء بيومين، ويگدر يبدي أوگت (من باچر) لو بعدين لحد 3 أسابيع (قراره 2026-12-07) */
+function mkStarts(start: string) {
+  const out: string[] = [];
+  for (let d = addDays(todayStr(), 1); d <= addDays(start, 20); d = addDays(d, 1)) out.push(d);
+  return out;
 }
 /** أيام وأوقات التعويض: الإلكتروني بساعات الإدارة، والحضوري بأيام مركزه وأوقاته */
 async function mkWeek(set: NonNullable<Awaited<ReturnType<typeof mkSet>>>, s: SchedSettings, ipad: boolean) {
@@ -195,13 +204,14 @@ async function mkView(uid: number, sched: Row | null, s: SchedSettings) {
   const inp = (await mkInPerson()).map(chNorm);
   const ipadOk = set.place.inPerson && set.chapters.every((c) => inp.includes(chNorm(c)));
   const online = await mkWeek(set, s, false), center = ipadOk ? await mkWeek(set, s, true) : null;
-  const starts: string[] = [];
-  for (let d = tomorrow; d <= set.start && starts.length < 4; d = addDays(d, 1)) starts.push(d);
+  const starts = mkStarts(set.start);
+  // العدد اللي يلحگ بيه يتغير ويا يوم البداية: ينحسب لكل يوم
+  const needs = Object.fromEntries(starts.map((d) => [d, { online: seqNeed(set.seq, online.map((x) => x.d), d, set.phase2, ok), ipad: center ? seqNeed(set.seq, center.map((x) => x.d), d, set.phase2, ok) : null }]));
   const titles = new Map(set.list.map((e) => [Number(e.id), String(e.title)]));
   return {
-    chapters: set.chapters, count: set.seq.length, start: set.start, starts, phase2: set.phase2, max: 4,
+    chapters: set.chapters, count: set.seq.length, start: set.start, starts, phase2: set.phase2, next: set.next, max: 4,
     exams: set.seq.map((x) => ({ title: titles.get(x.id) ?? "", group: x.group })),
-    need: { online: seqNeed(set.seq, online.map((x) => x.d), set.start, set.phase2, ok), ipad: center ? seqNeed(set.seq, center.map((x) => x.d), set.start, set.phase2, ok) : null },
+    need: needs[set.start] ?? { online: null, ipad: null }, needs,
     online, center: center ? { name: set.place.label, days: center } : null,
   };
 }
@@ -220,7 +230,7 @@ async function mkPlanFor(uid: number, body: Row) {
   const week = await mkWeek(set!, s, ipad);
   const tomorrow = addDays(todayStr(), 1);
   const start = String(body.start ?? set!.start);
-  need(validDay(start) && start >= tomorrow && start <= set!.start, "اختار يوم البداية من الأيام اللي تطلعلك");
+  need(validDay(start) && mkStarts(set!.start).includes(start), "اختار يوم البداية من الأيام اللي تطلعلك");
   const daysIn = Array.isArray(body.days) ? [...new Set((body.days as unknown[]).map(Number))] : [];
   const per = Number(body.per);
   need(Number.isInteger(per) && per >= 1 && per <= 4, "اختار كم امتحان بالأسبوع (من 1 إلى 4)");
@@ -254,8 +264,8 @@ async function mkConfirm(uid: number, body: Row) {
     await remove("sched_items", { user_id: uid, status: "waiting" }, { where: (r) => ids.has(Number(r.exam_id)) && !r.fixed });
     for (const x of p.plan.items) await insert("sched_items", { user_id: uid, exam_id: x.examId, at: x.at, status: "waiting", kind: "catchup", fixed: 1, catch_place: p.ipad ? "ipad" : null });
   });
-  await kvSet(MK_KEY(uid), JSON.stringify({ join: p.join, start: p.start, mode: p.ipad ? "ipad" : "online", days: p.days, times: p.times, chapters: p.set.chapters, at: stamp() } satisfies MkPick));
   const sh = mkShow(p);
+  await kvSet(MK_KEY(uid), JSON.stringify({ join: p.join, start: p.start, mode: p.ipad ? "ipad" : "online", days: p.days, times: p.times, chapters: p.set.chapters, at: stamp(), ...(sh.join ? { joinTitle: sh.join.title } : {}) } satisfies MkPick));
   const last = p.plan.items[p.plan.items.length - 1];
   await logActivity(uid, `📅 جدول تعويض ${p.set.chapters.join(" و")}: ${p.plan.items.length} امتحان ${p.ipad ? "حضوري بالآيباد" : "إلكتروني"}، ${p.days.length} بالأسبوع${p.join ? sh.join ? `، ويلحگ جماعته بـ${sh.join.title}` : "" : "، خاص لحد نهاية الفصل"}`);
   return p.plan.items.length
@@ -303,7 +313,10 @@ async function mkStatus(uid: number) {
   const waiting = all.filter((i) => i.status === "waiting").length;
   if (pk.join && !pk.joined && !waiting) {
     await kvSet(MK_KEY(uid), JSON.stringify({ ...pk, joined: stamp() }));
-    await send(uid, "🎉 <b>لحگت جماعتك!</b> خلص جدولك الخاص، ومن هسه تمتحن ويا جماعتك. افتح «🗓 جدول امتحاناتك» واختار وقتك وياهم.").catch(() => {});
+    // «لحگت جماعتك» ويا اسم امتحانه الجاي (طلب قصي العميري 2026-12-07)
+    const sc = await one("schedules", { user_id: uid });
+    const noPicks = !sc || !Object.keys(picksOf(sc)).length;
+    await send(uid, `🎉 <b>لحگت جماعتك!</b> خلص جدولك الخاص.${pk.joinTitle ? ` امتحانك الجاي «${esc(pk.joinTitle)}» تمتحنه ويا جماعتك.` : " ومن هسه تمتحن ويا جماعتك."}${noPicks ? " افتح «🗓 جدول امتحاناتك» واختار وقتك وياهم." : ""}`).catch(() => {});
     pk.joined = stamp();
   }
   return { join: pk.join, joined: !!pk.joined, waiting, canGiveUp: pk.join && !pk.joined && waiting > 0 };
