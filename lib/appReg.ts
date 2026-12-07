@@ -225,10 +225,8 @@ async function register(env: AppEnv, phone: string, r: Row, district: string) {
     const { logActivity } = await import("./access.ts");
     await logActivity(uid, "📝 سجل من التطبيق بطريقة البوت");
     await kvSet(key, "");
-    try {
-      const { send } = await import("./telegram.ts");
-      for (const a of ADMIN_IDS) await send(a, `📝 <b>طالب جديد سجل من التطبيق</b>\n${r.name}\n${r.curr} · ${r.grade} · ${r.gov}`);
-    } catch (e) { console.error(e); }
+    // 📝 بالبوت: قائمة وحدة باليوم تتحدث، مو رسالة لكل طالب (طلبه 2026-12-07)
+    await (await import("./regDigest.ts")).noteNewReg(r);
     return { password: st.password, phone };
   } catch (e) {
     // 🧾 السبب ينكتب بسجل السيرفر (بلا رقم الطالب)، حتى نعرف وين وقف (طلبه 2026-12-04: «أدوس إنشاء حساب وما يوديني للخطوة الثالثة»)
