@@ -4,7 +4,7 @@ import {
   AR_NAME_ERR, CURR_OPTS, Err, type Errs, PhoneInput, SIDE_OPTS, Seg, cleanName, cleanPhone, closeApp, fmt, haptic, nameOk, phoneErr, scrollToFirst, sendToBot, useBotData, deviceId,
 } from "./shared";
 import { AgreeNotice, WordOrder } from "./agreeSteps";
-import { REFUND_SENTENCE, RET_DISC_LABEL, chaptersInOrder, firstRoundOnly, lineTotal, termSentenceFor } from "../../lib/orderRules.ts";
+import { REFUND_SENTENCE, RET_DISC_LABEL, chaptersInOrder, firstRoundOnly, lineTotal, oneOnly, termSentenceFor } from "../../lib/orderRules.ts";
 
 // شاشات التنبيه بالترتيب: موافقتين وترتيب قبل المتجر، وبعد اختيار المنتجات حسب اللي بالسلة
 type Gate = "" | "a1" | "a2" | "aw" | "many" | "t1" | "tw";
@@ -251,8 +251,9 @@ function Store({ D }: { D: Data }) {
                       : <div className="pp">{fmt(p)}</div>}
                   </div>
                   <div className="pq">
-                    {!!cart[id] && <><button type="button" className="pqb" aria-label="نقّص" onClick={() => chg(id, -1)}>−</button><b>{cart[id]}</b></>}
-                    <button type="button" className="pqb add" aria-label="زيد" onClick={() => chg(id, 1)}>+</button>
+                    {!!cart[id] && <><button type="button" className="pqb" aria-label="نقّص" onClick={() => chg(id, -1)}>−</button>{oneOnly(n) ? <b>✓</b> : <b>{cart[id]}</b>}</>}
+                    {/* 🔑 المحاضرات والامتحانات كود ينشرى مرة وحدة: بلا عداد، بس تختاره لو تشيله */}
+                    {!(oneOnly(n) && cart[id]) && <button type="button" className="pqb add" aria-label="زيد" onClick={() => chg(id, 1)}>+</button>}
                   </div>
                 </div>
               ))}

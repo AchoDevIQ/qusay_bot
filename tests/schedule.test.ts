@@ -1072,17 +1072,16 @@ test("🏖 عطلة قبل امتحان أبكر: العطلة اللي بعده
   assert.deepEqual([await day(a.id), await holOf(b.id), await day(b.id), await day(cc.id)], [sun, [wed], sun2, wed2]);
 });
 
-test("🏖 عطلة الطالب الخاص: يختارها وهو يرتب، ويطلب يغيرها، والإدارة توافق أو تغيرها مباشرة", async () => {
+test("🏖 عطلة الطالب الخاص: ثابتة ما يختارها، يطلب يغيرها، والإدارة توافق أو تغيرها مباشرة", async () => {
   const admin = sign(1);
   await student(141);
   await put("exam_access", { user_id: 141, chapter: "الفصل الأول", order_id: 1, created: "1" });
   // كل يوم امتحان، والعطلة من اليوم الثالث للسابع
   const h1 = addDays(todayStr(), 3), h2 = addDays(todayStr(), 7);
-  await assert.rejects(act(141, "preview", form({ holFrom: h2, holTo: h1 })), /بعد بدايتها/);
+  // 🏖 ثابتة (طلب قصي العميري 2026-12-07): العطلة اللي يدزها الطالب تنهمل، حتى الغلط
+  await act(141, "preview", form({ holFrom: h2, holTo: h1 }));
   const done = await act(141, "confirm", form({ holFrom: h1, holTo: h2 }));
-  assert.equal(done.schedule.hol.from, h1);
-  const days = (await find("sched_items", { user_id: 141 })).map((i) => String(i.at).slice(0, 10));
-  assert.ok(days.every((d) => d < h1 || d > h2));
+  assert.notEqual(done.schedule.hol?.from, h1);
   // يطلب بدون عطلة: ينتظر، وجدوله ما يتغير
   const req = await act(141, "holRequest", { holFrom: "", holTo: "" });
   assert.match(req.notice, /ينتظر موافقة/);
@@ -1426,7 +1425,7 @@ test("🔁 المنقول يبدي من امتحانه المختار، والخ
   await kvSet("moved_students", "{}");
 });
 
-test("🏫 الجدول الخاص للحضوري على تواريخ مركزه: امتحان بكل يوم، «➕ امتحان ثاني»، العطلة يقصّرها بس، والفترة المقفولة (2026-12-04)", async () => {
+test("🏫 الجدول الخاص للحضوري على تواريخ مركزه: امتحان بكل يوم، «➕ امتحان ثاني»، العطلة ثابتة، والفترة المقفولة (2026-12-04)", async () => {
   const admin = sign(1);
   const area = await insert("areas", { gov: "بغداد", name: "زيونة" });
   const c = await insert("centers", { area_id: area, name: "أثر" });
@@ -1472,13 +1471,14 @@ test("🏫 الجدول الخاص للحضوري على تواريخ مركزه
   const t3 = (await act(130, "table", { start, usual })).table;
   assert.deepEqual(days(t3).slice(0, 2), [start, addDays(start, 14)]);
   assert.deepEqual(t3.rows.filter((r: any) => r.block).map((r: any) => [r.block, r.from, r.to]), [["hol", hs, he]]);
-  await assert.rejects(act(130, "table", { start, usual, holFrom: addDays(hs, -1), holTo: he }), /تقصّر العطلة بس/);
-  const t4 = (await act(130, "table", { start, usual, holFrom: addDays(hs, 5), holTo: he })).table;   // قصّرها من أولها: الثلاثاء (بداية + 3) رجع يوم امتحان
-  assert.deepEqual(days(t4).slice(0, 3), [start, addDays(start, 3), addDays(start, 14)]);
-  // 🔒 الفترة المقفولة لهذا المركز: حتى لو شال العطلة كلها ما يمتحن بيها
+  // 🏖 ثابتة (2026-12-07): التقصير اللي يدزه الطالب ينهمل
+  const t4 = (await act(130, "table", { start, usual, holFrom: addDays(hs, 5), holTo: he })).table;
+  assert.deepEqual(days(t4), days(t3));
+  await kvSet("sched_settings", JSON.stringify(cur));
+  // 🔒 الفترة المقفولة لهذا المركز: ما يمتحن بيها
   const saved = await schedAdminAction({ action: "saveClosed", center: c, from: addDays(start, 3), to: addDays(start, 7), initData: admin }) as any;
   assert.deepEqual(saved.closed, { from: addDays(start, 3), to: addDays(start, 7) });
-  const t5 = (await act(130, "table", { start, usual, holFrom: "", holTo: "" })).table;
+  const t5 = (await act(130, "table", { start, usual })).table;
   assert.deepEqual(days(t5).slice(0, 2), [start, addDays(start, 10)]);
   assert.deepEqual(t5.rows.filter((r: any) => r.block).map((r: any) => r.block), ["closed"]);
   await schedAdminAction({ action: "saveClosed", center: c, from: "", to: "", initData: admin });

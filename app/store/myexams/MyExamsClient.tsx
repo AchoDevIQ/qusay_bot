@@ -681,8 +681,8 @@ function Build({ info, busy, call }: { info: Info; busy: boolean; call: (b: Reco
   useEffect(() => { if (shown) shownAt.current?.scrollIntoView({ block: "start" }); }, [shown]);
   // عطلته: تبدي بعطلة نصف السنة مال الإدارة (أو اللي اختارها قبل)، ويغيرها أو يحذفها
   const adminHol = info.holiday ? { from: info.holiday.start, to: addDays(info.holiday.start, info.holiday.days - 1) } : { from: "", to: "" };
-  const [holFrom, setHolFrom] = useState(old?.hol ? old.hol.from : adminHol.from);
-  const [holTo, setHolTo] = useState(old?.hol ? old.hol.to : adminHol.to);
+  const [holFrom] = useState(old?.hol ? old.hol.from : adminHol.from);
+  const [holTo] = useState(old?.hol ? old.hol.to : adminHol.to);
   const timesOf = (d: number) => (perDay[String(d)] ?? []).filter(Boolean);
   const ordered = [...days].sort((a, b) => allowed.indexOf(a) - allowed.indexOf(b));
   const times = Object.fromEntries(days.map((d) => [String(d), timesOf(d)]));
@@ -747,17 +747,8 @@ function Build({ info, busy, call }: { info: Info; busy: boolean; call: (b: Reco
               </select>
             ) : <DateInput label="تبدي من تاريخ" min={info.minStart} value={start} onChange={base(setStart)} />}
             {!!startDays.length && <div className="hint">🏫 {info.place} يمتحن أيام {info.days.map((d) => d.name).join(" و")}، فتختار من تواريخها.</div>}
-            <label>🏖 عطلتك: من</label>
-            <DateInput label="عطلتك من" value={holFrom} placeholder="بدون عطلة" onChange={base(setHolFrom)} />
-            <label>إلى</label>
-            <DateInput label="عطلتك إلى" min={holFrom} value={holTo} placeholder="بدون عطلة" onChange={base(setHolTo)} />
-            {holFrom && holTo && holTo < holFrom && <div className="hint exbad">«إلى» لازم يكون بعد «من».</div>}
-            {(!!holFrom || !!holTo) && (!holFrom || !holTo) && <div className="hint exbad">اختار «من» و«إلى» هم.</div>}
-            <div className="hint">{holFrom && holTo ? "أيام عطلتك ما بيها امتحانات. " : "ما عندك عطلة: الامتحانات تمشي بدون توقف. "}
-              {(holFrom || holTo)
-                ? <button type="button" className="exbtn" onClick={() => { base(setHolFrom)(""); setHolTo(""); }}>بدون عطلة</button>
-                : info.holiday ? <button type="button" className="exbtn" onClick={() => { base(setHolFrom)(adminHol.from); setHolTo(adminHol.to); }}>رجّع عطلة نصف السنة</button> : null}
-            </div>
+            {/* 🏖 عطلة نصف السنة ثابتة، الطالب يشوفها بس (طلب قصي العميري 2026-12-07) */}
+            {holFrom && holTo && <div className="warn locked adtop">🏖 <b>عطلة نصف السنة: من {prettyDay(holFrom)} إلى {prettyDay(holTo)}</b><br />هاي الأيام ما بيها امتحانات، ونحسبها وحدنا بجدولك.</div>}
             <button type="button" className="btn agbtn adtop" disabled={!start || !holOk} onClick={() => { haptic(); setStep(2); }}>التالي: شوف امتحاناتك</button>
           </>
         )}
@@ -878,8 +869,8 @@ function CenterBuild({ info, busy, call }: { info: Info; busy: boolean; call: (b
   const [usual, setUsual] = useState<Record<string, string>>(() => Object.fromEntries(info.days.map((d) => [String(d.d), (d.times.find((x) => !x.full) ?? d.times[0])?.t ?? ""])));
   const [extra, setExtra] = useState<Record<string, string[]>>({});
   const [drop, setDrop] = useState<number[]>([]);
-  const [holFrom, setHolFrom] = useState(mid?.from ?? "");
-  const [holTo, setHolTo] = useState(mid?.to ?? "");
+  const [holFrom] = useState(mid?.from ?? "");
+  const [holTo] = useState(mid?.to ?? "");
   const [tb, setTb] = useState<Table | null>(null);
   const top = useRef<HTMLDivElement>(null), first = useRef(true);
   useEffect(() => { if (first.current) { first.current = false; return; } top.current?.scrollIntoView({ block: "start" }); }, [step]);
@@ -921,21 +912,9 @@ function CenterBuild({ info, busy, call }: { info: Info; busy: boolean; call: (b
               </div>
             ))}
             <div className="hint">هذا وقتك بكل امتحان بذاك اليوم. وإذا تريد تسرّع، بالخطوة الجاية تصعّد امتحان لليوم اللي قبله (يصير امتحانين بنفس اليوم) وتختار وقته.</div>
-            {mid && (
-              <>
-                <label>🏖 عطلتك: من</label>
-                <DateInput label="عطلتك من" min={mid.from} value={holFrom} placeholder="بدون عطلة" onChange={(v) => { setHolFrom(v); setExtra({}); setTb(null); }} />
-                <label>إلى</label>
-                <DateInput label="عطلتك إلى" min={holFrom || mid.from} value={holTo} placeholder="بدون عطلة" onChange={(v) => { setHolTo(v); setExtra({}); setTb(null); }} />
-                <div className="hint">عطلة مركزك من {prettyDay(mid.from)} إلى {prettyDay(mid.to)}، وما بيها امتحانات. تگدر تقصّرها من أولها لو من آخرها بس، ما تطولها ولا تنقلها.{" "}
-                  {(holFrom || holTo)
-                    ? <button type="button" className="exbtn" onClick={() => { setHolFrom(""); setHolTo(""); setExtra({}); setTb(null); }}>بدون عطلة</button>
-                    : <button type="button" className="exbtn" onClick={() => { setHolFrom(mid.from); setHolTo(mid.to); setExtra({}); setTb(null); }}>رجّع العطلة كاملة</button>}
-                </div>
-                {holBad && <div className="hint exbad">عطلتك لازم تبقى بين {prettyDay(mid.from)} و{prettyDay(mid.to)}، و«إلى» بعد «من».</div>}
-              </>
-            )}
-            {shut && <div className="hint">🔒 من {prettyDay(shut.from)} إلى {prettyDay(shut.to)} المركز مسدود، فما بيه امتحانات{mid ? " حتى لو قصّرت عطلتك" : ""}.</div>}
+            {/* 🏖 عطلة مركزه ثابتة، يشوفها بس (طلب قصي العميري 2026-12-07) */}
+            {mid && <div className="warn locked adtop">🏖 <b>عطلة نصف السنة: من {prettyDay(mid.from)} إلى {prettyDay(mid.to)}</b><br />هاي الأيام ما بيها امتحانات، ونحسبها وحدنا بجدولك.</div>}
+            {shut && <div className="hint">🔒 من {prettyDay(shut.from)} إلى {prettyDay(shut.to)} المركز مسدود، فما بيه امتحانات.</div>}
             <button type="button" className="btn agbtn adtop" disabled={busy || !ready} onClick={async () => { haptic(); if (await load()) setStep(2); }}>{busy ? "جاري الحساب..." : "التالي: شوف جدولك بتواريخه"}</button>
           </>
         )}

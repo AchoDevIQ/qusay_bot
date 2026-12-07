@@ -1327,6 +1327,13 @@ export async function myExamAction(body: Row) {
   const id = uid!;
   const a = String(body.action ?? "");
   need(await student(id), "سجل معلوماتك أول");
+  // 🏖 عطلة نصف السنة ثابتة: الطالب ما يغيرها (طلب قصي العميري 2026-12-07: «أفضل أنه ثابتة، إلا أنا أغيرها لهذا الطالب»).
+  //    إذا الإدارة حاطة إله عطلة خاصة تبقى هي، وإلا عطلة نصف السنة (لو عطلة مركزه) كاملة
+  if (!mg && ["pace", "preview", "confirm", "table", "tableConfirm"].includes(a)) {
+    const own = holOf((await one("schedules", { user_id: id }))?.hol);
+    body = { ...body };
+    if (own) { body.holFrom = own.from; body.holTo = own.to; } else { delete body.holFrom; delete body.holTo; }
+  }
   if (!mg) {
     await checkDevice(id, body.device);
     await checkPhone(id, body.pf);

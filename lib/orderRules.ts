@@ -93,3 +93,6 @@ export const RET_DISC_LABEL = "🎁 اجاك خصم لأنك طالب العام
 export function itemLabel(it: { name?: string | null; was?: number | null }) {
   return (it.name ?? "") + (it.was ? ` (🎁 خصم طالب العام، سعره ${Number(it.was).toLocaleString("en-US")})` : "");
 }
+
+/** 🔑 المحاضرات والامتحانات كود: تنشرى مرة وحدة بالطلب، مو مثل الدفاتر والملازم اللي تنطلب 2 و3 (طلب قصي العميري 2026-12-07) */
+export const oneOnly = (name: unknown) => { const n = String(name ?? ""); return /محاضر|امتحان/.test(n) && !/دفتر|ملزم/.test(n); };

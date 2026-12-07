@@ -8,7 +8,7 @@ import {
 } from "./data.ts";
 import { logActivity } from "./access.ts";
 import { HOME_PAGE, flowKb, govKb, mainKb, regKb, storeKb } from "./keyboards.ts";
-import { RET_DISC_LABEL, chaptersInOrder, firstRoundOnly, itemLabel } from "./orderRules.ts";
+import { RET_DISC_LABEL, chaptersInOrder, firstRoundOnly, itemLabel, oneOnly } from "./orderRules.ts";
 import { sendProfileCard } from "./documents.ts";
 import { edit, send, sendImage, type Kb } from "./telegram.ts";
 import { btn, esc, money, num, stamp, toInt, cut, words } from "./util.ts";
@@ -102,7 +102,7 @@ async function summary(data: Row, uid: number) {
   const here = seasonOfYear(schoolYear(stamp(), (await retSettings()).start));
   for (const [pid, q] of Object.entries(cart)) {
     const p = await product(Number(pid));
-    if (p) raw.push({ id: Number(pid), name: p.name, qty: q, price: p.price, season: seasonOf(p, here) });
+    if (p) raw.push({ id: Number(pid), name: p.name, qty: oneOnly(p.name) ? Math.min(1, q) : q, price: p.price, season: seasonOf(p, here) });
   }
   // خصم طالب العام ينحسب هنا بالسيرفر: أول نسخة من المنتج المخصوم سطر لوحده بسعر الخصم
   // 🎁 خصم التفوق بالسيطرة (مرة وحدة، على المحاضرات والامتحانات بس)
