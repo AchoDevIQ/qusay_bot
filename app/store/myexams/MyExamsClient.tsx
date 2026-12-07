@@ -217,8 +217,8 @@ const isTablet = () => {
  *  وهو يوافق يلحگهم لو يبقى جدول خاص لحد نهاية الفصل. بعدها إطارات: العدد، الأيام، ووقت كل يوم */
 type MkDay = { d: number; name: string; times: { t: string; label: string }[] };
 type MakeupView = { chapters: string[]; count: number; start: string; starts: string[]; phase2: string | null; next?: string | null; needs?: Record<string, { online: number | null; ipad: number | null }>; max: number; exams: { title: string; group: string | null }[];
-  need: { online: number | null; ipad: number | null }; online: MkDay[]; center: { name: string; days: MkDay[] } | null };
-type MkPlan = { items: { title: string; at: string }[]; done: boolean; join: { title: string; day: string | null } | null; slowFrom: string | null };
+  need: { online: number | null; ipad: number | null }; online: MkDay[]; center: { name: string; days: MkDay[]; end?: string } | null };
+type MkPlan = { items: { title: string; at: string; ipad?: boolean }[]; done: boolean; join: { title: string; day: string | null } | null; slowFrom: string | null };
 type MkState = { join: boolean; joined: boolean; waiting: number; canGiveUp: boolean };
 const NUMS = ["امتحان واحد", "امتحانين", "3 امتحانات", "4 امتحانات"];
 function MakeupAsk({ info, busy, call }: { info: Info; busy: boolean; call: (b: Record<string, unknown>) => Promise<Info | null> }) {
@@ -233,6 +233,7 @@ function MakeupAsk({ info, busy, call }: { info: Info; busy: boolean; call: (b: 
   const [times, setTimes] = useState<Record<string, string>>({});
   const [open, setOpen] = useState<number | null>(null);
   const [plan, setPlan] = useState<MkPlan | null>(null);
+  const [alone, setAlone] = useState(false);
   const ipad = mode === "ipad" && !!m.center;
   const week = ipad ? m.center!.days : m.online;
   // العدد اللي يلحگ بيه يتغير ويا يوم البداية
@@ -243,6 +244,15 @@ function MakeupAsk({ info, busy, call }: { info: Info; busy: boolean; call: (b: 
   const ready = days.length === per && days.every((d) => times[String(d)]) && (!ipad || kit);
   const reset = () => { setDays([]); setTimes({}); setOpen(null); setPlan(null); };
   const chs = m.chapters.join(" و");
+  // 🚶 يمشي وحده لنهاية الكتاب: جدول خاص لكل فصوله، مثل أي طالب خاص (الحضوري يخلص قبل نهاية المنهج بمركزه)
+  if (alone) {
+    return (
+      <>
+        <button type="button" className="exbtn adtop" onClick={() => setAlone(false)}>⬅️ رجوع</button>
+        {info.inPerson && info.startDays?.length ? <CenterBuild info={info} busy={busy} call={call} /> : <Build info={info} busy={busy} call={call} />}
+      </>
+    );
+  }
   if (join === null) {
     return (
       <div className="card rgcard rghi">
@@ -268,13 +278,15 @@ function MakeupAsk({ info, busy, call }: { info: Info; busy: boolean; call: (b: 
                 <button type="button" className={`mkchip${mode === "ipad" ? " on" : ""}`} onClick={() => { haptic(); setMode("ipad"); reset(); }}>🏫 حضوري بـ{m.center.name}</button>
               </div>
               {ipad && <>
-                <div className="exhint">بالمركز ما تنطبعلك أسئلة: تحل على آيبادك بالقلم. من يسجلون حضورك تنفتح أسئلتك بالآيباد بس، مو بالتلفون.</div>
+                <div className="exhint">بالمركز ما تنطبعلك أسئلة: تحل على آيبادك بالقلم. من يسجلون حضورك تنفتح أسئلتك بالآيباد بس، مو بالتلفون.{m.center.end ? ` الحضوري لحد نهاية المنهج (${prettyDay(m.center.end)})، والباقي بعده إلكتروني من البيت.` : ""}</div>
                 <label className="chk"><input type="checkbox" checked={kit} onChange={(e) => setKit(e.target.checked)} /> ✅ عندي آيباد وقلم، وإنترنت شغال وياي بالمركز</label>
               </>}
             </>
           )}
           {need && <button type="button" className="agkey" disabled={busy} onClick={() => { haptic(); setJoin(true); setPer(need); reset(); }}>✅ موافق، ألحگ جماعتي</button>}
           <button type="button" className="agkey" disabled={busy} onClick={() => { haptic(); setJoin(false); setPer(Math.min(2, week.length)); reset(); }}>👤 أبقى جدول خاص لحد نهاية الفصل</button>
+          <button type="button" className="agkey" disabled={busy} onClick={async () => { haptic(); if (info.mode === "general" && !await call({ action: "latePrivate" })) return; setAlone(true); }}>🚶 أمشي وحدي لنهاية الكتاب</button>
+          <div className="exhint">«أمشي وحدي»: جدول خاص لكل فصولك بدون جماعتك، تختار بيه كم امتحان بالأسبوع وأيامك.{info.inPerson ? " الحضوري لازم يخلص قبل نهاية المنهج بمركزك." : ""}</div>
         </div>
       </div>
     );
@@ -317,7 +329,8 @@ function MakeupAsk({ info, busy, call }: { info: Info; busy: boolean; call: (b: 
         {!plan && <button type="button" className="agkey" disabled={busy || !ready} onClick={async () => { const r = await call({ action: "mkPreview", ...body }) as (Info & { mkPlan?: MkPlan }) | null; if (r?.mkPlan) setPlan(r.mkPlan); }}>📅 سويلي الجدول</button>}
         {plan && (
           <>
-            {plan.items.length > 0 && <table className="extable"><tbody>{plan.items.map((i) => <tr key={i.title + i.at}><td>{i.title}</td><td className="adphone">{prettyAt(i.at)}</td></tr>)}</tbody></table>}
+            {plan.items.length > 0 && <table className="extable"><tbody>{plan.items.map((i) => <tr key={i.title + i.at}><td>{i.ipad === undefined ? "" : i.ipad ? "🏫 " : "💻 "}{i.title}</td><td className="adphone">{prettyAt(i.at)}</td></tr>)}</tbody></table>}
+            {plan.items.some((i) => i.ipad === false) && <div className="exhint">💻 هاي بعد نهاية المنهج بالمركز، فتمتحنها إلكتروني من البيت.</div>}
             {plan.join && <div className="mkplan">🎉 بعدها <b>تلحگ جماعتك</b> وتمتحن وياهم من <b>{plan.join.title}</b>{plan.join.day ? ` (${prettyDay(plan.join.day)})` : ""}. وقتك وياهم تختاره من تقرب.</div>}
             {join && !plan.join && <div className="exhint exbad">بهالعدد والأيام ما تلحگ جماعتك. زيد العدد، لو ارجع واختار «👤 أبقى جدول خاص لحد نهاية الفصل».</div>}
             {!plan.done && <div className="exhint exbad">ما گدرنا نرتب كل امتحاناتك بهالأيام، اختار أيام ثانية.</div>}

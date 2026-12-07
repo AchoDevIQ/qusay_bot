@@ -143,6 +143,9 @@ const MK_KEY = (uid: number) => `mk_pick_${uid}`;
 type MkPick = { join: boolean; start: string; mode: "online" | "ipad"; days: number[]; times: Record<string, string>; chapters: string[]; at: string; joined?: string; joinTitle?: string };
 async function mkPickOf(uid: number): Promise<MkPick | null> { try { return JSON.parse(await kvGet(MK_KEY(uid)) ?? "null"); } catch { return null; } }
 const chNorm = (c: string) => c.replace(/[أإآ]/g, "ا").trim();
+/** 🏫 نهاية المنهج بالمركز: آخر يوم بجدوله العام. بعده ماكو مساعدين بالمعهد، فالتعويض الحضوري لحده والباقي إلكتروني (قراره 2026-12-07) */
+async function centerEndOf(center: number) { return [...(await placeDays(center)).values()].sort().pop() ?? ""; }
+const mkPlace = (at: string, ipad: boolean, end: string) => (ipad && (!end || at.slice(0, 10) <= end) ? "ipad" : null);
 /** الفصول اللي ينفع تعويضها حضوري بمركز الطالب (مفتاح قصي العميري لكل فصل) */
 export async function mkInPerson(): Promise<string[]> { try { const j = JSON.parse(await kvGet("makeup_inperson") ?? "[]"); return Array.isArray(j) ? j.map(String) : []; } catch { return []; } }
 /** يوم ينفع للتعويض: مو عطلة، وما بيه امتحان ويا جماعته من غير هذا الفصل، ولا امتحان ثاني إله */
@@ -212,7 +215,7 @@ async function mkView(uid: number, sched: Row | null, s: SchedSettings) {
     chapters: set.chapters, count: set.seq.length, start: set.start, starts, phase2: set.phase2, next: set.next, max: 4,
     exams: set.seq.map((x) => ({ title: titles.get(x.id) ?? "", group: x.group })),
     need: needs[set.start] ?? { online: null, ipad: null }, needs,
-    online, center: center ? { name: set.place.label, days: center } : null,
+    online, center: center ? { name: set.place.label, days: center, end: await centerEndOf(set.place.centerId) } : null,
   };
 }
 /** يقرا اختيار الطالب ويرتب الخطة */
@@ -244,25 +247,25 @@ async function mkPlanFor(uid: number, body: Row) {
   const join = body.join === true;
   const ok = await mkDayOk(uid, set!.center, s, new Set(set!.seq.map((x) => x.id)));
   const plan = seqPlan(set!.seq, { days: daysIn, timeOf: (wd) => String(times[String(wd)]) }, start, set!.phase2, ok, join);
-  return { s, sched, set: set!, ipad, start, days: daysIn, times: Object.fromEntries(daysIn.map((d) => [String(d), String(times[String(d)])])), join, plan };
+  return { s, sched, set: set!, ipad, end: ipad ? await centerEndOf(set!.place.centerId) : "", start, days: daysIn, times: Object.fromEntries(daysIn.map((d) => [String(d), String(times[String(d)])])), join, plan };
 }
 /** الخطة للعرض: مواعيد الخاص، ووين يلحگ جماعته */
 function mkShow(p: Awaited<ReturnType<typeof mkPlanFor>>) {
   const titles = new Map(p.set.list.map((e) => [Number(e.id), String(e.title)]));
   const j = p.plan.joinAt;
-  return { items: p.plan.items.map((x) => ({ title: titles.get(x.examId) ?? "", at: x.at })), done: p.plan.done, join: j === null ? null : { title: titles.get(p.set.seq[j].id) ?? "", day: p.set.seq[j].group }, slowFrom: p.set.phase2 && p.plan.items.some((x) => x.at >= p.set.phase2!) ? p.set.phase2 : null };
+  return { items: p.plan.items.map((x) => ({ title: titles.get(x.examId) ?? "", at: x.at, ...(p.ipad ? { ipad: !!mkPlace(x.at, true, p.end) } : {}) })), done: p.plan.done, join: j === null ? null : { title: titles.get(p.set.seq[j].id) ?? "", day: p.set.seq[j].group }, slowFrom: p.set.phase2 && p.plan.items.some((x) => x.at >= p.set.phase2!) ? p.set.phase2 : null };
 }
 async function mkConfirm(uid: number, body: Row) {
   const p = await mkPlanFor(uid, body);
   need(p.plan.done, "ما گدرنا نرتب كل امتحاناتك بهالأيام، اختار أيام ثانية");
   need(!p.join || p.plan.joinAt !== null, "بهالعدد ما تلحگ جماعتك. زيد العدد بالأسبوع، لو اختار «👤 أبقى جدول خاص لحد نهاية الفصل»");
-  if (p.ipad) { const why = await seatProblems(p.set.place.centerId, p.plan.items, await student(uid), uid); need(!why, why); }
+  if (p.ipad) { const why = await seatProblems(p.set.place.centerId, p.plan.items.filter((x) => mkPlace(x.at, true, p.end)), await student(uid), uid); need(!why, why); }
   await tx(async () => {
     // ما عنده جدول: يصير «ويا الطلاب»، ووقته وياهم يختاره من يقرب يلحگهم
     if (!p.sched) await put("schedules", { user_id: uid, mode: "general", center_id: p.set.center, picks: "{}", created: stamp() });
     const ids = new Set(p.plan.items.map((x) => x.examId));
     await remove("sched_items", { user_id: uid, status: "waiting" }, { where: (r) => ids.has(Number(r.exam_id)) && !r.fixed });
-    for (const x of p.plan.items) await insert("sched_items", { user_id: uid, exam_id: x.examId, at: x.at, status: "waiting", kind: "catchup", fixed: 1, catch_place: p.ipad ? "ipad" : null });
+    for (const x of p.plan.items) await insert("sched_items", { user_id: uid, exam_id: x.examId, at: x.at, status: "waiting", kind: "catchup", fixed: 1, catch_place: mkPlace(x.at, p.ipad, p.end) });
   });
   const sh = mkShow(p);
   await kvSet(MK_KEY(uid), JSON.stringify({ join: p.join, start: p.start, mode: p.ipad ? "ipad" : "online", days: p.days, times: p.times, chapters: p.set.chapters, at: stamp(), ...(sh.join ? { joinTitle: sh.join.title } : {}) } satisfies MkPick));
@@ -295,9 +298,10 @@ async function mkGiveUp(uid: number) {
   const plan = seqPlan(seq, { days: pk!.days, timeOf: (wd) => pk!.times[String(wd)] ?? "17:00" }, addDays(todayStr(), 1), await catchPhase2(list), ok, false);
   need(plan.done, "ما گدرنا نرتب امتحاناتك. تواصل ويا قصي العميري");
   const ids = new Set(plan.items.map((x) => x.examId));
+  const end = pk!.mode === "ipad" ? await centerEndOf((await placeFor(uid)).centerId) : "";
   await tx(async () => {
     await remove("sched_items", { user_id: uid, status: "waiting" }, { where: (r) => ids.has(Number(r.exam_id)) && !r.fixed });
-    for (const x of plan.items) await insert("sched_items", { user_id: uid, exam_id: x.examId, at: x.at, status: "waiting", kind: "catchup", fixed: 1, catch_place: pk!.mode === "ipad" ? "ipad" : null });
+    for (const x of plan.items) await insert("sched_items", { user_id: uid, exam_id: x.examId, at: x.at, status: "waiting", kind: "catchup", fixed: 1, catch_place: mkPlace(x.at, pk!.mode === "ipad", end) });
   });
   await kvSet(MK_KEY(uid), JSON.stringify({ ...pk!, join: false, at: stamp() }));
   await logActivity(uid, `😕 ما گدر يلحگ جماعته: باقي ${pk!.chapters.join(" و")} صار خاص لحد آخره (${plan.items.length} امتحان)`);
