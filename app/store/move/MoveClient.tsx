@@ -7,7 +7,7 @@ import { AdminHeader, Confirm, StatusBar, useAdminApi } from "../adminPage";
 type Found = { fu: string; name: string; phone: string; province: string; serial: number | null; moved: boolean };
 type Ch = { n: number; label: string; lec: boolean; exam: boolean; exams: { id: number; title: string }[]; taken: { title: string; total: number | null; at: string; matched: boolean }[]; suggest: number };
 type Detail = { fu: string; name: string; phone: string; province: string; lang: string; chapters: Ch[]; moved: boolean; movedAt: string; opens: Record<string, number> | null };
-type Data = { notice: string; tgForce?: boolean; moved: { fu: string; name: string; at: string; back: string; here?: boolean; tg?: boolean }[]; found?: Found[]; detail?: Detail };
+type Data = { notice: string; tgForce?: boolean; newOn?: boolean; newCount?: number; moved: { fu: string; name: string; at: string; back: string; here?: boolean; tg?: boolean }[]; found?: Found[]; detail?: Detail };
 
 export default function MoveClient() {
   const { data, error, busy, call } = useAdminApi<Data>("/api/move", "🔁 نقل الطلاب");
@@ -28,6 +28,14 @@ export default function MoveClient() {
               تدور على طالب من لوحة 1 (التطبيق القديم مال صديقك). النقل: ينسخ معلوماته للوحتنا، فصوله المشتراة ببلاش (ما تنحسب بالفلوس)، حسابه بالبوت يبقى نفسه،
               والمحاضرات اللي قبل الامتحان اللي تختاره تنفتحله. من يفتح التطبيق ينتقل تلفونه وحده ويسجل دخول مرة وحدة بنفس رقمه وكلمته.
               <b> يشتغل بعد نشر نسخة التطبيق الجديدة.</b>
+            </div>
+            <div className="card">
+              <h2>🆕 الطلاب الجدد على لوحتنا</h2>
+              <div className="expad exhint">من يشتغل: كل طالب يسجل جديد من التطبيق ينسجل بلوحتنا (لوحة 2)، مو بلوحة 1، وتلفونه ينتقل وحده لإصدار التجريب. الطالب القديم المسجل بلوحة 1 ما ينلمس. <b>شغّله بعد ما صديقك ينشر نسخة التطبيق الرسمية الجديدة.</b>{data.newCount ? ` انسجل بيها لحد هسه: ${data.newCount} طالب.` : ""}</div>
+              <label className="adcheck">
+                <input type="checkbox" checked={!!data.newOn} disabled={busy} onChange={() => void call({ action: "newToStaging", on: !data.newOn })} />
+                <span>{data.newOn ? "🟢 شغّال: الطالب الجديد ينسجل بلوحتنا" : "⚪ مطفي: الطالب الجديد ينسجل بلوحة 1 مثل قبل"}</span>
+              </label>
             </div>
             <div className="card">
               <h2>🔎 ابحث عن طالب</h2>

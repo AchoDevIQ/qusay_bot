@@ -124,7 +124,8 @@ export async function appRegAction(body: Row) {
   // الدخول برقم التلفون بس (قرار قصي العميري 2026-12-04)
   if (body?.action === "phoneLogin") return await phoneLogin(body);
   need(await appRegOn(), "التسجيل الجديد من هنا مسدود هسه. ارجع وسجل من التطبيق", 403);
-  const env: AppEnv = body.env === "staging" ? "staging" : "prod";
+  // 🆕 «الطلاب الجدد على لوحتنا» شغّال: ينسجل ببيانات التجربة حتى لو تلفونه على الإصدار الرسمي، والتطبيق ينقله بعدين
+  const env: AppEnv = body.env === "staging" || await (await import("./moveStudents.ts")).newToStagingOn() ? "staging" : "prod";
   const phone = String(body.phone ?? "").replace(/[\s-]/g, "");
   need(/^07\d{9}$/.test(phone), "رقم الهاتف غير صالح، ارجع واكتبه من جديد");
   const { loadTerms, termsRev } = await import("./terms.ts");
@@ -152,10 +153,10 @@ export async function appRegAction(body: Row) {
   if (r.gov === "بغداد") { const dz = await districtsFor(env); need((r.side === "الكرخ" ? dz.karkh : r.side === "الرصافة" ? dz.rusafa : [...dz.rusafa, ...dz.karkh]).includes(district), "اختار منطقتك من جانبك ببغداد"); }
   need(!busy.has(phone), "طلبك قيد التنفيذ، انتظر شوية");
   busy.add(phone);
-  try { return await register(env, phone, r, district); } finally { busy.delete(phone); }
+  try { return await register(env, phone, r, district, env === "staging" && body.env !== "staging"); } finally { busy.delete(phone); }
 }
 
-async function register(env: AppEnv, phone: string, r: Row, district: string) {
+async function register(env: AppEnv, phone: string, r: Row, district: string, fromProd = false) {
   // التقدم ينحفظ مشفر، حتى إذا وقف بالنص يكمل من نفس الخطوة
   const key = `appreg_${env}_${phone}`;
   const saved = await kvGet(key);
@@ -223,7 +224,9 @@ async function register(env: AppEnv, phone: string, r: Row, district: string) {
     // دخول الرقم يرجع نفس الرمز (ما يبدله)
     await kvSet(pwKey(st.fu), seal(st.password));
     const { logActivity } = await import("./access.ts");
-    await logActivity(uid, "📝 سجل من التطبيق بطريقة البوت");
+    await logActivity(uid, fromProd ? "📝 سجل من التطبيق بطريقة البوت، وانسجل بلوحتنا (🆕 الطلاب الجدد على لوحتنا)" : "📝 سجل من التطبيق بطريقة البوت");
+    // تلفونه على الإصدار الرسمي: التطبيق ينقله لإصدار التجريب من يفتح
+    if (fromProd) await (await import("./moveStudents.ts")).markNewStaging(st.fu);
     await kvSet(key, "");
     // 📝 بالبوت: قائمة وحدة باليوم تتحدث، مو رسالة لكل طالب (طلبه 2026-12-07)
     await (await import("./regDigest.ts")).noteNewReg(r);

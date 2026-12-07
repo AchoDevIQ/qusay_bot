@@ -231,10 +231,21 @@ export async function everMoved(fu: string) { return !!(await moves())[fu]; }
 /** راجع للوحة 1 وما إله حساب عدنا: ما ينربط من جديد لحد ما تنقله مرة ثانية */
 export async function returned(fu: string) { return !!(await moves())[fu]?.back; }
 
+// ---------- 🆕 الطلاب الجدد على لوحتنا (طلب قصي العميري 2026-12-07، خطة صديقه): مفتاح بصفحة «🔁 نقل الطلاب»، مطفي بالأصل.
+//   من يشتغل: كل طالب يسجل جديد من التطبيق، حتى من الإصدار الرسمي، ينسجل ببيانات التجربة (لوحة 2) مو بالحقيقية،
+//   والتطبيق ينقل تلفونه وحده لإصدار التجريب (يسجل دخول برقمه مرة وحدة). فلوحة 1 ما يوصلها طالب جديد بعد.
+//   النقل الوحده يحتاج نسخة التطبيق اللي بيها تحويل المسار (لازم تنشر على الإصدار الرسمي)
+const NEW_KEY = "new_to_staging", NEW_FU = "new_staging_fu";
+export const newToStagingOn = async () => (await kvGet(NEW_KEY)) === "1";
+async function newFus(): Promise<Record<string, string>> { try { const j = JSON.parse(await kvGet(NEW_FU) ?? "{}"); return j && typeof j === "object" ? j : {}; } catch { return {}; } }
+/** سجل جديد ببيانات التجربة من تلفون على الإصدار الرسمي: التطبيق ينقله */
+export async function markNewStaging(fu: string) { const m = await newFus(); if (!m[fu]) { m[fu] = stamp(); await kvSet(NEW_FU, JSON.stringify(m)); } }
+export async function newStagingCount() { return Object.keys(await newFus()).length; }
+
 /** للتطبيق: «staging» ينتقل للباب 2، «stable» يرجع للباب 1، لو ماكو شي */
 export async function trackFor(fu: string, env: "prod" | "staging"): Promise<"staging" | "stable" | null> {
   const m = (await moves())[fu];
-  if (!m) return null;
+  if (!m) return env !== "staging" && (await newFus())[fu] ? "staging" : null;
   if (!m.back && env !== "staging") return "staging";
   if (m.back && env === "staging") return "stable";
   return null;
@@ -263,6 +274,10 @@ export async function moveAction(body: Row) {
   else if (a === "opens") { notice = await changeOpens(uid, String(body.fu ?? ""), (body.opens ?? {}) as Record<string, number>); extra = { detail: await oldDetail(String(body.fu ?? "")) }; }
   else if (a === "back") notice = await moveBack(String(body.fu ?? ""));
   else if (a === "clean") notice = await cleanBack(String(body.fu ?? ""));
+  else if (a === "newToStaging") {
+    await kvSet(NEW_KEY, body.on === true ? "1" : "");
+    notice = body.on === true ? "🆕 تمام: كل طالب يسجل جديد من هسه ينسجل بلوحتنا، وتلفونه ينتقل لإصدار التجريب وحده" : "⏸ رجع الطالب الجديد ينسجل بلوحة 1 مثل قبل";
+  }
   else need(a === "list", "أمر غير معروف");
   const linked = new Map((await find("app_links")).map((l) => [String(l.fu), Number(l.uid)]));
   const here = new Set((await find("students")).map((s) => Number(s.user_id)));
@@ -270,5 +285,5 @@ export async function moveAction(body: Row) {
   const { linkedTg, tgForceOn } = await import("./tgLink.ts");
   const list = await Promise.all(Object.entries(await moves()).map(async ([fu, x]) => ({ fu, name: x.name, at: x.at, back: x.back ?? "", here: !!x.back && here.has(linked.get(fu) ?? Number(x.uid)), tg: !!await linkedTg(linked.get(fu) ?? Number(x.uid)) })));
   list.sort((p, q) => q.at.localeCompare(p.at));
-  return { notice, moved: list, tgForce: await tgForceOn(), ...extra };
+  return { notice, moved: list, tgForce: await tgForceOn(), newOn: await newToStagingOn(), newCount: await newStagingCount(), ...extra };
 }

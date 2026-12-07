@@ -12,6 +12,8 @@ export async function GET() {
     const { ensure } = await import("../../../lib/webApi.ts");
     const { appRegOn } = await import("../../../lib/appReg.ts");
     await ensure();
-    return Response.json({ bot: await appRegOn() }, { headers: { "Cache-Control": "no-store" } });
+    // staging: «🆕 الطلاب الجدد على لوحتنا» شغّال، فالتطبيق اللي على الإصدار الرسمي ينتقل لإصدار التجريب قبل ما يسجل
+    const { newToStagingOn } = await import("../../../lib/moveStudents.ts");
+    return Response.json({ bot: await appRegOn(), staging: await newToStagingOn() }, { headers: { "Cache-Control": "no-store" } });
   } catch { return Response.json({ bot: false }, { headers: { "Cache-Control": "no-store" } }); }
 }

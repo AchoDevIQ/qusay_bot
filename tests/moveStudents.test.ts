@@ -137,3 +137,21 @@ test("🔗 المنقول انحذف ورجع انربط برقم جديد: در
   assert.equal(await M.followUid("FU9", 901), false, "نفس الرقم: ما يسوي شي");
   assert.equal(await M.followUid("NOPE", 5), false, "مو منقول: ما يسوي شي");
 });
+
+test("🆕 الطلاب الجدد على لوحتنا: مطفي بالأصل، ومن يشتغل الجديد اللي سجل من الإصدار الرسمي ينتقل (2026-12-07)", async () => {
+  const off = await M.moveAction({ initData: sign(1), action: "list" }) as { newOn: boolean };
+  assert.equal(off.newOn, false);
+  assert.equal(await M.newToStagingOn(), false);
+  assert.equal(await M.trackFor("NEW1", "prod"), null);
+  const on = await M.moveAction({ initData: sign(1), action: "newToStaging", on: true }) as { newOn: boolean; notice: string };
+  assert.equal(on.newOn, true);
+  assert.match(on.notice, /لوحتنا/);
+  await M.markNewStaging("NEW1");
+  assert.equal(await M.trackFor("NEW1", "prod"), "staging", "تلفونه على الرسمي: ينتقل");
+  assert.equal(await M.trackFor("NEW1", "staging"), null, "صار بالتجريب: يبقى");
+  assert.equal(await M.trackFor("OLD1", "prod"), null, "الطالب القديم ما ينلمس");
+  const back = await M.moveAction({ initData: sign(1), action: "newToStaging", on: false }) as { newOn: boolean; newCount: number };
+  assert.equal(back.newOn, false);
+  assert.equal(back.newCount, 1);
+  await assert.rejects(M.moveAction({ initData: sign(5), action: "newToStaging", on: true }));
+});
