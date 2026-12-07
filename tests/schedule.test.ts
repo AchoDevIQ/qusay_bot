@@ -271,20 +271,47 @@ test("الوقت لكل يوم مستقل، ومواعيد المكان توصل
   assert.equal(j84.catchup, true);
   // لحد ما يسوي جدول تعويضه: ولا امتحان من الفصل التعويضي بجدوله، فما ينحسب غايب
   assert.equal(j84.items.filter((i: any) => i.at && !String(i.state).startsWith("notbought")).length, 0);
-  // يختار كم امتحان بالأسبوع وبيا أيام (ما محدد بداية الفصل الجاي: كله مكثف)
-  const day84 = j84.catchPlan.week[0].d;
-  await assert.rejects(act(184, "lateCatchup", { hour: j84.catchHours[0] }), /كم امتحان بالأسبوع/);
-  await assert.rejects(act(184, "lateCatchup", { hour: 3, per1: 1, days1: [day84] }), /الساعة|ساعة/);
-  const c84 = await act(184, "lateCatchup", { hour: j84.catchHours[0], per1: 1, days1: [day84] });
+  // 📅 الشاشة الجديدة: نحسبله العدد اللي يلحگ بيه، ويختار العدد والأيام ووقت كل يوم
+  const mk = j84.makeup;
+  assert.ok(mk && mk.count === 3 && mk.need.online >= 1 && mk.need.online <= 4, "فاته امتحان: نحسبله العدد اللي يلحگ بيه");
+  assert.equal(mk.exams[0].group, "2020-01-01");   // بترتيب مواعيد جماعته: اللي فاته أول
+  assert.equal(mk.center, null);   // إلكتروني: ماكو حضوري
+  const n84 = mk.need.online, days84 = mk.online.slice(0, n84).map((x: any) => x.d);
+  const times84 = Object.fromEntries(mk.online.slice(0, n84).map((x: any) => [x.d, x.times[0].t]));
+  await assert.rejects(act(184, "mkPreview", { join: true, days: days84, times: times84 }), /كم امتحان بالأسبوع/);
+  await assert.rejects(act(184, "mkPreview", { join: true, per: n84, days: days84, times: { ...times84, [days84[0]]: "03:17" } }), /وقت يوم/);
+  const pv = await act(184, "mkPreview", { join: true, per: n84, days: days84, times: times84 });
+  assert.ok(pv.mkPlan.items.length >= 1 && pv.mkPlan.items.length < 3);
+  assert.ok(pv.mkPlan.join, "يلحگ جماعته");
+  const c84 = await act(184, "mkConfirm", { join: true, per: n84, days: days84, times: times84 });
   assert.equal(c84.late.length, 0);
+  assert.equal(c84.makeup, null);
+  assert.equal(c84.mkState.canGiveUp, true);
   const cu = await find("sched_items", { user_id: 184, kind: "catchup" });
-  assert.equal(cu.length, 1);
+  assert.equal(cu.length, pv.mkPlan.items.length);
   assert.equal(Number(cu[0].fixed), 1);
   assert.ok(String(cu[0].at) > todayStr(), "من باچر");
   const after84 = await act(184, "info");
   assert.ok(after84.items.some((i: any) => i.catchup), "يطلع بجدوله وما ينمسح");
   // بعد جدول التعويض: الجاي من الفصل يرجع ويا الطلاب
   assert.ok(after84.items.some((i: any) => !i.catchup && i.state !== "notbought"), "الجاي ويا الطلاب");
+  // «😕 ما دا ألحگ»: الباقي من الفصل يصير خاص بنفس أيامه وأوقاته
+  const g84 = await act(184, "mkGiveUp");
+  assert.equal(g84.mkState.canGiveUp, false);
+  assert.equal((await find("sched_items", { user_id: 184, kind: "catchup" })).length, 3);
+  assert.ok(!g84.items.some((i: any) => !i.catchup && i.state !== "notbought" && i.status === "waiting"), "ولا امتحان ويا الطلاب من الفصل");
+  // اشترى الفصل التعويضي وما عنده جدول: ما ينسأل «ويا الطلاب لو خاص»، تطلعله شاشة التعويض
+  await student(185);
+  await put("exam_access", { user_id: 185, chapter: "الفصل الأول", order_id: 1, created: "1" });
+  const i85 = await act(185, "info");
+  assert.equal(i85.needsChoice, true);
+  assert.ok(i85.makeup && i85.makeup.count === 3);
+  const d85 = i85.makeup.online.slice(0, 2).map((x: any) => x.d), t85 = Object.fromEntries(d85.map((d: number) => [d, "17:00"]));
+  const c85 = await act(185, "mkConfirm", { join: false, per: 2, days: d85, times: t85 });
+  assert.equal(c85.mode, "general");
+  assert.equal(c85.makeup, null);
+  assert.equal(c85.repick, false, "وقته ويا جماعته يختاره بعدين");
+  assert.equal((await find("sched_items", { user_id: 185, kind: "catchup" })).length, 3);
   await setMakeup("الفصل الأول", false);
 
   calls.length = 0;
@@ -1657,4 +1684,35 @@ test("🚀 سيطرة التسريع: «انتبه» للطالب بس، وإذ�
   await kvSet("accel_rules", "{}");
   await remove("place_dates", { center_id: 0 }, { where: (r) => ex.includes(r.exam_id as number) });
   if (old) await put("place_slots", old); else await remove("place_slots", { center_id: 0 });
+});
+
+test("📅 التعويض: يلحگ جماعته لو يبقى خاص، والعدد اللي يلحگ بيه ينحسب وحده", async () => {
+  const { seqPlan, seqNeed } = await import("../lib/schedApi.ts");
+  // جماعته: امتحان كل أسبوع يوم الاثنين، من 2027-01-04. هو يبدي 2027-02-01 (فاته 4)
+  const seq = Array.from({ length: 8 }, (_, i) => ({ id: i + 1, group: addDays("2027-01-04", i * 7) }));
+  const ok = () => true;
+  // امتحان بالأسبوع ما يلحگ، اثنين بالأسبوع يلحگ
+  assert.equal(seqNeed(seq, [0, 1, 2, 3, 4, 5], "2027-02-01", null, ok), 3);
+  const two = seqPlan(seq, { days: [1, 3, 5], timeOf: () => "17:00" }, "2027-02-01", null, ok, true);
+  assert.ok(two.joinAt !== null && two.done);
+  assert.ok(two.items.length < 8 && two.items.length >= 4);
+  assert.ok(seq[two.joinAt!].group! > two.items[two.items.length - 1].at.slice(0, 10), "يلحگهم بعد آخر امتحان خاص");
+  // يومين ورا بعض عادي
+  const near = seqPlan(seq, { days: [1, 2], timeOf: () => "17:00" }, "2027-02-01", null, ok, false);
+  assert.equal(near.items.length, 8);
+  assert.equal(near.items[0].at, "2027-02-02 17:00");
+  assert.equal(near.items[1].at, "2027-02-03 17:00");
+  // خاص لحد نهاية الفصل: كلها خاص
+  const priv = seqPlan(seq, { days: [1, 3], timeOf: (wd) => (wd === 1 ? "10:00" : "19:00") }, "2027-02-01", null, ok, false);
+  assert.equal(priv.items.length, 8);
+  assert.equal(priv.joinAt, null);
+  assert.equal(priv.items[1].at, "2027-02-04 19:00");   // كل يوم بوقته
+  // جماعته خلصوا الفصل: ما يلحگهم بأي عدد
+  const gone = seq.map((x) => ({ ...x, group: addDays(x.group!, -60) }));
+  assert.equal(seqNeed(gone, [0, 1, 2, 3, 4, 5], "2027-02-01", null, ok), null);
+  // من يبدي الفصل الجاي: الباقي يخف لامتحان واحد بالأسبوع
+  const slow = seqPlan(gone, { days: [0, 2, 4], timeOf: () => "17:00" }, "2027-02-01", "2027-02-08", ok, false);
+  assert.equal(slow.items.filter((x) => x.at < "2027-02-08").length, 3);
+  const after = slow.items.filter((x) => x.at >= "2027-02-08").map((x) => x.at.slice(0, 10));
+  assert.ok(after.every((d, i) => i === 0 || d === addDays(after[i - 1], 7)), "أسبوعي");
 });

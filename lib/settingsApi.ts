@@ -14,7 +14,8 @@ async function onlineData() {
     if (l && !labels.includes(l)) labels.push(l);
   }
   const manual = await manualOnlineOnly(), stages = await chapterStages();
-  return { mkNotice: await makeupNotice(), mkDefault: MAKEUP_NOTICE_DEFAULT, chapters: labels.map((label) => ({ label, on: manual.includes(label), stage: stages[label] ?? null, now: stageNow(stages[label]) })) };
+  const mkIn = await (await import("./schedApi.ts")).mkInPerson();
+  return { mkNotice: await makeupNotice(), mkDefault: MAKEUP_NOTICE_DEFAULT, chapters: labels.map((label) => ({ label, on: manual.includes(label), mkIn: mkIn.includes(label), stage: stages[label] ?? null, now: stageNow(stages[label]) })) };
 }
 export async function onlineAction(body: Row) {
   await authed(body?.initData, "online");
@@ -34,6 +35,13 @@ export async function onlineAction(body: Row) {
       await setChapterStage(label, body);
       notice = "✅ انحفظت مواعيد " + label;
     }
+  } else if (body.action === "mkinperson") {
+    // 🏫 «يمكن تعويضه حضوري» لكل فصل (طلب قصي العميري 2026-12-07)
+    need(data.chapters.some((c) => c.label === label), "الفصل غير موجود");
+    const set = new Set(data.chapters.filter((c) => c.mkIn).map((c) => c.label));
+    if (set.has(label)) set.delete(label); else set.add(label);
+    await kvSet("makeup_inperson", JSON.stringify([...set].sort()));
+    notice = set.has(label) ? `🏫 ${label}: طالب الحضوري يگدر يعوضه بمركزه` : `💻 ${label}: تعويضه إلكتروني بس`;
   } else if (body.action === "mknotice") {
     const t = String(body.text ?? "").split(String.fromCharCode(13)).join("").trim().slice(0, 600);
     await kvSet("makeup_notice", t === MAKEUP_NOTICE_DEFAULT ? "" : t);

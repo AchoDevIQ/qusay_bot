@@ -86,7 +86,11 @@ test("صفحات المدير ممنوعة على المساعد والطالب"
 });
 
 test("الفصول الإلكترونية", async () => {
-  assert.deepEqual((await online({ action: "list" })).chapters, [{ label: "الفصل الأول", on: false, stage: null, now: "" }]);
+  assert.deepEqual((await online({ action: "list" })).chapters, [{ label: "الفصل الأول", on: false, mkIn: false, stage: null, now: "" }]);
+  // 🏫 «يمكن تعويضه حضوري» لكل فصل
+  assert.equal((await online({ action: "mkinperson", label: "الفصل الأول" })).chapters[0].mkIn, true);
+  assert.equal(await kvGet("makeup_inperson"), JSON.stringify(["الفصل الأول"]));
+  assert.equal((await online({ action: "mkinperson", label: "الفصل الأول" })).chapters[0].mkIn, false);
   assert.equal((await online({ action: "toggle", label: "الفصل الأول" })).chapters[0].on, true);
   assert.equal(await kvGet("online_only"), JSON.stringify(["الفصل الأول"]));
   assert.equal((await online({ action: "toggle", label: "الفصل الأول" })).chapters[0].on, false);

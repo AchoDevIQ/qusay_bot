@@ -17,8 +17,8 @@ type PlacePreview = { items: { title: string; at: string; locked: boolean }[]; w
 type Preview = { items: { title: string; at: string; skip?: boolean }[]; days: number; maxPerDay: number; perWeek: number };
 type Info = {
   centerInfo?: { name: string; address: string; phone: string; whatsapp: string; telegram: string } | null;
-  slowOk?: boolean; basics?: Basics | null; viewOnly?: boolean; manage?: boolean; accelOut?: boolean; appLink: string; attendCode: string; myCode?: string; ipad?: boolean | null; phoneExam?: boolean; inPerson: boolean; place: string; mode: string | null; needsChoice: boolean; repick: boolean; optional: { exam: number; title: string; chapter: string; minutes: number }[]; picks: Record<string, string> | null; late: { title: string; at: string }[]; catchup?: boolean; catchHours?: number[];
-  catchPlan?: CatchPlan | null; early?: EarlyInfo | null; ahead?: AheadInfo | null; aheadPlan?: AheadPlan | null; guardWait?: { pending: number[]; old: boolean; travel: string; canTravel?: boolean } | null; days: { d: number; name: string; times: { t: string; label: string; full?: boolean }[] }[]; placePreview?: PlacePreview;
+  slowOk?: boolean; basics?: Basics | null; viewOnly?: boolean; manage?: boolean; accelOut?: boolean; appLink: string; attendCode: string; myCode?: string; ipad?: boolean | null; phoneExam?: boolean; inPerson: boolean; place: string; mode: string | null; needsChoice: boolean; repick: boolean; optional: { exam: number; title: string; chapter: string; minutes: number }[]; picks: Record<string, string> | null; late: { title: string; at: string }[]; catchup?: boolean; makeup?: MakeupView | null; mkState?: MkState | null;
+  early?: EarlyInfo | null; ahead?: AheadInfo | null; aheadPlan?: AheadPlan | null; guardWait?: { pending: number[]; old: boolean; travel: string; canTravel?: boolean } | null; days: { d: number; name: string; times: { t: string; label: string; full?: boolean }[] }[]; placePreview?: PlacePreview;
   name: string; remaining: number; canDrop?: { exam: number; title: string }[]; toPlan?: { exam: number; title: string; chapter: string; skip: boolean }[]; perWeekMax?: number; pace?: Pace; needsBuild: boolean; schedule: { start: string; end: string; weekdays: number[]; hour: number; times: Record<string, string[]> | null; hol?: { from: string; to: string } | null } | null; items: Item[]; holidays: Hol[]; midHol?: { from: string; to: string; reason: string } | null; gap: number;
   today: string; nowMs?: number; minStart: string; startDays?: string[]; placeHol?: { from: string; to: string } | null; placeClosed?: { from: string; to: string } | null; table?: unknown; window: number; perDay: number; week: { i: number; name: string }[]; hours: number[]; offDays?: number[]; holiday: { start: string; days: number } | null; holReq?: { from: string; to: string; at: string } | null;
   preview?: Preview; notice?: string; error?: string; cp?: { key: string; image: string; text: string } | null; stop?: { image: string; bubble?: string }; comp?: Comp | null; lectureFiles?: string[]; inExam?: boolean; lateText: string; closedText: string; room?: Room; obj?: Obj; paper?: Paper;
@@ -170,19 +170,20 @@ export default function MyExamsClient() {
         )}
         {!info && !error && <div className="empty qload">جاري التحميل...</div>}
         {info?.basics && !info.viewOnly && <BasicsCard need={info.basics} busy={busy} save={(b) => void call({ action: "setBasics", ...b })} />}
-        {info?.repick && !info.basics && <Picker info={info} busy={busy} call={call} />}
-        {info && info.late.length > 0 && <LateAsk info={info} busy={busy} call={call} />}
+        {info?.repick && !info.basics && <Picker info={info} busy={busy} call={call} joined={!!info.mkState?.join} />}
+        {info?.makeup && !info.basics ? <MakeupAsk key={info.makeup.chapters.join()} info={info} busy={busy} call={call} /> : info && info.late.length > 0 && <LateAsk info={info} busy={busy} call={call} />}
+        {info?.mkState?.canGiveUp && !info.viewOnly && <MkGiveUp busy={busy} call={call} />}
         {info?.guardWait && (info.guardWait.pending.length > 0 || info.guardWait.old) && (
           <div className="card"><div className="hmlink">
             <div>✍️ <b>ولي أمرك بعده ما استلم {info.guardWait.pending.length > 1 ? `${info.guardWait.pending.length} درجات` : "درجتك"}.</b> الدرجة والورقة المصححة والاعتراض ينفتحن ورا ما يدوس «✅ استلمت». {info.guardWait.old ? "ولأن مرت 3 أيام، المتجر والتصويت والمنافسة مقفولين هسه. الدراسة والامتحانات مفتوحة دايماً." : "إذا مرت 3 أيام وما استلم، المتجر والتصويت والمنافسة ينقفلن."}</div>
             {info.guardWait.travel ? <div className="exhint">✈️ القفل مأجّل: {info.guardWait.travel}</div> : info.guardWait.canTravel && <button type="button" className="btn ghost" disabled={busy} onClick={() => void call({ action: "askTravel" })}>✈️ ولي أمري مسافر</button>}
           </div></div>
         )}
-        {info?.needsChoice && !info.basics && <Choice info={info} busy={busy} call={call} />}
+        {info?.needsChoice && !info.basics && !info.makeup && <Choice info={info} busy={busy} call={call} />}
         {info && !info.basics && !info.needsChoice && info.needsBuild && info.mode === "slow" && <SlowBuild info={info} busy={busy} call={call} />}
         {info && !info.basics && !info.needsChoice && info.needsBuild && info.mode !== "slow" && (info.inPerson && info.startDays?.length ? <CenterBuild info={info} busy={busy} call={call} /> : <Build info={info} busy={busy} call={call} />)}
         {info && info.mode !== "general" && info.mode !== "slow" && info.schedule && !info.needsBuild && !info.inPerson && <MyHoliday info={info} busy={busy} call={call} />}
-        {info && info.mode === "general" && !info.repick && <MyTimes info={info} busy={busy} call={call} />}
+        {info && info.mode === "general" && !info.repick && Object.keys(info.picks ?? {}).length > 0 && <MyTimes info={info} busy={busy} call={call} />}
         {info && selfExam > 0 && !info.viewOnly && <SelfStart info={info} exam={selfExam} busy={busy} enter={enterOptional} />}
         {info?.early && !info.repick && !info.late.length && !info.viewOnly && <EarlyCard e={info.early} busy={busy} call={call} />}
         {info?.ahead && !info.early?.offer && !info.repick && !info.late.length && !info.viewOnly && <AheadCard a={info.ahead} plan={info.aheadPlan ?? null} busy={busy} call={call} />}
@@ -202,9 +203,6 @@ export default function MyExamsClient() {
   );
 }
 
-/** جدول التعويض: شنو يختار الطالب. phase2 يوم يبدي الفصل الجاي (منه يخف)، light: بدا وما بقى غير الخفيف */
-type CatchPlan = { phase2: string | null; light: boolean; maxHeavy: number; maxLight: number; week: { d: number; name: string }[];
-  center: { name: string; days: { d: number; name: string; times: { t: string; label: string }[] }[] } | null };
 /** الآيباد: الشاشة عريضة (أصغر جهة 600 أو أكثر)، والتلفون ضيق */
 // الآيباد: الشاشة عريضة. بعض المتصفحات (وجوه بعض التطبيقات) ترجع عرض الشاشة صفر، فناخذ الأكبر من الشاشة والنافذة،
 // والآيباد الحديث يگول عن نفسه «Macintosh» ويا لمس، فهو آيباد حتى لو القياس غلط (طلبه 2026-11-28: «ما فتح عنده بالآيباد»)
@@ -215,78 +213,129 @@ const isTablet = () => {
     return ipad || side >= 600;
   } catch { return false; }
 };
-/** «يوم بين يوم»: نفس فحص البوت، حتى يبين الغلط قبل ما يدوس */
-function daysErr(days: number[], per: number) {
-  if (days.length !== per) return `اختار ${per === 1 ? "يوم واحد" : `${per} أيام`}`;
-  const pairs = days.filter((d) => days.includes((d + 1) % 7)).length;
-  if (pairs > Math.max(0, per - 3)) return per >= 4 ? "ما يصير أكثر من يومين ورا بعض مرة وحدة" : "خلي يوم بين يوم، لا تختار يومين ورا بعض";
-  return "";
-}
-function DaysPick({ title, max, per, setPer, days, setDays, week }: { title: string; max: number; per: number; setPer: (n: number) => void; days: number[]; setDays: (d: number[]) => void; week: { d: number; name: string }[] }) {
-  const err = daysErr(days, per);
+/** 📅 جدول التعويض (اتفاق قصي العميري 2026-12-07): نحسبله من يبدي وكم امتحان بالأسبوع حتى يلحگ جماعته،
+ *  وهو يوافق يلحگهم لو يبقى جدول خاص لحد نهاية الفصل. بعدها إطارات: العدد، الأيام، ووقت كل يوم */
+type MkDay = { d: number; name: string; times: { t: string; label: string }[] };
+type MakeupView = { chapters: string[]; count: number; start: string; starts: string[]; phase2: string | null; max: number; exams: { title: string; group: string | null }[];
+  need: { online: number | null; ipad: number | null }; online: MkDay[]; center: { name: string; days: MkDay[] } | null };
+type MkPlan = { items: { title: string; at: string }[]; done: boolean; join: { title: string; day: string | null } | null; slowFrom: string | null };
+type MkState = { join: boolean; joined: boolean; waiting: number; canGiveUp: boolean };
+const NUMS = ["امتحان واحد", "امتحانين", "3 امتحانات", "4 امتحانات"];
+function MakeupAsk({ info, busy, call }: { info: Info; busy: boolean; call: (b: Record<string, unknown>) => Promise<Info | null> }) {
+  const m = info.makeup!;
+  const [mode, setMode] = useState<"online" | "ipad">("online");
+  const [kit, setKit] = useState(false);
+  const [start, setStart] = useState(m.start);
+  const [early, setEarly] = useState(false);
+  const [join, setJoin] = useState<boolean | null>(null);
+  const [per, setPer] = useState(1);
+  const [days, setDays] = useState<number[]>([]);
+  const [times, setTimes] = useState<Record<string, string>>({});
+  const [open, setOpen] = useState<number | null>(null);
+  const [plan, setPlan] = useState<MkPlan | null>(null);
+  const ipad = mode === "ipad" && !!m.center;
+  const week = ipad ? m.center!.days : m.online;
+  const need = ipad ? m.need.ipad : m.need.online;
+  const body = { mode, kit, start, join: !!join, per, days, times };
+  const ready = days.length === per && days.every((d) => times[String(d)]) && (!ipad || kit);
+  const reset = () => { setDays([]); setTimes({}); setOpen(null); setPlan(null); };
+  const chs = m.chapters.join(" و");
+  if (join === null) {
+    return (
+      <div className="card rgcard rghi">
+        <h2>📅 جدول تعويضك</h2>
+        <div className="hmlink">
+          <div>{chs} بدا من فترة، وفاتك منه امتحانات. نرتبلك امتحاناته ({m.count} امتحان) بجدول خاص بالأيام اللي تختارها.</div>
+          <div className="mkplan">
+            📌 تبدي من: <b>{prettyDay(start)}</b>
+            {m.starts.length > 1 && !early && <><br /><button type="button" className="mked" onClick={() => setEarly(true)}>✏️ أريد أبدي أبكر</button></>}
+            {early && <div className="mkgrid">{m.starts.map((d) => <button type="button" key={d} className={`mkchip${start === d ? " on" : ""}`} onClick={() => { haptic(); setStart(d); }}>{prettyDay(d).split(" ")[0]}<span className="t">{prettyDay(d).split(" ")[1]}</span></button>)}</div>}
+            <br />{need
+              ? <>حتى تلحگ جماعتك لازم تمتحن <b>{NUMS[need - 1]} بالأسبوع</b> أو أكثر. إذا أقل، ما تلحگهم وتبقى جدول خاص لحد نهاية الفصل.</>
+              : <>جماعتك سابقيك بهذا الفصل، فتمتحنه كله بجدول خاص.</>}
+            {m.phase2 && <><br />🐢 من يبدون جماعتك الفصل الجاي (<b>{prettyDay(m.phase2)}</b>) تمشي وياهم بيه، والباقي من هذا الفصل يخف وحده لـ<b>امتحان واحد بالأسبوع</b>.</>}
+          </div>
+          {m.center && (
+            <>
+              <div className="mklbl">وين تمتحن التعويض؟</div>
+              <div className="mkgrid two">
+                <button type="button" className={`mkchip${mode === "online" ? " on" : ""}`} onClick={() => { haptic(); setMode("online"); reset(); }}>💻 إلكتروني من البيت</button>
+                <button type="button" className={`mkchip${mode === "ipad" ? " on" : ""}`} onClick={() => { haptic(); setMode("ipad"); reset(); }}>🏫 حضوري بـ{m.center.name}</button>
+              </div>
+              {ipad && <>
+                <div className="exhint">بالمركز ما تنطبعلك أسئلة: تحل على آيبادك بالقلم. من يسجلون حضورك تنفتح أسئلتك بالآيباد بس، مو بالتلفون.</div>
+                <label className="chk"><input type="checkbox" checked={kit} onChange={(e) => setKit(e.target.checked)} /> ✅ عندي آيباد وقلم، وإنترنت شغال وياي بالمركز</label>
+              </>}
+            </>
+          )}
+          {need && <button type="button" className="agkey" disabled={busy} onClick={() => { haptic(); setJoin(true); setPer(need); reset(); }}>✅ موافق، ألحگ جماعتي</button>}
+          <button type="button" className="agkey" disabled={busy} onClick={() => { haptic(); setJoin(false); setPer(Math.min(2, week.length)); reset(); }}>👤 أبقى جدول خاص لحد نهاية الفصل</button>
+        </div>
+      </div>
+    );
+  }
+  const tap = (d: number) => {
+    haptic(); setPlan(null);
+    if (!days.includes(d)) { if (days.length < per) { setDays([...days, d]); setOpen(d); } return; }
+    if (open === d) { setDays(days.filter((x) => x !== d)); const t = { ...times }; delete t[String(d)]; setTimes(t); setOpen(null); } else setOpen(d);
+  };
+  const openDay = week.find((x) => x.d === open);
   return (
-    <div className="expad">
-      <b>{title}</b>
-      <label>كم امتحان بالأسبوع؟</label>
-      <select value={per} onChange={(e) => { setPer(Number(e.target.value)); setDays([]); }}>{Array.from({ length: max }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n === 1 ? "امتحان واحد" : n === 2 ? "امتحانين" : `${n} امتحانات`}</option>)}</select>
-      <label>بيا أيام؟</label>
-      <div className="exline">{week.map((w) => (
-        <label key={w.d} className="chk"><input type="checkbox" checked={days.includes(w.d)} disabled={!days.includes(w.d) && days.length >= per}
-          onChange={(e) => setDays(e.target.checked ? [...days, w.d] : days.filter((x) => x !== w.d))} /> {w.name}</label>
-      ))}</div>
-      {err && <div className="exhint exbad">{err}</div>}
+    <div className="card rgcard rghi">
+      <h2>📅 جدول تعويضك</h2>
+      <div className="hmlink">
+        <button type="button" className="exbtn" onClick={() => setJoin(null)}>⬅️ رجوع</button>
+        <div className="mkplan">{join ? <>✅ <b>تلحگ جماعتك.</b> تبدي من {prettyDay(start)}.</> : <>👤 <b>جدول خاص لحد نهاية الفصل.</b> تبدي من {prettyDay(start)}.</>}</div>
+        <div className="mklbl">كم امتحان بالأسبوع؟</div>
+        <div className="mkgrid four">{NUMS.slice(0, Math.min(m.max, week.length)).map((t, i) => (
+          <button type="button" key={t} disabled={!!join && !!need && i + 1 < need} className={`mkchip${per === i + 1 ? " on" : ""}`} onClick={() => { haptic(); setPer(i + 1); reset(); }}>{t}</button>
+        ))}</div>
+        <div className="mklbl">بيا أيام؟ دوس اليوم واختار وقته</div>
+        <div className="mkgrid">{week.map((w) => {
+          const on = days.includes(w.d), t = times[String(w.d)];
+          return (
+            <button type="button" key={w.d} disabled={!on && days.length >= per} className={`mkchip${on ? " on" : ""}${open === w.d ? " open" : ""}`} onClick={() => tap(w.d)}>
+              {w.name}{on && <span className="t">{t ? ampm(t) : "اختار الوقت ⌄"}</span>}
+            </button>
+          );
+        })}</div>
+        {openDay && (
+          <div className="mktimes">
+            <div className="mklbl">وقت يوم {openDay.name}:</div>
+            <div className="mkgrid">{openDay.times.map((x) => (
+              <button type="button" key={x.t} className={`mkchip sm${times[String(openDay.d)] === x.t ? " on" : ""}`} onClick={() => { haptic(); setPlan(null); setTimes({ ...times, [String(openDay.d)]: x.t }); setOpen(null); }}>{x.label}</button>
+            ))}</div>
+            <div className="exhint">دوس اليوم مرة ثانية إذا تريد تشيله.</div>
+          </div>
+        )}
+        {!plan && <button type="button" className="agkey" disabled={busy || !ready} onClick={async () => { const r = await call({ action: "mkPreview", ...body }) as (Info & { mkPlan?: MkPlan }) | null; if (r?.mkPlan) setPlan(r.mkPlan); }}>📅 سويلي الجدول</button>}
+        {plan && (
+          <>
+            {plan.items.length > 0 && <table className="extable"><tbody>{plan.items.map((i) => <tr key={i.title + i.at}><td>{i.title}</td><td className="adphone">{prettyAt(i.at)}</td></tr>)}</tbody></table>}
+            {plan.join && <div className="mkplan">🎉 بعدها <b>تلحگ جماعتك</b> وتمتحن وياهم من <b>{plan.join.title}</b>{plan.join.day ? ` (${prettyDay(plan.join.day)})` : ""}. وقتك وياهم تختاره من تقرب.</div>}
+            {join && !plan.join && <div className="exhint exbad">بهالعدد والأيام ما تلحگ جماعتك. زيد العدد، لو ارجع واختار «👤 أبقى جدول خاص لحد نهاية الفصل».</div>}
+            {!plan.done && <div className="exhint exbad">ما گدرنا نرتب كل امتحاناتك بهالأيام، اختار أيام ثانية.</div>}
+            {plan.slowFrom && <div className="exhint">🐢 من {prettyDay(plan.slowFrom)} يخف لامتحان واحد بالأسبوع.</div>}
+            <div className="exhint exbad">الامتحان اللي يفوتك وما تدخله ينحسب غياب وصفر، ويدخل بحساب السيطرة، ويوصل خبر لولي أمرك.</div>
+            <button type="button" className="agkey" disabled={busy || !plan.done || (!!join && !plan.join)} onClick={() => void call({ action: "mkConfirm", ...body })}>✅ ثبّت جدول تعويضي</button>
+          </>
+        )}
+      </div>
     </div>
   );
 }
-function CatchupAsk({ info, busy, call }: { info: Info; busy: boolean; call: (b: Record<string, unknown>) => Promise<Info | null> }) {
-  const cp = info.catchPlan!;
-  const hours = info.catchHours ?? [];
-  const [mode, setMode] = useState<"online" | "ipad">("online");
-  const [kit, setKit] = useState(false);
-  const [hour, setHour] = useState(hours.includes(17) ? 17 : hours[0] ?? 17);
-  const [per1, setPer1] = useState(3);
-  const [days1, setDays1] = useState<number[]>([]);
-  const [per2, setPer2] = useState(2);
-  const [days2, setDays2] = useState<number[]>([]);
-  const [times, setTimes] = useState<Record<string, string>>({});
-  const ipad = mode === "ipad" && !!cp.center;
-  const week = ipad ? cp.center!.days.map((x) => ({ d: x.d, name: x.name })) : cp.week;
-  const heavy = !cp.light, light = !!cp.phase2;
-  const chosen = [...new Set([...(heavy ? days1 : []), ...(light ? days2 : [])])];
-  const ready = (!heavy || !daysErr(days1, per1)) && (!light || !daysErr(days2, per2)) && (!ipad || (kit && chosen.every((d) => times[String(d)])));
-  const pickMode = (m: "online" | "ipad") => { setMode(m); setDays1([]); setDays2([]); setTimes({}); };
+/** وافق يلحگ جماعته وبعده بالتعويض: إذا شاف نفسه ما يلحگ، الباقي ينبني خاص لحد نهاية الفصل وحده */
+function MkGiveUp({ busy, call }: { busy: boolean; call: (b: Record<string, unknown>) => Promise<Info | null> }) {
+  const [sure, setSure] = useState(false);
   return (
-    <div className="card">
-      <h2>📅 جدول تعويضك</h2>
+    <div className="card rgcard">
       <div className="hmlink">
-        <div>هاي الامتحانات فاتتك، فنرتبلك جدول تعويض بالأيام اللي تختارها. امتحاناتك ويا جماعتك تبقى مثل ما هي، ويوم امتحانك ويا جماعتك وأيام العطل ما ينحط بيها تعويض:</div>
-        <ul className="hmsteps">{info.late.map((e) => <li key={e.title}>{e.title}</li>)}</ul>
-        {cp.center && (
-          <div className="expad">
-            <b>وين تمتحن؟</b>
-            <label className="chk"><input type="radio" checked={mode === "online"} onChange={() => pickMode("online")} /> 💻 إلكتروني من البيت</label>
-            <label className="chk"><input type="radio" checked={mode === "ipad"} onChange={() => pickMode("ipad")} /> 🏫 حضوري بـ{cp.center.name} بالآيباد</label>
-            {ipad && <>
-              <div className="exhint">بالمركز ما تنطبعلك أسئلة: تحل على آيبادك بالقلم. من يسجلون حضورك تنفتح أسئلتك بالآيباد بس، مو بالتلفون.</div>
-              <label className="chk"><input type="checkbox" checked={kit} onChange={(e) => setKit(e.target.checked)} /> ✅ عندي آيباد وقلم، وإنترنت شغال وياي بالمركز</label>
-            </>}
-          </div>
-        )}
-        {heavy && <DaysPick title={cp.phase2 ? `لحد ${prettyDay(cp.phase2)} (من يبدون جماعتك الفصل الجاي)` : "أيام تعويضك"} max={cp.maxHeavy} per={per1} setPer={setPer1} days={days1} setDays={setDays1} week={week} />}
-        {light && <DaysPick title={heavy ? `من ${prettyDay(cp.phase2!)}: تمشي ويا جماعتك بالفصل الجاي، والتعويض يخف` : "تعويضك ويا الفصل الجديد"} max={cp.maxLight} per={per2} setPer={setPer2} days={days2} setDays={setDays2} week={week} />}
-        {ipad ? chosen.map((d) => {
-          const day = cp.center!.days.find((x) => x.d === d);
-          return day ? (
-            <div key={d}><label>وقت يوم {day.name}</label>
-              <select value={times[String(d)] ?? ""} onChange={(e) => setTimes({ ...times, [String(d)]: e.target.value })}><option value="">اختار</option>{day.times.map((t) => <option key={t.t} value={t.t}>{t.label}</option>)}</select></div>
-          ) : null;
-        }) : <>
-          <label>الساعة اللي تناسبك</label>
-          <select value={hour} onChange={(e) => setHour(Number(e.target.value))}>{hours.map((h) => <option key={h} value={h}>{ampm(`${String(h).padStart(2, "0")}:00`)}</option>)}</select>
+        <div>📅 إنت بجدول تعويض حتى تلحگ جماعتك. إذا شفت نفسك ما تلحگ، نرتبلك الباقي جدول خاص لحد نهاية الفصل بنفس أيامك وأوقاتك.</div>
+        {!sure ? <button type="button" className="agkey" disabled={busy} onClick={() => setSure(true)}>😕 ما دا ألحگ</button> : <>
+          <div className="exhint">متأكد؟ بعدها ما ترجع وياهم بهذا الفصل.</div>
+          <button type="button" className="agkey" disabled={busy} onClick={() => void call({ action: "mkGiveUp" })}>✅ إي، خليه خاص لحد نهاية الفصل</button>
+          <button type="button" className="exbtn" onClick={() => setSure(false)}>⬅️ لا، أكمل</button>
         </>}
-        <div className="exhint exbad">الامتحان اللي يفوتك وما تدخله ينحسب غياب وصفر، ويدخل بحساب السيطرة، ويوصل خبر لولي أمرك.</div>
-        <button type="button" className="btn" disabled={busy || !ready} onClick={() => void call({ action: "lateCatchup", mode: ipad ? "ipad" : "online", kit, hour, times, per1, days1, per2, days2 })}>📅 سويلي جدول التعويض</button>
-        <button type="button" className="btn ghost" disabled={busy} onClick={() => void call({ action: "latePrivate" })}>👤 لا، أريد كل امتحاناتي جدول خاص بأيامي</button>
       </div>
     </div>
   );
@@ -446,7 +495,6 @@ function EarlyCard({ e, busy, call }: { e: EarlyInfo; busy: boolean; call: (b: R
 /** اشترى متأخر وبعض مواعيد مجموعته فاتت */
 function LateAsk({ info, busy, call }: { info: Info; busy: boolean; call: (b: Record<string, unknown>) => Promise<Info | null> }) {
   // الفصل صار تعويضي: جدول تعويض بالأيام اللي يختارها، وما يبقى خيار «تنحسب فايتة»
-  if (info.catchup && info.catchPlan) return <CatchupAsk info={info} busy={busy} call={call} />;
   return (
     <div className="card">
       <h2>⏰ بعض الامتحانات فات موعدها</h2>
@@ -461,7 +509,7 @@ function LateAsk({ info, busy, call }: { info: Info; busy: boolean; call: (b: Re
 }
 
 /** وقت لكل يوم، بكيف الطالب */
-function Picker({ info, busy, call, back }: { info: Info; busy: boolean; call: (b: Record<string, unknown>) => Promise<Info | null>; back?: () => void }) {
+function Picker({ info, busy, call, back, joined }: { info: Info; busy: boolean; call: (b: Record<string, unknown>) => Promise<Info | null>; back?: () => void; joined?: boolean }) {
   const [picks, setPicks] = useState<Record<string, string>>(info.picks ?? {});
   const [seen, setSeen] = useState<PlacePreview | null>(null);
   const ready = info.days.every((d) => d.times.some((x) => x.t === picks[String(d.d)]));
@@ -470,6 +518,7 @@ function Picker({ info, busy, call, back }: { info: Info; busy: boolean; call: (
       <h2>👥 أوقات {info.place}</h2>
       <div className="form">
         {back && <button type="button" className="exbtn" onClick={back}>⬅️ رجوع</button>}
+        {joined && <div className="mkplan">🎉 <b>{info.mkState?.joined ? "لحگت جماعتك!" : "قربت تلحگ جماعتك."}</b> اختار وقتك وياهم بكل يوم.</div>}
         {info.days.map((d) => (
           <div key={d.d}>
             <label>وقتك يوم {d.name}</label>

@@ -803,3 +803,17 @@ html:has(.rsd),html:has(.rsd) body{background:#101929}
 /* 👆 كل زر بصفحاتنا يبين انداس أول ما يندس، حتى لو الشغل ياخذ ثواني (طلب قصي العميري 2026-12-07) */
 button,.btn,.exbtn{-webkit-tap-highlight-color:transparent}
 button:not(:disabled):active,.btn:active,.exbtn:active,a.pkey:active{filter:brightness(.78)}
+/* 📅 جدول التعويض: إطارات «موافق» الكحلية والذهبي من جوه تحت (اتفاق قصي العميري 2026-12-07) */
+.mkplan{background:#16223a;border:1px solid #33476e;border-inline-start:4px solid var(--gold);border-radius:12px;padding:10px 12px;font-size:14.5px;line-height:1.9}
+.mkplan b{color:var(--gold)}
+.mked{margin-top:4px;padding:2px 10px;border:1px solid #33476e;border-radius:8px;background:none;color:#c9d4ea;font-family:inherit;font-weight:600;font-size:12.5px;cursor:pointer}
+.mklbl{font-weight:700;font-size:14px;margin:6px 0 0}
+.mkgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:6px 0 4px}
+.mkgrid.four{grid-template-columns:repeat(4,minmax(0,1fr))}.mkgrid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.mkchip{min-width:0;border-radius:14px;background:linear-gradient(180deg,#26375c,#1d2c47);border:1px solid #33476e;box-shadow:0 4px 0 #CEA239;color:#fff;font:700 14px QAppEn,QAppAr,Cairo,system-ui,sans-serif;text-align:center;padding:9px 4px;cursor:pointer;line-height:1.5}
+.mkchip.on{box-shadow:0 4px 0 #CEA239,inset 0 0 0 2px var(--gold);color:var(--gold)}
+.mkchip.open{background:linear-gradient(180deg,#2f4470,#22355a)}
+.mkchip:disabled:not(.on){background:#141f33;border-color:#26344f;box-shadow:0 4px 0 #2c3a55;color:#5f6e8a;cursor:default}
+.mkchip .t{display:block;font-size:12px;color:var(--gold);font-weight:800;margin-top:2px}
+.mkchip.sm{font-size:13px;padding:7px 2px}
+.mktimes{background:#16223a;border:1px dashed #33476e;border-radius:14px;padding:10px}

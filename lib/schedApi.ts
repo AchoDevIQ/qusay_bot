@@ -30,8 +30,8 @@ import { AsyncLocalStorage } from "node:async_hooks";
 const ownerMode = new AsyncLocalStorage<{ by: number }>();
 const skipIds = async (): Promise<number[]> => (ownerMode.getStore() ? (await find("bank_exams")).map((e) => Number(e.id)) : await skippableExams());
 const onlineIds = async (): Promise<number[]> => (ownerMode.getStore() ? (await find("bank_exams")).map((e) => Number(e.id)) : await onlineOkExams());
-const MANAGE_ACTIONS = new Set(["goOnline", "goCenter", "info", "setBasics", "pace", "table", "tableConfirm", "preview", "confirm", "placePreview", "joinPlace", "slowSave", "slowMove", "movePick", "moveTime", "skipExam", "keepExam", "holidayKeep", "holidayOff", "lateCatchup", "lateKeep", "latePrivate", "aheadPreview", "aheadStart", "earlyUndo"]);
-const MANAGE_FIXES = new Set(["tableConfirm", "confirm", "joinPlace", "slowSave", "aheadStart"]);
+const MANAGE_ACTIONS = new Set(["goOnline", "goCenter", "info", "setBasics", "pace", "table", "tableConfirm", "preview", "confirm", "placePreview", "joinPlace", "slowSave", "slowMove", "movePick", "moveTime", "skipExam", "keepExam", "holidayKeep", "holidayOff", "lateCatchup", "lateKeep", "latePrivate", "aheadPreview", "aheadStart", "earlyUndo", "mkPreview", "mkConfirm", "mkGiveUp"]);
+const MANAGE_FIXES = new Set(["tableConfirm", "confirm", "joinPlace", "slowSave", "aheadStart", "mkConfirm"]);
 
 export const SCHED_PERM = "schedule";
 export async function schedSettings(): Promise<SchedSettings> {
@@ -102,6 +102,211 @@ async function catchView(uid: number, late: Row[], s: SchedSettings) {
     // الحضوري: بمركزه بس، بأيامه وأوقاته، بالآيباد
     center: place.inPerson ? { name: place.label, days: daysView(await placeSlots(place.centerId)).filter((x) => !s.offDays.includes(x.d)) } : null,
   };
+}
+// ---------- 📅 جدول التعويض الجديد (اتفاق قصي العميري 2026-12-07)
+// اللي اشترى فصل تعويضي ما ينسأل «ويا الطلاب لو جدول خاص». امتحانات الفصل بترتيب مواعيد جماعته، من يوم يبدي
+// (بعد الشراء بيومين، ويگدر يقدّم) على أيامه، وكل يوم بوقته. يومين ورا بعض عادي (قراره: «عادي ما عنده مشكلة»).
+//   «✅ ألحگ جماعتي»: أول امتحان موعده ويا جماعته بعد آخر امتحان خاص إله، من عنده يمتحن وياهم والخاص يخلص.
+//   «👤 أبقى خاص»: الفصل كله خاص لحد آخره.
+// ومن يبدون جماعته الفصل الجاي (phase2) الباقي من الخاص يخف لامتحان واحد بالأسبوع. العدد اللي يلحگ بيه ينحسب وحده
+// (1 إلى 4)، وإذا ولا عدد يلحگ ما يطلع «ألحگ جماعتي» أبداً (الفصل كله تعويض)
+export type SeqExam = { id: number; group: string | null };   // group: يوم امتحانه ويا جماعته (null: بعده ما نزل)
+export type SeqPick = { days: number[]; timeOf: (wd: number) => string };
+export function seqPlan(exams: SeqExam[], pick: SeqPick, from: string, phase2: string | null, dayOk: (d: string) => boolean, join: boolean) {
+  const items: { examId: number; at: string }[] = [];
+  let joinAt: number | null = null, last = "", d = from;
+  // بالقسم البطيء: يوم واحد بالأسبوع، أول يوم من أيامه بترتيب الأسبوع
+  const slow = DAY_ORDER.filter((x) => pick.days.includes(x)).slice(0, 1);
+  for (let i = 0, guard = 0; i < exams.length && guard < 900; guard++, d = addDays(d, 1)) {
+    const g = exams[i].group;
+    if (join && (g === null || (last ? g > last : g >= from))) { joinAt = i; break; }
+    const wd = weekdayOf(d);
+    if (!(phase2 && d >= phase2 ? slow : pick.days).includes(wd) || !dayOk(d)) continue;
+    items.push({ examId: exams[i].id, at: `${d} ${pick.timeOf(wd)}` });
+    last = d; i++;
+  }
+  return { items, joinAt, done: joinAt !== null || items.length === exams.length };
+}
+/** k يوم موزعة على أيام الأسبوع المسموحة، للحساب بس */
+const spreadDays = (allowed: number[], k: number) => { const w = DAY_ORDER.filter((d) => allowed.includes(d)); return [...new Set(Array.from({ length: Math.min(k, w.length) }, (_, i) => w[Math.floor((i * w.length) / k)]))]; };
+/** أقل عدد بالأسبوع يلحگ بيه جماعته. null: ما يلحگهم بأي عدد */
+export function seqNeed(exams: SeqExam[], allowed: number[], from: string, phase2: string | null, dayOk: (d: string) => boolean, max = 4) {
+  for (let k = 1; k <= max && k <= allowed.length; k++) {
+    const r = seqPlan(exams, { days: spreadDays(allowed, k), timeOf: () => "00:00" }, from, phase2, dayOk, true);
+    if (r.joinAt !== null && r.items.length > 0) return k;
+  }
+  return null;
+}
+const MK_KEY = (uid: number) => `mk_pick_${uid}`;
+type MkPick = { join: boolean; start: string; mode: "online" | "ipad"; days: number[]; times: Record<string, string>; chapters: string[]; at: string; joined?: string };
+async function mkPickOf(uid: number): Promise<MkPick | null> { try { return JSON.parse(await kvGet(MK_KEY(uid)) ?? "null"); } catch { return null; } }
+const chNorm = (c: string) => c.replace(/[أإآ]/g, "ا").trim();
+/** الفصول اللي ينفع تعويضها حضوري بمركز الطالب (مفتاح قصي العميري لكل فصل) */
+export async function mkInPerson(): Promise<string[]> { try { const j = JSON.parse(await kvGet("makeup_inperson") ?? "[]"); return Array.isArray(j) ? j.map(String) : []; } catch { return []; } }
+/** يوم ينفع للتعويض: مو عطلة، وما بيه امتحان ويا جماعته من غير هذا الفصل، ولا امتحان ثاني إله */
+async function mkDayOk(uid: number, center: number, s: SchedSettings, skip: Set<number>) {
+  const busy = new Set<string>();
+  const days = await placeDays(center);
+  for (const e of await boughtExams(uid)) { const day = days.get(e.id); if (day && !skip.has(e.id)) busy.add(day); }
+  for (const i of await find("sched_items", { user_id: uid, status: "waiting" })) if (!skip.has(Number(i.exam_id))) busy.add(String(i.at).slice(0, 10));
+  const ranges = (await holidays()).filter((h) => !h.insert).flatMap((h) => h.places.filter((p) => p.center === center || p.center === 0));
+  return (d: string) => !busy.has(d) && !inHoliday(d, s) && !s.excluded.includes(d) && !s.offDays.includes(weekdayOf(d)) && !ranges.some((r) => inRange(d, r));
+}
+/** الطالب يحتاج جدول تعويض؟ فصوله، وامتحاناتها بترتيب مواعيد جماعته، ويوم يبدي */
+async function mkSet(uid: number, sched: Row | null, s: SchedSettings) {
+  if (sched && sched.mode !== "general") return null;
+  const place = await placeFor(uid);
+  const center = sched ? Number(sched.center_id) : place.centerId;
+  const days = await placeDays(center);
+  const items = await find("sched_items", { user_id: uid });
+  const left = remaining(await boughtExams(uid), items).filter((e) => !items.some((i) => i.exam_id === e.id && i.kind === "catchup"));
+  const tomorrow = addDays(todayStr(), 1);
+  // يبدي بعد الشراء بيومين (آخر فصل اشتراه من الفصول التعويضية)
+  const since = await chapterSince(uid);
+  const startOf = (chs: string[]) => { const b = chs.map((c) => since.get(c)?.slice(0, 10)).filter((x): x is string => !!x && validDay(x)).sort().pop(); const d = b ? addDays(b, 2) : tomorrow; return d > tomorrow ? d : tomorrow; };
+  let late: Row[];
+  if (sched) late = await lateExams(uid, sched, s);
+  else {
+    // ما عنده جدول بعد: اللي موعده ويا جماعته قبل ما يگدر يبدي فاته
+    const from = startOf([...since.keys()]);
+    const noMk = new Set(await (await import("./makeupVersions.ts")).noMakeupList());
+    late = left.filter((e) => !noMk.has(Number(e.id)) && days.has(e.id) && days.get(e.id)! < from);
+  }
+  if (!late.length || !await hasMakeup(late)) return null;
+  const chapters = [...new Set(late.flatMap((e) => labelChapters(String(e.chapter ?? ""))))];
+  const lateIds = new Set(late.map((e) => e.id));
+  const list = left.filter((e) => labelChapters(String(e.chapter ?? "")).some((c) => chapters.includes(c)) && (lateIds.has(e.id) || !days.has(e.id) || days.get(e.id)! >= todayStr()));
+  const pos = new Map(list.map((e, i) => [e.id, i]));
+  list.sort((a, b) => { const x = days.get(a.id) ?? "9999", y = days.get(b.id) ?? "9999"; return x.localeCompare(y) || pos.get(a.id)! - pos.get(b.id)!; });
+  return { place, center, chapters, late, list, seq: list.map((e) => ({ id: Number(e.id), group: days.get(e.id) ?? null })), start: startOf(chapters), phase2: await catchPhase2(late) };
+}
+/** أيام وأوقات التعويض: الإلكتروني بساعات الإدارة، والحضوري بأيام مركزه وأوقاته */
+async function mkWeek(set: NonNullable<Awaited<ReturnType<typeof mkSet>>>, s: SchedSettings, ipad: boolean) {
+  if (ipad) return daysView(await placeSlots(set.place.centerId)).filter((x) => !s.offDays.includes(x.d));
+  return DAY_ORDER.filter((d) => !s.offDays.includes(d)).map((d) => ({ d, name: DAYS[d], times: allowedHours(s).map((h) => { const t = `${String(h).padStart(2, "0")}:00`; return { t, label: ampm(t) }; }) }));
+}
+/** شنو يشوف الطالب بشاشة التعويض */
+async function mkView(uid: number, sched: Row | null, s: SchedSettings) {
+  const set = await mkSet(uid, sched, s);
+  if (!set) return null;
+  const tomorrow = addDays(todayStr(), 1);
+  const ok = await mkDayOk(uid, set.center, s, new Set(set.seq.map((x) => x.id)));
+  // 🏫 حضوري: بس اللي مشتري حضوري، والفصل مفتوح «يمكن تعويضه حضوري»
+  const inp = (await mkInPerson()).map(chNorm);
+  const ipadOk = set.place.inPerson && set.chapters.every((c) => inp.includes(chNorm(c)));
+  const online = await mkWeek(set, s, false), center = ipadOk ? await mkWeek(set, s, true) : null;
+  const starts: string[] = [];
+  for (let d = tomorrow; d <= set.start && starts.length < 4; d = addDays(d, 1)) starts.push(d);
+  const titles = new Map(set.list.map((e) => [Number(e.id), String(e.title)]));
+  return {
+    chapters: set.chapters, count: set.seq.length, start: set.start, starts, phase2: set.phase2, max: 4,
+    exams: set.seq.map((x) => ({ title: titles.get(x.id) ?? "", group: x.group })),
+    need: { online: seqNeed(set.seq, online.map((x) => x.d), set.start, set.phase2, ok), ipad: center ? seqNeed(set.seq, center.map((x) => x.d), set.start, set.phase2, ok) : null },
+    online, center: center ? { name: set.place.label, days: center } : null,
+  };
+}
+/** يقرا اختيار الطالب ويرتب الخطة */
+async function mkPlanFor(uid: number, body: Row) {
+  const s = await schedSettings();
+  const sched = await one("schedules", { user_id: uid });
+  const set = await mkSet(uid, sched, s);
+  need(set, "ماكو فصل يحتاج جدول تعويض");
+  const ipad = body.mode === "ipad";
+  if (ipad) {
+    const inp = (await mkInPerson()).map(chNorm);
+    need(set!.place.inPerson && set!.chapters.every((c) => inp.includes(chNorm(c))), "هذا الفصل تعويضه إلكتروني بس");
+    need(body.kit === true, "أشّر إن عندك آيباد وقلم، وإنترنت شغال وياك بالمركز");
+  }
+  const week = await mkWeek(set!, s, ipad);
+  const tomorrow = addDays(todayStr(), 1);
+  const start = String(body.start ?? set!.start);
+  need(validDay(start) && start >= tomorrow && start <= set!.start, "اختار يوم البداية من الأيام اللي تطلعلك");
+  const daysIn = Array.isArray(body.days) ? [...new Set((body.days as unknown[]).map(Number))] : [];
+  const per = Number(body.per);
+  need(Number.isInteger(per) && per >= 1 && per <= 4, "اختار كم امتحان بالأسبوع (من 1 إلى 4)");
+  need(daysIn.length === per, `اختار ${per === 1 ? "يوم واحد" : `${per} أيام`}`);
+  const times = (body.times && typeof body.times === "object" ? body.times : {}) as Record<string, unknown>;
+  for (const wd of daysIn) {
+    const day = week.find((x) => x.d === wd);
+    need(day, "بعض الأيام مو من أيام الامتحان");
+    need(day!.times.some((x) => x.t === times[String(wd)]), `اختار وقت يوم ${DAYS[wd]}`);
+  }
+  const join = body.join === true;
+  const ok = await mkDayOk(uid, set!.center, s, new Set(set!.seq.map((x) => x.id)));
+  const plan = seqPlan(set!.seq, { days: daysIn, timeOf: (wd) => String(times[String(wd)]) }, start, set!.phase2, ok, join);
+  return { s, sched, set: set!, ipad, start, days: daysIn, times: Object.fromEntries(daysIn.map((d) => [String(d), String(times[String(d)])])), join, plan };
+}
+/** الخطة للعرض: مواعيد الخاص، ووين يلحگ جماعته */
+function mkShow(p: Awaited<ReturnType<typeof mkPlanFor>>) {
+  const titles = new Map(p.set.list.map((e) => [Number(e.id), String(e.title)]));
+  const j = p.plan.joinAt;
+  return { items: p.plan.items.map((x) => ({ title: titles.get(x.examId) ?? "", at: x.at })), done: p.plan.done, join: j === null ? null : { title: titles.get(p.set.seq[j].id) ?? "", day: p.set.seq[j].group }, slowFrom: p.set.phase2 && p.plan.items.some((x) => x.at >= p.set.phase2!) ? p.set.phase2 : null };
+}
+async function mkConfirm(uid: number, body: Row) {
+  const p = await mkPlanFor(uid, body);
+  need(p.plan.done, "ما گدرنا نرتب كل امتحاناتك بهالأيام، اختار أيام ثانية");
+  need(!p.join || p.plan.joinAt !== null, "بهالعدد ما تلحگ جماعتك. زيد العدد بالأسبوع، لو اختار «👤 أبقى جدول خاص لحد نهاية الفصل»");
+  if (p.ipad) { const why = await seatProblems(p.set.place.centerId, p.plan.items, await student(uid), uid); need(!why, why); }
+  await tx(async () => {
+    // ما عنده جدول: يصير «ويا الطلاب»، ووقته وياهم يختاره من يقرب يلحگهم
+    if (!p.sched) await put("schedules", { user_id: uid, mode: "general", center_id: p.set.center, picks: "{}", created: stamp() });
+    const ids = new Set(p.plan.items.map((x) => x.examId));
+    await remove("sched_items", { user_id: uid, status: "waiting" }, { where: (r) => ids.has(Number(r.exam_id)) && !r.fixed });
+    for (const x of p.plan.items) await insert("sched_items", { user_id: uid, exam_id: x.examId, at: x.at, status: "waiting", kind: "catchup", fixed: 1, catch_place: p.ipad ? "ipad" : null });
+  });
+  await kvSet(MK_KEY(uid), JSON.stringify({ join: p.join, start: p.start, mode: p.ipad ? "ipad" : "online", days: p.days, times: p.times, chapters: p.set.chapters, at: stamp() } satisfies MkPick));
+  const sh = mkShow(p);
+  const last = p.plan.items[p.plan.items.length - 1];
+  await logActivity(uid, `📅 جدول تعويض ${p.set.chapters.join(" و")}: ${p.plan.items.length} امتحان ${p.ipad ? "حضوري بالآيباد" : "إلكتروني"}، ${p.days.length} بالأسبوع${p.join ? sh.join ? `، ويلحگ جماعته بـ${sh.join.title}` : "" : "، خاص لحد نهاية الفصل"}`);
+  return p.plan.items.length
+    ? `✅ انثبت جدول تعويضك: ${p.plan.items.length} امتحان، آخرها ${prettyDay(last.at.slice(0, 10))}.${sh.join ? ` وبعدها تمتحن ويا جماعتك من ${sh.join.title}.` : ""} الامتحان اللي يفوتك ينحسب غياب وصفر.`
+    : "✅ تمشي ويا جماعتك من هسه";
+}
+/** «😕 ما دا ألحگ»: وافق يلحگ وما گدر. الباقي من الفصل يصير خاص لحد آخره، بنفس أيامه وأوقاته */
+async function mkGiveUp(uid: number) {
+  const pk = await mkPickOf(uid);
+  need(pk?.join && !pk.joined, "هذا لطالب وافق يلحگ جماعته");
+  const now = stamp();
+  const sc = await one("schedules", { user_id: uid });
+  need(sc?.mode === "general", "هذا لطالب «ويا الطلاب»");
+  const chs = new Set(pk!.chapters);
+  const ofCh = async (id: unknown) => labelChapters(String((await one("bank_exams", { id }))?.chapter ?? "")).some((c) => chs.has(c));
+  // التعويض الجاي ينشال ويرجع ينبني
+  for (const i of await find("sched_items", { user_id: uid, status: "waiting", kind: "catchup" })) if (String(i.at) > now && await ofCh(i.exam_id)) await remove("sched_items", { id: i.id });
+  const s = await schedSettings();
+  const items = await find("sched_items", { user_id: uid });
+  const days = await placeDays(Number(sc!.center_id));
+  const list: Row[] = [];
+  for (const e of remaining(await boughtExams(uid), items)) if (await ofCh(e.id)) list.push(e);
+  list.sort((a, b) => (days.get(a.id) ?? "9999").localeCompare(days.get(b.id) ?? "9999"));
+  need(list.length, "ماكو امتحانات باقية من الفصل");
+  const seq = list.map((e) => ({ id: Number(e.id), group: days.get(e.id) ?? null }));
+  const ok = await mkDayOk(uid, Number(sc!.center_id), s, new Set(seq.map((x) => x.id)));
+  const plan = seqPlan(seq, { days: pk!.days, timeOf: (wd) => pk!.times[String(wd)] ?? "17:00" }, addDays(todayStr(), 1), await catchPhase2(list), ok, false);
+  need(plan.done, "ما گدرنا نرتب امتحاناتك. تواصل ويا قصي العميري");
+  const ids = new Set(plan.items.map((x) => x.examId));
+  await tx(async () => {
+    await remove("sched_items", { user_id: uid, status: "waiting" }, { where: (r) => ids.has(Number(r.exam_id)) && !r.fixed });
+    for (const x of plan.items) await insert("sched_items", { user_id: uid, exam_id: x.examId, at: x.at, status: "waiting", kind: "catchup", fixed: 1, catch_place: pk!.mode === "ipad" ? "ipad" : null });
+  });
+  await kvSet(MK_KEY(uid), JSON.stringify({ ...pk!, join: false, at: stamp() }));
+  await logActivity(uid, `😕 ما گدر يلحگ جماعته: باقي ${pk!.chapters.join(" و")} صار خاص لحد آخره (${plan.items.length} امتحان)`);
+  return `✅ تمام، رتبنالك الباقي جدول خاص لحد نهاية الفصل: ${plan.items.length} امتحان، آخرها ${prettyDay(plan.items[plan.items.length - 1].at.slice(0, 10))}.`;
+}
+/** حالة تعويضه بعد ما ثبته: يلحگ لو خاص، وإذا خلص تعويضه وهو موافق يلحگ يوصله «🎉 لحگت جماعتك» مرة وحدة */
+async function mkStatus(uid: number) {
+  const pk = await mkPickOf(uid);
+  if (!pk) return null;
+  const all = await find("sched_items", { user_id: uid, kind: "catchup" });
+  // انمسح جدوله (الإدارة رتبته من جديد، لو طلع من جماعته): الاختيار القديم ما يبقى
+  if (!all.length) { await kvSet(MK_KEY(uid), ""); return null; }
+  const waiting = all.filter((i) => i.status === "waiting").length;
+  if (pk.join && !pk.joined && !waiting) {
+    await kvSet(MK_KEY(uid), JSON.stringify({ ...pk, joined: stamp() }));
+    await send(uid, "🎉 <b>لحگت جماعتك!</b> خلص جدولك الخاص، ومن هسه تمتحن ويا جماعتك. افتح «🗓 جدول امتحاناتك» واختار وقتك وياهم.").catch(() => {});
+    pk.joined = stamp();
+  }
+  return { join: pk.join, joined: !!pk.joined, waiting, canGiveUp: pk.join && !pk.joined && waiting > 0 };
 }
 // ---------- 🚀 الفصل الرابع قبل نصف السنة (اتفاق الأستاذ 2026-11-21)
 // المراجعات (امتحانات مربوطة بفصل ثاني بـ «يطلع ويا الفصل»، مثل فاينل الأول والثاني ويا الفصل الثالث) إجبارية، وجدولها ما يتحرك.
@@ -974,6 +1179,11 @@ async function studentInfo(uid: number) {
   const place = await placeFor(uid);
   const slots = await placeSlots(place.centerId);
   const late = general ? await lateExams(uid, sched!, s) : [];
+  const mkSt = general ? await mkStatus(uid) : null;
+  const mkHold = !!mkSt && mkSt.waiting > 0 && !await (async () => {
+    const pd = await placeDays(sched!.center_id), lim = addDays(todayStr(), 7);
+    return left.some((e) => { const d = pd.get(e.id); return !!d && d >= todayStr() && d <= lim; });
+  })();
   // جدول المكان كله يطلع حتى يعرف شوكت يخلص، والفصول اللي ما اشتراها مقفولة
   const lockedRows: Row[] = [];
   // طالب المنهج الإنجليزي يشوف عناوين الامتحانات بالإنجليزي
@@ -1030,7 +1240,8 @@ async function studentInfo(uid: number) {
     // 📅 الحضوري يختار يوم البداية من تواريخ أيام مركزه الجاية، مو بكيفه (طلبه 2026-12-04: «يطلع له التواريخ اللي بقت… مو بكيفه»)
     startDays: place.inPerson && slots.length ? availableDays(addDays(todayStr(), 1), addDays(todayStr(), 90), [...new Set(slots.map((x) => x.d))], { ...s, excluded: [...s.excluded, ...await studentHolidayDays(uid)] }).slice(0, 16) : [],
     // الإدارة غيرت الأوقات واللي اختاره راح: يختار من جديد
-    repick: general && !picksFit(slots, picksOf(sched!)),
+    // ويا التعويض: وقته ويا جماعته يختاره من يقرب امتحانه وياهم (أسبوع قبله)، لو من يخلص تعويضه
+    repick: general && !picksFit(slots, picksOf(sched!)) && !mkHold,
     picks: general ? picksOf(sched!) : null,
     schedule: sched && !general ? { start: sched.start_day, end: sched.end_day, weekdays: JSON.parse(sched.weekdays), hour: sched.hour, times: sched.picks ? JSON.parse(sched.picks) : null, hol: holOf(sched.hol) ?? null } : null,
     holidays: await myHolidays(uid, sched), midHol: await midHolidayRow(sched, s), gap: s.gap,
@@ -1045,8 +1256,9 @@ async function studentInfo(uid: number) {
     comp: await studentComp(uid),
     late: late.map((e) => ({ title: e.title, at: e.at })), lateText: LATE_TEXT, closedText: CLOSED_TEXT,
     // فصل صار تعويضي: يطلعله جدول تعويضي مكثف بدل «تنحسب فايتة»
-    catchup: late.length > 0 && await hasMakeup(late), catchHours: allowedHours(s),
-    catchPlan: late.length > 0 && await hasMakeup(late) ? await catchView(uid, late, s) : null,
+    catchup: late.length > 0 && await hasMakeup(late),
+    // 📅 جدول التعويض الجديد: يلحگ جماعته لو خاص لحد نهاية الفصل، وحالته بعد ما ثبته
+    makeup: await mkView(uid, sched, s), mkState: mkSt,
     // 🚀 يبدي الفصل اللي ورا العطلة من هسه، ويا المراجعات لو بدونها
     early: await earlyView(uid, sched, s),
     // ⏩ يقدم امتحانات الفصل اللي جماعته بعدهم ما بدوه، بالأيام اللي يختارها
@@ -1314,7 +1526,7 @@ export async function myExamAction(body: Row) {
     need(await student(mg.uid), "الطالب غير موجود");
     return await ownerMode.run({ by: mg.by }, async () => {
       const r = await myExamAction(body) as Row;
-      if (ma !== "info" && !["pace", "table", "preview", "placePreview", "aheadPreview"].includes(ma)) {
+      if (ma !== "info" && !["pace", "table", "preview", "placePreview", "aheadPreview", "mkPreview"].includes(ma)) {
         const who = await (await import("./data.ts")).staffName(mg.by);
         await logActivity(mg.uid, `🗓 الإدارة (${who}) ${MANAGE_FIXES.has(ma) ? "رتبت جدول امتحاناته بداله" : "غيرت بجدول امتحاناته"}`);
         await send(mg.uid, MANAGE_FIXES.has(ma) ? "🗓 <b>انثبت جدول امتحاناتك.</b> افتح امتحاناتي وشوف المواعيد." : "🗓 <b>تغير جدول امتحاناتك.</b> افتح امتحاناتي وشوف المواعيد.");
@@ -1349,7 +1561,7 @@ export async function myExamAction(body: Row) {
     const notice = a === "slowSave" ? await slowSave(id, body.items) : await slowMove(id, body.item, body.at);
     return { ...await studentInfo(id), notice };
   }
-  if (["placePreview", "joinPlace", "preview", "confirm", "pace", "table", "tableConfirm", "movePick", "moveTime", "lateCatchup", "lateKeep", "latePrivate"].includes(String(a))) await (await import("./basics.ts")).needBasics(id);
+  if (["placePreview", "joinPlace", "preview", "confirm", "pace", "table", "tableConfirm", "movePick", "moveTime", "lateCatchup", "lateKeep", "latePrivate", "mkConfirm"].includes(String(a))) await (await import("./basics.ts")).needBasics(id);
   if (a === "setBasics") { await (await import("./basics.ts")).setBasics(id, body); return await studentInfo(id); }
   if (a === "pace") return { ...await studentInfo(id), pace: await paceInfo(id, body) };
   if (a === "table" || a === "tableConfirm") {
@@ -1501,6 +1713,11 @@ export async function myExamAction(body: Row) {
     const pace = [heavy && `${days1.length} بالأسبوع${phase2 ? ` لحد ${prettyDay(phase2)}` : ""}`, phase2 && `${days2.length} بالأسبوع${heavy ? " بعدها" : ""}`].filter(Boolean).join("، ");
     await logActivity(id, `📅 أخذ جدول تعويض: ${plan.length} امتحان ${how} من ${prettyDay(plan[0].at.slice(0, 10))} إلى ${prettyDay(plan[plan.length - 1].at.slice(0, 10))} (${pace})`);
     return { ...await studentInfo(id), notice: `✅ انثبت جدول تعويضك: ${plan.length} امتحان، آخرها ${prettyDay(plan[plan.length - 1].at.slice(0, 10))}. الامتحان اللي يفوتك ينحسب غياب وصفر.` };
+  }
+  if (a === "mkPreview") return { ...await studentInfo(id), mkPlan: mkShow(await mkPlanFor(id, body)) };
+  if (a === "mkConfirm" || a === "mkGiveUp") {
+    const notice = a === "mkConfirm" ? await mkConfirm(id, body) : await mkGiveUp(id);
+    return { ...await studentInfo(id), notice };
   }
   if (a === "aheadPreview") return { ...await studentInfo(id), aheadPlan: await aheadPreview(id, body) };
   if (a === "aheadStart") {

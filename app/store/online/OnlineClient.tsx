@@ -6,7 +6,7 @@ import { AdminHeader, StatusBar, useAdminApi } from "../adminPage";
 import { DateInput } from "../shared";
 
 type Stage = { start: string; makeup: number | null; online: number | null; after?: number | null };
-type Ch = { label: string; on: boolean; stage: Stage | null; now: "normal" | "makeup" | "online" | "" };
+type Ch = { label: string; on: boolean; mkIn?: boolean; stage: Stage | null; now: "normal" | "makeup" | "online" | "" };
 type Data = { chapters: Ch[]; notice?: string; mkNotice?: string; mkDefault?: string };
 const NOW: Record<string, string> = { normal: "🟢 هسه: عادي، اللي يشتري يمشي ويا جماعته", makeup: "🟡 هسه: تعويضي، اللي يشتري ياخذ جدول مكثف إلكتروني وبعدين يرجع لمركزه", online: "🔴 هسه: إلكتروني فقط، المتجر يطلع أسعار الإلكتروني بس" };
 
@@ -57,6 +57,10 @@ function Chapter({ c, busy, call }: { c: Ch; busy: boolean; call: (b: Record<str
         <label className="adcheck adtop">
           <input type="checkbox" checked={c.on} disabled={busy} onChange={() => void call({ action: "toggle", label: c.label })} />
           <span>💻 إلكتروني فقط هسه، بيدي (بدون ما أنتظر الأيام)</span>
+        </label>
+        <label className="adcheck">
+          <input type="checkbox" checked={!!c.mkIn} disabled={busy} onChange={() => void call({ action: "mkinperson", label: c.label })} />
+          <span>🏫 يمكن تعويضه حضوري: طالب الحضوري يختار تعويضه بمركزه بالآيباد لو إلكتروني. طالب الإلكتروني تعويضه إلكتروني دايماً</span>
         </label>
       </div>
     </div>
