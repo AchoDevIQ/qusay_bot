@@ -65,14 +65,18 @@ async function myQuestions(uid: number, info: LecInfo): Promise<MyQ[]> {
 /** كل اللي تحتاجه تبويبات المحاضرة. qs: بيها أسئلة بالملزمة (فتطلع «الأسئلة» و«سبورة الحل» و«الحل النموذجي») */
 export async function lecTabsFor(uid: number, id: unknown) {
   const lid = String(id ?? "");
-  if (!/^[0-9a-f-]{32,36}$/i.test(lid)) return { qs: false, board: [] as BoardLesson[], myq: [] as MyQ[], info: null };
+  const none = { wz: 0, ith: 0, book: 0 };
+  if (!/^[0-9a-f-]{32,36}$/i.test(lid)) return { qs: false, secs: none, board: [] as BoardLesson[], myq: [] as MyQ[], info: null };
   const info = await ensureLecInfo(lid);
-  if (!info) return { qs: false, board: await boardFor(lid), myq: [] as MyQ[], info: null };
+  if (!info) return { qs: false, secs: none, board: await boardFor(lid), myq: [] as MyQ[], info: null };
   const { myBooks, ownedChapters } = await import("./notes.ts");
   const { isAdmin } = await import("./data.ts");
   const owns = (await isAdmin(uid)) || (await ownedChapters(uid)).includes(chapterOf(info.ch));
-  const qs = owns && (await lectureQs(await myBooks(uid), info, true)).length > 0;
+  const all = owns ? await lectureQs(await myBooks(uid), info, true) : [];
+  const qs = all.length > 0;
+  // 🎬 كم سؤال بكل قسم: أيقونة لكل قسم بيه أسئلة (الوزاريات، الإثرائيات، دفتر المحاضرات)
+  const secs = { wz: all.filter((x) => x.sec === "wz").length, ith: all.filter((x) => x.sec === "ith").length, book: all.filter((x) => x.sec === "book").length };
   // sol: تبويب «الحل النموذجي» يطلع بس إذا مفتوح للطالب (شنو يشوف الطالب ← 📘 الحل النموذجي)
   const sol = qs && await (await import("./studentVis.ts")).solAllowed(uid);
-  return { qs, sol, board: await boardFor(lid), myq: await myQuestions(uid, info), info: { title: info.title, topic: info.topic, ch: info.ch } };
+  return { qs, sol, secs, board: await boardFor(lid), myq: await myQuestions(uid, info), info: { title: info.title, topic: info.topic, ch: info.ch } };
 }

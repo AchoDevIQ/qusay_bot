@@ -19,6 +19,8 @@ const listKey = (uid: number) => `board_list_${uid}`;
 const SENT = "board_sent";
 const lessonRef = (uid: number, id: string) => `boards/${uid}/${id}.json`;
 const solveRef = (uid: number, lec: string) => `boards/${uid}/solve/${lec}.json`;
+/** ✍️ كتابة الطالب على شرح الأستاذ (نسخته هو، تنحفظ وحدها) */
+const attMineRef = (uid: number, id: string) => `boards/${uid}/att/${id}.json`;
 const ORD = ["", "الأول", "الثاني", "الثالث", "الرابع", "الخامس"];
 
 const readJson = async <T>(k: string, d: T): Promise<T> => { try { const v = JSON.parse(await kvGet(k) ?? ""); return (v ?? d) as T; } catch { return d; } };
@@ -86,7 +88,8 @@ export async function boardAction(body: any) {
     return { lesson: await readLesson(x!.ref) };
   }
   // 📎 من ملحقات المحاضرة بالتطبيق: الأستاذ، أو طالب شاري محاضرات هذا الفصل (بالبوت أو بالتطبيق)
-  if (a === "att") {
+  // ✍️ الطالب يكتب على الشرح نفسه: كتابته تنحفظ وحدها بالسيرفر (attPut)، ومن يرجع يفتحه تطلعله ويا الشرح (طلبه 2026-12-07)
+  if (a === "att" || a === "attPut") {
     const x = (await sentList()).find((y) => y.id === String(body.id ?? ""));
     need(x, "هذا الشرح انسحب", 404);
     if (!teacher) {
@@ -95,7 +98,21 @@ export async function boardAction(body: any) {
       const ok = (await lectureChapters(uid)).includes(x!.chapter) || (await appChapters(uid)).includes(chapterOf(x!.chapter));
       need(ok, `هذا الشرح لطلاب محاضرات الفصل ${ORD[x!.chapter]}`, 403);
     }
-    return { lesson: await readLesson(x!.ref), title: x!.title };
+    if (a === "attPut") {
+      need(!teacher, "شرحك إنت يتعدل من سبورتك");
+      const raw = JSON.stringify(body.lesson ?? null);
+      need(raw.length <= MAX_JSON, "الكتابة كبيرة كلش");
+      const l = cleanLesson(body.lesson);
+      need(l, "الكتابة خربانة");
+      await saveJson(attMineRef(uid, x!.id), l!);
+      return { ok: true };
+    }
+    if (!teacher) {
+      const mine = await files().read(attMineRef(uid, x!.id)).catch(() => null);
+      const l = mine ? cleanLesson(JSON.parse(mine.toString("utf8"))) : null;
+      if (l) return { lesson: l, title: x!.title, mine: true, teacher };
+    }
+    return { lesson: await readLesson(x!.ref), title: x!.title, teacher };
   }
   // ---------- 📘✍️ أسئلة المحاضرة (ملحقات التطبيق): القائمة، وحل الطالب على ورقة A4 (إله بس)
   // 🎬 تبويبات المحاضرة: الأسئلة موجودة؟ وشروحات السبورة، وأسئلة الطالب بهاي المحاضرة

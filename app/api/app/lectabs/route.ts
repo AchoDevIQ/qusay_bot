@@ -15,7 +15,8 @@ export async function POST(req: Request) {
     const link = fu ? await one("app_links", { fu }) : null;
     if (!link) return Response.json({ qs: false, board: 0, myq: 0 });
     const t = await lecTabsFor(Number(link.uid), f.get("lec"));
-    return Response.json({ qs: t.qs, board: t.board.length, myq: t.myq.length }, { headers: { "Cache-Control": "no-store" } });
+    // 🎬 أيقونات جوه المحاضرة (2026-12-07): كم سؤال بكل قسم، وشروحات السبورة نفسها (كل شرح أيقونة تفتحه مباشرة)
+    return Response.json({ qs: t.qs, board: t.board.length, myq: t.myq.length, secs: t.secs, boards: t.board.map((b) => ({ id: b.id, title: b.title })) }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     console.error("lectabs", e);
     return Response.json({ qs: false, board: 0, myq: 0 });

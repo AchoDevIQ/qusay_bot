@@ -162,6 +162,8 @@ export default function BoardClient() {
   /** حلّي: ورقة A4 وأسئلة المحاضرة، والحل ينحفظ وحده إله بس */
   const paper = useRef(false);
   const [solve, setSolve] = useState<{ id: string; title: string } | null>(null);
+  /** ✍️ الطالب فاتح شرح الأستاذ: كتابته عليه تنحفظ وحدها بالسيرفر */
+  const [attMine, setAttMine] = useState("");
 
   // ---------- الرسم
   const bgOf = useCallback((ref?: string | null) => {
@@ -358,6 +360,12 @@ export default function BoardClient() {
     if (solve) {
       const t = window.setTimeout(() => {
         void api({ action: "solvePut", lec: solve.id, lesson: lesson.current }).then(() => setDirty(false)).catch((e) => say(`ما انحفظ حلك: ${(e as Error).message}`));
+      }, 1500);
+      return () => window.clearTimeout(t);
+    }
+    if (attMine) {
+      const t = window.setTimeout(() => {
+        void api({ action: "attPut", id: attMine, lesson: lesson.current }).then(() => setDirty(false)).catch((e) => say(`ما انحفظت كتابتك: ${(e as Error).message}`));
       }, 1500);
       return () => window.clearTimeout(t);
     }
@@ -638,6 +646,7 @@ export default function BoardClient() {
   };
   /** قبل ما يروح الشرح المفتوح: تريد تحفظه؟ */
   const guard = (then: () => void) => {
+    if (attMine && dirty) { setBusy("جاري حفظ كتابتك..."); void api({ action: "attPut", id: attMine, lesson: lesson.current }).then(() => { setDirty(false); then(); }).catch((e) => say(`ما انحفظت كتابتك: ${(e as Error).message}`)).finally(() => setBusy("")); return; }
     if (solve && dirty) { setBusy("جاري حفظ حلك..."); void api({ action: "solvePut", lec: solve.id, lesson: lesson.current }).then(() => { setDirty(false); then(); }).catch((e) => say(`ما انحفظ حلك: ${(e as Error).message}`)).finally(() => setBusy("")); return; }
     if (!dirty || isBlank()) { then(); return; }
     setAsk({ text: "تريد تحفظ الشرح قبل؟", buttons: [
@@ -718,7 +727,8 @@ export default function BoardClient() {
       const r = await api({ action: "att", id });
       const l = cleanLesson(r.lesson)!;
       loadLesson(l, "", r.title ?? l.title ?? "شرح الأستاذ");
-      setDirty(!st?.teacher);
+      // الطالب: كتابته تنحفظ وحدها، بلا «احفظ» (طلبه 2026-12-07). الأستاذ: مثل قبل
+      if (st?.teacher || r.teacher) setDirty(true); else { setAttMine(id); setDirty(false); }
     } catch (e) { say(`صار خطأ: ${(e as Error).message}`); } finally { setBusy(""); }
   }
   const unsend = (m: Meta) => setAsk({ text: `تسحب «${m.title}»؟ ينشال من شروحات الطلاب${m.app ? " ومن ملحقات المحاضرة بالتطبيق" : ""}. اللي حفظوه بسبوراتهم يبقى إلهم.`, buttons: [
@@ -951,7 +961,7 @@ export default function BoardClient() {
   const exit = () => guard(() => { setPop(""); setOutro(true); });
   // الطلوع ما يمسح اللي قدامه (طلبه 2026-11-27: «تطلع لي الشاشة اللي طلعت منها، بآخر إعدادات اخترتها»):
   // اللي بالشاشة يبقى مسودة بالجهاز، ومن يرجع ينفتح نفسه. «شرح جديد» أو فتح شرح ثاني يبدله
-  const doExit = () => { if (dirty && !solve) keepDraft(); setDirty(false); if (history.length > 1) history.back(); else window.close(); window.setTimeout(() => setOutro(false), 1500); };
+  const doExit = () => { if (dirty && !solve && !attMine) keepDraft(); setDirty(false); if (history.length > 1) history.back(); else window.close(); window.setTimeout(() => setOutro(false), 1500); };
   // «−»: الأدوات تنزل وشريط المتصفح (اللي بيه الرابط) يختفي هم، حتى الطلاب ما يشوفون الرابط بالشاشة أو بالتصوير (طلبه 2026-11-27).
   // ما يطلّع من ملء الشاشة أبداً (قبل جان «−» يطلّع منها فيبين الرابط). بنافذة السبورة لحالها (أيقونة اللابتوب) ماكو رابط أصلاً،
   // فما تصير ملء الشاشة حتى يبقى زر تصغير الويندوز «−» فوگ ظاهر
@@ -1036,7 +1046,7 @@ export default function BoardClient() {
         <canvas ref={liveC} className="qb-c qb-live" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onLostPointerCapture={onUp} />
         {pull && <div className="qb-hint qb-pull">{pull === "add" ? "⬆️ اترك حتى تنضاف صفحة جديدة" : pull === "next" ? "⬆️ اترك للصفحة الجاية" : "⬇️ اترك للصفحة السابقة"}</div>}
         {placing && <div className="qb-hint">دوس بالمكان اللي تريد تبدي منه، واسحب لليسار لو لليمين: يطلع مربع بحدود الكتابة، ومن ترفع إصبعك تنحط</div>}
-        {newVer && <button type="button" className="qb-upd" onClick={() => { if (!solve) keepDraft(); location.reload(); }}>🔄 أكو تحديث جديد للسبورة. دوس هنا حتى يتحدث (كتابتك تبقى)</button>}
+        {newVer && <button type="button" className="qb-upd" onClick={() => { if (!solve && !attMine) keepDraft(); location.reload(); }}>🔄 أكو تحديث جديد للسبورة. دوس هنا حتى يتحدث (كتابتك تبقى)</button>}
         {tool === "move" && !selN && <div className="qb-hint">دوس على كتابة أو صورة، أو اسحب مربع حوالين اللي تريد تحركه. الكتابة تگدر تعدلها بـ«✏️ عدّل الكتابة»</div>}
         {tool === "move" && selN > 0 && <div className="qb-selbar">
           <span>اسحبه لمكان ثاني، أو كبّره من الدوائر الذهبية</span>
