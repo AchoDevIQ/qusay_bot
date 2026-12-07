@@ -532,13 +532,14 @@ export async function receiptPage(oid: number, framed = false): Promise<string |
 /** صفحة تنطبع: شريط فوگ بيه «اطبع» و«رجوع» (بتطبيق قصي العميري الطباعة تنطلب من التطبيق: تختار أي طابعة، أو «حفظ PDF») */
 export function withPrintBar(html: string, label: string, auto = false, saveUrl = "") {
   // 💾 «احفظ PDF» زر منفصل: بجهاز البيع الطباعة تروح للطابعة مباشرة وما يطلع خيار الحفظ (طلبه 2026-12-06)
-  const save = saveUrl ? ` <button onclick='qsave(${JSON.stringify(saveUrl)})' style="font:700 20px Cairo,sans-serif;padding:14px 22px;border:0;border-radius:12px;background:#fff;color:#141F33;border:2px solid #FFC947;margin:4px">💾 احفظ PDF</button>` : "";
-  const bar = `<div class="noprint" style="position:sticky;top:0;background:#141F33;padding:10px;text-align:center;z-index:9"><button onclick="window.print()" style="font:700 20px Cairo,sans-serif;padding:14px 28px;border:0;border-radius:12px;background:#FFC947;color:#141F33;margin:4px">${label}</button>${save} <button onclick="history.back()" style="font:700 18px Cairo,sans-serif;padding:14px 22px;border:0;border-radius:12px;background:#fff;color:#141F33;margin:4px">↩️ رجوع</button></div><style>@media print{.noprint{display:none!important}}</style>`;
+  const save = saveUrl ? ` <button onclick='qsave(${JSON.stringify(saveUrl)},this)' style="font:700 20px Cairo,sans-serif;padding:14px 22px;border:0;border-radius:12px;background:#fff;color:#141F33;border:2px solid #FFC947;margin:4px">💾 احفظ PDF</button>` : "";
+  const bar = `<style>.noprint button{transition:transform .06s,filter .06s}.noprint button:active{transform:translateY(2px);filter:brightness(.8)}</style><div class="noprint" style="position:sticky;top:0;background:#141F33;padding:10px;text-align:center;z-index:9"><button onclick="window.print()" style="font:700 20px Cairo,sans-serif;padding:14px 28px;border:0;border-radius:12px;background:#FFC947;color:#141F33;margin:4px">${label}</button>${save} <button onclick="history.back()" style="font:700 18px Cairo,sans-serif;padding:14px 22px;border:0;border-radius:12px;background:#fff;color:#141F33;margin:4px">↩️ رجوع</button></div><style>@media print{.noprint{display:none!important}}</style>`;
   // زر الطباعة فوك الوصل، وتنفتح الطباعة وحدها أول ما تتحمل الصفحة.
   // داخل تطبيق جهاز البيع window.print ما يشتغل بالصفحة، فنطلب الطباعة من التطبيق نفسه
   const pr = "function qprint(){try{if(window.QApp&&QApp.systemPrint)QApp.systemPrint();else window.print()}catch(e){}}"
     // التليگرام ينزل الملف بنافذته، وغيره (المتصفح وجهاز البيع) يفتح الرابط فيتنزل
-    + "function qsave(u){u=new URL(u,location.href).href;var T=window.Telegram&&Telegram.WebApp;try{if(T&&T.downloadFile){T.downloadFile({url:u,file_name:'الطلبات.pdf'});return}if(T&&T.openLink&&T.initData){T.openLink(u);return}}catch(e){}location.href=u}";
+    // ⏳ الزر يبين انداس فوراً، لأن الملف ياخذ ثواني يتحضر (طلبه 2026-12-07)
+    + "function qsave(u,b){if(b){if(b.disabled)return;b.disabled=true;var t=b.innerHTML;b.innerHTML='⏳ جاري تحضير الملف...';b.style.opacity='.75';setTimeout(function(){b.disabled=false;b.innerHTML=t;b.style.opacity=''},9000)}u=new URL(u,location.href).href;var T=window.Telegram&&Telegram.WebApp;try{if(T&&T.downloadFile){T.downloadFile({url:u,file_name:'الطلبات.pdf'});return}if(T&&T.openLink&&T.initData){T.openLink(u);return}}catch(e){}location.href=u}";
   return html.replace(/<body([^>]*)>/i, `<body$1>${bar.replace('onclick="window.print()"', 'onclick="qprint()"')}`)
     .replace(/<\/body>/i, `<script>${pr}${auto ? "setTimeout(qprint,600)" : ""}</script></body>`);
 }

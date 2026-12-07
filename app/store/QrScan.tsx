@@ -12,6 +12,8 @@ export default function QrScan({ onCode, onClose, accept = isStudentQr, title = 
   { onCode: (raw: string) => void; onClose: () => void; accept?: (raw: string) => boolean; title?: string; hint?: string; full?: boolean }) {
   const video = useRef<HTMLVideoElement>(null);
   const [err, setErr] = useState("");
+  // 🌟 لحد ما تشتغل الكاميرا: لوگو قصي العميري، مو شكل الفيديو الرمادي (طلبه 2026-12-07)
+  const [ready, setReady] = useState(false);
   useEffect(() => {
     let stream: MediaStream | null = null, timer: ReturnType<typeof setInterval> | null = null, off = false, done = false;
     const canvas = document.createElement("canvas");
@@ -22,6 +24,7 @@ export default function QrScan({ onCode, onClose, accept = isStudentQr, title = 
         const v = video.current!;
         v.srcObject = stream;
         await v.play();
+        setReady(true);
         const BD = (window as unknown as { BarcodeDetector?: new (o: { formats: string[] }) => Det }).BarcodeDetector;
         let det: Det | null = null;
         try { det = BD ? new BD({ formats: ["qr_code"] }) : null; } catch { det = null; }
@@ -55,9 +58,10 @@ export default function QrScan({ onCode, onClose, accept = isStudentQr, title = 
   if (full) return (
     <div style={{ position: "fixed", inset: 0, zIndex: 100, background: "#000", display: "flex", flexDirection: "column" }}>
       {err ? <div className="exhint exbad" style={{ margin: "auto 16px", textAlign: "center" }}>⚠️ {err}</div>
-        : <video ref={video} playsInline muted style={{ flex: 1, width: "100%", objectFit: "cover", minHeight: 0 }} />}
+        : <video ref={video} playsInline muted poster={BLANK} style={{ flex: 1, width: "100%", objectFit: "cover", minHeight: 0, background: "#101929" }} />}
+      {!err && !ready && <Wait />}
       <div style={{ position: "absolute", top: 0, left: 0, right: 0, padding: "18px 16px", textAlign: "center", color: "#FFC947", fontWeight: 800, fontSize: 17, background: "linear-gradient(#000c,#0000)" }}>{title}</div>
-      <div style={{ position: "absolute", left: "50%", top: "50%", width: "64vw", height: "64vw", maxWidth: 320, maxHeight: 320, transform: "translate(-50%,-50%)", border: "3px solid #F9C445", borderRadius: 22, boxShadow: "0 0 0 2000px rgba(0,0,0,.35)", pointerEvents: "none" }} />
+      {ready && <div style={{ position: "absolute", left: "50%", top: "50%", width: "64vw", height: "64vw", maxWidth: 320, maxHeight: 320, transform: "translate(-50%,-50%)", border: "3px solid #F9C445", borderRadius: 22, boxShadow: "0 0 0 2000px rgba(0,0,0,.35)", pointerEvents: "none" }} />}
       <button type="button" onClick={onClose} style={{ position: "absolute", bottom: 24, left: "50%", transform: "translateX(-50%)", borderRadius: 14, border: "1px solid #33476e", background: "linear-gradient(180deg,#26375c,#1d2c47)", boxShadow: "0 4px 0 #CEA239", color: "#fff", fontFamily: "inherit", fontWeight: 800, fontSize: 16, padding: "12px 28px" }}>✖ سد الكاميرا</button>
     </div>
   );
@@ -65,8 +69,20 @@ export default function QrScan({ onCode, onClose, accept = isStudentQr, title = 
     <div className="card">
       <h2>{title}</h2>
       <div className="exhint">{hint}</div>
-      {err ? <div className="exhint exbad">⚠️ {err}</div> : <video ref={video} playsInline muted style={{ width: "100%", borderRadius: 12, background: "#000", marginTop: 8 }} />}
+      {err ? <div className="exhint exbad">⚠️ {err}</div> : <div style={{ position: "relative", marginTop: 8 }}><video ref={video} playsInline muted poster={BLANK} style={{ width: "100%", minHeight: 220, borderRadius: 12, background: "#101929", display: "block" }} />{!ready && <Wait />}</div>}
       <button type="button" className="exbtn adtop" onClick={onClose}>✖ سد الكاميرا</button>
+    </div>
+  );
+}
+
+/** صورة فاضية بدل شكل الفيديو الرمادي اللي يطلّعه الأندرويد قبل ما تشتغل الكاميرا */
+const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+function Wait() {
+  return (
+    <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", alignContent: "center", gap: 14, background: "#101929", borderRadius: "inherit", pointerEvents: "none" }}>
+      <img src="/app-logo.png" alt="" style={{ width: 110, height: 110, objectFit: "contain", animation: "qwait 1.2s ease-in-out infinite alternate" }} />
+      <div style={{ color: "#F9C445", fontWeight: 800, fontSize: 16 }}>جاري فتح الكاميرا...</div>
+      <style>{"@keyframes qwait{from{opacity:.55;transform:scale(.94)}to{opacity:1;transform:scale(1)}}@media (prefers-reduced-motion:reduce){img{animation:none!important}}"}</style>
     </div>
   );
 }

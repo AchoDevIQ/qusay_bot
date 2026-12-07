@@ -47,6 +47,14 @@ export async function tgLinkUrl(uid: number) {
   return `https://t.me/${bot}?start=tgl_${code}`;
 }
 
+/** 🗑 الطالب انمسح: تليگرامه ينفك وياه، حتى يگدر ينربط بحساب جديد (طلبه 2026-12-07) */
+export async function unlinkTg(uid: number) {
+  const tg = await linkedTg(uid);
+  await kvSet(`tg_of_${uid}`, "0");
+  cache.delete(`tg_of_${uid}`);
+  if (tg) { await kvSet(`uid_of_tg_${tg}`, "0"); cache.delete(`uid_of_tg_${tg}`); }
+}
+
 export const LINK_OK = "✅ <b>انربط حسابك بكيوماث</b>\nارجع للتطبيق، ينفتح وحده.\nمن هسه درجاتك ورسائلك وتنبيهات امتحاناتك توصلك هنا وبالتطبيق 🌷";
 
 /** الطالب داس «ابدأ» بالبوت من الرابط: tg = رقم تليگرامه */
@@ -64,7 +72,9 @@ export async function linkTg(tg: number, code: string): Promise<{ ok?: string; e
     if (await one("students", { user_id: tg }).catch(() => null)) return { error: "⚠️ هذا التليگرام مربوط بحساب طالب ثاني." };
   }
   const other = await uidOfTg(tg);
-  if (other && other !== uid) return { error: "⚠️ هذا التليگرام مربوط بحساب طالب ثاني." };
+  // 🗑 الطالب الثاني انمسح: ربطه القديم ما ينحسب (طلبه 2026-12-07: «مسحت الطالب وبعده يگول مربوط بطالب آخر»)
+  if (other && other !== uid && await one("students", { user_id: other }).catch(() => null)) return { error: "⚠️ هذا التليگرام مربوط بحساب طالب ثاني." };
+  if (other && other !== uid) await kvSet(`tg_of_${other}`, "0");
   const old = await linkedTg(uid);
   if (old && old !== tg) await kvSet(`uid_of_tg_${old}`, "0");
   await kvSet(`tg_of_${uid}`, String(tg));

@@ -711,7 +711,7 @@ html:has(.shop),html:has(.shop) body{background:#101929}
 .prow .pp{font-weight:800;color:#F9C445;font-size:14px}.prow .pp s{color:var(--mut);font-weight:600}.prow .pp small{display:block;color:var(--mut);font-weight:600;font-size:11.5px}
 .pq{display:flex;align-items:center;gap:7px}.pq b{min-width:16px;text-align:center;font-size:16px}
 .pqb{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font:800 18px/1 QAppEn,QAppAr,Cairo,system-ui,sans-serif;background:linear-gradient(180deg,#26375c,#1d2c47);border:1px solid #33476e;box-shadow:0 3px 0 #CEA239;color:#fff;margin-bottom:3px;cursor:pointer;padding:0}
-.pqb.add{background:#F9C445;color:#101929;box-shadow:0 3px 0 #a8861f;border-color:#F9C445}
+/* ➕ زر الزائد نفس شكل الناقص: كحلي والذهبي من جوه تحت بس، بلا صفار (طلب قصي العميري 2026-12-07) */
 .pqb:active,.pkey:active{transform:translateY(2px);box-shadow:0 1px 0 #CEA239}
 .pkey{border-radius:10px;padding:7px 12px;font:700 13px QAppEn,QAppAr,Cairo,system-ui,sans-serif;background:linear-gradient(180deg,#26375c,#1d2c47);border:1px solid #33476e;box-shadow:0 3px 0 #CEA239;color:#fff;cursor:pointer;white-space:nowrap}
 .shop .bar{background:#141F33;border-top:1px solid #2a3b5c}
@@ -799,3 +799,7 @@ html:has(.rsd),html:has(.rsd) body{background:#101929}
 .rg .rgaddr::placeholder{color:#c9d3e3;opacity:.85}
 .rg .rgaddr:focus{box-shadow:0 5px 0 var(--gold2),0 0 0 2px var(--gold) inset}
 .rg .rgpk.on{transform:translateY(3px);box-shadow:0 1px 0 var(--gold2),0 0 0 2px var(--gold) inset;color:var(--gold)}
+
+/* 👆 كل زر بصفحاتنا يبين انداس أول ما يندس، حتى لو الشغل ياخذ ثواني (طلب قصي العميري 2026-12-07) */
+button,.btn,.exbtn{-webkit-tap-highlight-color:transparent}
+button:not(:disabled):active,.btn:active,.exbtn:active,a.pkey:active{filter:brightness(.78)}
