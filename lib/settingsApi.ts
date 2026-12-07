@@ -3,7 +3,7 @@ import { find, kvSet, saveCurriculum, type Row } from "./db.ts";
 import { DAYS, DAY_ORDER, toLatinDigits } from "./config.ts";
 import { chapters, groupId, products, qHours, qWhere, student, topics } from "./data.ts";
 import { chapterLabel, manualOnlineOnly } from "./keyboards.ts";
-import { chapterStages, cleanStage, setChapterStage, stageNow } from "./chapterStages.ts";
+import { chapterStages, cleanStage, makeupNotice, MAKEUP_NOTICE_DEFAULT, setChapterStage, stageNow } from "./chapterStages.ts";
 import { authed, need } from "./webApi.ts";
 
 // ---------- مراحل الفصول: تاريخ البداية، أيام التعويض، أيام الإلكتروني فقط، والمفتاح اليدوي
@@ -14,7 +14,7 @@ async function onlineData() {
     if (l && !labels.includes(l)) labels.push(l);
   }
   const manual = await manualOnlineOnly(), stages = await chapterStages();
-  return { chapters: labels.map((label) => ({ label, on: manual.includes(label), stage: stages[label] ?? null, now: stageNow(stages[label]) })) };
+  return { mkNotice: await makeupNotice(), mkDefault: MAKEUP_NOTICE_DEFAULT, chapters: labels.map((label) => ({ label, on: manual.includes(label), stage: stages[label] ?? null, now: stageNow(stages[label]) })) };
 }
 export async function onlineAction(body: Row) {
   await authed(body?.initData, "online");
@@ -34,6 +34,10 @@ export async function onlineAction(body: Row) {
       await setChapterStage(label, body);
       notice = "✅ انحفظت مواعيد " + label;
     }
+  } else if (body.action === "mknotice") {
+    const t = String(body.text ?? "").split(String.fromCharCode(13)).join("").trim().slice(0, 600);
+    await kvSet("makeup_notice", t === MAKEUP_NOTICE_DEFAULT ? "" : t);
+    notice = t ? "✅ انحفظت رسالة التنبيه، وتطلع بالمتجر هسه" : "↩️ رجعت الرسالة الأصلية";
   } else need(body.action === "list", "أمر غير معروف");
   return { ...await onlineData(), notice };
 }

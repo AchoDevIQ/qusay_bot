@@ -49,3 +49,11 @@ export function stageNow(s: Stage | undefined, now = today()): "normal" | "makeu
   if (s.makeup !== null && now >= addDays(s.start, s.makeup)) return "makeup";
   return "normal";
 }
+
+// ⚠️ رسالة التنبيه بالمتجر للفصل اللي صار تعويضي: قصي العميري يكتبها بنفسه من «💻 فصول إلكترونية فقط» (طلبه 2026-12-07).
+//    «{الفصل}» ينكتب مكانه اسم الفصل
+export const MAKEUP_NOTICE_DEFAULT = "⚠️ تنبيه: {الفصل} بدا من فترة. إذا تشتريه، نسويلك جدول تعويضي مكثف إلكتروني للمادة اللي فاتتك، وبعدها ترجع تمتحن ويا جماعتك.";
+export async function makeupNotice() {
+  const { kvGet } = await import("./db.ts");
+  return (await kvGet("makeup_notice"))?.trim() || MAKEUP_NOTICE_DEFAULT;
+}

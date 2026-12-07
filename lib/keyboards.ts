@@ -57,7 +57,7 @@ export async function storeLink(uid?: number) {
     const mk = Object.keys(await (await import("./makeup.ts")).makeupChapters()).filter((l) => !oo.has(l));
     const here = new Set(c.flatMap((ct) => (ct[1] as unknown[][]).map((p) => chapterLabel(p[1] as string))));
     const list = mk.filter((l) => here.has(l)).sort();
-    if (list.length) d.mk = list;
+    if (list.length) { d.mk = list; d.mkT = await (await import("./chapterStages.ts")).makeupNotice(); }
   }
   // 🎁 خصم التفوق بالسيطرة: النسبة والمنتجات اللي عليها (السيرفر يحسبه من جديد ويقارن المجموع)
   if (uid) {

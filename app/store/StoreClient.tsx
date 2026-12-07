@@ -11,7 +11,7 @@ type Gate = "" | "a1" | "a2" | "aw" | "many" | "t1" | "tw";
 // رابع رقم 0: خلص لمنهج الطالب
 type Item = [number, string, number, number?];
 type Data = {
-  c: [string, Item[]][]; g: string[]; f: number[]; w?: string[]; mk?: string[];
+  c: [string, Item[]][]; g: string[]; f: number[]; w?: string[]; mk?: string[]; mkT?: string;
   p?: { n?: string; cu?: string; g?: string; s?: string; a?: string; p1?: string; p2?: string };
   tk?: string;
   // خصم طالب العام: [رقم المنتج، سعر أول نسخة بعد الخصم]. السيرفر يحسبه من جديد ويقارن المجموع
@@ -230,7 +230,8 @@ function Store({ D }: { D: Data }) {
               {[...disc].filter(([id]) => prod.has(id)).map(([id, d]) => <div key={id}>• {prod.get(id)!.n}: بدل <s>{fmt(prod.get(id)!.p)}</s> صار <b>{fmt(d)}</b></div>)}
             </div>
           )}
-          {!!D.mk?.length && <div className="card warn">⚠️ <b>تنبيه:</b> <b>{D.mk.join("، ")}</b> بدا من فترة. إذا تشتريه، نسويلك <b>جدول تعويضي مكثف إلكتروني</b> للمادة اللي فاتتك، وبعدها ترجع تمتحن ويا جماعتك.</div>}
+          {/* ⚠️ نص التنبيه يكتبه قصي العميري من «💻 فصول إلكترونية فقط»، و«{الفصل}» يصير اسم الفصل */}
+          {!!D.mk?.length && <div className="card warn" style={{ whiteSpace: "pre-line" }}>{String(D.mkT || "⚠️ تنبيه: {الفصل} بدا من فترة. إذا تشتريه، نسويلك جدول تعويضي مكثف إلكتروني للمادة اللي فاتتك، وبعدها ترجع تمتحن ويا جماعتك.").split("{الفصل}").map((part, i) => <span key={i}>{i > 0 && <b>{D.mk!.join("، ")}</b>}{part}</span>)}</div>}
           {!!D.lb?.length && <WhereToBuy list={D.lb} gov={P?.g ?? ""} />}
           {D.c.map(([cname, items]) => (
             // 🛒 الشكل ١ (اختاره 2026-12-06): كل منتج سطر مرفوع مثل زر الكيبورد، ويمه زرين صغار للزيادة والنقصان
