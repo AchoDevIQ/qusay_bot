@@ -106,7 +106,7 @@ ${f("الاسم الرباعي", o.name, "big")}${f("المنهج", o.curr)}${f(
 <tr class=s><td colspan=2>مجموع المنتجات</td><td class=n>${num(o.subtotal)}</td></tr>
 <tr class=s><td colspan=2>التوصيل</td><td class=n>${num(o.fee)}</td></tr>
 <tr class=t><td colspan=2>المبلغ الكلي</td><td class=n>${num(o.total)} د.ع</td></tr></table>
-<div class=foot>⚠️ جميع المشتريات غير قابلة للإرجاع إطلاقاً ولأي سبب كان</div></main>
+<div class=foot>جميع المشتريات غير قابلة للإرجاع إطلاقاً ولأي سبب كان</div></main>
 </section>`;
   }));
   return `<!doctype html><html lang=ar dir=rtl><head><meta charset=utf-8><style>${await pageFonts()}
@@ -136,7 +136,7 @@ th{background:#f1f2f5;color:#141F33;border-bottom:2px solid #141F33}
 .n{text-align:center;white-space:nowrap}
 .s td{font-size:11.5px;color:#555}
 .t td{background:#141F33;color:#F9C445;font-weight:900;font-size:14.5px;border-color:#141F33}
-.foot{margin-top:9px;font-size:10px;text-align:center;color:#8a2a20;border:1px dashed #d98b80;border-radius:8px;padding:4px}
+.foot{margin-top:9px;font-size:10px;text-align:center;color:#141F33;font-weight:700}
 /* المنهج الإنجليزي: العمود أخضر بشريط مخطط والجدول أخضر */
 .en aside{background:#0b5d3b;border-left-color:#7fd1a4}
 .en aside h1,.en .no b{color:#fff}.en .no{border-color:#7fd1a4}

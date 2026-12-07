@@ -36,7 +36,17 @@ export async function myAction(body: Row) {
   if (a === "me") {
     const s = await student(uid!);
     need(s, "ما لگينا معلوماتك", 404);
-    return { name: String(s!.name ?? ""), html: await profileText(s!), groups: await profileGroups(s!), note: "🔒 لتغيير أي معلومة تواصل ويا قصي العميري." };
+    // ✏️ المعلومات اللي فتحها قصي العميري بالإعدادات: الطالب يعدلها بنفسه (طلبه 2026-12-07)
+    const edit = await (await import("./selfEdit.ts")).editForm(s!);
+    return { name: String(s!.name ?? ""), html: await profileText(s!), groups: await profileGroups(s!), edit,
+      note: edit ? "✏️ اللي يمه «عدّل» تگدر تغيره بنفسك. الباقي لتغييره تواصل ويا قصي العميري." : "🔒 لتغيير أي معلومة تواصل ويا قصي العميري." };
+  }
+  if (a === "selfSave") {
+    const notice = await (await import("./selfEdit.ts")).saveSelf(uid!, body.form ?? {});
+    const s = await student(uid!);
+    const edit = await (await import("./selfEdit.ts")).editForm(s!);
+    return { name: String(s!.name ?? ""), html: await profileText(s!), groups: await profileGroups(s!), edit, notice,
+      note: edit ? "✏️ اللي يمه «عدّل» تگدر تغيره بنفسك. الباقي لتغييره تواصل ويا قصي العميري." : "🔒 لتغيير أي معلومة تواصل ويا قصي العميري." };
   }
   if (a === "cancel") {
     const o = await one("orders", { id: Number(body.id), user_id: uid! });

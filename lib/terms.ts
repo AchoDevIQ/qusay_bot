@@ -77,7 +77,12 @@ export async function termsAction(body: Row) {
     // ✈️ مفتاح ربط التليگرام الإجباري: مكانه ويا التسجيل وشروطه (طلبه 2026-12-06، جان بـ«🔁 نقل الطلاب»)
     await (await import("./tgLink.ts")).setTgForce(!!body.on);
     notice = body.on ? "✈️ تشغّل: الطالب الجديد والمنقول ما يكمل بالتطبيق إلا يربط تليگرامه" : "✈️ انطفى: ما أحد ينطلب منه يربط";
+  } else if (a === "selfedit") {
+    // ✏️ المعلومات المفتوحة للطلاب يعدلوها بنفسهم من «👤 معلوماتي» (طلبه 2026-12-07)
+    const open = await (await import("./selfEdit.ts")).setOpenFields(body.fields);
+    notice = open.length ? "✅ انحفظ: الطلاب يعدلون المفتوحة بنفسهم" : "🔒 انحفظ: كل المعلومات مقفولة";
   } else need(a === "list", "أمر غير معروف");
-  if (a !== "list" && a !== "tgforce") await kvSet(KEY, JSON.stringify(terms));
-  return { terms, notice, tgForce: await (await import("./tgLink.ts")).tgForceOn() };
+  if (a !== "list" && a !== "tgforce" && a !== "selfedit") await kvSet(KEY, JSON.stringify(terms));
+  const SE = await import("./selfEdit.ts");
+  return { terms, notice, tgForce: await (await import("./tgLink.ts")).tgForceOn(), selfFields: SE.SELF_FIELDS, selfOpen: await SE.openFields() };
 }

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { AdminHeader, Confirm, StatusBar, useAdminApi } from "../adminPage";
 
 type Term = { id: number; text: string; kind?: "cond" | "info"; q?: string; a?: "yes" | "no" };
-type Data = { terms: Term[]; notice: string; tgForce?: boolean };
+type Data = { terms: Term[]; notice: string; tgForce?: boolean; selfFields?: { k: string; t: string; note?: string }[]; selfOpen?: string[] };
 type Call = (b: Record<string, unknown>) => Promise<Data | null>;
 
 export default function TermsClient() {
@@ -31,6 +31,7 @@ export default function TermsClient() {
                   : <Confirm label="✈️ شغّله" disabled={busy} onYes={() => void call({ action: "tgforce", on: true })} />}
               </div>
             </div>
+            {data.selfFields && <SelfEdit fields={data.selfFields} open={data.selfOpen ?? []} busy={busy} call={call} />}
             <div className="exhint tmhint">الطالب الجديد يقرأ هاي بالترتيب. كل وحدة تختار نوعها: «✍️ شرط» يعيد كتابته كله كلمة كلمة (ما يگدر يلصق، والهمزات والفواصل ما تفرق)، لو «📖 تعليمة» يقراها ويدوس «فهمت». التعديل يطبق على اللي يسجلون بعده.</div>
             {data.terms.map((t, i) => <TermCard key={t.id + t.text} term={t} n={i + 1} busy={busy} call={call} />)}
             {!data.terms.length && <div className="empty">ماكو شروط، والطالب يبدي من معلوماته مباشرة.</div>}
@@ -95,6 +96,26 @@ function AddTerm({ busy, call }: { busy: boolean; call: Call }) {
       <textarea className="tmtext" placeholder="اكتب نص الشرط، وينضاف آخر الشروط" rows={4} value={text} onChange={(e) => setText(e.target.value)} />
       <Kind kind={kind} set={setKind} />
       <button type="button" className="btn adtop" disabled={busy || !text.trim()} onClick={async () => { if (await call({ action: "add", text, kind })) { setText(""); setKind("cond"); } }}>إضافة</button>
+    </div>
+  );
+}
+
+/** ✏️ معلومات الطالب: كل وحدة مقفولة لو مفتوحة لكل الطلاب (طلبه 2026-12-07: «بيدي أقفل وبيدي أفتح») */
+function SelfEdit({ fields, open, busy, call }: { fields: { k: string; t: string; note?: string }[]; open: string[]; busy: boolean; call: Call }) {
+  const toggle = (k: string) => void call({ action: "selfedit", fields: open.includes(k) ? open.filter((x) => x !== k) : [...open, k] });
+  return (
+    <div className="card">
+      <h2>✏️ معلومات الطالب: مقفولة لو مفتوحة</h2>
+      <div className="expad exhint">المفتوحة كل طالب يگدر يعدلها بنفسه من «👤 معلوماتي». المقفولة تبقى منك بس (من ملف الطالب). المنهج ونوع الامتحان والمركز يبقن منك دائماً، لأن يغيرن امتحاناته وجدوله.</div>
+      {fields.map((f) => {
+        const on = open.includes(f.k);
+        return (
+          <div key={f.k} className="exadd" style={{ justifyContent: "space-between" }}>
+            <span><b>{f.t}</b>{f.note && <small style={{ display: "block", opacity: 0.75 }}>{f.note}</small>}</span>
+            <button type="button" className="exbtn" disabled={busy} onClick={() => toggle(f.k)}>{on ? "🔓 مفتوحة" : "🔒 مقفولة"}</button>
+          </div>
+        );
+      })}
     </div>
   );
 }
