@@ -6,7 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import Splash, { Outro } from "./Splash";
 import { plot } from "../../../lib/board/plot.ts";
 import { BOXES, STAMPS, makeBox, makeCover, makeStamp, type BoxKind } from "./makers";
-import { SLOGAN, CURVES, GRIDS, NOTEBOOK, NAME_FONTS, woodHeadOf, curveOf, type Grid, BOARDS, DEFAULT_BOARD, DEFAULT_FRAME, ERASERS, FRAMES, H, HEADS, QUICK, SHAPES, SOLIDS, WIDTHS, cleanLesson, emptyLesson, eraseAlong, headOf, hitItem, hlWidth, inRect, areaOf, isLight, isPalm, snapShape, itemBox, moved, palette, scaled, shapeStrokes, unionBox, type Box, type InkStroke, type Item, type Lesson } from "../../../lib/board/engine.ts";
+import { SLOGAN, CURVES, GRIDS, NOTEBOOK, NAME_FONTS, woodHeadOf, curveOf, type Grid, BOARDS, DEFAULT_BOARD, DEFAULT_FRAME, ERASERS, FRAMES, H, HEADS, SHAPES, SOLIDS, WIDTHS, cleanLesson, emptyLesson, eraseAlong, headOf, hitItem, hlWidth, inRect, areaOf, isLight, isPalm, snapShape, itemBox, moved, palette, scaled, shapeStrokes, unionBox, type Box, type InkStroke, type Item, type Lesson } from "../../../lib/board/engine.ts";
 import { pageToken } from "../adminPage";
 import { deviceId, deviceNow, platformNow } from "../shared";
 import { pdfClient } from "../pdfClient";
@@ -1014,6 +1014,15 @@ export default function BoardClient() {
   );
   // القائمة تطلع فوك زرها، بس ما تطلع برا الشاشة
   const popEl = useRef<HTMLDivElement>(null);
+  // 📏 الرصيف يلتم على سطرين بالتلفون (بلا سحب يمين ويسار)، فارتفاعه يتغير: القوائم وإسم الأداة يصعدون فوگه
+  const barEl = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = barEl.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => { if (el.offsetHeight) document.documentElement.style.setProperty("--qbh", `${el.offsetHeight}px`); });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   useLayoutEffect(() => {
     const el = popEl.current;
     if (!el) return;
@@ -1059,7 +1068,7 @@ export default function BoardClient() {
       {barDown && <button type="button" className="qb-tab" aria-label="طلع الأدوات" onClick={() => setBarDown(false)}>⌃ الأدوات</button>}
       {/* 🖊 اسم الأداة اللي بإيدك هسه، فوگ الرصيف (الأزرار بلا كلام) */}
       {!barDown && <div className="qb-curtool">{({ pen: "القلم", hl: "التظليل", eraser: "الممحاة", shape: "الأشكال", move: "التحريك" } as Record<Tool, string>)[tool]}</div>}
-      <div className="qb-bar" style={barDown ? { display: "none" } : undefined} {...tapGuard}>
+      <div className="qb-bar" ref={barEl} style={barDown ? { display: "none" } : undefined} {...tapGuard}>
         {/* 🎨 الشكل ١-ب (اختاره قصي العميري 2026-12-06): كل الأدوات برصيف واحد، وببدايته شعاره واسمه مثل التوقيع */}
         <div className="qb-brand" aria-hidden="true"><img src="/app-logo.png" alt="" /><div><b>قصي العميري</b><small>السبورة</small></div></div>
         <div className="qb-grp">
@@ -1075,7 +1084,7 @@ export default function BoardClient() {
           <Btn id="board" icon={IC.board} t="السبورة" on={pop === "board"} run={(el) => open("board", el)} />
           <Btn icon={IC.mic} t="مايك" on={mic} run={() => { setPop(""); setMic(true); }} />
           <span className="qb-sep" />
-          {QUICK.map((c) => <button key={c} type="button" aria-label="لون" className={`qb-dot${color.toUpperCase() === c ? " on" : ""}`} style={{ background: c }} onClick={() => pickColor(c)} />)}
+          {/* 🎨 بس اللون اللي بإيده، ودوسته تفتح كل الألوان (طلب قصي العميري 2026-12-07: «ليش فارش الألوان كلها؟») */}
           <Btn id="colors" icon={<span className="qb-cur" style={{ background: color }} />} t="ألوان" on={pop === "colors"} run={(el) => open("colors", el)} />
           <span className="qb-sep" />
           {WIDTHS.map((w) => <button key={w} type="button" aria-label="حجم الكتابة" className={`qb-w${set.width === w ? " on" : ""}`} onClick={() => setSet((s) => ({ ...s, width: w }))}><i style={{ width: w * 2 + 4, height: w * 2 + 4 }} /></button>)}
@@ -1426,7 +1435,7 @@ const CSS = `
 .qb.pos-left .qb-grp,.qb.pos-right .qb-grp{flex-direction:column}
 .qb.pos-left .qb-sep,.qb.pos-right .qb-sep{width:46px;height:1px;margin:4px 0}
 .qb.pos-left .qb-dot,.qb.pos-right .qb-dot{margin:3px 0}
-.qb.pos-top .qb-pop{bottom:auto;top:${BAR + 8}px}
+.qb.pos-top .qb-pop{bottom:auto;top:calc(var(--qbh,${BAR}px) + 8px)}
 .qb.pos-left .qb-pop,.qb.pos-right .qb-pop{bottom:auto;max-height:calc(100vh - 16px)}
 .qb.pos-top .qb-tab{bottom:auto;top:0;border-radius:0 0 14px 14px}
 .qb-upd{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:6;border:0;border-radius:12px;background:#F6C94A;color:#141F33;font:inherit;font-weight:800;font-size:15px;padding:8px 16px;box-shadow:0 4px 14px rgba(0,0,0,.35);max-width:calc(100% - 32px)}
@@ -1445,7 +1454,7 @@ const CSS = `
 .qb-w i{background:#dfe5f0;border-radius:50%;display:block}
 .qb-w.on{background:#2c3850;box-shadow:inset 0 0 0 2px #F6C94A}
 .qb-pg{color:#fff;font-size:15px;min-width:56px;text-align:center;direction:ltr;flex:none}
-.qb-pop{position:fixed;bottom:${BAR + 8}px;background:#1F2738;border:1px solid rgba(255,255,255,.27);border-radius:12px;padding:12px;color:#fff;z-index:20;max-width:calc(100vw - 16px);max-height:calc(100vh - ${BAR + 24}px);overflow:auto;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+.qb-pop{position:fixed;bottom:calc(var(--qbh,${BAR}px) + 8px);background:#1F2738;border:1px solid rgba(255,255,255,.27);border-radius:12px;padding:12px;color:#fff;z-index:20;max-width:calc(100vw - 16px);max-height:calc(100vh - var(--qbh,${BAR}px) - 24px);overflow:auto;box-shadow:0 8px 30px rgba(0,0,0,.5)}
 .qb-ptitle{font-size:15px;color:#F6C94A;margin:2px 2px 8px;font-weight:700}
 .qb-row{display:flex;gap:8px;align-items:center}
 .qb-wrap{flex-wrap:wrap;max-width:560px}
@@ -1508,6 +1517,8 @@ const CSS = `
 @media (max-width:900px){.qb-btn{width:52px}.qb-t{font-size:11px}.qb-pal{grid-template-columns:repeat(14,24px)}.qb-pal button{width:24px;height:24px}}
 /* 🎨 الرصيف (الشكل ١-ب، 2026-12-06): شريط واحد مدوّر بخط ذهبي فوگ، أزرار مدوّرة مرفوعة مثل الكيبورد، وببدايته شعاره واسمه */
 .qb-bar{box-sizing:border-box;max-width:calc(100vw - 16px);min-width:0;margin:0 8px 8px;border-radius:24px;background:rgba(22,34,56,.96);border:1px solid #2a3b5c;border-top:3px solid #F9C445;box-shadow:0 10px 26px rgba(0,0,0,.45);padding:0 10px;gap:8px}
+.qb:not(.pos-left):not(.pos-right) .qb-bar{height:auto;min-height:${BAR}px;flex-wrap:wrap;justify-content:space-between;row-gap:0;overflow:visible;padding:3px 10px}
+.qb:not(.pos-left):not(.pos-right) .qb-grp{flex-wrap:wrap;justify-content:center;flex:0 1 auto;min-width:0}
 .qb.pos-top .qb-bar{margin:8px 8px 0;border-top:1px solid #2a3b5c;border-bottom:3px solid #F9C445}
 .qb.pos-left .qb-bar{margin:8px 0 8px 8px;border-top:1px solid #2a3b5c;border-left:3px solid #F9C445}
 .qb.pos-right .qb-bar{margin:8px 8px 8px 0;border-top:1px solid #2a3b5c;border-right:3px solid #F9C445}
@@ -1525,8 +1536,8 @@ const CSS = `
 .qb-w.on{background:linear-gradient(180deg,#2c3f68,#22325a);box-shadow:0 4px 0 #CEA239,inset 0 0 0 2px #F9C445}
 .qb-sep{background:#2a3b5c}
 .qb-pg{color:#fff;font-weight:800}
-.qb-curtool{position:fixed;left:50%;bottom:${BAR + 14}px;transform:translateX(-50%);z-index:24;background:#F9C445;color:#101929;font-weight:800;font-size:13px;border-radius:8px;padding:2px 12px;pointer-events:none;box-shadow:0 4px 10px rgba(0,0,0,.35)}
-.qb.pos-top .qb-curtool{bottom:auto;top:${BAR + 16}px}.qb.pos-left .qb-curtool,.qb.pos-right .qb-curtool{bottom:12px}
+.qb-curtool{position:fixed;left:50%;bottom:calc(var(--qbh,${BAR}px) + 14px);transform:translateX(-50%);z-index:24;background:#F9C445;color:#101929;font-weight:800;font-size:13px;border-radius:8px;padding:2px 12px;pointer-events:none;box-shadow:0 4px 10px rgba(0,0,0,.35)}
+.qb.pos-top .qb-curtool{bottom:auto;top:calc(var(--qbh,${BAR}px) + 16px)}.qb.pos-left .qb-curtool,.qb.pos-right .qb-curtool{bottom:12px}
 .qb.pos-left .qb-bar,.qb.pos-right .qb-bar{max-width:none;max-height:calc(100vh - 16px)}
 @media (max-width:900px){.qb-btn{width:42px;height:42px}.qb-btn.on{width:50px;height:50px}.qb-brand div{display:none}}
 `;
