@@ -271,6 +271,8 @@ export async function appState(form: { id?: unknown; env?: unknown; push?: unkno
   // 🏠 طالب الواجهة الجديدة يروح لرئيسيتنا دايماً، حتى قبل ما يشتري: ما يشوف شاشة الترحيب مال التطبيق القديم
   //    (طلبه 2026-12-06: «هاي من التطبيق القديم… يطلع لي الشاشة الرئيسية اللي اتفقنا عليها»). اللي ما اشتراه صفحاتنا تبينه مقفول
   const bought = env === "staging" || owns || pilot;
+  // 🔑 بعده ما اشترى بس عنده طلب توصيل ينتظر كوده: «مشترياتي» تبقى مفتوحة إله بس، حتى يفعّل الكود (طلبه 2026-12-07)
+  const codeWait = !owns && await (async () => { for (const o of await find("orders", { user_id: uid })) if (Number(o.printed) <= 1 && await one("order_codes", { order_id: o.id, used_at: null })) return true; return false; })().catch(() => false);
   // 🔒 ولي الأمر ما استلم 3 درجات: التطبيق يقفل المحاضرات ويطلّع هاي الرسالة (طلبه 2026-11-29)
   const gl = await import("./guardianLock.ts");
   const guardLock = await gl.studyLocked(uid) ? gl.STUDY_LOCK : "";
@@ -288,7 +290,7 @@ export async function appState(form: { id?: unknown; env?: unknown; push?: unkno
   const tl = await import("./tgLink.ts");
   const tgLink = owns && await tl.needsTgLink(uid).catch(() => false) ? await tl.tgLinkUrl(uid) : "";
   // 🔒 owns: اشترى فصل فعلاً (توصيل لازم يتفعّل كوده). لا: الرئيسية تبين مساري والامتحانات والراصد وولي الأمر مقفولة (الشكل ١، طلبه 2026-12-06)
-  return { pilot, bought, owns, guardian, guardianNote, needSchedule: await needsSchedule(uid), notices: await unreadNotices(uid), chat: await unreadChat(uid), now, alarms, guardLock, slides, tgLink, ...(await toneFor(uid)) };
+  return { pilot, bought, owns, codeWait, guardian, guardianNote, needSchedule: await needsSchedule(uid), notices: await unreadNotices(uid), chat: await unreadChat(uid), now, alarms, guardLock, slides, tgLink, ...(await toneFor(uid)) };
 }
 
 // ---------- مشاهدات المحاضرات (طلب الأستاذ 2026-11-17): التطبيق يبلغ البوت لما الطالب يفتح محاضرة ولوين وصل منها.
