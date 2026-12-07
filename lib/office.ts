@@ -83,6 +83,8 @@ export async function posSale(uid: number, o: any): Promise<{ error?: string; ag
   try { await (await import("./guardianBuys.ts")).guardianBuy(sid, oid); } catch (e) { console.error("guardian receipt", e); }
   await logActivity(sid, `🏪 اشترى من ${await sellerLabel(od)} (#${oid}): ${items.map((i) => `${i.name} ×${i.qty}`).join("، ")}`);
   const unlocked = await unlockFromSale(sid, items, oid);
+  // 🎬 محاضرات المكتبة تنفتح بمشغل التطبيق من سيرفرنا (طلبه 2026-12-07)
+  { const G = await import("./lectureGrant.ts"); if (items.some((i) => G.isLectureItem(i.name))) await G.grantAppLecturesSafe(sid); }
   let msg = `✅ <b>تم البيع #${oid}</b> — ${esc(s.name)}\n💰 ${money(total)}\n\n` +
     (sent ? "📱 وصل الوصل الإلكتروني للطالب." : "⚠️ ما گدرت أرسل الوصل للطالب (ممكن مسوي حظر للبوت).") + "\n📊 وانسجلت بمبيعات اليوم." +
     (unlocked.length ? `\n🔓 انفتحت عنده امتحانات: ${esc(unlocked.join("، "))}` : "");

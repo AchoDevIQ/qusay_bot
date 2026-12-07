@@ -186,6 +186,8 @@ export async function enterFromApp(form: { id?: unknown; env?: unknown; page?: u
   if (!s) return null;
   const uid = await linkAppStudent(env, s);
   forgetMode(uid);
+  // 🎬 محاضرات اشتراها من متجرنا وبعدها مو مكتوبة بحسابه بالتطبيق: تنكتب هسه (طلبه 2026-12-07). إذا كلها مكتوبة ما يصير شي
+  await (await import("./lectureGrant.ts")).grantAppLecturesSafe(uid, s.lessonChapters ?? []);
   const auth = `t=${encodeURIComponent(homeToken(uid))}&app=${appKey(uid)}`;
   // المتجر رابطه بيه المنتجات والأسعار، فيطلع من storeLink
   if (page === "store") { const u = new URL(await storeLink(uid)); return `${u.pathname}${u.search}&${auth}`; }

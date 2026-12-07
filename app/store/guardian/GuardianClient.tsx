@@ -112,13 +112,8 @@ export default function GuardianClient() {
       {error && <div className="chaterr">⚠️ {error}</div>}
       {/* 📋 احتياط (طلبه 2026-11-29): الأيقونة انفتحت بلا رابطه، يلصقه مرة وحدة وينحفظ */}
       {error && !state && <PasteLink />}
-      {/* الرمز ينطيه الأستاذ لولي الأمر بس (قراره 2026-11-22): الطالب ما يگدر يحط رمز من هنا */}
-      {state && !state.hasPin && (
-        <div className="wrap"><div className="card"><div className="form">
-          <div className="exhint">هاي الصفحة لولي الأمر بس. الدرجات توصل هنا، وولي الأمر يفتحها بـ<b>رمز سري من 4 أرقام</b> ينطيه الأستاذ لولي الأمر نفسه.</div>
-          <div className="exhint">🔑 بعده ما انطى رمز. ولي الأمر يطلبه من الإدارة، وبعدها يكتبه هنا.</div>
-        </div></div></div>
-      )}
+      {/* 🔢 الخطوات مرقمة وواضحة (طلبه 2026-12-07): الخطوة اللي هو بيها ذهبية، واللي خلصت عليها ✓. الرمز ينطيه قصي العميري لولي الأمر بس (قراره 2026-11-22) */}
+      {state && !state.own && !face && <Steps now={!state.hasPin ? 1 : !g ? 2 : 3} />}
       {face && (
         <div className="wrap"><FaceCheck onCancel={() => setFace("")} onDone={(r) => {
           const mode = face; setFace("");
@@ -129,7 +124,6 @@ export default function GuardianClient() {
       {notice && <div className="wrap"><div className="card"><div className="form"><div className="exhint">{notice}</div></div></div></div>}
       {state?.hasPin && !g && !face && (
         <div className="wrap"><div className="card"><div className="form">
-          <div className="exhint">ولي الأمر يكتب الرمز اللي انطاه الأستاذ حتى يشوف الدرجات ويستلمها.</div>
           {/* 🔢 الشكل ١ (اختاره قصي العميري 2026-12-06): أربع مربعات للرمز، ولوحة أرقام مثل أزرار الكيبورد بلا كيبورد التلفون */}
           <div className="gpin" aria-label="الرمز">{[0, 1, 2, 3].map((i) => <span key={i} className={pin.length > i ? "f" : ""}>{pin.length > i ? "•" : ""}</span>)}</div>
           <div className="gpad">
@@ -241,6 +235,17 @@ html:has(.gpage),html:has(.gpage) body{background:#101929}
 .gpage .bubble{width:100%;box-sizing:border-box;border:2px solid var(--gold);border-inline-start:7px solid var(--gold2bg,var(--gold2));border-radius:14px;padding:10px 14px;box-shadow:0 2px 6px rgba(20,31,51,.08)}
 .gpage .bubble small{display:block;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);color:var(--mut)}
 .gold-sec{margin:6px 0 16px}
+.gsteps{padding:4px 2px 8px}
+.gsteps-h{color:#d5dceb;font-size:15px;margin:0 0 10px}
+.gstep{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid #2a3b5c;color:#9fb0c9}
+.gstep:last-child{border-bottom:0}
+.gstep b{display:block;font-size:16.5px;line-height:1.6}
+.gstep-n{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:17px;border:2px solid #2a3b5c;color:#9fb0c9}
+.gstep-d{font-size:14.5px;line-height:1.8;margin-top:2px}
+.gstep.now{color:#F4F1E8}.gstep.now b{color:#F9C445}
+.gstep.now .gstep-n{border-color:#F9C445;background:#F9C445;color:#101929}
+.gstep.done .gstep-n{border-color:#F9C445;color:#F9C445}
+.gstep.done b{color:#d5dceb}
 .gmark{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;margin-bottom:12px;background:var(--ink2);border:2px solid var(--gold);border-inline-start:7px solid var(--gold2bg,var(--gold2));border-radius:14px;box-shadow:0 2px 6px rgba(20,31,51,.08)}
 .gmark-t{display:flex;flex-direction:column;gap:3px;min-width:0}
 .gmark-t b{font-size:16px;line-height:1.5}
@@ -252,6 +257,29 @@ html:has(.gpage),html:has(.gpage) body{background:#101929}
 .gmark-n small{font-size:11.5px;opacity:.85}
 .gmark-n.none{background:var(--ink3);color:var(--mut)}
 `;
+
+/** 🔢 خطوات ولي الأمر على تطبيق ابنه، مرقمة */
+function Steps({ now }: { now: 1 | 2 | 3 }) {
+  const steps = [
+    { t: "ولي الأمر ياخذ الرمز السري", d: <>رمز من <b>4 أرقام</b> ينطيه <b>قصي العميري</b> لولي الأمر نفسه، مو للطالب. يطلبه منه بالتلفون لو بالمركز.</> },
+    { t: "ولي الأمر يكتب الرمز هنا", d: <>يدوس الأرقام الأربعة جوه، وبعدين <b>«🔓 افتح»</b>.</> },
+    { t: "ولي الأمر يشوف الدرجة ويستلمها", d: <>كل درجة جديدة تطلع هنا. يدوس <b>«✅ استلمت»</b> تحتها، وبعدها الطالب يشوف درجته.</> },
+  ];
+  return (
+    <div className="wrap"><div className="gsteps">
+      <div className="gsteps-h">هاي الصفحة لولي الأمر بس. ثلاث خطوات:</div>
+      {steps.map((x, i) => {
+        const n = i + 1, st = n < now ? "done" : n === now ? "now" : "";
+        return (
+          <div key={n} className={"gstep " + st}>
+            <span className="gstep-n">{st === "done" ? "✓" : n}</span>
+            <div><b>{x.t}</b>{st !== "done" && <div className="gstep-d">{x.d}</div>}</div>
+          </div>
+        );
+      })}
+    </div></div>
+  );
+}
 
 /** يلصق رابط ولي الأمر (اللي بيه d=...) وتنفتح الصفحة بيه، وينحفظ بالتلفون */
 function PasteLink() {

@@ -94,6 +94,8 @@ export async function redeemCode(chat: number, uid: number, raw: string) {
     await grantExams(uid, chapters, r.order_id);
     await update("order_codes", { code: r.code }, { used_at: stamp() });
   });
+  // 🎬 محاضرات الطلب تنفتح بمشغل التطبيق من سيرفرنا (طلبه 2026-12-07)
+  await (await import("./lectureGrant.ts")).grantAppLecturesSafe(uid);
   if (!chapters.length) {
     await logActivity(uid, `✅ استلم الطلب #${r.order_id} وفتح محاضراته برمز الوصل`);
     await send(chat, `✅ <b>تم استلام طلبك #${r.order_id}</b>\n\n` + "🔓 <b>انفتحت محاضراتك</b>\nتلگاها بـ«🛤 مساري».", { replyKb: await mainKb(uid) });
