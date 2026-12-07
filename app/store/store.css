@@ -817,3 +817,51 @@ button:not(:disabled):active,.btn:active,.exbtn:active,a.pkey:active{filter:brig
 .mkchip .t{display:block;font-size:12px;color:var(--gold);font-weight:800;margin-top:2px}
 .mkchip.sm{font-size:13px;padding:7px 2px}
 .mktimes{background:#16223a;border:1px dashed #33476e;border-radius:14px;padding:10px}
+/* 🏠 رئيسية البوت = رئيسية التطبيق (2026-12-08): دائرة أيقونات مرفوعة حوالين شعاره، عداد الامتحان، «يهمك هسه»، وبطاقة الطالب */
+html:has(.orbpage),html:has(.orbpage) body{background:#101929}
+.orbpage{--ink:#101929;--ink2:#162238;--ink3:#1d2c47;--line:#2a3b5c;--gold:#F9C445;--gold2:#CEA239;--goldbg:#F9C445;--gold2bg:#CEA239;--ongold:#101929;--txt:#F4F1E8;--mut:#9fb0c9;--red:#ff7a6b;--ok:#6ee7a8;color:var(--txt);min-height:100vh;overflow-x:hidden;background:radial-gradient(circle at 50% 30%,#1D2C47 0,#101929 65%);padding-bottom:30px}
+.orbhi{display:flex;flex-direction:column;padding:16px 20px 0}.orbhi small{color:#9FB0C9;font-size:13px}.orbhi b{color:#fff;font-size:19px;font-weight:800}
+.orbring{position:relative;width:min(380px,calc(100% - 28px));aspect-ratio:1;margin:4px auto 0}
+.orbline{position:absolute;border:1.2px solid rgba(249,196,69,.28);border-radius:50%}
+.orblogo{position:absolute;left:50%;top:50%;width:33%;height:33%;transform:translate(-50%,-50%);border-radius:50%;border:2px solid #F9C445;background:radial-gradient(circle,#1D2C47,#101929);box-shadow:0 0 0 8px rgba(249,196,69,.10),0 0 40px rgba(249,196,69,.25);display:flex;align-items:center;justify-content:center;padding:7.5%;box-sizing:border-box}
+.orblogo img{width:100%;height:100%;object-fit:contain}
+.orbitem{position:absolute;width:84px;transform:translate(-50%,-34px);display:flex;flex-direction:column;align-items:center;gap:6px;padding:0;border:0;background:none;color:#fff;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.orbitem.many{width:76px}
+.orbkey{position:relative;width:50px;height:50px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:linear-gradient(#26375C,#1D2C47);border:1px solid #33476E;box-shadow:0 4px 0 #CEA239,0 8px 14px rgba(0,0,0,.35);color:#F9C445;transition:transform .08s,box-shadow .08s}
+.orbkey svg{width:26px;height:26px}
+.orbitem:active .orbkey{transform:translateY(3px);box-shadow:0 1px 0 #CEA239,0 3px 8px rgba(0,0,0,.35)}
+.orbitem.locked .orbkey{background:#141F33;box-shadow:0 4px 0 #3A4A68,0 8px 14px rgba(0,0,0,.35);color:rgba(249,196,69,.35)}
+.orbitem.locked .orbname{color:#7D8AA3}
+.orbname{font-size:12.5px;font-weight:700;white-space:nowrap;line-height:1.2}
+.orblock{position:absolute;top:-5px;inset-inline-end:-5px;width:22px;height:22px;border-radius:50%;background:#F9C445;color:#101929;box-shadow:0 2px 0 #CEA239;display:flex;align-items:center;justify-content:center}
+.orblock svg{width:13px;height:13px}
+.orbbadge{position:absolute;top:-6px;inset-inline-start:-8px;min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:11px;background:#F9C445;color:#101929;font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center}
+.orbcd{display:flex;flex-direction:column;align-items:center;width:100%;margin:12px 0 4px;padding:16px 12px 14px;border:0;border-top:3px solid #F9C445;border-radius:16px;background:#162238;box-shadow:0 8px 18px rgba(0,0,0,.25);color:#fff;font:inherit;cursor:pointer}
+.orbspin{width:84px;height:84px;object-fit:contain;animation:orbspin 2.4s linear infinite}
+@keyframes orbspin{to{transform:rotateY(360deg)}}
+.orbcdt{color:#F9C445;font-size:16px;margin-top:4px}.orbcdn{font-size:18px;text-align:center}
+.orbkeys{display:flex;flex-direction:row;justify-content:center;gap:8px;margin:12px 0 10px;direction:rtl}
+.orbkeys>span{width:70px;padding:8px 0;border-radius:14px;display:flex;flex-direction:column;align-items:center;background:linear-gradient(#26375C,#1D2C47);border:1px solid #33476E;box-shadow:0 4px 0 #CEA239,0 6px 10px rgba(0,0,0,.35)}
+.orbkeys b{font-size:26px;font-weight:800;line-height:1.15}.orbkeys small{color:#9FB0C9;font-size:12px}
+.orbcdd{color:#9FB0C9;text-align:center}
+.orbnowt{color:#F9C445;font-size:17px;font-weight:800;margin:14px 2px 8px}
+.orbnow{display:flex;gap:12px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory}
+.orbnc{flex:0 0 260px;scroll-snap-align:start;display:flex;flex-direction:column;gap:8px;min-height:112px;padding:12px;border-radius:16px;border:1px solid #33476E;background:#1C2A44;color:#fff;font:inherit;text-align:start;cursor:pointer}
+.orbnc.hot{border:2px solid #F9C445;background:#141F33}
+.orbnc b{font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.orbnc span{color:#b9c4d8;font-size:14px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.orbsheet{width:100%;max-width:480px;max-height:94vh;overflow:auto;text-align:center}
+.orbtoast{position:fixed;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:90;padding:14px 16px;border-radius:14px;background:#F4F1E8;color:#101929;font-weight:800;text-align:center;box-shadow:0 10px 24px rgba(0,0,0,.4)}
+.orbbadgepage{position:fixed;inset:0;z-index:85;overflow:auto;display:flex;flex-direction:column;align-items:center;background:radial-gradient(circle at 50% 25%,#1D2C47,#101929 65%);padding-bottom:24px}
+.orbx{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));inset-inline-start:8px;z-index:2;width:44px;height:44px;border:0;border-radius:50%;background:rgba(255,255,255,.08);color:#fff;font-size:20px;cursor:pointer}
+.orbstrap{flex:0 0 auto;width:30px;height:calc(env(safe-area-inset-top,0px) + 90px);background:repeating-linear-gradient(180deg,#CEA239 0 12px,#F9C445 12px 24px)}
+.orbclip{width:56px;height:16px;border-radius:6px;background:#9FB0C9}
+.orbidcard{width:min(360px,calc(100% - 48px));margin-top:2px;padding:12px 16px 16px;box-sizing:border-box;border-radius:22px;border:1px solid #33476E;background:linear-gradient(#22325A,#162238);box-shadow:0 18px 34px rgba(0,0,0,.5);display:flex;flex-direction:column;align-items:center;gap:6px}
+.orbhole{width:56px;height:9px;border-radius:6px;background:#101929}
+.orbidlogo{height:42px;object-fit:contain;margin-top:4px}
+.orbavatar{width:92px;height:92px;border-radius:50%;border:2px solid #F9C445;background:#101929;color:#F9C445;display:flex;align-items:center;justify-content:center}.orbavatar svg{width:52px;height:52px}
+.orbidname{font-size:21px;color:#fff;text-align:center}.orbidserial{font-size:18px;color:#fff;letter-spacing:1px}
+.orbidgrade{padding:5px 14px;border-radius:20px;background:rgba(249,196,69,.15);border:1px solid rgba(249,196,69,.5);color:#F9C445;font-weight:700;font-size:14px}
+.orbqr{margin-top:8px;padding:10px;border-radius:16px;background:#fff}.orbqr img{display:block;width:min(230px,56vw);max-width:100%;height:auto}.orbqr span{display:block;width:200px;padding:80px 0;color:#101929;text-align:center}
+.orbidfoot{margin-top:16px;color:rgba(255,255,255,.65)}
+.orbsave{width:min(360px,calc(100% - 48px));margin-top:12px}
+.orbidmsg{margin-top:8px;color:#9FB0C9;text-align:center;padding:0 20px}

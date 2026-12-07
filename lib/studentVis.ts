@@ -19,6 +19,10 @@ export const VIS_TILES = [
   { key: "notes", title: "📝 الراصد" },
   { key: "vote", title: "🗳 التصويت" },
   { key: "board", title: "📝 السبورة" },
+  // 🏠 رئيسية البوت صارت نفس رئيسية التطبيق (طلبه 2026-12-08): هذني الثلاثة صاروا أيقونات بيها هم
+  { key: "path", title: "🛤 مساري" },
+  { key: "chat", title: "📬 رسائلي" },
+  { key: "orders", title: "🧾 مشترياتي" },
 ] as const;
 export type TileKey = (typeof VIS_TILES)[number]["key"];
 /** شغلات التطبيق مو مربعات: الرسائل الصوتية بالمحادثة. من البداية مسدودة */

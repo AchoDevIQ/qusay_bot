@@ -276,8 +276,16 @@ test("الوقت لكل يوم مستقل، ومواعيد المكان توصل
   assert.ok(mk && mk.count === 3 && mk.need.online >= 1 && mk.need.online <= 4, "فاته امتحان: نحسبله العدد اللي يلحگ بيه");
   assert.equal(mk.exams[0].group, "2020-01-01");   // بترتيب مواعيد جماعته: اللي فاته أول
   assert.equal(mk.center, null);   // إلكتروني: ماكو حضوري
-  const n84 = mk.need.online, days84 = mk.online.slice(0, n84).map((x: any) => x.d);
-  const times84 = Object.fromEntries(mk.online.slice(0, n84).map((x: any) => [x.d, x.times[0].t]));
+  const n84 = mk.need.online;
+  // أيام يلحگ بيها جماعته: أول يومين بالقائمة ممكن يصادفن يوم امتحان الجماعة واللي قبله (حسب تاريخ اليوم)، فندور على زوج يلحگ
+  let days84: number[] = mk.online.slice(0, n84).map((x: any) => x.d);
+  const tOf = (ds: number[]) => Object.fromEntries(ds.map((d) => [d, mk.online.find((x: any) => x.d === d).times[0].t]));
+  for (let a = 0; a < mk.online.length; a++) for (let b = a + 1; b < mk.online.length && n84 === 2; b++) {
+    const ds = [mk.online[a].d, mk.online[b].d];
+    const p = await act(184, "mkPreview", { join: true, per: n84, days: ds, times: tOf(ds) });
+    if (p.mkPlan.join) { days84 = ds; a = b = 99; }
+  }
+  const times84 = tOf(days84);
   await assert.rejects(act(184, "mkPreview", { join: true, days: days84, times: times84 }), /كم امتحان بالأسبوع/);
   await assert.rejects(act(184, "mkPreview", { join: true, per: n84, days: days84, times: { ...times84, [days84[0]]: "03:17" } }), /وقت يوم/);
   const pv = await act(184, "mkPreview", { join: true, per: n84, days: days84, times: times84 });

@@ -48,6 +48,26 @@ async function registerFromPage(id: number, body: Row) {
   return { password, url: next === "shop" ? await storeLink(id) : homeLink(id) };
 }
 
+// كل مربعات/أيقونات الطالب اللي يگدر صاحب البوت يفتحها لو يسدها بتليگرام
+const TILE_KEYS: string[] = ["shop", "ask", "myq", "me", "exams", "notes", "vote", "board", "path", "chat", "orders"];
+
+/** 🏠 بيانات الرئيسية الجديدة (نفس رئيسية التطبيق): شاري لو لا، طلب ينتظر كوده، رسائل ما شافها،
+ *  بطاقات «يهمك هسه» والعداد، وبطاقة الطالب (الاسم الكامل والتسلسل والصف) */
+async function orbitInfo(id: number, s: Row) {
+  const { ownedChapters } = await import("./notes.ts");
+  const owns = (await ownedChapters(id).catch(() => [])).length > 0;
+  const { codeWaiting } = await import("./appLink.ts");
+  const { unreadChat } = await import("./appChat.ts");
+  const { nowCards } = await import("./appNow.ts");
+  const { serialsMap } = await import("./serials.ts");
+  return {
+    owns, codeWait: !owns && await codeWaiting(id).catch(() => false),
+    chat: await unreadChat(id).catch(() => 0),
+    now: await nowCards(id).catch((e) => { console.error("now cards", e); return []; }),
+    full: String(s.name ?? "").trim(), serial: (await serialsMap())[String(id)] ?? null, grade: String(s.grade ?? ""),
+  };
+}
+
 export async function homeAction(body: Row) {
   await ensure();
   const uid = verifyHomeToken(body?.token);
@@ -65,20 +85,20 @@ export async function homeAction(body: Row) {
   // البوت احتياط للتطبيق: المربع اللي ما فتحه صاحب البوت لهذا الطالب ما يشتغل (طلب المتجر يتبع المتجر)
   // من التطبيق كلشي مفتوح: الإخفاء لتليگرام بس
   const fromApp = typeof body.device === "string" && body.device.startsWith("app-") && isAppKey(id, body.device.slice(4));
-  const shown = async () => (fromApp ? new Set(["shop", "ask", "myq", "me", "exams", "notes", "vote", "board"]) : await visibleTiles(id));
+  const shown = async () => (fromApp ? new Set<string>(TILE_KEYS) : await visibleTiles(id) as Set<string>);
   const tile = a === "order" || a === "stockWait" ? "shop" : a;
-  if (["shop", "ask", "myq", "me", "exams", "notes", "vote", "board"].includes(tile)) need((await shown()).has(tile as never), "هذا القسم مو مفتوح هسه", 403);
+  if (TILE_KEYS.includes(tile)) need((await shown()).has(tile), "هذا القسم مو مفتوح هسه", 403);
   // سلّم أول امتحان وبعده ما ربط ولي أمره: كلشي مقفول لحد ما يربطه
   if (a === "ask" || a === "exams" || a === "notes") need(!await needsGuardian(id), "🔒 اربط ولي أمرك أول، من القائمة الرئيسية");
   // بنين لو بنات والصف ناقصات (طالب قديم): بطاقتها فوك بالرئيسية، وامتحاناتي ما يرتبها لحد ما يختار
   const { missingBasics, setBasics } = await import("./basics.ts");
   if (a === "setBasics") { await setBasics(id, body); return { ok: true }; }
   // اشترى امتحانات وما اختار أوقاته: ما ينفتح شي غير امتحاناتي
-  if (["shop", "order", "ask", "myq", "me", "notes", "vote"].includes(a)) need(!await needsSchedule(id), SCHED_FIRST, 409);
+  if (["shop", "order", "ask", "myq", "me", "notes", "vote", "path", "chat", "orders"].includes(a)) need(!await needsSchedule(id), SCHED_FIRST, 409);
   // ولي الأمر ما استلم درجة من 3 أيام: المتجر والتصويت مقفولين (الدراسة لا)
   if (["shop", "order", "vote"].includes(a)) await (await import("./guardianLock.ts")).needNoOld(id);
   // 🔒 ولي الأمر ما استلم 3 درجات: كلشي مقفول غير الامتحانات (طلبه 2026-11-29) وصفحة ولي الأمر والقائمة نفسها
-  if (!["list", "guardian", "regInfo", "exams"].includes(a)) await (await import("./guardianLock.ts")).needStudyOpen(id);
+  if (!["list", "guardian", "guardInfo", "regInfo", "exams"].includes(a)) await (await import("./guardianLock.ts")).needStudyOpen(id);
   if (a === "list") {
     // صاحب البوت إله ملف طالب تجربة («👁 شوف كطالب»)، بس يطلع بس وهو يشوف كطالب. غيرها رئيسيته مثل قبل
     const s = ADMIN_IDS.includes(id) && !await viewingAsStudent(id) ? null : await student(id);
@@ -94,7 +114,8 @@ export async function homeAction(body: Row) {
     const needSched = await needsSchedule(id);
     return {
       // المربعات المفتوحة لهذا الطالب (البوت احتياط للتطبيق). قبل ما يختار أوقاته: امتحاناتي بس
-      show: [...await shown()].filter((k) => !needSched || k === "exams"),
+      // 🏠 الرئيسية الجديدة تبين كل الأيقونات وتقفلها هي (قبل ما يختار أوقاته: الامتحانات بس مفتوحة)
+      show: [...await shown()],
       needSched, basics,
       // من التطبيق: ولي الأمر يربط برمزه على هذا التلفون (صفحة «👨‍👧 ولي الأمر»)، مو برابط تليگرام
       appGuard: fromApp,
@@ -106,6 +127,8 @@ export async function homeAction(body: Row) {
       viewAs: await viewingAsStudent(id) && await isRealStaff(id),
       name: String(s.name).split(" ").slice(0, String(s.name).startsWith("عبد ") ? 2 : 1).join(" "), exams: await hasExamMenu(id) || (await scheduleChapters(id)).length > 0, ask: await canAsk(id), myq: !!await one("questions", { user_id: id }), notes: await hasBooks(id), board: true, vote: (await openFor(id)).length,
       link: needLink ? await guardianLink(id) : null,
+      // 🏠 الرئيسية الجديدة (نفس التطبيق، طلبه 2026-12-08): الأيقونات مقفولة لحد ما يشتري، العداد و«يهمك هسه»، وبطاقة الطالب
+      ...(await orbitInfo(id, s)),
       // نفس رسالة المحادثة بالضبط، باسمه الكامل
       linkText: needLink ? guardianText(String(s.name).trim()) : null,
       linkCopy: needLink ? guardianCopy(String(s.name).trim(), await guardianLink(id)) : null,
@@ -116,6 +139,14 @@ export async function homeAction(body: Row) {
     return { terms, rev: termsRev(terms), registered: !!await student(id) };
   }
   if (a === "register") return await registerFromPage(id, body);
+  // 👨‍👧 أيقونة «ولي الأمر» بالبوت: مربوط لو لا، ورابط الربط بالتليگرام
+  if (a === "guardInfo") {
+    const s = await student(id);
+    need(s, "سجل معلوماتك أول");
+    if (await guardianOf(id)) return { linked: true };
+    const link = await guardianLink(id);
+    return { linked: false, link, text: guardianText(String(s!.name).trim()), copy: guardianCopy(String(s!.name).trim(), link) };
+  }
   if (a === "shop") {
     if (!await student(id)) {
       await setSession(id, "r:form", { next: "shop", edit: false });
@@ -159,6 +190,9 @@ export async function homeAction(body: Row) {
     return { url: adminPageLink("myexams", id) };
   }
   if (a === "notes") return { url: adminPageLink("notes", id) };
+  // 🏠 أيقونات الرئيسية الجديدة: نفس صفحات التطبيق
+  const PAGES: Record<string, [string, string]> = { path: ["path", "🛤 فتح مساري"], chat: ["chat", "📬 فتح رسائلي"], orders: ["myorders", "🧾 فتح مشترياتي"], me: ["myinfo", "👤 فتح معلوماتي"], inbox: ["inbox", "🔔 فتح الإشعارات"] };
+  if (PAGES[a]) { await logActivity(id, PAGES[a][1]); return { url: adminPageLink(PAGES[a][0], id) }; }
   // 📝 السبورة: نفس سبورة الأستاذ، وشروحاته اللي دزها توصل هنا (طلبه 2026-11-25)
   if (a === "board") { await logActivity(id, "📝 فتح السبورة"); return { url: adminPageLink("board", id) }; }
   // ❓ سؤال علمي: صفحة بشكل الأستاذ (طلبه 2026-11-24). اللي بعده ما مسجل، يسجل بالبوت أول مثل قبل

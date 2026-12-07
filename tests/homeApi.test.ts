@@ -71,7 +71,7 @@ test("القائمة ترجع اسمه، وامتحاناتي تطلع بس لم
 });
 
 test("كل مربع يوصل الطالب لمكانه بالمحادثة", async () => {
-  for (const [action, re] of [["me", /علي حسن/], ["myq", /سؤال|أسئلت/]] as const) {
+  for (const [action, re] of [["myq", /سؤال|أسئلت/]] as const) {
     flush();
     assert.deepEqual(await act(action), { close: true }, action);
     assert.match(calls.map((c) => c.p.text ?? c.p.caption ?? "").join("\n"), re, action);
@@ -125,4 +125,18 @@ test("قفل الجهاز: أول جهاز ينقفل عليه، الثاني ي
   await assert.rejects(on("phone-aaaaaaaaaaaa"), (e: any) => e.status === 423);
   // صاحب البوت والكادر بدون قفل
   await homeAction({ token: homeToken(1), action: "list" });
+});
+
+// بآخر الملف: الضغطات الكثيرة تخلص حد الطالب وتأثر على الفحوصات اللي وراها
+test("🏠 الرئيسية الجديدة (نفس التطبيق): معلوماتي ومساري ورسائلي ومشترياتي صفحات", async () => {
+  await msg(5, { text: "/start" });
+  await msg(5, { web_app_data: { data: JSON.stringify({ k: "reg", sx: "بنين", n: "زيد علي حسن كاظم", cu: "عربي", gr: "السادس العلمي", g: "البصرة", s: "", a: "العشار قرب الجسر", p1: "07701234599", p2: "07801234599", e: "", c: 0 }) } });
+  for (const [action, page] of [["me", "myinfo"], ["path", "path"], ["chat", "chat"], ["orders", "myorders"], ["inbox", "inbox"]] as const)
+    assert.match((await act(action, {}, 5) as any).url, new RegExp(`/store/${page}[?]`), action);
+  const l: any = await act("list", {}, 5);
+  assert.equal(l.owns, false);   // ما شاري: الرئيسية تقفل الأيقونات
+  assert.ok(Array.isArray(l.now));
+  assert.equal(l.full, "زيد علي حسن كاظم");
+  assert.equal(l.grade, "السادس العلمي");
+  flush();
 });

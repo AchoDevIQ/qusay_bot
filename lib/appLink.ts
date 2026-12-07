@@ -219,6 +219,12 @@ export async function setPilot(uid: number, on: boolean) {
   return set.size;
 }
 
+/** 🔑 عنده طلب توصيل كوده بعده ما تفعّل؟ (التطبيق ورئيسية البوت: «مشترياتي» تبقى مفتوحة إله حتى يفعّله) */
+export async function codeWaiting(uid: number) {
+  for (const o of await find("orders", { user_id: uid })) if (Number(o.printed) <= 1 && await one("order_codes", { order_id: o.id, used_at: null })) return true;
+  return false;
+}
+
 /** حالة الطالب للتطبيق نفسه (أول ما ينفتح): يجرب الجديد؟ ولازم يختار أوقاته أول؟
  *  أول مرة ينربط حسابه هنا، حتى يطلع بصفحة الطلاب وصاحب البوت يگدر يختاره */
 const SYNC_MIN = 10;
@@ -272,7 +278,7 @@ export async function appState(form: { id?: unknown; env?: unknown; push?: unkno
   //    (طلبه 2026-12-06: «هاي من التطبيق القديم… يطلع لي الشاشة الرئيسية اللي اتفقنا عليها»). اللي ما اشتراه صفحاتنا تبينه مقفول
   const bought = env === "staging" || owns || pilot;
   // 🔑 بعده ما اشترى بس عنده طلب توصيل ينتظر كوده: «مشترياتي» تبقى مفتوحة إله بس، حتى يفعّل الكود (طلبه 2026-12-07)
-  const codeWait = !owns && await (async () => { for (const o of await find("orders", { user_id: uid })) if (Number(o.printed) <= 1 && await one("order_codes", { order_id: o.id, used_at: null })) return true; return false; })().catch(() => false);
+  const codeWait = !owns && await codeWaiting(uid).catch(() => false);
   // 🔒 ولي الأمر ما استلم 3 درجات: التطبيق يقفل المحاضرات ويطلّع هاي الرسالة (طلبه 2026-11-29)
   const gl = await import("./guardianLock.ts");
   const guardLock = await gl.studyLocked(uid) ? gl.STUDY_LOCK : "";
