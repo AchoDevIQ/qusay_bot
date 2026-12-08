@@ -123,7 +123,7 @@ export default function GuardianClient() {
       {/* 📋 احتياط (طلبه 2026-11-29): الأيقونة انفتحت بلا رابطه، يلصقه مرة وحدة وينحفظ */}
       {error && !state && <PasteLink />}
       {/* 🔢 الخطوات مرقمة وواضحة (طلبه 2026-12-07): الخطوة اللي هو بيها ذهبية، واللي خلصت عليها ✓. الرمز ينطيه قصي العميري لولي الأمر بس (قراره 2026-11-22) */}
-      {state?.tg && !state.own && !g && !face && <TgShare tg={state.tg} />}
+      {state?.tg && !state.own && !g && !face && <TgShare tg={state.tg} pin={state.pinUi !== false} />}
       {/* 🔑 الرمز والتليگرام مطفيات سوه: ما يطلع ولا شي (طلب قصي العميري 2026-12-08: «ما تطلع رسالة أصلاً») */}
       {state && !state.own && !face && state.pinUi !== false && <Steps now={!state.hasPin ? 1 : !g ? 2 : 3} />}
       {face && (
@@ -272,7 +272,7 @@ html:has(.gpage),html:has(.gpage) body{background:#101929}
 
 /** ✈️ «دز الرابط لولي أمرك بالتليگرام» (طلب قصي العميري 2026-12-08، يطلع إذا مشغّل المفتاح وولي الأمر بعده مو مربوط):
  *  الزر يفتح التليگرام والرسالة جاهزة ويا الرابط، الطالب يختار ولي أمره ويدز. ولي الأمر يدوس الرابط ← «ابدأ» ← ينربط */
-function TgShare({ tg }: { tg: { url: string; web: string; copy: string } }) {
+function TgShare({ tg, pin }: { tg: { url: string; web: string; copy: string }; pin: boolean }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => { try { await navigator.clipboard.writeText(tg.copy); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { /* النسخ ما مسموح هنا */ } };
   return (
@@ -283,7 +283,7 @@ function TgShare({ tg }: { tg: { url: string; web: string; copy: string } }) {
       <div className="gstep"><span className="gstep-n">3</span><div><b>يوصلك «✅ انربط ولي أمرك»</b><div className="gstep-d">ودرجاتك توصله بالتليگرام أول بأول.</div></div></div>
       <a className="gkey" style={{ textAlign: "center", textDecoration: "none", marginTop: 10 }} href={tg.url}>✈️ دز الرابط لولي أمرك بالتليگرام</a>
       <button type="button" className="gkey" style={{ marginTop: 10 }} onClick={() => void copy()}>{copied ? "✅ انسخت، الصقها لولي أمرك" : "📋 انسخ الرسالة والرابط"}</button>
-      <div className="exhint" style={{ marginTop: 8 }}>ما انفتح التليگرام؟ <a href={tg.web} style={{ color: "#F9C445" }}>دوس هنا</a>. ولو ولي أمرك ما عنده تليگرام: ياخذ الرمز السري من قصي العميري ويكتبه هنا جوه.</div>
+      <div className="exhint" style={{ marginTop: 8 }}>ما انفتح التليگرام؟ <a href={tg.web} style={{ color: "#F9C445" }}>دوس هنا</a>.{pin && " ولو ولي أمرك ما عنده تليگرام: ياخذ الرمز السري من قصي العميري ويكتبه هنا جوه."}</div>
     </div></div></div>
   );
 }
