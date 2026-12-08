@@ -195,6 +195,31 @@ function Reader({ book, start = 1, startSol = false, onClose, range, back: goBac
   const [clipMark, setClipMark] = useState<Mark | null>(null);
   // 📝 الراصد: رقم الصفحة اللي مفتوح حلها النموذجي (0 = يشوف حله هو)
   const [sol, setSol] = useState(startSol && book.sol ? Math.max(1, start) : 0);
+  // 📘 الحل النموذجي ينسحب فوگ وجوه مثل «حلي» (طلبه 2026-12-09): كل صفحات المحاضرة وحدة تحت الثانية،
+  //    ينفتح على الصفحة اللي چان بيها، و solAt هي الصفحة اللي قدامه هسه (للرقم والفيديو و«📝 حلي»)
+  const solBox = useRef<HTMLDivElement>(null);
+  const solHead = useRef<HTMLDivElement>(null);
+  const [solAt, setSolAt] = useState(0);
+  const solOpen = sol > 0;
+  const solGo = useCallback((n: number, smooth = true) => {
+    const box = solBox.current, el = box?.querySelector<HTMLElement>(`[data-p="${n}"]`);
+    if (!box || !el) return;
+    box.scrollTo({ top: el.offsetTop - (solHead.current?.offsetHeight ?? 0) - 4, behavior: smooth ? "smooth" : "auto" });
+    setSolAt(n);
+  }, []);
+  useEffect(() => {
+    if (!solOpen) return;
+    const n = sol; setSolAt(n);
+    requestAnimationFrame(() => solGo(n, false));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [solOpen]);
+  const solScroll = () => {
+    const box = solBox.current; if (!box) return;
+    const line = box.scrollTop + (solHead.current?.offsetHeight ?? 0) + box.clientHeight / 3;
+    let at = lo;
+    box.querySelectorAll<HTMLElement>("[data-p]").forEach((el) => { if (el.offsetTop <= line) at = Number(el.dataset.p); });
+    if (at !== solAt) setSolAt(at);
+  };
   const stage = useRef<HTMLDivElement>(null);
   const sheets = useRef(new Map<number, SheetApi>());
   const undo = useRef<{ n: number; prev: Stroke[] }[]>([]);
@@ -339,22 +364,26 @@ function Reader({ book, start = 1, startSol = false, onClose, range, back: goBac
       </form>}
       {toc && <TocPanel book={book} onClose={() => setToc(false)} onPick={(n) => { setToc(false); requestAnimationFrame(() => go(n)); }} />}
       {!!sol && (
-        <div className="ntsol">
-          <div className="ntbar ntrasid">
-            <button type="button" className="gk-btn ntsolback" onClick={() => { haptic(); if (startSol) void (async () => { await flushAll(); if (goBack) goBack(); else onClose(page > 1 ? page : bookmark); })(); else setSol(0); }}>⬅️ رجوع</button>
-            <button type="button" className="gk-btn" onClick={() => { const n = sol; setSol(0); requestAnimationFrame(() => go(n)); }}>📝 حلي</button>
-            <button type="button" className="gk-btn on">📘 الحل النموذجي · صفحة {sol - lo + 1}</button>
+        <div className="ntsol" ref={solBox} onScroll={solScroll}>
+          <div className="ntsolhead" ref={solHead}>
+            <div className="ntbar ntrasid">
+              <button type="button" className="gk-btn ntsolback" onClick={() => { haptic(); if (startSol) void (async () => { await flushAll(); if (goBack) goBack(); else onClose(page > 1 ? page : bookmark); })(); else setSol(0); }}>⬅️ رجوع</button>
+              <button type="button" className="gk-btn" onClick={() => { const n = solAt || sol; setSol(0); requestAnimationFrame(() => go(n)); }}>📝 حلي</button>
+              <button type="button" className="gk-btn on">📘 الحل النموذجي</button>
+            </div>
+            {/* ◀ ▶ تبقى، بس هسه يگدر يسحب الصفحات بإصبعه مثل «حلي» */}
+            <div className="ntbar ntsolnav">
+              <button type="button" className="gk-btn" disabled={solAt <= lo} onClick={() => { haptic(); solGo(solAt - 1); }}>▶ اللي قبلها</button>
+              <span>صفحة <b>{solAt - lo + 1}</b> من {count}</span>
+              <button type="button" className="gk-btn" disabled={solAt >= hi} onClick={() => { haptic(); solGo(solAt + 1); }}>اللي بعدها ◀</button>
+            </div>
           </div>
-          {/* ◀ ▶ يقلب صفحات الحل النموذجي وهو بيه (طلبه 2026-12-05: زر الجواب النموذجي لحاله بالراصد) */}
-          <div className="ntbar ntsolnav">
-            <button type="button" className="gk-btn" disabled={sol <= lo} onClick={() => { haptic(); setSol(sol - 1); }}>▶ اللي قبلها</button>
-            <span>صفحة <b>{sol - lo + 1}</b> من {count}</span>
-            <button type="button" className="gk-btn" disabled={sol >= hi} onClick={() => { haptic(); setSol(sol + 1); }}>اللي بعدها ◀</button>
-          </div>
-          <img src={pageSrc(book.id, sol) + "&sol=1"} alt="الحل النموذجي" />
+          {Array.from({ length: count }, (_, i) => lo + i).map((n) => (
+            <img key={n} data-p={n} className="ntsolpage" style={{ aspectRatio: `auto 1 / ${ratio}` }} loading={Math.abs(n - sol) <= 1 ? "eager" : "lazy"} src={pageSrc(book.id, n) + "&sol=1"} alt={`الحل النموذجي صفحة ${n - lo + 1}`} />
+          ))}
           {/* 🎬 فيديو الحل جوه «الحل النموذجي» نفسه (طلبه 2026-12-03: «الفيديو جوا مال الحل ماكو») */}
           {msg && <div className="ntmsg" onClick={() => setMsg("")}>{msg}</div>}
-          {marks.length > 0 && <VideoBar marks={marks.filter((m) => m.page === sol)} sending={sending} play={play} />}
+          {marks.length > 0 && <VideoBar marks={marks.filter((m) => m.page === solAt)} sending={sending} play={play} />}
         </div>
       )}
       {err && <div className="ntbad">⚠️ {err}</div>}
