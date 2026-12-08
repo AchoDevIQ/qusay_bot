@@ -337,11 +337,15 @@ function Early({ early, busy, call }: { early: number; busy: boolean; call: Call
 
 /** 📱 «جيبوا أجهزتكم» لكل امتحان: كل المراكز، لو مراكز معيّنة. الأصل مطفي (ورقة وليبل) */
 function Devices({ exams, centers, devices, busy, call }: { exams: Exam[]; centers: Center[]; devices: Record<string, { all: boolean; centers: number[] }>; busy: boolean; call: Call }) {
-  const save = (exam: number, all: boolean, list: number[]) => void call({ action: "saveDevices", exam, all, centers: list });
+  // كل تأشيرة توصل رسالة للطلاب اللي تشملهم، فيسأل قبلها
+  const save = (exam: number, all: boolean, list: number[]) => {
+    if (!window.confirm("راح توصل رسالة للطلاب اللي يشملهم هذا التغيير. أكمل؟")) return;
+    void call({ action: "saveDevices", exam, all, centers: list });
+  };
   return (
     <div className="card expad">
       <div className="exlabel">📱 امتحانات «جيبوا أجهزتكم»</div>
-      <div className="exhint">بالأصل كل امتحان بالورقة والليبل. إذا تأشر امتحان: طلاب الحضوري بالمراكز اللي تختارها ما ينطبعلهم ليبل، ومن يسجلون حضورهم تنفتح أسئلتهم بتلفونهم (يحلون على ورقة ويصورون) أو بالآيباد إذا مختاريه. ونسى تلفونه؟ المساعد يدوس «استثناء» وينطبعله ليبل.</div>
+      <div className="exhint">بالأصل كل امتحان بالورقة والليبل. إذا تأشر امتحان: طلاب الحضوري بالمراكز اللي تختارها ما ينطبعلهم ليبل، ومن يسجلون حضورهم تنفتح أسئلتهم بتلفونهم (يحلون على ورقة ويصورون) أو بالآيباد إذا مختاريه. ونسى تلفونه؟ المساعد يدوس «استثناء» وينطبعله ليبل. وكل ما تأشر، توصل رسالة للطلاب اللي انشملوا: «امتحانك الجاي: جيب تلفونك أو الآيباد اللي بيه التطبيق».</div>
       {exams.map((e) => {
         const d = devices[String(e.id)] ?? { all: false, centers: [] };
         const on = d.all || d.centers.length > 0;

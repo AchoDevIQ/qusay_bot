@@ -638,9 +638,24 @@ export async function attendAction(body: Row) {
     const e = await one("bank_exams", { id: Number(body.exam) });
     need(e, "الامتحان غير موجود");
     const centers = Array.isArray(body.centers) ? (body.centers as unknown[]).map(Number) : [];
+    // منو كان مشمول قبل، حتى الرسالة توصل بس للي انضافوا هسه (أو انشالوا)
+    const waiting = (await find("sched_items", { exam_id: e!.id, status: "waiting" })).filter((i) => String(i.at ?? "") > stamp());
+    const before = new Set<number>();
+    for (const i of waiting) if (await deviceItem(i)) before.add(Number(i.user_id));
     await setDeviceExam(Number(e!.id), !!body.all, centers);
+    const after = new Set<number>();
+    for (const i of waiting) if (await deviceItem(i)) after.add(Number(i.user_id));
+    const added = [...after].filter((u) => !before.has(u)), removed = [...before].filter((u) => !after.has(u));
+    const title = esc(String(e!.title ?? ""));
+    const { send, sendMany } = await import("./telegram.ts");
+    // 📱 رسالة بلحظة ما يأشر الامتحان (طلبه 2026-12-08): «الامتحان القادم تجيبون تلفوناتكم أو آيباداتكم اللي بيها التطبيق»
+    await sendMany(added, (u) => send(u, `📱 <b>امتحانك الجاي: ${title}</b>
+جيب وياك تلفونك أو الآيباد اللي منزّل بيه التطبيق. بالمركز ما تنطبعلك ورقة أسئلة: من يسجلون حضورك تنفتح أسئلتك بجهازك، تحل على ورقة وتصور أجوبتك.`));
+    await sendMany(removed, (u) => send(u, `📄 <b>امتحانك الجاي: ${title}</b>
+رجع بالورقة بالمركز مثل العادة، ما تحتاج تجيب جهازك.`));
     const on = !!body.all || centers.length > 0;
-    return { ...await pageData(uid), notice: on ? `📱 ${e!.title}: الطلاب يجيبون أجهزتهم` : `📄 ${e!.title}: رجع بالورقة والليبل` };
+    const told = added.length ? ` ووصلت رسالة «جيب جهازك» لـ${added.length} طالب` : removed.length ? ` ووصلت رسالة «رجع بالورقة» لـ${removed.length} طالب` : "";
+    return { ...await pageData(uid), notice: (on ? `📱 ${e!.title}: الطلاب يجيبون أجهزتهم` : `📄 ${e!.title}: رجع بالورقة والليبل`) + told };
   }
   need(a === "list", "أمر غير معروف");
   return await pageData(uid, full);
