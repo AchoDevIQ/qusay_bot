@@ -51,3 +51,18 @@ test("يتسد: يرجع للورقة", async () => {
   assert.equal(deviceOn({ "5": { all: false, centers: [2] } }, 5, 2), true);
   assert.equal(deviceOn({ "5": { all: false, centers: [2] } }, 5, 1), false);
 });
+
+test("امتحانك الجاي: ملاحظة «جيب جهازك وياك» بين قوسين", async () => {
+  const { insert } = await import("../lib/db.ts");
+  const { nowCards } = await import("../lib/appNow.ts");
+  const { addDays } = await import("../lib/scheduleRules.ts");
+  const { stamp } = await import("../lib/util.ts");
+  await put("bank_exams", { id: 5, title: "امتحان الفصل الأول" });
+  const day = addDays(stamp().slice(0, 10), 5);
+  await insert("sched_items", { user_id: A, exam_id: 5, at: `${day} 16:00`, status: "waiting", kind: "" });
+  await setDeviceExam(5, false, [1]);
+  const card = (await nowCards(A)).find((c) => c.kind === "next");
+  assert.equal(card?.exam, "امتحان الفصل الأول (📱 جيب جهازك وياك)");
+  await setDeviceExam(5, false, []);
+  assert.equal((await nowCards(A)).find((c) => c.kind === "next")?.exam, "امتحان الفصل الأول");
+});

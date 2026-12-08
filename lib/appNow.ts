@@ -32,6 +32,8 @@ export async function nowCards(uid: number, now = stamp()): Promise<NowCard[]> {
     .sort((a, b) => String(a.at).localeCompare(String(b.at)));
   const title = (i: Row) => String(exams.get(i.exam_id)?.title ?? "امتحان");
   const where = (i: Row) => (i.kind === "catchup" ? (i.catch_place === "ipad" ? "تعويض حضوري بمركزك بالآيباد" : "تعويض إلكتروني") : i.catch_place === "online" ? "إلكتروني من بيتك" : i.catch_place === "ipad" ? "بمركزك بالآيباد" : i.catch_place === "phone" ? "بمركزك بتلفونك" : inPerson ? (byPhone || ip.deviceOn(dcfg, i.exam_id, st?.center_id) ? "بمركزك، جيب تلفونك وياك: أسئلتك تنفتح بيه من يسجلون حضورك" : "بمركزك") : "إلكتروني");
+  // 📱 يمتحن بجهازه بالمركز («جيبوا أجهزتكم» أو جدوله الخاص): ملاحظة بين قوسين يم اسم الامتحان (طلبه 2026-12-08)
+  const bring = (i: Row) => inPerson && i.kind !== "catchup" && i.catch_place !== "online" && i.catch_place !== "ipad" && (i.catch_place === "phone" || byPhone || ip.deviceOn(dcfg, i.exam_id, st?.center_id)) ? " (📱 جيب جهازك وياك)" : "";
   const when = (at: string) => `${at.slice(0, 10) === today ? "اليوم" : at.slice(0, 10) === tomorrow ? "غداً إن شاء الله" : prettyDay(at.slice(0, 10))} الساعة ${ampm(at.slice(11, 16))}`;
   const out: NowCard[] = [];
   // 🔑 طلب توصيل انرسل وكوده بعده ما تفعّل: أول بطاقة، تودي لـ«🧾 مشترياتي» وبيها «📷 افتح الكاميرا» (طلبه 2026-12-06: «يطلع على السطح»)
@@ -49,7 +51,7 @@ export async function nowCards(uid: number, now = stamp()): Promise<NowCard[]> {
   for (const i of items) {
     const at = String(i.at ?? "");
     if (i.status !== "waiting" || at <= now || at.slice(0, 10) > tomorrow) continue;
-    out.push({ kind: "exam", hot: true, id: Number(i.id), title: `📝 ${title(i)}`, text: `${when(at)} · ${where(i)}`, go: "exams", atMs: atMs(at), exam: title(i), day: `${prettyDay(at.slice(0, 10))} · ${ampm(at.slice(11, 16))}` });
+    out.push({ kind: "exam", hot: true, id: Number(i.id), title: `📝 ${title(i)}`, text: `${when(at)} · ${where(i)}`, go: "exams", atMs: atMs(at), exam: title(i) + bring(i), day: `${prettyDay(at.slice(0, 10))} · ${ampm(at.slice(11, 16))}` });
   }
   // تصويت ينتظر صوته: التطبيق يفتح «الإشعارات» (صفحتنا)، وفوكها زر التصويت. ما يحتاج تحديث للتطبيق
   const { openFor } = await import("./polls.ts");
@@ -70,7 +72,7 @@ export async function nowCards(uid: number, now = stamp()): Promise<NowCard[]> {
   // ٦. ماكو شي: امتحانه الجاي
   if (!out.some((c) => c.kind === "exam")) {
     const next = items.find((i) => i.status === "waiting" && String(i.at ?? "") > now);
-    if (next) out.push({ kind: "next", id: Number(next.id), hot: true, title: "📅 امتحانك الجاي", text: `${title(next)} · ${when(String(next.at))} · ${where(next)}`, go: "exams", atMs: atMs(String(next.at)), exam: title(next), day: `${prettyDay(String(next.at).slice(0, 10))} · ${ampm(String(next.at).slice(11, 16))}` });
+    if (next) out.push({ kind: "next", id: Number(next.id), hot: true, title: "📅 امتحانك الجاي", text: `${title(next)} · ${when(String(next.at))} · ${where(next)}`, go: "exams", atMs: atMs(String(next.at)), exam: title(next) + bring(next), day: `${prettyDay(String(next.at).slice(0, 10))} · ${ampm(String(next.at).slice(11, 16))}` });
   }
   return out.slice(0, MAX);
 }
