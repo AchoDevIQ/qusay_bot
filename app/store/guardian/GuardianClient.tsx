@@ -73,6 +73,16 @@ export default function GuardianClient() {
   // 🔁 تلفون ولي الأمر نفسه: الجلسة تنتهي كل نص ساعة، فتتجدد وحدها بالرابط بلا ما يحس (طلع 2026-12-04: «مرة ترفع الدرجات ومرة ما ترفع»،
   //    لأن بعد نص ساعة الدرجات الجديدة ما چانت توصل، ودوسة «استلمت» چانت تطلب رمز)
   const own = !!state?.own;
+  // 🔢 بعده ما عنده رمز (الخطوة ١): تشيك كل 5 ثواني ومن يرجع للصفحة، فمن ينصنع الرمز تطلع أزرار الأرقام وحدها
+  //    (طلع لقصي العميري 2026-12-08: سوى الرمز وما طلعت الأزرار إلا من سد التطبيق وفتحه)
+  const noPin = !!state && !state.own && !state.hasPin;
+  useEffect(() => {
+    if (!noPin) return;
+    const check = () => { if (!document.hidden) void fetch("/api/guardian", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...auth(), action: "state" }) }).then((r) => r.ok ? r.json() : null).then((r) => { if (r?.hasPin) setState(r); }).catch(() => undefined); };
+    const iv = setInterval(check, 5000);
+    document.addEventListener("visibilitychange", check);
+    return () => { clearInterval(iv); document.removeEventListener("visibilitychange", check); };
+  }, [noPin]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!own || g) return;
     void call({ action: "state" }).then((r) => { if (r?.gtoken) setG(r.gtoken); });
@@ -218,7 +228,7 @@ html:has(.gpage),html:has(.gpage) body{background:#101929}
 .gpage header{background:#141F33;border-radius:0 0 22px 22px}.gpage header h1{color:#F9C445}.gpage header p{color:#fff}
 .gpage .card{background:#162238;border:1px solid #2a3b5c;border-top:3px solid #F9C445;color:#F4F1E8}
 .gpage .exhint{color:#d5dceb}
-.gpin{display:flex;gap:12px;justify-content:center;margin:16px 0}
+.gpin{display:flex;gap:12px;justify-content:center;margin:16px 0;direction:ltr}
 .gpin span{width:56px;height:62px;border-radius:14px;background:#101929;border:2px solid #2a3b5c;display:grid;place-items:center;font-size:30px;color:#F9C445}
 .gpin span.f{border-color:#F9C445}
 .gpad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:6px 0 14px}
