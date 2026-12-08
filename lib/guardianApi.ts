@@ -29,7 +29,7 @@ export async function guardianAction(body: any) {
   // 📲 رابط تلفون ولي الأمر نفسه (يوصله بالواتساب من الإدارة): ينفتح مباشرة بلا رمز، الرابط هو المفتاح (طلبه 2026-12-04).
   //    الرمز يبقى بس للفتح من تلفون ابنه. «🔄 رمز جديد» بملف الطالب يبطّل الرابط
   if (a === "state" && own !== null) { const P = await import("./guardianPin.ts"); await P.markOpened(sid); return { ...await pinState(sid), name: String((await student(sid))?.name ?? ""), kid: (await import("./guardianContact.ts")).kid((await student(sid))?.gender).my, own: true, gtoken: P.guardToken(sid), vapid: (await import("./guardianPush.ts")).vapidPublic() }; }
-  if (a === "state") return { ...await pinState(sid), name: String((await student(sid))?.name ?? ""), kid: (await import("./guardianContact.ts")).kid((await student(sid))?.gender).my, own: own !== null, vapid: (await import("./guardianPush.ts")).vapidPublic() };
+  if (a === "state") return { ...await pinState(sid), name: String((await student(sid))?.name ?? ""), kid: (await import("./guardianContact.ts")).kid((await student(sid))?.gender).my, own: own !== null, vapid: (await import("./guardianPush.ts")).vapidPublic(), tg: await (await import("./guardianContact.ts")).guardTgShare(sid).catch(() => null) };
   if (a === "setPin") { await setPin(sid, body.pin, body.pin2); return { ...await pinState(sid), gtoken: await openWithPin(sid, body.pin) }; }
   if (a === "open") return { gtoken: await openWithPin(sid, body.pin) };
   // 📸 الوجه انشال (طلبه 2026-11-29): الطالب يگدر يحط صورة أبوه. الرمز السري بس

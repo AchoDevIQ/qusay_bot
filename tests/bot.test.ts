@@ -52,7 +52,7 @@ test("/start يرحب ويطلب التسجيل بفورمة صفحة /store/reg
   await msg(2, "/start");
   const c = flush();
   assert.equal(c[0].method, "getMe");
-  assert.match(c[1].p.text, /كيوماث/);
+  assert.match(c[1].p.text, /QMath/);
   assert.match(c[2].p.text, /التسجيل/);
   const url = lastUrl(c[2]);
   assert.ok(url.startsWith("https://x.test/store/reg?v="));

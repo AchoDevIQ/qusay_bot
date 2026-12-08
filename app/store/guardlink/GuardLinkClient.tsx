@@ -5,7 +5,7 @@ import { useState } from "react";
 import { AdminHeader, StatusBar, useAdminApi } from "../adminPage";
 
 type Way = "wa" | "tg" | "call" | "link";
-type Data = { notice: string; text: string; phone: string; way: Way; tg: string; defs: Record<Way, string>; preview: { text: string; label: string; url: string } };
+type Data = { notice: string; text: string; phone: string; way: Way; tg: string; defs: Record<Way, string>; preview: { text: string; label: string; url: string }; tgOn?: boolean };
 
 export default function GuardLinkClient() {
   const { data, error, busy, call } = useAdminApi<Data>("/api/guardlink", "👨‍👧 ربط ولي الأمر");
@@ -35,6 +35,17 @@ function Body({ data, busy, call }: { data: Data; busy: boolean; call: (b: Recor
   const pick = (k: Way) => { if (Object.values(data.defs).includes(text)) setText(data.defs[k]); setWay(k); };
   return (
     <>
+      {/* ✈️ مفتاح «الطالب يربط ولي أمره بالتليگرام» (طلب قصي العميري 2026-12-08) */}
+      <div className="card">
+        <h2>✈️ الطالب يربط ولي أمره بالتليگرام</h2>
+        <div className="exhint" style={{ fontSize: 15, lineHeight: 1.8 }}>
+          {data.tgOn ? "🟢 شغّال" : "⚪️ مطفي"}. إذا شغّال: بصفحة «ولي الأمر» بتطبيق الطالب يطلع زر «✈️ دز الرابط لولي أمرك بالتليگرام».
+          الطالب يدوسه ← ينفتح التليگرام والرسالة جاهزة ← يختار ولي أمره ويدز ← ولي الأمر يدوس الرابط و«ابدأ» ← ينربط، ودرجاته توصله بالتليگرام ويا «✅ استلمت».
+          الزر يختفي من ينربط ولي الأمر (بالتليگرام لو بالرمز). الرمز السري يبقى طريقة ثانية مثل ما هو.
+          ⚠️ الطالب يگدر يدز الرابط لتلفونه الثاني بدل أبوه، فتوصل الدرجات إله هو.
+        </div>
+        <button type="button" className="btn" style={{ fontSize: 17, padding: "12px 0", marginTop: 10 }} disabled={busy} onClick={() => void call({ action: data.tgOn ? "tgOff" : "tgOn" })}>{data.tgOn ? "⏹ طفّيه" : "▶️ شغّله"}</button>
+      </div>
       <div className="exhint tmhint">
         الطالب اللي ولي أمره بعده ما مربوط يطلعله شريط بالصفحة الرئيسية بالتطبيق، بيه هذا الكلام وزر يفتح الطريقة اللي تختارها على رقمك.
         ولي الأمر يتواصل وياك، وإنت تدزله رابطه من ملف الطالب ← «📲 رابط ولي الأمر لتلفونه». أي تغيير هنا يطلع للطلاب بلا تحديث للتطبيق.

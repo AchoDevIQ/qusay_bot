@@ -117,6 +117,25 @@ export async function guardianNote(name = "", sid?: number, gender?: unknown) {
   return { text, label: url ? WAYS[c.way] : "ولي الأمر", url };
 }
 
+// ✈️ «الطالب يربط ولي أمره بالتليگرام» (طلب قصي العميري 2026-12-08): مفتاح بيده، مطفي بالأصل.
+//    شغّال: صفحة «ولي الأمر» بتطبيق الطالب يطلع بيها زر يفتح التليگرام والرسالة جاهزة ويا رابط البوت (par_)،
+//    ولي الأمر يدوس الرابط ← «ابدأ» ← ينربط. نفس ربط ولي الأمر اللي چان بالبوت لطلاب التليگرام
+const TG_KEY = "guard_tg_on";
+export const guardTgOn = async () => (await kvGet(TG_KEY)) === "1";
+/** زر التليگرام بصفحة ولي الأمر: بس إذا المفتاح شغّال وولي أمره بعده مو مربوط */
+export async function guardTgShare(sid: number): Promise<{ url: string; web: string; copy: string } | null> {
+  if (!await guardTgOn()) return null;
+  if (await (await import("./guardianPin.ts")).guardianReady(sid)) return null;
+  const { one } = await import("./db.ts");
+  const s = await one("students", { user_id: sid });
+  if (!s) return null;
+  const { guardianLink, guardianText, guardianCopy } = await import("./access.ts");
+  const link = await guardianLink(sid), name = String(s.name ?? "").trim() || "ابنكم", text = guardianText(name);
+  const q = `url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
+  // tg:// يفتح تطبيق تليگرام مباشرة (رابط t.me چان يطلّع «اختار تطبيق»)، والثاني احتياط إذا ما فتح
+  return { url: `tg://msg_url?${q}`, web: `https://t.me/share/url?${q}`, copy: guardianCopy(name, link) };
+}
+
 export async function guardLinkAction(body: Row) {
   await authed(body?.initData, "owner");
   const a = String(body.action ?? "list");
@@ -132,6 +151,9 @@ export async function guardLinkAction(body: Row) {
     need(way !== "tg" || tg || phone, "اكتب معرفك بتليگرام لو رقمك");
     await kvSet(KEY, JSON.stringify({ text: isDefault(text) ? "" : text, phone, way, tg }));
     notice = "✅ انحفظ. يطلع للطلاب من يفتحون التطبيق، بلا تحديث";
+  } else if (a === "tgOn" || a === "tgOff") {
+    await kvSet(TG_KEY, a === "tgOn" ? "1" : "");
+    notice = a === "tgOn" ? "✅ تشغّل: الطالب يگدر يدز رابط التليگرام لولي أمره من صفحة «ولي الأمر»" : "⏹ انطفى: زر التليگرام ما يطلع للطلاب";
   } else need(a === "list", "أمر غير معروف");
-  return { notice, ...await contactCfg(), preview: await guardianNote(), defs: DEFAULTS };
+  return { notice, ...await contactCfg(), preview: await guardianNote(), defs: DEFAULTS, tgOn: await guardTgOn() };
 }

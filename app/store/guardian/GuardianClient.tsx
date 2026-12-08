@@ -15,7 +15,7 @@ type List = { msgs: Msg[]; last: number; answer?: string; old?: Old[] };
 const FACE_SET = false as boolean;
 
 export default function GuardianClient() {
-  const [state, setState] = useState<{ hasPin: boolean; hasFace?: boolean; name: string; kid?: string; own?: boolean; vapid?: string; gtoken?: string } | null>(null);
+  const [state, setState] = useState<{ hasPin: boolean; hasFace?: boolean; name: string; kid?: string; own?: boolean; vapid?: string; gtoken?: string; tg?: { url: string; web: string; copy: string } | null } | null>(null);
   const [face, setFace] = useState<"" | "set" | "open">("");
   const [notice, setNotice] = useState("");
   const [g, setG] = useState("");
@@ -123,6 +123,7 @@ export default function GuardianClient() {
       {/* 📋 احتياط (طلبه 2026-11-29): الأيقونة انفتحت بلا رابطه، يلصقه مرة وحدة وينحفظ */}
       {error && !state && <PasteLink />}
       {/* 🔢 الخطوات مرقمة وواضحة (طلبه 2026-12-07): الخطوة اللي هو بيها ذهبية، واللي خلصت عليها ✓. الرمز ينطيه قصي العميري لولي الأمر بس (قراره 2026-11-22) */}
+      {state?.tg && !state.own && !g && !face && <TgShare tg={state.tg} />}
       {state && !state.own && !face && <Steps now={!state.hasPin ? 1 : !g ? 2 : 3} />}
       {face && (
         <div className="wrap"><FaceCheck onCancel={() => setFace("")} onDone={(r) => {
@@ -267,6 +268,24 @@ html:has(.gpage),html:has(.gpage) body{background:#101929}
 .gmark-n small{font-size:11.5px;opacity:.85}
 .gmark-n.none{background:var(--ink3);color:var(--mut)}
 `;
+
+/** ✈️ «دز الرابط لولي أمرك بالتليگرام» (طلب قصي العميري 2026-12-08، يطلع إذا مشغّل المفتاح وولي الأمر بعده مو مربوط):
+ *  الزر يفتح التليگرام والرسالة جاهزة ويا الرابط، الطالب يختار ولي أمره ويدز. ولي الأمر يدوس الرابط ← «ابدأ» ← ينربط */
+function TgShare({ tg }: { tg: { url: string; web: string; copy: string } }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => { try { await navigator.clipboard.writeText(tg.copy); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { /* النسخ ما مسموح هنا */ } };
+  return (
+    <div className="wrap"><div className="card"><div className="form">
+      <div className="gsteps-h" style={{ color: "#F9C445", fontWeight: 800, fontSize: 17 }}>✈️ اربط ولي أمرك بالتليگرام</div>
+      <div className="gstep now"><span className="gstep-n">1</span><div><b>دوس الزر الجوه</b><div className="gstep-d">ينفتح التليگرام والرسالة مكتوبة جاهزة ويا الرابط. اختار ولي أمرك ودز.</div></div></div>
+      <div className="gstep"><span className="gstep-n">2</span><div><b>ولي أمرك يدوس الرابط</b><div className="gstep-d">وبعدها الزر الأزرق «ابدأ» (START). ما يكتب أي شي.</div></div></div>
+      <div className="gstep"><span className="gstep-n">3</span><div><b>يوصلك «✅ انربط ولي أمرك»</b><div className="gstep-d">ودرجاتك توصله بالتليگرام أول بأول.</div></div></div>
+      <a className="gkey" style={{ textAlign: "center", textDecoration: "none", marginTop: 10 }} href={tg.url}>✈️ دز الرابط لولي أمرك بالتليگرام</a>
+      <button type="button" className="gkey" style={{ marginTop: 10 }} onClick={() => void copy()}>{copied ? "✅ انسخت، الصقها لولي أمرك" : "📋 انسخ الرسالة والرابط"}</button>
+      <div className="exhint" style={{ marginTop: 8 }}>ما انفتح التليگرام؟ <a href={tg.web} style={{ color: "#F9C445" }}>دوس هنا</a>. ولو ولي أمرك ما عنده تليگرام: ياخذ الرمز السري من قصي العميري ويكتبه هنا جوه.</div>
+    </div></div></div>
+  );
+}
 
 /** 🔢 خطوات ولي الأمر على تطبيق ابنه، مرقمة */
 function Steps({ now }: { now: 1 | 2 | 3 }) {
