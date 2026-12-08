@@ -2,7 +2,7 @@
 import { titleFor } from "./examTitlesEn.ts";
 import { answerOnlyOf } from "./answerOnly.ts";
 import { sameOath } from "./oathText.ts";
-import { ipadExam, paperMarkKey, phoneExam, photosAllowed } from "./inPerson.ts";
+import { deviceItem, ipadExam, paperMarkKey, phoneExam, photosAllowed } from "./inPerson.ts";
 import { notifyGraders } from "./graderPay.ts";
 import { activeStop, allowWhileStopped, checkStopped } from "./checkpoints.ts";
 import { checkDevice, checkPhone } from "./deviceLock.ts";
@@ -125,7 +125,9 @@ async function isIpadItem(it: Row) {
 async function isPhoneItem(it: Row) {
   // ⏩ المقدَّم اللي اختاره «بمركزي بتلفوني»
   if (it.catch_place === "phone") return true;
-  return it.catch_place !== "ipad" && it.catch_place !== "online" && it.kind !== "catchup" && it.kind !== "optional" && await phoneExam(Number(it.user_id));
+  if (it.catch_place !== "ipad" && it.catch_place !== "online" && it.kind !== "catchup" && it.kind !== "optional" && await phoneExam(Number(it.user_id))) return true;
+  // 📱 امتحان «جيبوا أجهزتكم»
+  return await deviceItem(it);
 }
 async function roomView(it: Row, s: SchedSettings) {
   const e = (await one("bank_exams", { id: it.exam_id }))!;

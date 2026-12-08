@@ -1,7 +1,7 @@
 // جدول الامتحانات: إعدادات الإدارة، بناء الطالب لجدوله، وعرضه
 import { titleFor } from "./examTitlesEn.ts";
 import { LOCK_TEXT, examInProgress } from "./examLock.ts";
-import { ipadExam, phoneExam, photosAllowed, setIpadExam, studentCode } from "./inPerson.ts";
+import { deviceCfg, deviceOn, ipadExam, phoneExam, photosAllowed, setIpadExam, studentCode } from "./inPerson.ts";
 import { appLink, lectureMap, sendLectureFile, visibleLectureFiles } from "./lectures.ts";
 import { checkStopped, checkpointCard, seeCheckpoint } from "./checkpoints.ts";
 import { checkDevice, checkPhone } from "./deviceLock.ts";
@@ -1143,11 +1143,14 @@ async function itemsView(uid: number, s: SchedSettings) {
   const ipad = inPerson && await ipadExam(uid);
   // 📱 الجدول الخاص بلا آيباد: بتلفونه بالمركز، ينفتح بعد الحضور مثل الآيباد
   const phone = inPerson && !ipad && await phoneExam(uid);
+  // 📱 «جيبوا أجهزتكم»: امتحان فتحه صاحب البوت لمركزه، ينقدم بتلفونه بالمركز بعد الحضور
+  const dcfg = inPerson && !ipad && !phone ? await deviceCfg() : {};
+  const myCenter = inPerson && !ipad && !phone ? (await student(uid))?.center_id : null;
   const lec = await lectureMap();
   // وين ينقدم: الإدارة تگدر تفتحه «إلكتروني من بيته» لو «بمركزه بالآيباد»، والتعويض حسب اختياره
   // درجة ولي أمره بعده ما استلمها: الرقم ما يطلع للطالب (طلب الأستاذ 2026-11-24)
   const gw = new Set((await guardWaitOf(uid))?.pending ?? []);
-  const placeOf = (i: Row) => (i.catch_place === "online" ? "online" : i.catch_place === "ipad" ? "ipad" : i.catch_place === "phone" ? "phone" : i.kind === "catchup" ? "online" : ipad ? "ipad" : phone && i.kind !== "optional" ? "phone" : inPerson ? "paper" : "online");
+  const placeOf = (i: Row) => (i.catch_place === "online" ? "online" : i.catch_place === "ipad" ? "ipad" : i.catch_place === "phone" ? "phone" : i.kind === "catchup" ? "online" : ipad ? "ipad" : (phone || deviceOn(dcfg, i.exam_id, myCenter)) && i.kind !== "optional" ? "phone" : inPerson ? "paper" : "online");
   return (await find("sched_items", { user_id: uid }, { order: ["at"] })).filter((i) => i.status !== "skipped").map((i) => {
     const e = exams.get(i.exam_id);
     const state = roomState(i, s, now);

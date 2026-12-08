@@ -181,7 +181,7 @@ export async function stationAction(body: Row) {
     const card = await itemCard(it!);
     // طالب الآيباد ينسجل حضوره بس، وما ينطبعله ليبل إلا باستثناء (نسى الآيباد ذاك اليوم)
     need(card.print !== "ipad" || body.force === true, "هذا الطالب يمتحن بالآيباد. إذا نسى الآيباد دوس «استثناء» حتى ينطبعله ليبل");
-    need(card.print !== "phone" || body.force === true, "هذا الطالب جدوله خاص ويمتحن بتلفونه. إذا تلفونه مو وياه دوس «استثناء» حتى ينطبعله ليبل");
+    need(card.print !== "phone" || body.force === true, "هذا الطالب يمتحن بتلفونه. إذا تلفونه مو وياه دوس «استثناء» حتى ينطبعله ليبل");
     return { job: await jobOf(card) };
   }
   if (body.action === "test") return { job: await jobOf({ item: 0, uid: 0, name: "محمد علي حسين عمر", exam: "فقط مسائل التقريب والمعدلات الزمنية والتطبيقات على النهايات", center: "معهد قصي العميري", at: stamp() }) };
@@ -239,6 +239,42 @@ export async function setIpadExam(uid: number, on: boolean) {
   await kvSet(ipadKey(uid), on ? "1" : "");
   await logActivity(uid, on ? "📱 اختار يمتحن الحضوري بالآيباد" : "📄 رجع يمتحن الحضوري بالورقة");
 }
+/** 📱 «جيبوا أجهزتكم» (طلبه 2026-12-08): امتحان يختاره صاحب البوت، طلاب الحضوري بيه ما ينطبعلهم ليبل،
+ *  ومن يسجلون حضورهم بالمركز تنفتح أسئلتهم بتلفونهم (يحلون على ورقة ويصورون) أو بالآيباد اللي مختاره (بالقلم) */
+const DEV_KEY = "device_exams";
+/** لكل امتحان: كل المراكز، لو مراكز معيّنة يأشرها. ماكو = مطفي (الأصل: الطلاب الاعتياديين بالورقة والليبل) */
+export type DeviceCfg = Record<string, { all: boolean; centers: number[] }>;
+export async function deviceCfg(): Promise<DeviceCfg> {
+  try {
+    const v = JSON.parse(await kvGet(DEV_KEY) ?? "{}");
+    if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+    const out: DeviceCfg = {};
+    for (const [k, x] of Object.entries(v as Record<string, { all?: unknown; centers?: unknown }>)) {
+      const centers = Array.isArray(x?.centers) ? x.centers.map(Number).filter(Boolean) : [];
+      if (x?.all || centers.length) out[k] = { all: !!x?.all, centers };
+    }
+    return out;
+  } catch { return {}; }
+}
+export async function setDeviceExam(examId: number, all: boolean, centers: number[]) {
+  const cfg = await deviceCfg();
+  const list = [...new Set(centers.map(Number).filter(Boolean))];
+  if (all || list.length) cfg[String(examId)] = { all, centers: all ? [] : list };
+  else delete cfg[String(examId)];
+  await kvSet(DEV_KEY, JSON.stringify(cfg));
+}
+/** هذا الامتحان مفتوح بالأجهزة لطلاب هذا المركز؟ */
+export const deviceOn = (cfg: DeviceCfg, examId: unknown, centerId: unknown) => {
+  const x = cfg[String(Number(examId))];
+  return !!x && (x.all || x.centers.includes(Number(centerId)));
+};
+/** هذا الموعد بتلفونه بالمركز لأن امتحانه «جيبوا أجهزتكم» (مو التعويض ولا الاختياري ولا اللي مفتوحله من البيت أو بالآيباد) */
+export async function deviceItem(it: Row) {
+  if (it.kind === "catchup" || it.kind === "optional" || ["online", "ipad", "phone"].includes(String(it.catch_place ?? ""))) return false;
+  const st = await student(Number(it.user_id));
+  if (!deviceOn(await deviceCfg(), it.exam_id, st?.center_id)) return false;
+  return st?.exam === "حضوري" && !(await centerCfg(st.center_id)).photos && await kvGet(ipadKey(Number(it.user_id))) !== "1";
+}
 /** الطالب الحضوري يگدر يصور أجوبته بنفسه؟ بس إذا صاحب البوت فتحها لمركزه */
 export async function photosAllowed(uid: number) {
   const st = await student(uid);
@@ -295,7 +331,7 @@ async function itemCard(it: Row) {
   return {
     item: it.id as number, uid: it.user_id as number, name: st?.name ?? "طالب", exam: e?.title ?? "امتحان", at: it.at as string,
     // طالب الآيباد ما ينطبعله شي: لا ليبل ولا ورقة
-    center: await centerName(st?.center_id) || "", print: it.catch_place === "phone" ? "phone" as const : (it.catch_place === "ipad" || (it.kind !== "catchup" && it.catch_place !== "online" && await ipadExam(it.user_id))) ? "ipad" as const : (it.kind !== "catchup" && it.catch_place !== "online" && await phoneExam(it.user_id)) ? "phone" as const : cfg.print, attendedAt: it.attended_at ?? "", printed: !!await kvGet(labelKey(it.id)),
+    center: await centerName(st?.center_id) || "", print: it.catch_place === "phone" ? "phone" as const : (it.catch_place === "ipad" || (it.kind !== "catchup" && it.catch_place !== "online" && await ipadExam(it.user_id))) ? "ipad" as const : ((it.kind !== "catchup" && it.catch_place !== "online" && await phoneExam(it.user_id)) || await deviceItem(it)) ? "phone" as const : cfg.print, attendedAt: it.attended_at ?? "", printed: !!await kvGet(labelKey(it.id)),
     special: await specialOf(it),
     label: printToken("l", it.id), paper: printToken("i", it.id),
   };
@@ -480,7 +516,7 @@ async function pageData(uid: number, full = true) {
   const today = (await find("sched_items")).filter((i) => String(i.attended_at ?? "").startsWith(todayStr())).length;
   const lock = await attendLock(uid);
   const lockCenters = (await find("centers", { active: 1 })).map((c) => ({ id: c.id as number, name: c.name as string }));
-  return { owner, full, centers, exams, today, lock, lockCenters, rescan: await rescanFor(uid), station: await can(uid, STATION_PERM) ? { active: await stationActive(uid), token: stationToken(uid) } : null, canCam: full || await can(uid, CAM_PERM), early: await attendEarly(), notice: "" };
+  return { owner, full, centers, exams, today, lock, lockCenters, rescan: await rescanFor(uid), station: await can(uid, STATION_PERM) ? { active: await stationActive(uid), token: stationToken(uid) } : null, canCam: full || await can(uid, CAM_PERM), early: await attendEarly(), devices: owner ? await deviceCfg() : {}, notice: "" };
 }
 
 export async function attendAction(body: Row) {
@@ -544,7 +580,7 @@ export async function attendAction(body: Row) {
     const it = await one("sched_items", { id: Number(body.item) });
     need(it, "الامتحان غير موجود", 404);
     need((await itemCard(it!)).print !== "ipad" || body.force === true, "هذا الطالب يمتحن بالآيباد. إذا نسى الآيباد دوس «استثناء» حتى ينطبعله ليبل");
-    need((await itemCard(it!)).print !== "phone" || body.force === true, "هذا الطالب جدوله خاص ويمتحن بتلفونه. إذا تلفونه مو وياه دوس «استثناء» حتى ينطبعله ليبل");
+    need((await itemCard(it!)).print !== "phone" || body.force === true, "هذا الطالب يمتحن بتلفونه. إذا تلفونه مو وياه دوس «استثناء» حتى ينطبعله ليبل");
     await enqueue(uid, it!.id);
     return { ...await pageData(uid), card: { ...await itemCard(it!), already: true, queued: true }, notice: "🖨 انرسل للطابعة" };
   }
@@ -596,6 +632,15 @@ export async function attendAction(body: Row) {
     all[String(id)] = { print: body.print === "paper" ? "paper" : "label", photos: !!body.photos };
     await kvSet(KEY, JSON.stringify(all));
     return { ...await pageData(uid), notice: `✅ انحفظ ${await centerName(id)}` };
+  }
+  if (a === "saveDevices") {
+    need(await isAdmin(uid), "هذا لصاحب البوت بس", 403);
+    const e = await one("bank_exams", { id: Number(body.exam) });
+    need(e, "الامتحان غير موجود");
+    const centers = Array.isArray(body.centers) ? (body.centers as unknown[]).map(Number) : [];
+    await setDeviceExam(Number(e!.id), !!body.all, centers);
+    const on = !!body.all || centers.length > 0;
+    return { ...await pageData(uid), notice: on ? `📱 ${e!.title}: الطلاب يجيبون أجهزتهم` : `📄 ${e!.title}: رجع بالورقة والليبل` };
   }
   need(a === "list", "أمر غير معروف");
   return await pageData(uid, full);

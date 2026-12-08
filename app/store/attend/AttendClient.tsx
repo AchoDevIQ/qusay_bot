@@ -13,7 +13,7 @@ const SPECIAL: Record<string, string> = { fast: "⭐ طالب استثنائي �
 type Center = { id: number; name: string; print: "label" | "paper"; photos: boolean };
 type Exam = { id: number; title: string; chapter: string; versions: { id: number; pageMap: number[][] | null; model: string; token: string }[] };
 type Cam = { item: number; name: string; uid: number; exam: string; qs: number[]; have: number[]; sent: boolean };
-type Data = { owner: boolean; full: boolean; cam?: Cam; centers: Center[]; exams: Exam[]; today: number; card?: Card; rescan?: Rescan[]; station?: { active: boolean; token: string } | null; canCam: boolean; early: number; notice: string; lock: { center: number; exam: number } | null; lockCenters: { id: number; name: string }[] };
+type Data = { owner: boolean; full: boolean; cam?: Cam; centers: Center[]; exams: Exam[]; today: number; card?: Card; rescan?: Rescan[]; station?: { active: boolean; token: string } | null; canCam: boolean; early: number; devices?: Record<string, { all: boolean; centers: number[] }>; notice: string; lock: { center: number; exam: number } | null; lockCenters: { id: number; name: string }[] };
 type Call = (b: Record<string, unknown>) => Promise<Data | null>;
 
 const printUrl = (kind: "label" | "paper", k: string) => `${location.origin}/print/${kind}?k=${encodeURIComponent(k)}`;
@@ -42,6 +42,7 @@ export default function AttendClient() {
             {data.full && <PageMap exams={data.exams} busy={busy} call={call} />}
             {data.owner && <Early key={data.early} early={data.early} busy={busy} call={call} />}
             {data.owner && <Centers centers={data.centers} busy={busy} call={call} />}
+            {data.owner && <Devices exams={data.exams} centers={data.centers} devices={data.devices ?? {}} busy={busy} call={call} />}
           </>
         )}
       </div>
@@ -330,6 +331,30 @@ function Early({ early, busy, call }: { early: number; busy: boolean; call: Call
         <input className="exinput" type="number" min={0} max={600} aria-label="الدقايق قبل الموعد" value={n} onChange={(e) => setN(e.target.value)} />
         <button type="button" className="exbtn" disabled={busy || n === String(early)} onClick={() => void call({ action: "saveEarly", minutes: Number(n) })}>💾 حفظ</button>
       </div>
+    </div>
+  );
+}
+
+/** 📱 «جيبوا أجهزتكم» لكل امتحان: كل المراكز، لو مراكز معيّنة. الأصل مطفي (ورقة وليبل) */
+function Devices({ exams, centers, devices, busy, call }: { exams: Exam[]; centers: Center[]; devices: Record<string, { all: boolean; centers: number[] }>; busy: boolean; call: Call }) {
+  const save = (exam: number, all: boolean, list: number[]) => void call({ action: "saveDevices", exam, all, centers: list });
+  return (
+    <div className="card expad">
+      <div className="exlabel">📱 امتحانات «جيبوا أجهزتكم»</div>
+      <div className="exhint">بالأصل كل امتحان بالورقة والليبل. إذا تأشر امتحان: طلاب الحضوري بالمراكز اللي تختارها ما ينطبعلهم ليبل، ومن يسجلون حضورهم تنفتح أسئلتهم بتلفونهم (يحلون على ورقة ويصورون) أو بالآيباد إذا مختاريه. ونسى تلفونه؟ المساعد يدوس «استثناء» وينطبعله ليبل.</div>
+      {exams.map((e) => {
+        const d = devices[String(e.id)] ?? { all: false, centers: [] };
+        const on = d.all || d.centers.length > 0;
+        return (
+          <div key={e.id} className="cpexam">
+            <b>{e.title}</b> <span className="exhint">{e.chapter}</span>{on && <span className="adentag">📱 مفتوح</span>}
+            <label className="exhint adtop" style={{ display: "block" }}><input type="checkbox" checked={d.all} disabled={busy} onChange={(x) => save(e.id, x.target.checked, [])} /> كل المراكز</label>
+            {!d.all && centers.map((c) => (
+              <label key={c.id} className="exhint" style={{ display: "block" }}><input type="checkbox" checked={d.centers.includes(c.id)} disabled={busy} onChange={(x) => save(e.id, false, x.target.checked ? [...d.centers, c.id] : d.centers.filter((n) => n !== c.id))} /> {c.name}</label>
+            ))}
+          </div>
+        );
+      })}
     </div>
   );
 }

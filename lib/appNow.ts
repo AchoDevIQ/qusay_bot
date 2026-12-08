@@ -23,12 +23,15 @@ export async function nowCards(uid: number, now = stamp()): Promise<NowCard[]> {
   const today = now.slice(0, 10) || todayStr(), tomorrow = addDays(today, 1);
   const st = await student(uid);
   const inPerson = st?.exam === "حضوري";
-  const byPhone = inPerson && await (await import("./inPerson.ts")).phoneExam(uid);
+  const ip = await import("./inPerson.ts");
+  const byPhone = inPerson && await ip.phoneExam(uid);
+  // 📱 امتحان «جيبوا أجهزتكم» لمركزه (مو طالب الآيباد ولا المركز المفتوحله التصوير من البيت)
+  const dcfg = inPerson && !byPhone && !await ip.ipadExam(uid) && !await ip.photosAllowed(uid) ? await ip.deviceCfg() : {};
   const exams = new Map((await find("bank_exams")).map((e) => [e.id as number, e]));
   const items = (await find("sched_items", { user_id: uid })).filter((i) => i.kind !== "optional" && i.notified !== "test" && i.status !== "skipped")
     .sort((a, b) => String(a.at).localeCompare(String(b.at)));
   const title = (i: Row) => String(exams.get(i.exam_id)?.title ?? "امتحان");
-  const where = (i: Row) => (i.kind === "catchup" ? (i.catch_place === "ipad" ? "تعويض حضوري بمركزك بالآيباد" : "تعويض إلكتروني") : i.catch_place === "online" ? "إلكتروني من بيتك" : i.catch_place === "ipad" ? "بمركزك بالآيباد" : i.catch_place === "phone" ? "بمركزك بتلفونك" : inPerson ? (byPhone ? "بمركزك، وأسئلتك تنفتح بتلفونك من يسجلون حضورك" : "بمركزك") : "إلكتروني");
+  const where = (i: Row) => (i.kind === "catchup" ? (i.catch_place === "ipad" ? "تعويض حضوري بمركزك بالآيباد" : "تعويض إلكتروني") : i.catch_place === "online" ? "إلكتروني من بيتك" : i.catch_place === "ipad" ? "بمركزك بالآيباد" : i.catch_place === "phone" ? "بمركزك بتلفونك" : inPerson ? (byPhone || ip.deviceOn(dcfg, i.exam_id, st?.center_id) ? "بمركزك، جيب تلفونك وياك: أسئلتك تنفتح بيه من يسجلون حضورك" : "بمركزك") : "إلكتروني");
   const when = (at: string) => `${at.slice(0, 10) === today ? "اليوم" : at.slice(0, 10) === tomorrow ? "غداً إن شاء الله" : prettyDay(at.slice(0, 10))} الساعة ${ampm(at.slice(11, 16))}`;
   const out: NowCard[] = [];
   // 🔑 طلب توصيل انرسل وكوده بعده ما تفعّل: أول بطاقة، تودي لـ«🧾 مشترياتي» وبيها «📷 افتح الكاميرا» (طلبه 2026-12-06: «يطلع على السطح»)
