@@ -87,8 +87,26 @@ export default function MoveClient() {
 function DetailCard({ d, busy, call, onDetail, onMoved }: { d: Detail; busy: boolean; call: (b: Record<string, unknown>) => Promise<Data | null>; onDetail: (d: Detail) => void; onMoved: (fu: string) => void }) {
   // المنقول: القائمة تبين امتحان بدايته المحفوظ، وتگدر تغيره وتحفظ
   const saved = d.opens;
-  const [opens, setOpens] = useState<Record<string, number>>(Object.fromEntries(d.chapters.map((c) => [c.label, saved ? saved[c.label] ?? 0 : c.suggest])));
-  const changed = !!saved && d.chapters.some((c) => c.lec && (opens[c.label] ?? 0) !== (saved[c.label] ?? 0));
+  // الاقتراح (أول نقل): أول فصل ما خالصه يبدي من الامتحان المقترح، اللي قبله مفتوحات كلها، واللي بعده من أولها
+  const [opens, setOpens] = useState<Record<string, number>>(() => {
+    if (saved) return Object.fromEntries(d.chapters.map((c) => [c.label, saved[c.label] ?? 0]));
+    const ord = [...d.chapters].sort((a, b) => a.n - b.n), k = ord.findIndex((c) => c.suggest !== -1);
+    return Object.fromEntries(ord.map((c, i) => [c.label, k < 0 || i < k ? -1 : i === k ? c.suggest : 0]));
+  });
+  const changed = !!saved && d.chapters.some((c) => (opens[c.label] ?? 0) !== (saved[c.label] ?? 0));
+  // 📋 قائمة وحدة بكل الامتحانات من أول المنهج لآخره بالترتيب، وتأشر من مكان واحد (طلب قصي العميري 2026-12-08:
+  //    «تطلع لي كل الامتحانات من الطول للطول سوا… وانا اشر من هذا الامتحان»). الفصول اللي قبله تنفتح كلها،
+  //    وفصله يبدي من هذا الامتحان، والفصول اللي بعده تبدي من أولها
+  const order = [...d.chapters].sort((a, b) => a.n - b.n);
+  const pick = (() => {
+    const i = order.findIndex((c) => (opens[c.label] ?? 0) !== -1);
+    return i < 0 ? "all" : `${order[i].label}|${opens[order[i].label] ?? 0}`;
+  })();
+  const choose = (v: string) => {
+    if (v === "all") { setOpens(Object.fromEntries(order.map((c) => [c.label, -1]))); return; }
+    const [label, id] = v.split("|"), k = order.findIndex((c) => c.label === label);
+    setOpens(Object.fromEntries(order.map((c, i) => [c.label, i < k ? -1 : i === k ? Number(id) : 0])));
+  };
   return (
     <div className="card">
       <h2>👤 {d.name}</h2>
@@ -100,18 +118,22 @@ function DetailCard({ d, busy, call, onDetail, onMoved }: { d: Detail; busy: boo
           <div className="exhint">
             {c.taken.length ? <>امتحن: {c.taken.map((t, i) => <span key={i}>{i ? "، " : ""}{t.title}{t.total !== null ? ` (${t.total})` : ""}{t.matched ? "" : " ⚠️ ما لگيته عدنا"}</span>)}</> : "ما امتحن ولا امتحان بهالفصل"}
           </div>
-          {c.lec && (
-            <>
-              <label>يبدي امتحاناته من (والمحاضرات اللي قبله تنفتحله):</label>
-              <select aria-label="لحد أي امتحان" value={opens[c.label] ?? 0} onChange={(e) => setOpens({ ...opens, [c.label]: Number(e.target.value) })}>
-                <option value={0}>أول الفصل (يبدي من أول محاضرة وأول امتحان)</option>
-                {c.exams.map((e) => <option key={e.id} value={e.id}>من «{e.title}»</option>)}
-                <option value={-1}>خلّص الفصل (كل محاضراته مفتوحة، وبلا امتحانات)</option>
-              </select>
-            </>
-          )}
         </div>
       ))}
+      {!!order.length && (
+        <div className="cpbox expad adtop">
+          <label><b>يبدي امتحاناته من:</b> (كل اللي قبله تنفتح محاضراته)</label>
+          <select aria-label="يبدي من أي امتحان" value={pick} onChange={(e) => choose(e.target.value)}>
+            {order.map((c) => (
+              <optgroup key={c.label} label={c.label}>
+                <option value={`${c.label}|0`}>أول {c.label}</option>
+                {c.exams.map((e) => <option key={e.id} value={`${c.label}|${e.id}`}>{e.title}</option>)}
+              </optgroup>
+            ))}
+            <option value="all">خلّص كل الفصول (كل المحاضرات مفتوحة، وبلا امتحانات)</option>
+          </select>
+        </div>
+      )}
       {!d.moved && (
         <div className="adtop">
           <Confirm label={`🔁 انقل ${d.name} للوحتنا`} disabled={busy || !d.chapters.length} onYes={() => void call({ action: "move", fu: d.fu, opens }).then((r) => { if (r?.detail) onMoved(d.fu); })} />
