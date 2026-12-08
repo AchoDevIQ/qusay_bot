@@ -76,7 +76,7 @@ export async function lecTabsFor(uid: number, id: unknown) {
   const qs = all.length > 0;
   // 🎬 كم سؤال بكل قسم: أيقونة لكل قسم بيه أسئلة (الوزاريات، الإثرائيات، دفتر المحاضرات)
   const secs = { wz: all.filter((x) => x.sec === "wz").length, ith: all.filter((x) => x.sec === "ith").length, book: all.filter((x) => x.sec === "book").length };
-  // sol: تبويب «الحل النموذجي» يطلع بس إذا مفتوح للطالب (شنو يشوف الطالب ← 📘 الحل النموذجي)
-  const sol = qs && await (await import("./studentVis.ts")).solAllowed(uid);
+  // sol: تبويب «الحل النموذجي» لكل الطلاب (طلبه 2026-12-09: الوزاري والإثرائي مفتوحات دائماً)
+  const sol = qs;
   return { qs, sol, secs, board: await boardFor(lid), myq: await myQuestions(uid, info), info: { title: info.title, topic: info.topic, ch: info.ch } };
 }

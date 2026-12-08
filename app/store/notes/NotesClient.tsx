@@ -54,12 +54,22 @@ export default function NotesClient() {
   // 📘 «الحل النموذجي» من قائمة الراصد: الملزمة تنفتح على الحل مباشرة
   const [solFirst, setSolFirst] = useState(false);
   const [viewLang, setViewLang] = useState("en");
+  // 📗📙📘 من جوه المحاضرة (?book=&from=&to=): صفحات هاي المحاضرة بس، بلا قائمة الراصد (طلبه 2026-12-09:
+  //    «كل محاضرة بس أوراقها تطلع له»)، والرجوع يرجّعه للمحاضرة مو للراصد
+  const [lecMode] = useState(() => typeof location !== "undefined" && !!new URLSearchParams(location.search).get("book"));
+  const [range] = useState<{ from: number; to: number } | null>(() => {
+    if (typeof location === "undefined") return null;
+    const q = new URLSearchParams(location.search), from = Number(q.get("from")), to = Number(q.get("to"));
+    return from >= 1 && to >= from ? { from, to } : null;
+  });
+  useEffect(() => { if (lecMode) document.title = "ملزمة المحاضرة"; }, [lecMode]);
   useEffect(() => { try { const l = localStorage.getItem("ntlang"); if (l) setViewLang(l); } catch { /* ما ينقرا */ } }, []);
   useEffect(() => { post({ action: "list" }).then((j: { books: Book[] }) => {
     setBooks(j.books);
     // 📗📙 من مرفقات المحاضرة (?book=&page=): الملزمة تنفتح مباشرة على صفحة المحاضرة
     const q = new URLSearchParams(location.search), b = j.books.find((x) => x.id === Number(q.get("book")));
     if (b) { setStart(Math.min(b.pages, Math.max(1, Number(q.get("page")) || 1))); setOpen(b); void post({ action: "open", book: b.id }).catch(() => undefined); }
+    else if (q.get("book")) setError("هذا الدفتر مو مفتوحلك");
   }).catch((e) => setError((e as Error).message)); }, []);
   // الشاشة كلها للملزمة، والضغط المطول ما يطلع قائمة حفظ
   useEffect(() => {
@@ -67,7 +77,15 @@ export default function NotesClient() {
     document.addEventListener("contextmenu", stop);
     return () => document.removeEventListener("contextmenu", stop);
   }, []);
-  if (open) return <Reader book={open} start={start} startSol={solFirst} onClose={(saved) => { setSolFirst(false); setBooks((l) => l?.map((b) => (b.id === open.id ? { ...b, saved } : b)) ?? l); setOpen(null); setStart(1); }} />;
+  // من المحاضرة: «⬅️ رجوع» يرجع لصفحة المحاضرة. بالتطبيق الدفتر بشاشة لحاله وفوگها سهم الرجوع، فزر الصفحة ما يطلع
+  const lecBack = lecMode ? (typeof history !== "undefined" && history.length > 1 ? () => history.back() : null) : undefined;
+  if (open && range && lecMode) {
+    const r = { from: Math.min(range.from, open.pages), to: Math.min(range.to, open.pages) };
+    return <Reader book={open} start={Math.max(r.from, Math.min(r.to, start))} range={r} back={lecBack} onClose={() => undefined} />;
+  }
+  if (open) return <Reader book={open} start={start} startSol={solFirst} back={lecBack} onClose={(saved) => { setSolFirst(false); setBooks((l) => l?.map((b) => (b.id === open.id ? { ...b, saved } : b)) ?? l); setOpen(null); setStart(1); }} />;
+  // من المحاضرة وبعده يحمّل: بلا هدر «الراصد» حتى الطالب ما يحسب انفتحله الراصد
+  if (lecMode) return <div className="rsd"><div className="wrap">{error ? <div className="card warn exerr">⚠️ {error}</div> : <div className="empty qload">جاري فتح الدفتر...</div>}</div></div>;
   if (tocOf) return <TocPanel book={tocOf} onClose={() => setTocOf(null)} onPick={(n) => { void post({ action: "open", book: tocOf.id }).catch(() => undefined); setStart(n); setOpen(tocOf); setTocOf(null); }} />;
   // صاحب البوت يشوف ملازم المنهجين: يختار عربي لو إنجليزي، فيطلعله بكل فصل نفس اللي يطلع للطالب
   const langs = [...new Set((books ?? []).map((b) => b.lang ?? "all").filter((l) => l !== "all"))];
@@ -155,8 +173,10 @@ function TocPanel({ book, onPick, onClose }: { book: Book; onPick: (page: number
   );
 }
 
-function Reader({ book, start = 1, startSol = false, onClose }: { book: Book; start?: number; startSol?: boolean; onClose: (saved: number) => void }) {
-  const [page, setPage] = useState(1);
+/** range: صفحات المحاضرة بس (من جوه المحاضرة)، والقارئ ما يطلع برّاها. back: رجوع للمحاضرة (null = بلا زر، التطبيق بيه سهم) */
+function Reader({ book, start = 1, startSol = false, onClose, range, back: goBack }: { book: Book; start?: number; startSol?: boolean; onClose: (saved: number) => void; range?: { from: number; to: number }; back?: (() => void) | null }) {
+  const lo = range?.from ?? 1, hi = range?.to ?? book.pages, count = hi - lo + 1;
+  const [page, setPage] = useState(lo);
   const [bookmark] = useState(book.saved && book.saved <= book.pages ? book.saved : 0);
   const [tool, setTool] = useState<Tool>("hand");
   const [pen, setPen] = useState(PENS[1]);
@@ -227,7 +247,7 @@ function Reader({ book, start = 1, startSol = false, onClose }: { book: Book; st
   useEffect(() => {
     if (lastStep.current === step) return;
     lastStep.current = step;
-    if (pageRef.current > 1) stage.current?.scrollTo({ top: (pageRef.current - 1) * step });
+    if (pageRef.current > lo) stage.current?.scrollTo({ top: (pageRef.current - lo) * step });
   }, [step]);
   // الصفحة اللي قدامه: اللي تغطي ثلث الشاشة من فوك. تتحدث من يوگف السحب، فالسحب السريع ما يحمل كل الصفحات اللي يمر عليها
   const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -235,16 +255,16 @@ function Reader({ book, start = 1, startSol = false, onClose }: { book: Book; st
     if (settle.current) clearTimeout(settle.current);
     settle.current = setTimeout(() => {
       const el = stage.current; if (!el) return;
-      setPage(Math.min(book.pages, Math.max(1, Math.floor((el.scrollTop + el.clientHeight / 3) / step) + 1)));
+      setPage(Math.min(hi, Math.max(lo, lo + Math.floor((el.scrollTop + el.clientHeight / 3) / step))));
     }, 180);
   }
   // فتح من «📑 المواضيع»: يروح للصفحة المختارة أول ما تنفتح الملزمة
   const opened = useRef(false);
-  useEffect(() => { if (!opened.current && start > 1) { opened.current = true; requestAnimationFrame(() => go(start)); } });
+  useEffect(() => { if (!opened.current && start > lo) { opened.current = true; requestAnimationFrame(() => go(start)); } });
   // 📍 وصل لمحاضرة بملزمة ثانية من نفس الفصل: هاي تنفتح وحدها على نفس الموضوع والمحاضرة. وهو يقلب لغيرها براحته
   const [jumped, setJumped] = useState(0);
   useEffect(() => {
-    if (start > 1) return;
+    if (start > 1 || range) return;
     post({ action: "spot", book: book.id }).then((j) => {
       const n = Number(j.page);
       if (!(n > 1) || pageRef.current !== 1 || opened.current) return;
@@ -258,14 +278,14 @@ function Reader({ book, start = 1, startSol = false, onClose }: { book: Book; st
   }, [book.id]);
   const [toc, setToc] = useState(false);
   function go(n: number) {
-    if (!Number.isInteger(n) || n < 1 || n > book.pages) { setMsg(`⚠️ اكتب رقم صفحة من 1 لحد ${book.pages}`); return; }
+    if (!Number.isInteger(n) || n < lo || n > hi) { setMsg(range ? "⚠️ هاي الصفحة مو من هاي المحاضرة" : `⚠️ اكتب رقم صفحة من 1 لحد ${book.pages}`); return; }
     haptic(); setMsg("");
     // الارتفاع الحالي (القفزة تنطلب من requestAnimationFrame قبل ما ينعرف عرض الشاشة)
-    stage.current?.scrollTo({ top: (n - 1) * stepRef.current });
+    stage.current?.scrollTo({ top: (n - lo) * stepRef.current });
     setPage(n);
   }
   // التكبير يبقيه على نفس الصفحة
-  const zoomTo = (z: number) => { const n = page; setZoom(z); requestAnimationFrame(() => { const nw = Math.round(boxW * z); stage.current?.scrollTo({ top: (n - 1) * (Math.round(nw * ratio) + GAP) }); }); };
+  const zoomTo = (z: number) => { const n = page; setZoom(z); requestAnimationFrame(() => { const nw = Math.round(boxW * z); stage.current?.scrollTo({ top: (n - lo) * (Math.round(nw * ratio) + GAP) }); }); };
   function back() {
     const u = undo.current.pop(); if (!u) return;
     sheets.current.get(u.n)?.restore(u.prev);
@@ -277,7 +297,7 @@ function Reader({ book, start = 1, startSol = false, onClose }: { book: Book; st
   return (
     <div className="nt">
       <div className="ntbar">
-        <button type="button" className="gk-btn" onClick={async () => { await flushAll(); saveSpot(page); onClose(page > 1 ? page : bookmark); }}>⬅️ رجوع</button>
+        {goBack !== null && <button type="button" className="gk-btn" onClick={async () => { await flushAll(); saveSpot(page); if (goBack) goBack(); else onClose(page > 1 ? page : bookmark); }}>⬅️ رجوع</button>}
         <b className="nttitle">{book.title}</b>
         <small className={pending ? "ntwait" : "ntok"}>{err ? "⚠️" : pending ? "⏳ يحفظ" : "✅ محفوظ"}</small>
       </div>
@@ -290,7 +310,7 @@ function Reader({ book, start = 1, startSol = false, onClose }: { book: Book; st
         </div>
       )}
       <div className="ntbar nttools">
-        <button type="button" className="gk-ic" title="المواضيع" aria-label="المواضيع" onClick={() => { haptic(); setToc(true); }}>📑</button>
+        {!range && <button type="button" className="gk-ic" title="المواضيع" aria-label="المواضيع" onClick={() => { haptic(); setToc(true); }}>📑</button>}
         {pick("hand", "👆", "تحريك الصفحة")}{pick("pen", "✏️", "قلم")}{pick("ruler", "📏", "مسطرة: خط مستقيم")}{pick("mark", "🖍️", "تظليل")}{pick("erase", "🧽", "ممحاة")}{pick("note", "📝", "ملاحظة")}
         <button type="button" className="gk-ic" title="تراجع" aria-label="تراجع" onClick={back}>↶</button>
         <span className="ntgap" />
@@ -307,7 +327,8 @@ function Reader({ book, start = 1, startSol = false, onClose }: { book: Book; st
         </div>
       )}
       {tool === "note" && <div className="ntbar ntcolors ntnotehint">📝 دوس على المكان اللي تريد بيه الملاحظة</div>}
-      <form className="ntbar ntfind" onSubmit={(e) => { e.preventDefault(); go(Number(find)); (document.activeElement as HTMLElement | null)?.blur(); }}>
+      {range && <div className="ntbar ntfind"><span>صفحة <b>{page - lo + 1}</b> من {count} · أوراق هاي المحاضرة بس</span></div>}
+      {!range && <form className="ntbar ntfind" onSubmit={(e) => { e.preventDefault(); go(Number(find)); (document.activeElement as HTMLElement | null)?.blur(); }}>
         <span>صفحة <b>{page}</b> من {book.pages}</span>
         <span className="ntgap" />
         {/* 🔢 خانة وحدة مرتبة (طلبه 2026-12-06): «اكتب رقم الصفحة» جوه الخانة تختفي من يكتب، و«ابحث» يبقى يمها */}
@@ -315,20 +336,20 @@ function Reader({ book, start = 1, startSol = false, onClose }: { book: Book; st
           <input inputMode="numeric" aria-label="رقم الصفحة" placeholder="اكتب رقم الصفحة" value={find} onChange={(e) => setFind(e.target.value.replace(/\D/g, "").slice(0, 4))} />
           <button type="submit" disabled={!find}>🔍 ابحث</button>
         </span>
-      </form>
+      </form>}
       {toc && <TocPanel book={book} onClose={() => setToc(false)} onPick={(n) => { setToc(false); requestAnimationFrame(() => go(n)); }} />}
       {!!sol && (
         <div className="ntsol">
           <div className="ntbar ntrasid">
-            <button type="button" className="gk-btn ntsolback" onClick={() => { haptic(); if (startSol) void (async () => { await flushAll(); onClose(page > 1 ? page : bookmark); })(); else setSol(0); }}>⬅️ رجوع</button>
+            <button type="button" className="gk-btn ntsolback" onClick={() => { haptic(); if (startSol) void (async () => { await flushAll(); if (goBack) goBack(); else onClose(page > 1 ? page : bookmark); })(); else setSol(0); }}>⬅️ رجوع</button>
             <button type="button" className="gk-btn" onClick={() => { const n = sol; setSol(0); requestAnimationFrame(() => go(n)); }}>📝 حلي</button>
-            <button type="button" className="gk-btn on">📘 الحل النموذجي · صفحة {sol}</button>
+            <button type="button" className="gk-btn on">📘 الحل النموذجي · صفحة {sol - lo + 1}</button>
           </div>
           {/* ◀ ▶ يقلب صفحات الحل النموذجي وهو بيه (طلبه 2026-12-05: زر الجواب النموذجي لحاله بالراصد) */}
           <div className="ntbar ntsolnav">
-            <button type="button" className="gk-btn" disabled={sol <= 1} onClick={() => { haptic(); setSol(sol - 1); }}>▶ اللي قبلها</button>
-            <span>صفحة <b>{sol}</b> من {book.pages}</span>
-            <button type="button" className="gk-btn" disabled={sol >= book.pages} onClick={() => { haptic(); setSol(sol + 1); }}>اللي بعدها ◀</button>
+            <button type="button" className="gk-btn" disabled={sol <= lo} onClick={() => { haptic(); setSol(sol - 1); }}>▶ اللي قبلها</button>
+            <span>صفحة <b>{sol - lo + 1}</b> من {count}</span>
+            <button type="button" className="gk-btn" disabled={sol >= hi} onClick={() => { haptic(); setSol(sol + 1); }}>اللي بعدها ◀</button>
           </div>
           <img src={pageSrc(book.id, sol) + "&sol=1"} alt="الحل النموذجي" />
           {/* 🎬 فيديو الحل جوه «الحل النموذجي» نفسه (طلبه 2026-12-03: «الفيديو جوا مال الحل ماكو») */}
@@ -337,19 +358,19 @@ function Reader({ book, start = 1, startSol = false, onClose }: { book: Book; st
         </div>
       )}
       {err && <div className="ntbad">⚠️ {err}</div>}
-      {bookmark > 1 && page === 1 && <button type="button" className="ntbookmark" onClick={() => go(bookmark)}>🔖 آخر مرة وصلت لصفحة {bookmark}. دوس هنا حتى تروح لها</button>}
+      {!range && bookmark > 1 && page === 1 && <button type="button" className="ntbookmark" onClick={() => go(bookmark)}>🔖 آخر مرة وصلت لصفحة {bookmark}. دوس هنا حتى تروح لها</button>}
       {bookmark > 1 && jumped > 1 && page === jumped && bookmark !== jumped && <button type="button" className="ntbookmark" onClick={() => { setJumped(0); go(bookmark); }}>🔖 بهاي الملزمة نفسها وصلت لصفحة {bookmark}. دوس هنا حتى ترجع لها</button>}
       {msg && <div className="ntmsg" onClick={() => setMsg("")}>{msg}</div>}
       <div className="ntstage" ref={stage} onScroll={onScroll}>
-        <div className="ntscroll" style={{ width: w, height: book.pages * step - GAP }}>
-          {Array.from({ length: book.pages }, (_, i) => i + 1).filter((n) => Math.abs(n - page) <= NEAR).map((n) => (
-            <Sheet key={n} n={n} book={book} top={(n - 1) * step} w={w} h={h} dpr={dpr} tool={tool} color={tool === "mark" ? mark : pen}
+        <div className="ntscroll" style={{ width: w, height: count * step - GAP }}>
+          {Array.from({ length: count }, (_, i) => lo + i).filter((n) => Math.abs(n - page) <= NEAR).map((n) => (
+            <Sheet key={n} n={n} book={book} top={(n - lo) * step} w={w} h={h} dpr={dpr} tool={tool} color={tool === "mark" ? mark : pen}
               onRatio={setRatio} onErr={setErr}
               onPending={(d) => setPending((x) => Math.max(0, x + d))} onUndo={(prev) => { undo.current.push({ n, prev }); if (undo.current.length > 200) undo.current.shift(); }}
               onPlaced={() => setTool("hand")} register={(api) => { if (api) sheets.current.set(n, api); else sheets.current.delete(n); }} />
           ))}
-          {Array.from({ length: book.pages }, (_, i) => i + 1).filter((n) => Math.abs(n - page) > NEAR && Math.abs(n - page) <= 40).map((n) => (
-            <div key={`p${n}`} className="ntholder" style={{ top: (n - 1) * step, left: 0, width: w, height: h }}>{n}</div>
+          {Array.from({ length: count }, (_, i) => lo + i).filter((n) => Math.abs(n - page) > NEAR && Math.abs(n - page) <= 40).map((n) => (
+            <div key={`p${n}`} className="ntholder" style={{ top: (n - lo) * step, left: 0, width: w, height: h }}>{range ? n - lo + 1 : n}</div>
           ))}
         </div>
       </div>

@@ -28,7 +28,7 @@ export type TileKey = (typeof VIS_TILES)[number]["key"];
 /** شغلات التطبيق مو مربعات: الرسائل الصوتية بالمحادثة. من البداية مسدودة */
 export const VIS_EXTRA = [{ key: "voice", title: "🎤 الرسائل الصوتية بمحادثة التطبيق" },
   // 📘 الحل النموذجي (طلبه 2026-11-26): مخفي من البداية، بالملازم (الراصد والوزارية والإثرائية) وبتبويب المحاضرة «الحل النموذجي»
-  { key: "sol", title: "📘 الحل النموذجي (بالملازم وبتبويب المحاضرة)" }] as const;
+  { key: "sol", title: "📘 الحل النموذجي بباقي الملازم (الوزارية والإثرائية والراصد مفتوحات دائماً)" }] as const;
 export type RuleKey = TileKey | (typeof VIS_EXTRA)[number]["key"];
 const KEYS = new Set<string>(VIS_TILES.map((t) => t.key));
 const CURRS = ["عربي", "إنجليزي"];

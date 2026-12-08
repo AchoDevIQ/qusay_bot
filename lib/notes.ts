@@ -61,6 +61,9 @@ export type SectionKey = (typeof SECTIONS)[number]["key"];
 export const sectionOf = (b: Row): SectionKey | "" => (b.kind === "rasid" ? "rasid" : SECTIONS.some((s) => s.key === b.section) ? b.section : "");
 /** «📝 حلي / 📘 الحل النموذجي»: الراصد، والوزارية والإثرائية إذا انرفع وياها ملف الحلول */
 export const hasSol = (b: Row) => b.kind === "rasid" || !!b.sol;
+/** 📘 الحل النموذجي مفتوح لكل الطلاب دائماً (طلبه 2026-12-09: «الإثرائي والوزاري كل الطلاب مفتوحة لازم»، زرين جنب بعض
+ *  «📝 حلي» و«📘 الحل النموذجي»): الراصد والوزارية والإثرائية. دفتر المحاضرات بس سؤال وفراغ (ما إله حل) */
+export const solAlways = (b: Row) => b.kind === "rasid" || ["wz", "ith"].includes(String(sectionOf(b)));
 const sectionRank = (b: Row) => { const i = SECTIONS.findIndex((s) => s.key === sectionOf(b)); return i < 0 ? SECTIONS.length : i; };
 const byOrder = (a: Row, b: Row) => sectionRank(a) - sectionRank(b) || (a.ord ?? a.id) - (b.ord ?? b.id) || a.id - b.id;
 /** ملازم الطالب حسب فصوله ومنهجه. صاحب البوت يشوف كلها حتى يجرب */
@@ -110,7 +113,7 @@ export async function noteAction(body: Row) {
     const books = await myBooks(uid);
     const marks = new Map((await find("note_bookmarks", { user_id: uid })).map((m) => [m.book_id as number, m.page as number]));
     const solOn = await (await import("./studentVis.ts")).solAllowed(uid);
-    return { books: books.map((b) => ({ id: b.id, title: b.title, chapter: b.chapter, lang: b.lang ?? "all", pages: b.pages, kind: b.kind ?? "book", section: sectionOf(b), sol: (solOn || b.kind === "rasid") && hasSol(b), saved: marks.get(b.id) ?? 0 })) };
+    return { books: books.map((b) => ({ id: b.id, title: b.title, chapter: b.chapter, lang: b.lang ?? "all", pages: b.pages, kind: b.kind ?? "book", section: sectionOf(b), sol: (solOn || solAlways(b)) && hasSol(b), saved: marks.get(b.id) ?? 0 })) };
   }
   const b = await myBook(uid, body.book);
   // 📑 المواضيع: الموضوع، وبعده المحاضرة (أو السؤال بالراصد)، ويا رقم صفحتها
@@ -254,7 +257,7 @@ export async function notePage(token: unknown, book: unknown, rawPage: unknown, 
   need(!sol || hasSol(b), "هاي الملزمة ما بيها حل نموذجي", 404);
   // 📘 الحل النموذجي مخفي (شنو يشوف الطالب): يبقى بس صفحة الراصد اللي جاوبوا بيها سؤاله العلمي
   // الراصد مستثنى (طلبه 2026-11-29): يبقى سؤال وويا زر «📘 الحل النموذجي» دائماً. الوزارية والإثرائية والمحاضرات مخفيات
-  if (sol && !rasid && !await (await import("./studentVis.ts")).solAllowed(uid)) need(await qaRasidOk(uid, Number(b.id), pageOf(b, rawPage)), "🔒 الحل النموذجي مسدود هسه", 403);
+  if (sol && !solAlways(b) && !await (await import("./studentVis.ts")).solAllowed(uid)) need(await qaRasidOk(uid, Number(b.id), pageOf(b, rawPage)), "🔒 الحل النموذجي مسدود هسه", 403);
   const jpg = await cleanPage(b, pageOf(b, rawPage), !!sol);
   need(jpg, "الصفحة غير موجودة", 404);
   return await watermark(jpg!, String((await student(uid))?.name ?? ""), uid, rasid && !sol ? (b.lang === "en" ? "en" : "ar") : undefined);

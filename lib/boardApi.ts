@@ -119,8 +119,8 @@ export async function boardAction(body: any) {
   if (a === "lecTabs") return await (await import("./lecTabs.ts")).lecTabsFor(uid, body.lec);
   if (a === "lq") {
     const { lectureFor } = await import("./lectureQs.ts");
-    // sol: الحل النموذجي مفتوح لهذا الطالب؟ (شنو يشوف الطالب ← 📘 الحل النموذجي)
-    return { ...await lectureFor(uid, body.lec, true), sol: await (await import("./studentVis.ts")).solAllowed(uid) };
+    // sol: الحل النموذجي مفتوح لكل الطلاب بالوزارية والإثرائية (طلبه 2026-12-09)، ودفتر المحاضرات ما إله حل أصلاً
+    return { ...await lectureFor(uid, body.lec, true), sol: true };
   }
   if (a === "solveGet") {
     const { lectureFor } = await import("./lectureQs.ts");

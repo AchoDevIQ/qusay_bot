@@ -71,7 +71,10 @@ export default function QBookClient({ mode, embedded }: { mode?: "q" | "sol"; em
           // نفس «📚 ملازمي» بالضبط (طلبه 2026-12-03): الملزمة تنفتح على أول سؤال من هاي المحاضرة،
           // «📝 حلي» يكتب عليها بالقلم و«📘 الحل النموذجي» جنبها وبيه الفيديو
           const q = new URLSearchParams(location.search);
-          q.delete("lec"); q.set("book", String(j.items[0].book)); q.set("page", String(j.items[0].page));
+          // 📄 أوراق هاي المحاضرة بس (طلبه 2026-12-09): من أول صفحة لآخر صفحة إلها بهاي الملزمة، وما يگدر يقلب لغيرها
+          const b0 = j.items[0].book, mine = (j.items as Q[]).filter((x) => x.book === b0).map((x) => x.page);
+          q.delete("lec"); q.set("book", String(b0)); q.set("page", String(Math.min(...mine)));
+          q.set("from", String(Math.min(...mine))); q.set("to", String(Math.max(...mine)));
           location.replace(`/store/notes?${q}`);
           return;
         }
