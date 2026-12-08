@@ -53,7 +53,7 @@ async function onMessage(m: Row) {
       // كل الشرح داخل الصفحات. الرسالة هنا بس تحمل الزر
       const fresh = !await student(uid) && !await isStaff(uid) && !await myOffice(uid) && !await isGuardian(uid);
       if (fresh) await setSession(uid, "r:form", { next: null, edit: false });
-      await sendBanner(chat, "أهلا بك في <b>QMath</b> 🌷", fresh ? await regKb(uid) : await mainKb(uid));
+      await sendBanner(chat, "أهلاً بك في <b>كيوماث</b> 🌷", fresh ? await regKb(uid) : await mainKb(uid));
       return;
     }
     await sendBanner(chat, WELCOME, await mainKb(uid));
