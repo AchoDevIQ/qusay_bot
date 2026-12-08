@@ -240,6 +240,9 @@ export async function appState(form: { id?: unknown; env?: unknown; push?: unkno
   if (track) return { pilot: false, needSchedule: false, track };
   // ↩️ رجع للوحة 1 وانشال من عدنا: يبقى برا لوحتنا لحد ما تنقله من جديد
   if (!link && await (await import("./moveStudents.ts")).returned(fu)) return { needSchedule: false, pilot: false };
+  // 🚫 طالب التطبيق الرسمي (لوحة 1) ما ينضاف لطلابنا وحده من يفتح التطبيق (طلبه 2026-12-08: صاروا 362 بليلة وحدة).
+  //    لوحتنا بيها بس اللي ينقلهم بإيده («🔁 نقل الطلاب» تدور بتطبيق صديقه مباشرة) والجدد من يفتح تسجيلهم
+  if (!link && env !== "staging") return { needSchedule: false, pilot: false };
   if (!link) {
     const s = await readAppStudent(env, String(form.id), fu).catch(() => null);
     if (!s) return { needSchedule: false, pilot: false };

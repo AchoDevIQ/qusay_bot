@@ -157,5 +157,11 @@ test("تجربة التطبيق الجديد: بس للي يختارهم صاح�
     await setPilot(b, false);
     assert.equal((await appState({ id: good("fuB") }))?.pilot, false);
     assert.equal(await appState({ id: "bad" }), null);
+    // 🚫 طالب التطبيق الرسمي اللي مو بطلابنا ما ينضاف وحده من يفتح التطبيق (طلبه 2026-12-08)
+    const before = (await find("app_links")).length;
+    const st2 = await appState({ id: good("fuNeverLinked") });
+    assert.deepEqual(st2, { needSchedule: false, pilot: false });
+    assert.ok(!await one("app_links", { fu: "fuNeverLinked" }));
+    assert.equal((await find("app_links")).length, before);
   } finally { globalThis.fetch = realFetch; }
 });
