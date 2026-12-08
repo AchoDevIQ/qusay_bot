@@ -5,7 +5,7 @@ import { useState } from "react";
 import { AdminHeader, StatusBar, useAdminApi } from "../adminPage";
 
 type Way = "wa" | "tg" | "call" | "link";
-type Data = { notice: string; text: string; phone: string; way: Way; tg: string; defs: Record<Way, string>; preview: { text: string; label: string; url: string }; tgOn?: boolean };
+type Data = { notice: string; text: string; phone: string; way: Way; tg: string; defs: Record<Way, string>; preview: { text: string; label: string; url: string }; tgOn?: boolean; pinOn?: boolean };
 
 export default function GuardLinkClient() {
   const { data, error, busy, call } = useAdminApi<Data>("/api/guardlink", "👨‍👧 ربط ولي الأمر");
@@ -45,6 +45,16 @@ function Body({ data, busy, call }: { data: Data; busy: boolean; call: (b: Recor
           ⚠️ الطالب يگدر يدز الرابط لتلفونه الثاني بدل أبوه، فتوصل الدرجات إله هو.
         </div>
         <button type="button" className="btn" style={{ fontSize: 17, padding: "12px 0", marginTop: 10 }} disabled={busy} onClick={() => void call({ action: data.tgOn ? "tgOff" : "tgOn" })}>{data.tgOn ? "⏹ طفّيه" : "▶️ شغّله"}</button>
+      </div>
+      {/* 🔑 مفتاح «ولي الأمر يكتب الرمز بتطبيق ابنه» (طلب قصي العميري 2026-12-08) */}
+      <div className="card">
+        <h2>🔑 ولي الأمر يكتب الرمز بتطبيق ابنه</h2>
+        <div className="exhint" style={{ fontSize: 15, lineHeight: 1.8 }}>
+          {data.pinOn ? "🟢 شغّال" : "⚪️ مطفي"}. إذا شغّال: بصفحة «ولي الأمر» بتطبيق الطالب تطلع الخطوات الثلاث وأزرار الأرقام، وولي الأمر يكتب الرمز اللي تنطيه من ملف الطالب.
+          إذا طفيته: الصفحة تبين بس طريقة التليگرام. ولي الأمر اللي فتح بالرمز قبل يبقى مربوط ويگدر يفتح ودرجاته توصله.
+          وإذا الثنين مطفيات: صفحة «ولي الأمر» ما يطلع بيها ولا شي للطالب.
+        </div>
+        <button type="button" className="btn" style={{ fontSize: 17, padding: "12px 0", marginTop: 10 }} disabled={busy} onClick={() => void call({ action: data.pinOn ? "pinOff" : "pinOn" })}>{data.pinOn ? "⏹ طفّيه" : "▶️ شغّله"}</button>
       </div>
       <div className="exhint tmhint">
         الطالب اللي ولي أمره بعده ما مربوط يطلعله شريط بالصفحة الرئيسية بالتطبيق، بيه هذا الكلام وزر يفتح الطريقة اللي تختارها على رقمك.

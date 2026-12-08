@@ -136,6 +136,15 @@ export async function guardTgShare(sid: number): Promise<{ url: string; web: str
   return { url: `tg://msg_url?${q}`, web: `https://t.me/share/url?${q}`, copy: guardianCopy(name, link) };
 }
 
+// 🔑 «ولي الأمر يكتب الرمز بتطبيق ابنه» (طلب قصي العميري 2026-12-08): مفتاح بيده، شغّال بالأصل.
+//    مطفي: صفحة «ولي الأمر» ما تبين خطوات الرمز وأزرار الأرقام، إلا لولي الأمر اللي فتح بالرمز قبل (يبقى مربوط وتوصله درجاته)
+const PIN_OFF_KEY = "guard_pin_off";
+export const guardPinOn = async () => (await kvGet(PIN_OFF_KEY)) !== "1";
+/** صفحة ولي الأمر تبين طريقة الرمز؟ */
+export async function guardPinUi(sid: number) {
+  return await guardPinOn() || await (await import("./guardianPin.ts")).guardianOpened(sid);
+}
+
 export async function guardLinkAction(body: Row) {
   await authed(body?.initData, "owner");
   const a = String(body.action ?? "list");
@@ -154,6 +163,9 @@ export async function guardLinkAction(body: Row) {
   } else if (a === "tgOn" || a === "tgOff") {
     await kvSet(TG_KEY, a === "tgOn" ? "1" : "");
     notice = a === "tgOn" ? "✅ تشغّل: الطالب يگدر يدز رابط التليگرام لولي أمره من صفحة «ولي الأمر»" : "⏹ انطفى: زر التليگرام ما يطلع للطلاب";
+  } else if (a === "pinOn" || a === "pinOff") {
+    await kvSet(PIN_OFF_KEY, a === "pinOff" ? "1" : "");
+    notice = a === "pinOn" ? "✅ تشغّل: ولي الأمر يگدر يكتب الرمز بصفحة «ولي الأمر» بتطبيق ابنه" : "⏹ انطفى: صفحة «ولي الأمر» ما تبين الرمز. اللي فتح بالرمز قبل يبقى مربوط";
   } else need(a === "list", "أمر غير معروف");
-  return { notice, ...await contactCfg(), preview: await guardianNote(), defs: DEFAULTS, tgOn: await guardTgOn() };
+  return { notice, ...await contactCfg(), preview: await guardianNote(), defs: DEFAULTS, tgOn: await guardTgOn(), pinOn: await guardPinOn() };
 }

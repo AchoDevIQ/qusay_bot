@@ -15,7 +15,7 @@ type List = { msgs: Msg[]; last: number; answer?: string; old?: Old[] };
 const FACE_SET = false as boolean;
 
 export default function GuardianClient() {
-  const [state, setState] = useState<{ hasPin: boolean; hasFace?: boolean; name: string; kid?: string; own?: boolean; vapid?: string; gtoken?: string; tg?: { url: string; web: string; copy: string } | null } | null>(null);
+  const [state, setState] = useState<{ hasPin: boolean; hasFace?: boolean; name: string; kid?: string; own?: boolean; vapid?: string; gtoken?: string; tg?: { url: string; web: string; copy: string } | null; pinUi?: boolean } | null>(null);
   const [face, setFace] = useState<"" | "set" | "open">("");
   const [notice, setNotice] = useState("");
   const [g, setG] = useState("");
@@ -75,7 +75,7 @@ export default function GuardianClient() {
   const own = !!state?.own;
   // 🔢 بعده ما عنده رمز (الخطوة ١): تشيك كل 5 ثواني ومن يرجع للصفحة، فمن ينصنع الرمز تطلع أزرار الأرقام وحدها
   //    (طلع لقصي العميري 2026-12-08: سوى الرمز وما طلعت الأزرار إلا من سد التطبيق وفتحه)
-  const noPin = !!state && !state.own && !state.hasPin;
+  const noPin = !!state && !state.own && !state.hasPin && state.pinUi !== false;
   useEffect(() => {
     if (!noPin) return;
     const check = () => { if (!document.hidden) void fetch("/api/guardian", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...auth(), action: "state" }) }).then((r) => r.ok ? r.json() : null).then((r) => { if (r?.hasPin) setState(r); }).catch(() => undefined); };
@@ -124,7 +124,8 @@ export default function GuardianClient() {
       {error && !state && <PasteLink />}
       {/* 🔢 الخطوات مرقمة وواضحة (طلبه 2026-12-07): الخطوة اللي هو بيها ذهبية، واللي خلصت عليها ✓. الرمز ينطيه قصي العميري لولي الأمر بس (قراره 2026-11-22) */}
       {state?.tg && !state.own && !g && !face && <TgShare tg={state.tg} />}
-      {state && !state.own && !face && <Steps now={!state.hasPin ? 1 : !g ? 2 : 3} />}
+      {/* 🔑 الرمز والتليگرام مطفيات سوه: ما يطلع ولا شي (طلب قصي العميري 2026-12-08: «ما تطلع رسالة أصلاً») */}
+      {state && !state.own && !face && state.pinUi !== false && <Steps now={!state.hasPin ? 1 : !g ? 2 : 3} />}
       {face && (
         <div className="wrap"><FaceCheck onCancel={() => setFace("")} onDone={(r) => {
           const mode = face; setFace("");
@@ -133,7 +134,7 @@ export default function GuardianClient() {
         }} /></div>
       )}
       {notice && <div className="wrap"><div className="card"><div className="form"><div className="exhint">{notice}</div></div></div></div>}
-      {state?.hasPin && !g && !face && (
+      {state?.hasPin && state.pinUi !== false && !g && !face && (
         <div className="wrap"><div className="card"><div className="form">
           {/* 🔢 الشكل ١ (اختاره قصي العميري 2026-12-06): أربع مربعات للرمز، ولوحة أرقام مثل أزرار الكيبورد بلا كيبورد التلفون */}
           <div className="gpin" aria-label="الرمز">{[0, 1, 2, 3].map((i) => <span key={i} className={pin.length > i ? "f" : ""}>{pin.length > i ? "•" : ""}</span>)}</div>

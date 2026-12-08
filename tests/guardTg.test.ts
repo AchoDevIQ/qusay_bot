@@ -33,3 +33,17 @@ test("شغّال: رابط تليگرام بيه رابط البوت par_ وال
   await put("guardians", { guardian_id: 777, student_id: SID, created: "2026-12-08 12:00:00" });
   assert.equal(await guardTgShare(SID), null);
 });
+
+test("🔑 مفتاح الرمز: شغّال بالأصل، مطفي يخفيه، واللي فتح بالرمز قبل يبقى يشوفه", async () => {
+  const { guardPinOn, guardPinUi } = await import("../lib/guardianContact.ts");
+  const SID2 = 10_000_000_000_062;
+  assert.equal(await guardPinOn(), true);
+  assert.equal(await guardPinUi(SID2), true);
+  await kvSet("guard_pin_off", "1");
+  assert.equal(await guardPinOn(), false);
+  assert.equal(await guardPinUi(SID2), false);
+  const { markOpened } = await import("../lib/guardianPin.ts");
+  await markOpened(SID2);
+  assert.equal(await guardPinUi(SID2), true);
+  await kvSet("guard_pin_off", "");
+});
