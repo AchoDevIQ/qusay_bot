@@ -222,7 +222,7 @@ async function register(env: AppEnv, phone: string, r: Row, district: string, fr
     await (await import("./appLink.ts")).setPilot(uid, true);
     await put("student_pass", { user_id: uid, hash: hashPassword(st.password), created: stamp() });
     // دخول الرقم يرجع نفس الرمز (ما يبدله)
-    await kvSet(pwKey(st.fu), seal(st.password));
+    await keepPw(st.fu, st.password);
     const { logActivity } = await import("./access.ts");
     await logActivity(uid, fromProd ? "📝 سجل من التطبيق بطريقة البوت، وانسجل بلوحتنا (🆕 الطلاب الجدد على لوحتنا)" : "📝 سجل من التطبيق بطريقة البوت");
     // تلفونه على الإصدار الرسمي: التطبيق ينقله لإصدار التجريب من يفتح
@@ -286,6 +286,16 @@ export async function forgotPassword(phoneRaw: unknown) {
 // وكل دخول بعدها يرجع نفس الرمز، حتى ما ينطرد من أجهزته الثانية (تغيير الرمز يطلع الحساب من كل الأجهزة).
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const pwKey = (fu: string) => `app_pw_${fu}`;
+// ⏱ وكت حفظنا الرمز: إذا رمز حسابه انبدل من مكان ثاني بعده (مثل دخوله من نظام صديقه)، نسختنا قديمة وما نرجعها
+const pwAtKey = (fu: string) => `app_pw_at_${fu}`;
+/** نحفظ نسخة الرمز اللي يرجعها الدخول بالرقم، ويا وكت حفظها */
+const keepPw = async (fu: string, password: string) => { await kvSet(pwKey(fu), seal(password)); await kvSet(pwAtKey(fu), String(Date.now())); };
+/** نسختنا بعدها هي رمز حسابه؟ (لا، إذا انبدل بعد ما حفظناها بأكثر من دقيقة) */
+export const pwStillOurs = (savedAt: unknown, passwordUpdatedAt: unknown) => {
+  const at = Number(savedAt), upd = Number(passwordUpdatedAt);
+  if (!at) return false;
+  return !upd || upd <= at + 60_000;
+};
 const tries = new Map<string, number[]>();
 /** حد للمحاولات: 6 لكل رقم و20 لكل جهاز بالساعة، حتى ما أحد يجرب أرقام وراء بعض */
 function tooMany(key: string, max: number) {
@@ -351,17 +361,16 @@ export async function phoneLogin(body: Row) {
   // نفس الرمز المحفوظ، وإذا ما عنده (أول مرة)، رمز جديد بحساب التطبيق
   let password = "";
   const sealed = await kvGet(pwKey(fu));
-  if (sealed) password = unseal(String(sealed))?.toString("utf8") ?? "";
+  // 🔑 إذا رمزه انبدل من نظام صديقه بعد ما حفظنا نسختنا، القديمة ترجع «الرمز غلط»: نسويله رمز جديد (طلع لقصي العميري 2026-12-08)
+  if (sealed && pwStillOurs(await kvGet(pwAtKey(fu)), user!.passwordUpdatedAt)) password = unseal(String(sealed))?.toString("utf8") ?? "";
   if (!password) {
     const { newPassword } = await import("./password.ts");
     password = newPassword() + newPassword();
     await idToolkit("accounts:update", { localId: fu, password });
-    await kvSet(pwKey(fu), seal(password));
+    await keepPw(fu, password);
   }
   return { password };
 }
-/** رمز جديد من الإدارة: نسخة الدخول بالرقم تتحدث وياه */
-const keepPw = async (fu: string, password: string) => { await kvSet(pwKey(fu), seal(password)); };
 
 /** رمز جديد لطالب التطبيق: يتغير بحساب التطبيق نفسه (يحتاج صلاحية على مشروع التطبيق)، وينحفظ بالبوت، ويوصله بمحادثته */
 export async function resetAppPassword(uid: number) {

@@ -85,3 +85,12 @@ test("roleOf: يقرا صفة الحساب من مفتاح الدخول", async 
   assert.equal(roleOf(jwt({ sub: "1" })), "");
   assert.equal(roleOf("خربان"), "");
 });
+
+test("🔑 نسخة رمز الدخول بالرقم: قديمة إذا رمز حسابه انبدل بعدها من مكان ثاني", async () => {
+  const { pwStillOurs } = await import("../lib/appReg.ts");
+  const at = Date.parse("2026-12-04T11:41:40Z");
+  assert.equal(pwStillOurs(String(at), String(at + 5_000)), true);           // إحنا بدلناه وحفظنا بنفس الدقيقة
+  assert.equal(pwStillOurs(String(at), undefined), true);
+  assert.equal(pwStillOurs(String(at), String(Date.parse("2026-12-08T10:59:28Z"))), false); // انبدل من نظام صديقه
+  assert.equal(pwStillOurs(null, String(at)), false);                          // نسخة قديمة بلا وكت
+});
