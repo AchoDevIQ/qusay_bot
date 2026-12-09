@@ -568,6 +568,10 @@ ${msg.replace("✅ ", "")}. افتح امتحاناتي وشوف المواعي�
       notice = "✅ انحفظ";
     }
     return { ...await pageData(String(body.q ?? ""), filtersOf(body.filters), uid), notice, appDev: await appDevOf(id) };
+  } else if (a === "appPw") {
+    const { appLoginPassword } = await import("./appReg.ts");
+    const r = await appLoginPassword(id);
+    notice = `🔑 رمز دخول ${String((await student(id))?.name ?? "")} للتطبيق: ${r.password}  (رقمه ${r.phone}). يكتبه مرة وحدة إذا التطبيق طلب كلمة مرور، وبعدها يدخل برقمه بس`;
   } else if (a === "unlockDevice") {
     await unlockDevice(id);
     notice = "🔓 انفك قفل الجهاز. أول جهاز يفتح صفحاته ينقفل عليه";

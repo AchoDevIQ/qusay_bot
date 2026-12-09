@@ -61,7 +61,7 @@ export default function MoveClient() {
             <div className="card">
               <h2>📋 المنقولين ({data.moved.filter((m) => !m.back).length})</h2>
               {!data.moved.length && <div className="expad exhint">بعد ما نقلت أحد.</div>}
-              {!!data.moved.length && <div className="expad exhint">«↩️ رجّعه للوحة 1» يرجع تلفونه للتطبيق القديم، ويشيله من لوحتنا كله: معلوماته وجدوله وامتحاناته عدنا وولي أمره ورسائله. بعدها تگدر تنقله من جديد كأنه أول مرة. حسابه بالتطبيق القديم ما ينلمس.</div>}
+              {!!data.moved.length && <div className="expad exhint">«🔑 رمز دخوله»: إذا التطبيق طلب منه كلمة مرور (تلفونه بعده على التطبيق القديم وطالع من حسابه)، تنطيه هذا الرمز يكتبه مرة وحدة، وبعدها تلفونه ينتقل وحده ويدخل برقمه بس. «↩️ رجّعه للوحة 1» يرجع تلفونه للتطبيق القديم، ويشيله من لوحتنا كله: معلوماته وجدوله وامتحاناته عدنا وولي أمره ورسائله. بعدها تگدر تنقله من جديد كأنه أول مرة. حسابه بالتطبيق القديم ما ينلمس.</div>}
               <table className="extable"><tbody>
                 {data.moved.map((m) => (
                   <tr key={m.fu}>
@@ -69,6 +69,7 @@ export default function MoveClient() {
                     <td className="p"><small>{m.at.slice(0, 16)}</small></td>
                     <td>
                       {!m.back && <button type="button" className="exbtn adsmall" disabled={busy} onClick={() => void open(m.fu)}>✏️ امتحان بدايته</button>}
+                      {!m.back && <button type="button" className="exbtn adsmall" disabled={busy} onClick={() => void call({ action: "pw", fu: m.fu })}>🔑 رمز دخوله</button>}
                       {!m.back && <Confirm label="↩️ رجّعه للوحة 1" disabled={busy} onYes={() => void call({ action: "back", fu: m.fu }).then(() => { if (detail?.fu === m.fu) setDetail(null); })} />}
                       {m.here && <Confirm label="🧹 شيله من لوحتنا" disabled={busy} onYes={() => void call({ action: "clean", fu: m.fu })} />}
                     </td>

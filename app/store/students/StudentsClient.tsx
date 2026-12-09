@@ -454,6 +454,7 @@ function Form({ s, data, close, busy, call, inFile }: { s: S; data: Data; close:
           </>
         ) : <span className="exhint">📱 لسه ما فتح صفحاته من أي جهاز</span>}
         {s.moved && <span className="exhint">🔁 منقول من لوحة 1 (التطبيق القديم)، وفصوله ببلاش. ترجعه من «🔁 نقل الطلاب»</span>}
+        {s.app && <button type="button" className="exbtn" disabled={busy} onClick={() => void call({ action: "appPw", id: s.id })}>🔑 رمز دخوله</button>}
         {s.app ? (
           <label className="adcheck adflat">
             <input type="checkbox" checked={!!s.pilot} disabled={busy} onChange={(e) => void call({ action: "pilot", id: s.id, on: e.target.checked })} />

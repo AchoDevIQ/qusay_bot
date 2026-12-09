@@ -274,6 +274,14 @@ export async function moveAction(body: Row) {
   else if (a === "opens") { notice = await changeOpens(uid, String(body.fu ?? ""), (body.opens ?? {}) as Record<string, number>); extra = { detail: await oldDetail(String(body.fu ?? "")) }; }
   else if (a === "back") notice = await moveBack(String(body.fu ?? ""));
   else if (a === "clean") notice = await cleanBack(String(body.fu ?? ""));
+  else if (a === "pw") {
+    const m = (await moves())[String(body.fu ?? "")];
+    need(m, "هذا الطالب مو منقول");
+    const link = await one("app_links", { fu: String(body.fu) });
+    const { appLoginPassword } = await import("./appReg.ts");
+    const r = await appLoginPassword(link ? Number(link.uid) : Number(m.uid));
+    notice = `🔑 رمز دخول ${m.name} للتطبيق: ${r.password}  (رقمه ${r.phone}). يكتبه مرة وحدة إذا التطبيق طلب كلمة مرور، وبعدها تلفونه ينتقل وحده ويدخل برقمه بس`;
+  }
   else if (a === "newToStaging") {
     await kvSet(NEW_KEY, body.on === true ? "1" : "");
     notice = body.on === true ? "🆕 تمام: كل طالب يسجل جديد من هسه ينسجل بلوحتنا، وتلفونه ينتقل لإصدار التجريب وحده" : "⏸ رجع الطالب الجديد ينسجل بلوحة 1 مثل قبل";

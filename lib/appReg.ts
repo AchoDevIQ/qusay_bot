@@ -365,18 +365,38 @@ export async function phoneLogin(body: Row) {
     busy.add(phone);
     try { return { password: (await register(env, phone, half.r!, String(half.district ?? ""))).password }; } finally { busy.delete(phone); }
   }
-  // نفس الرمز المحفوظ، وإذا ما عنده (أول مرة)، رمز جديد بحساب التطبيق
+  return { password: await samePassword(fu, user!) };
+}
+
+/** نفس الرمز المحفوظ، وإذا ما عنده (أول مرة)، رمز جديد بحساب التطبيق */
+async function samePassword(fu: string, user: Row) {
   let password = "";
   const sealed = await kvGet(pwKey(fu));
   // 🔑 إذا رمزه انبدل من نظام صديقه بعد ما حفظنا نسختنا، القديمة ترجع «الرمز غلط»: نسويله رمز جديد (طلع لقصي العميري 2026-12-08)
-  if (sealed && pwStillOurs(await kvGet(pwAtKey(fu)), user!.passwordUpdatedAt)) password = unseal(String(sealed))?.toString("utf8") ?? "";
+  if (sealed && pwStillOurs(await kvGet(pwAtKey(fu)), user.passwordUpdatedAt)) password = unseal(String(sealed))?.toString("utf8") ?? "";
   if (!password) {
     const { newPassword } = await import("./password.ts");
     password = newPassword() + newPassword();
     await idToolkit("accounts:update", { localId: fu, password });
     await keepPw(fu, password);
   }
-  return { password };
+  return password;
+}
+
+/** 🔑 «رمز دخوله» للإدارة (قصي العميري 2026-12-09): الطالب المنقول تلفونه على الإصدار الرسمي، وهذا يطلب الرمز مرة وحدة قبل ما ينقل التلفون.
+ *  نفس الرمز اللي يرجعه الدخول بالرقم، فما ينطرد من أجهزته. إذا ما عنده رمز محفوظ، ينسوى واحد جديد */
+export async function appLoginPassword(uid: number) {
+  const link = await one("app_links", { uid });
+  need(link?.fu, "هذا الطالب ما مربوط بالتطبيق", 404);
+  const fu = String(link!.fu);
+  const found = await idToolkit("accounts:lookup", { localId: [fu] });
+  const user = (found.users as Row[] | undefined)?.[0];
+  need(user?.localId, "حسابه بالتطبيق ما موجود", 404);
+  need(!user!.disabled, "حسابه بالتطبيق موقوف", 403);
+  const password = await samePassword(fu, user!);
+  const { logActivity } = await import("./access.ts");
+  await logActivity(uid, "🔑 الإدارة شافت رمز دخوله للتطبيق");
+  return { password, phone: String(user!.email ?? "").split("@")[0] };
 }
 
 /** رمز جديد لطالب التطبيق: يتغير بحساب التطبيق نفسه (يحتاج صلاحية على مشروع التطبيق)، وينحفظ بالبوت، ويوصله بمحادثته */
