@@ -210,6 +210,13 @@ async function register(env: AppEnv, phone: string, r: Row, district: string, fr
       st.stage = 3;
       await keep();
     }
+    // 🚪 سجل من الإصدار الرسمي (لوحة 1) وزر «🆕 الطلاب الجدد على لوحتنا» مطفي: حسابه بالتطبيق بس، ما ينضاف لطلابنا.
+    // قصي العميري 2026-12-09: «الطلاب الجدد بعدني ما سامح لهم يسجلون بالتجريبي 2». الرمز ينحفظ حتى الدخول برقمه يرجعه نفسه
+    if (env === "prod") {
+      await keepPw(st.fu, st.password);
+      await kvSet(key, "");
+      return { password: st.password, phone };
+    }
     // ٤. بالبوت: رقم تطبيق جديد مربوط بحسابه، ومعلوماته، ورمزه (مشفر)
     const link = await one("app_links", { fu: st.fu });
     const uid = link ? Number(link.uid) : await nextAppUid();
